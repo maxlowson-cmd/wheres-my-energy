@@ -42,6 +42,17 @@ def relay(op, **body):
     return d
 
 
+def relay_soft(op, **body):
+    """For steps after the post is live: try three times, never fail the run, so a re-run can't post twice."""
+    for wait in (0, 10, 30):
+        time.sleep(wait)
+        try:
+            return relay(op, **body)
+        except Exception as e:
+            err = e
+    print(f'relay {op} not saved:', str(err)[:120])
+
+
 def graph(path, method='GET', **params):
     params['access_token'] = TOKEN
     q = urllib.parse.urlencode(params)
@@ -560,7 +571,11 @@ def refresh_stats(history):
             if s < 300:
                 stats.update({m['name']: m['values'][0]['value'] for m in ins.get('data', [])})
                 break
-        relay('stats', media_id=row['media_id'], stats=stats)
+        try:
+            relay('stats', media_id=row['media_id'], stats=stats)
+        except Exception as e:  # a slow relay here once stopped the post going out (23 Nov 2026): skip the bookkeeping, still post
+            print('stats not saved, relay slow:', str(e)[:120])
+            return
         row['stats'] = stats
 
 
@@ -672,7 +687,10 @@ def main():
     if not DRY and not token_ok():
         return
     if not DRY:
-        refresh_stats(history)
+        try:
+            refresh_stats(history)
+        except Exception as e:  # reading old posts' numbers must never stop today's post
+            print('stats skipped:', str(e)[:120])
         try:
             check_archived(history)
         except Exception as e:
@@ -820,16 +838,18 @@ def main():
         urls.append(url)
         print('image bytes', size)
     media = publish_album(urls, caption) if album else publish(urls[0], caption=caption, alt=alt)
-    relay('log', media_id=media, day=today, type=kind, caption=caption, novelty=pick['novelty'])
-    s, d = graph(f'/{media}', fields='permalink')
-    relay('telegram', text=f"Posted: {short(caption.split(chr(10))[0], 80)}")
+    relay_soft('log', media_id=media, day=today, type=kind, caption=caption, novelty=pick['novelty'])
+    relay_soft('telegram', text=f"Posted: {short(caption.split(chr(10))[0], 80)}")
     try:
         story_url, _ = upload(f'{today}-{slot}-story', story)
         publish(story_url, story=True)
     except Exception as e:
-        relay('telegram', text='Story failed. The post went out.')
+        relay_soft('telegram', text='Story failed. The post went out.')
     if now_utc.weekday() == 6 and not any(r['day'] == today for r in history):
-        weekly(history)
+        try:
+            weekly(history)
+        except Exception as e:
+            print('weekly summary skipped:', str(e)[:120])
     print('posted', media)
 
 
