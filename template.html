@@ -225,6 +225,10 @@
   .sheetimg { display: grid; place-items: center; min-height: 8rem; }
   .sheetimg img { display: block; height: min(42dvh, 24rem); width: auto; max-width: 100%; border-radius: 8px; }
   .sheetbtns { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+  .stylepick { display: flex; gap: .5rem; flex-wrap: wrap; }
+  .stylepick button { font: inherit; font-weight: 600; font-size: .95rem; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: .4rem .9rem; cursor: pointer; display: inline-flex; align-items: center; gap: .45rem; }
+  .stylepick button[aria-pressed="true"] { border-color: var(--go); box-shadow: 0 0 0 2px var(--go) inset; }
+  .stylepick i { width: 1rem; height: 1rem; border-radius: 50%; border: 1px solid var(--line); }
   .sheetbtns .next { width: 100%; box-sizing: border-box; }
   .sheetbtns .next:disabled { opacity: .5; cursor: default; }
   .sheetbtns .wide { grid-column: 1 / -1; }
@@ -320,6 +324,7 @@
     <dialog class="sharesheet" id="shareSheet" aria-labelledby="shareTitle">
       <div class="sheetin">
         <div class="sheethead"><h2 id="shareTitle">Share your area</h2><button class="sheetclose" id="shareClose" type="button" aria-label="Close">&times;</button></div>
+        <div class="stylepick" id="stylePick" role="group" aria-label="Picture style"></div>
         <div class="sheetimg"><img id="shareImg" alt="An image showing the power mix for your postcode district" hidden><p class="note" id="shareBusy">Making your image&hellip;</p></div>
         <div class="sheetbtns">
           <button class="next main wide" id="shareInsta" type="button" disabled>Share to Instagram</button>
@@ -1290,7 +1295,7 @@
   }
   /* one layout for every slide: a headline, then whichever of bar, chart and rows that slide has */
   /* story images, 1080 x 1920: everything important stays between y 250 and y 1680, clear of Instagram's own buttons */
-  const DK = { ink: '#f0f8f5', muted: '#a3beb6', go: '#4fd6a2', land: '#1b4a3e', line: 'rgba(124,240,196,.32)', track: 'rgba(240,248,245,.10)', stop: '#ff8a70', gas: '#e0735c', wind: '#58a6da', nuclear: '#9a82d6', imports: '#cf93b9', biomass: '#9dbb5f', solar: '#e8bb49', hydro: '#4cc4ba', coal: '#5f5a54', other: '#d2cbbe' };
+  const DK = { bg0: '#0a1b17', bg1: '#0e2a23', stationFill: '#163e34', faint: 'rgba(163,190,182,.34)', plainFill: '#123229', regionFill: '#17433a', veil: 'rgba(10,27,23,.25)', blur: 40, ink: '#f0f8f5', muted: '#a3beb6', go: '#4fd6a2', land: '#1b4a3e', line: 'rgba(124,240,196,.32)', track: 'rgba(240,248,245,.10)', stop: '#ff8a70', gas: '#e0735c', wind: '#58a6da', nuclear: '#9a82d6', imports: '#cf93b9', biomass: '#9dbb5f', solar: '#e8bb49', hydro: '#4cc4ba', coal: '#5f5a54', other: '#d2cbbe' };
   const fuelDk = (k) => DK[k] || DK.other;
   /* each kind of post has its own colour, so a glance at the feed shows what's what */
   const CATEGORY = { now: '#4fd6a2', history: '#f2b84b', new: '#5db4f0', explain: '#b79cf2', fact: '#ff8a70' };
@@ -1311,7 +1316,7 @@
   }
   function storyFrame(c, s, glow) {
     if (s.overlay) { c.textBaseline = 'alphabetic'; c.textAlign = 'left'; return; }
-    const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0a1b17'); g.addColorStop(.6, '#0e2a23'); g.addColorStop(1, '#0a1b17');
+    const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, DK.bg0); g.addColorStop(.6, DK.bg1); g.addColorStop(1, DK.bg0);
     c.fillStyle = g; c.fillRect(0, 0, W, H);
     const r = c.createRadialGradient(W * .78, H * .28, 40, W * .78, H * .28, 900); r.addColorStop(0, glow + '55'); r.addColorStop(1, glow + '00');
     c.fillStyle = r; c.fillRect(0, 0, W, H);
@@ -1386,7 +1391,7 @@
         const k = mapH / 770;
         mapX = 770 - (s.you[0] - A.x0) * A.k * k; mapY = 880 - (A.y1 - s.you[1]) * A.k * k;
       }
-      const P = drawBritain(m, mapX, mapY, mapH, { stations: s.stations, only: s.only, sites: s.zoom, dotPx: s.zoom ? 3.4 : 0, fill: s.stations ? '#163e34' : DK.land });
+      const P = drawBritain(m, mapX, mapY, mapH, { stations: s.stations, only: s.only, sites: s.zoom, dotPx: s.zoom ? 3.4 : 0, fill: s.stations ? DK.stationFill : DK.land });
       const P2 = (q) => { const [x, y] = P(q); return [Math.min(x, W - 34), y]; };
       (s.routes || []).forEach((r) => glowLine(m, r.pts.map(P2), r.colour, r.width || 6, r.dashed));
       (s.routes || []).forEach((r) => (r.stops || r.pts.slice(0, -1)).forEach((q) => { const [x, y] = P2(q); glowDot(m, x, y, r.dot || 15, r.colour); }));
@@ -1403,11 +1408,12 @@
       }
       if (s.you) { const [x, y] = P(s.you); youMarker(c, x, y); }
       const size = fitSize(c, s.big, 540, 300, [270, 240, 210, 180], 800, DISPLAY);
-      setFont(c, size, 800, DISPLAY); c.fillStyle = accent(s); c.shadowColor = accent(s); c.shadowBlur = 40; c.fillText(s.big, M - 6, 330 + size * .92); c.shadowBlur = 0;
+      setFont(c, size, 800, DISPLAY); c.fillStyle = accent(s); c.shadowColor = accent(s); c.shadowBlur = DK.blur; c.fillText(s.big, M - 6, 330 + size * .92); c.shadowBlur = 0;
       let y = textLines(c, s.sub, M, 330 + size * .92 + 84, 430, 54, 700, DISPLAY, DK.ink, 1.12, 5) + 34;
       if (s.listTitle) { setFont(c, 30, 700, BODY); c.fillStyle = DK.muted; c.fillText(s.listTitle, M, y); y += 58; }
       y = colourList(c, s.list || [], M, y, 400, 36, 56);
-      if (s.note && y < 1380) textLines(c, s.note, M, y + 20, 400, 32, 500, BODY, DK.muted, 1.25, 3);
+      if (s.note && y < 1380) y = textLines(c, s.note, M, y + 20, 400, 32, 500, BODY, DK.muted, 1.25, 3);
+      if (s.badge) textLines(c, s.badge, M, Math.max(y + 70, 1330), W - 2 * M - 120, 46, 800, DISPLAY, accent(s), 1.12, 2);
       if (s.spot) { const [x, y] = P(s.spot), col = fuelDk(s.spotFuel); c.strokeStyle = col; c.lineWidth = 4; c.beginPath(); c.arc(x, y, 44, 0, 7); c.stroke(); glowDot(c, x, y, 22, col); }
       if (s.strip) strip(c, s.strip, 1476, 44);
       if (s.chips) { let x = M; s.chips.slice(0, 5).forEach(([colour, label]) => { setFont(c, 28, 600, BODY); const w = c.measureText(label).width + 62; if (x + w > W - M) return; glowDot(c, x + 10, 1558, 9, colour); c.fillStyle = DK.ink; c.fillText(label, x + 30, 1568); x += w; }); }
@@ -1416,11 +1422,11 @@
     },
     fact(c, s) {
       storyFrame(c, s, s.glow || (s.cat ? accent(s) : DK.solar));
-      if (s.overlay) drawBritain(c, 400, 320, 1250, { fill: '#123229', noLine: true });
-      else { drawBritain(c, 300, 180, 1760, { fill: '#123229', noLine: true }); c.fillStyle = 'rgba(10,27,23,.25)'; c.fillRect(0, 0, W, H); }
+      if (s.overlay) drawBritain(c, 400, 320, 1250, { fill: DK.plainFill, noLine: true });
+      else { drawBritain(c, 300, 180, 1760, { fill: DK.plainFill, noLine: true }); c.fillStyle = DK.veil; c.fillRect(0, 0, W, H); }
       const k = 7.4, ox = M - 60, oy = 340;
       const bolt = s.cat ? accent(s) : DK.solar;
-      c.save(); c.shadowColor = bolt; c.shadowBlur = 40; c.fillStyle = bolt; c.beginPath(); [[18, 5], [9, 18], [15, 18], [14, 27], [23, 14], [17, 14]].forEach(([x, y], i) => (i ? c.lineTo(ox + x * k, oy + y * k) : c.moveTo(ox + x * k, oy + y * k))); c.closePath(); c.fill(); c.restore();
+      c.save(); c.shadowColor = bolt; c.shadowBlur = DK.blur; c.fillStyle = bolt; c.beginPath(); [[18, 5], [9, 18], [15, 18], [14, 27], [23, 14], [17, 14]].forEach(([x, y], i) => (i ? c.lineTo(ox + x * k, oy + y * k) : c.moveTo(ox + x * k, oy + y * k))); c.closePath(); c.fill(); c.restore();
       const size = fitSize(c, s.text, W - 2 * M, 900, [104, 96, 88, 80, 72, 64], 800, DISPLAY, 1.1);
       textLines(c, s.text, M, 620 + size, W - 2 * M, size, 800, DISPLAY, DK.ink, 1.1, 14);
       storyChrome(c, s);
@@ -1464,9 +1470,9 @@
       const max = Math.max(...Object.values(s.shares), 1);
       document.querySelectorAll('.regions .reg').forEach((el) => {
         const id = el.dataset.id, shape = new Path2D(el.getAttribute('d')), v = (s.shares[id] || 0) / max;
-        c.fillStyle = '#17433a'; c.fill(shape);
+        c.fillStyle = DK.regionFill; c.fill(shape);
         c.fillStyle = `rgba(79,214,162,${(.1 + v * .9).toFixed(3)})`; c.fill(shape);
-        c.strokeStyle = '#0a1b17'; c.lineWidth = 1.2; c.stroke(shape);
+        c.strokeStyle = DK.bg0; c.lineWidth = 1.2; c.stroke(shape);
       });
       document.querySelectorAll('.regions .reg').forEach((el) => { if (Number(el.dataset.id) === s.mine) { c.strokeStyle = DK.ink; c.lineWidth = 3.4; c.shadowColor = DK.ink; c.shadowBlur = 10; c.stroke(new Path2D(el.getAttribute('d'))); c.shadowBlur = 0; } });
       c.restore();
@@ -1488,7 +1494,7 @@
       const top = 720, h = 470, max = Math.max(...s.v, 1), step = (W - 2 * M) / s.v.length;
       const inWin = (at, win) => win && at >= win.from && at < win.to;
       s.v.forEach((v, i) => {
-        const bar = Math.max(10, h * v / max), good = inWin(s.t[i], s.dish), bad = inWin(s.t[i], s.avoid), col = good ? DK.go : bad ? DK.stop : 'rgba(163,190,182,.34)';
+        const bar = Math.max(10, h * v / max), good = inWin(s.t[i], s.dish), bad = inWin(s.t[i], s.avoid), col = good ? DK.go : bad ? DK.stop : DK.faint;
         c.save(); if (good || bad) { c.shadowColor = col; c.shadowBlur = 26; } c.fillStyle = col; c.beginPath(); c.roundRect(M + i * step, top + h - bar, Math.max(step - 5, 4), bar, 6); c.fill(); c.restore();
       });
       setFont(c, 30, 600, BODY); c.fillStyle = DK.muted;
@@ -1499,8 +1505,8 @@
     },
     year(c, s) {
       storyFrame(c, s, DK.wind);
-      drawBritain(c, 620, 230, 680, { fill: '#163e34' });
-      setFont(c, 270, 800, DISPLAY); c.fillStyle = accent(s); c.shadowColor = accent(s); c.shadowBlur = 40; c.fillText(s.big, M - 6, 570); c.shadowBlur = 0;
+      drawBritain(c, 620, 230, 680, { fill: DK.stationFill });
+      setFont(c, 270, 800, DISPLAY); c.fillStyle = accent(s); c.shadowColor = accent(s); c.shadowBlur = DK.blur; c.fillText(s.big, M - 6, 570); c.shadowBlur = 0;
       textLines(c, s.sub, M, 660, 640, 56, 700, DISPLAY, DK.ink, 1.12, 3);
       let y = 900;
       s.bars.forEach(([name, parts, pct]) => {
@@ -1513,7 +1519,7 @@
       if (s.month.length) {
         const top = row + 62, h = 180, step = (W - 2 * M) / s.month.length;
         setFont(c, 30, 700, BODY); c.fillStyle = DK.muted; c.fillText('Carbon per unit, last 30 days', M, top);
-        s.month.forEach(([v, kind], i) => { const bar = Math.max(6, h * v / 100), col = kind === 'hi' ? DK.go : kind === 'bad' ? DK.stop : 'rgba(163,190,182,.36)'; c.save(); if (kind) { c.shadowColor = col; c.shadowBlur = 20; } c.fillStyle = col; c.beginPath(); c.roundRect(M + i * step, top + 28 + h - bar, Math.max(step - 6, 4), bar, 6); c.fill(); c.restore(); });
+        s.month.forEach(([v, kind], i) => { const bar = Math.max(6, h * v / 100), col = kind === 'hi' ? DK.go : kind === 'bad' ? DK.stop : DK.faint; c.save(); if (kind) { c.shadowColor = col; c.shadowBlur = 20; } c.fillStyle = col; c.beginPath(); c.roundRect(M + i * step, top + 28 + h - bar, Math.max(step - 6, 4), bar, 6); c.fill(); c.restore(); });
       }
       storyChrome(c, s);
     },
@@ -1540,11 +1546,39 @@
       storyChrome(c, s);
     },
   };
+  /* share picture styles. Dark is the house look (and the only one Instagram posts use); light and sunrise are for people
+     who'd rather post something brighter. A style swaps the palette while one picture is drawn. */
+  const DARK = { ...DK };
+  const STYLES = {
+    dark: DARK,
+    light: { ...DARK, bg0: '#f7fbf9', bg1: '#e4efea', stationFill: '#d3e3dc', faint: 'rgba(76,106,98,.28)', plainFill: '#dbe8e2', regionFill: '#cfe0d8', veil: 'rgba(247,251,249,.2)', blur: 0, ink: '#10302a', muted: '#4c6a62', go: '#178a60',
+      land: '#d3e3dc', line: 'rgba(16,48,42,.22)', track: 'rgba(16,48,42,.10)', stop: '#c8553d', gas: '#c8553d', wind: '#2f7fb5', nuclear: '#6a4fa3', imports: '#b0719a',
+      biomass: '#5f7f2a', solar: '#c48d0c', hydro: '#1f8f86', coal: '#2f2d2b', other: '#8d8577' },
+    sunrise: { ...DARK, bg0: '#fff1e2', bg1: '#ffd9bd', stationFill: '#ffe2c8', faint: 'rgba(122,62,30,.26)', plainFill: '#ffe6cf', regionFill: '#ffd4b0', veil: 'rgba(255,241,226,.2)', blur: 0, ink: '#2e160a', muted: '#7a4a2e', go: '#c2410c',
+      land: '#ffdcbf', line: 'rgba(122,62,30,.22)', track: 'rgba(46,22,10,.10)', stop: '#b42318', gas: '#c2410c', wind: '#1d6fa5', nuclear: '#6941c6', imports: '#a83f78',
+      biomass: '#4d7c0f', solar: '#b7791f', hydro: '#0f8b80', coal: '#2f2d2b', other: '#8d6e5a' },
+  };
+  const STYLE_NAMES = { dark: 'Dark', light: 'Light', sunrise: 'Sunrise' };
+  let shareStyle = (() => { try { const v = localStorage.getItem('wme-style'); return STYLES[v] ? v : 'dark'; } catch (e) { return 'dark'; } })();
+  /* a spec's colours were picked from the dark palette; swap each for the same role in the chosen style */
+  function restyle(v, from, to) {
+    if (typeof v === 'string') { const k = Object.keys(from).find((key) => from[key] === v && typeof to[key] === 'string'); return k ? to[k] : v; }
+    if (Array.isArray(v)) return v.map((x) => restyle(x, from, to));
+    if (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, typeof x === 'function' || k === 'blob' ? x : restyle(x, from, to)]));
+    return v;
+  }
+  function styled(s) {
+    if (!s || shareStyle === 'dark') return s;
+    s.styles = s.styles || {};
+    if (!s.styles[shareStyle]) { const copy = restyle({ ...s, styles: null, started: false, blob: null, url: null }, DARK, STYLES[shareStyle]); copy.style = shareStyle; copy.prepare = s.prepare; s.styles[shareStyle] = copy; }
+    return s.styles[shareStyle];
+  }
   async function drawCard(s) {
     try { await Promise.all([document.fonts.load('800 80px "Bricolage Grotesque"'), document.fonts.load('700 80px "Bricolage Grotesque"'), document.fonts.load('600 30px Figtree'), document.fonts.load('700 30px Figtree'), document.fonts.load('500 30px Figtree')]); } catch (e) {}
     const cv = document.createElement('canvas');
     cv.width = W; cv.height = H;
-    artists[s.art](cv.getContext('2d'), s);
+    Object.assign(DK, STYLES[s.style] || DARK);
+    try { artists[s.art](cv.getContext('2d'), s); } finally { Object.assign(DK, DARK); }
     return new Promise((done) => cv.toBlob(done, 'image/png'));
   }
   const ordinal = (n) => `${n}${n > 10 && n < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
@@ -1615,9 +1649,11 @@
     const cleanest = nextWindow(f, WASH_HOURS, 5), rank = regionRank(f.id);
     const time = `${clock.format(new Date())} ${shortDate(dayKey.format(new Date()))}`;
     const picks = lastMap ? lastMap.picks.slice(0, 3) : [];
-    const main = { key: 'main', art: 'map', glow: DK.go, title: 'your area', district: outward, eyebrow: `RIGHT NOW IN ${outward}`, big: `${renew}%`, sub: "of this area's power is renewable.", listTitle: picks.length ? 'Likely coming from' : null,
-      list: picks.map((x) => [fuelDk(x.f), x.short, `${Math.round(x.share * 100)}%`]), zoom: true, routes: picks.map((x) => ({ pts: lastMap.model.route(x), stops: [x.xy], colour: fuelDk(x.f), width: 7, dot: 18, label: x.short })), you: lastMap && lastMap.p, strip: fuelStrip(mix), chips: fuelRows(mix).map(([k, p]) => [fuelDk(k), `${FUEL_NAME[k] || k} ${Math.round(p)}%`]),
-      note: cleanest ? `Cleanest for the washing: ${say(cleanest.from, cleanest.to)}.` : null, foot: [`Estimate for ${f.area}, ${time}. Renewable includes biomass.`], link: pageLink(),
+    const place = shown && shown.where && !shown.example && shown.where.length <= 18 ? shown.where : outward;
+    const brag = !rank ? null : rank.place === 1 ? `The cleanest of Britain's ${rank.total} regions right now.` : rank.place === rank.total ? `The most carbon-heavy of Britain's ${rank.total} regions right now.` : `The ${ordinal(rank.place)} cleanest of Britain's ${rank.total} regions right now.`;
+    const main = { key: 'main', art: 'map', glow: DK.go, title: 'your area', district: outward, eyebrow: `RIGHT NOW IN ${place.toUpperCase()}`, big: `${renew}%`, sub: place === outward ? "of this area's power is renewable." : `of ${place}'s power is renewable.`, badge: brag, listTitle: 'Your mix right now',
+      list: fuelRows(mix).slice(0, 5).map(([k, p]) => [fuelDk(k), FUEL_NAME[k] || k, `${Math.round(p)}%`]), zoom: true, routes: picks.map((x) => ({ pts: lastMap.model.route(x), stops: [x.xy], colour: fuelDk(x.f), width: 7, dot: 18, label: x.short })), you: lastMap && lastMap.p, strip: fuelStrip(mix),
+      note: cleanest ? `Cleanest for the washing: ${say(cleanest.from, cleanest.to)}.` : null, foot: [`Estimate for ${f.area}, ${time}.`, 'Renewable includes biomass.'], link: pageLink(),
       text: `Right now ${renew}% of the power around ${outward} is renewable${rank ? `, the ${ordinal(rank.place)} cleanest of Britain's ${rank.total} regions` : ''}. Where's yours from?`, blob: null };
     shareBase = { f, w, d: outward, time, main };
     shareCache = new Map();
@@ -1757,7 +1793,7 @@
       /* a feed post can be no taller than 4:5, so the story layout is scaled onto a shorter background */
       const f = document.createElement('canvas'), c = f.getContext('2d'), FH = 1350, glow = s.glow || accent(s);
       f.width = W; f.height = FH;
-      const g = c.createLinearGradient(0, 0, 0, FH); g.addColorStop(0, '#0a1b17'); g.addColorStop(.6, '#0e2a23'); g.addColorStop(1, '#0a1b17');
+      const g = c.createLinearGradient(0, 0, 0, FH); g.addColorStop(0, DK.bg0); g.addColorStop(.6, DK.bg1); g.addColorStop(1, DK.bg0);
       c.fillStyle = g; c.fillRect(0, 0, W, FH);
       const r = c.createRadialGradient(W * .78, FH * .26, 40, W * .78, FH * .26, 760); r.addColorStop(0, glow + '55'); r.addColorStop(1, glow + '00');
       c.fillStyle = r; c.fillRect(0, 0, W, FH);
@@ -1802,7 +1838,8 @@
   }
   $('shareBtn').addEventListener('click', () => {
     if (!shareBase) return;
-    share = currentShare();
+    share = styled(currentShare());
+    drawStylePick();
     sheetSay('');
     $('shareBusy').textContent = 'Making your image\u2026';
     $('shareTitle').textContent = share.key === 'main' ? 'Share your area' : `Share: ${share.title}`;
@@ -1811,6 +1848,23 @@
     fillSheet(share);
     countEvent('share', 'open'); sheet.showModal();
   });
+  function drawStylePick() {
+    $('stylePick').replaceChildren(...Object.keys(STYLES).map((k) => {
+      const b = make('button'), dot = make('i');
+      b.type = 'button'; b.setAttribute('aria-pressed', String(k === shareStyle));
+      dot.style.background = `linear-gradient(135deg, ${STYLES[k].bg0}, ${STYLES[k].go})`;
+      b.append(dot, STYLE_NAMES[k]);
+      b.addEventListener('click', () => {
+        if (k === shareStyle) return;
+        shareStyle = k; try { localStorage.setItem('wme-style', k); } catch (e) {}
+        share = styled(currentShare());
+        drawStylePick();
+        $('shareBusy').textContent = 'Making your image\u2026';
+        setShareLinks(share); renderShare(share); fillSheet(share);
+      });
+      return b;
+    }));
+  }
   $('shareClose').addEventListener('click', () => sheet.close());
   sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); });
   $('shareInsta').addEventListener('click', () => {
