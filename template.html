@@ -2248,7 +2248,7 @@
         frame(c, t, i, s, B) {
           const g = s.guess, col = fuelDk(g.fuel);
           storyFrame(c, {}, col);
-          gridScene(c, t, { x: geoCentre[0], y: geoCentre[1], h: 1500 + 300 * easeInOut(t / (24 * B)) }, { sy: H * .6, flow: col, density: .45, only: g.fuel, sites: GEO.sites[g.fuel] ? g.fuel : null });
+          gridScene(c, t, { x: geoCentre[0], y: geoCentre[1], h: 1650 + 250 * easeInOut(t / (24 * B)) }, { sy: H * .7, flow: col, density: .45, only: g.fuel, sites: GEO.sites[g.fuel] ? g.fuel : null });
           if (t < 6 * B) {
             shade(c, 0, 900, .9);
             slam(c, 'GUESS', M, 330, 40, col, .05, t, { weight: 700, fam: BODY, spacing: '6px' });
@@ -2286,7 +2286,7 @@
           const mix = Object.fromEntries(SNAPSHOT.fuels.map((k, x) => [k, lerp(d.rows[j][x], d.rows[j + 1][x], f)]));
           const rows = fuelRows(mix), lead = rows[0];
           storyFrame(c, {}, fuelDk(lead[0]));
-          gridScene(c, t, { x: geoCentre[0], y: geoCentre[1], h: 1450 }, { sy: H * .62, flow: fuelDk(lead[0]), density: .3 + .5 * renewOfMix(mix) / 100 });
+          gridScene(c, t, { x: geoCentre[0], y: geoCentre[1], h: 1650 }, { sy: H * .71,  /* low and large: the map fills the bottom half and only its top sits behind the figures */ flow: fuelDk(lead[0]), density: .3 + .5 * renewOfMix(mix) / 100 });
           shade(c, 0, 1300, .9);
           if (t < 3 * B) {
             slam(c, `${d.weekday}'s power,`, M, 420, 92, DK.ink, .05, t);
