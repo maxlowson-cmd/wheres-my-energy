@@ -92,6 +92,13 @@
   .strip.thin { height: 2.6rem; }
   h3 { margin: 0; font-family: var(--display); font-weight: 700; font-size: clamp(1.15rem, 3.4vw, 1.45rem); line-height: 1.2; text-wrap: balance; }
   h3 em { font-style: normal; color: var(--go); }
+  .places { display: flex; flex-direction: column; gap: .6rem; }
+  .place { display: flex; flex-direction: column; gap: .15rem; text-align: left; font: inherit; color: var(--ink); background: var(--bg, transparent); border: 1px solid var(--line); border-radius: 12px; padding: .8rem 1rem; cursor: pointer; }
+  .place b { font-size: 1.1rem; }
+  .place span { color: var(--muted); }
+  .place:hover, .place:focus-visible { border-color: var(--go); }
+  .welcome { display: flex; flex-direction: column; gap: .6rem; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 1rem 1.1rem; margin: 0 0 1.2rem; }
+  .welcome p { margin: 0; font-size: 1.05rem; }
   .block { display: flex; flex-direction: column; gap: .5rem; border-top: 1px solid var(--line); padding-top: .7rem; }
   .block.first { border-top: 0; padding-top: 0; }
   .note { margin: 0; font-size: .88rem; color: var(--muted); }
@@ -279,6 +286,11 @@
     <h1>Where's my energy from?</h1>
     <p class="intro">Type your address to see where your power is likely coming from right now, and the greenest hours to charge your car or put the washing on.</p>
   </header>
+
+  <div class="welcome" id="welcome" hidden>
+    <p id="welcomeText"></p>
+    <button class="primary fit" id="welcomeGo" type="button"></button>
+  </div>
 
   <form id="lookup" novalidate>
     <label for="address">Your address, with postcode</label>
@@ -514,6 +526,16 @@
           <div class="bars" id="priceBars" aria-hidden="true"></div>
           <div class="ticks" id="priceTicks" aria-hidden="true"></div>
           <p class="note"><span id="priceLine"></span> Most fixed tariffs don't follow these prices hour by hour.</p>
+        </section>
+      </article>
+      <article class="card" data-name="Where next?">
+        <p class="eyebrow">Where next?</p>
+        <h3 id="nextHead">See how somewhere else compares right now.</h3>
+        <div class="places" id="nextPlaces"></div>
+        <section class="block">
+          <h3>Show your friends where your power's from.</h3>
+          <p class="lead">Your area on one picture, sized for your story.</p>
+          <button class="primary fit" id="nextShare" type="button">Share to your story</button>
         </section>
       </article>
     </div>
@@ -1195,7 +1217,54 @@
     $('rankLine').hidden = !rank;
     if (rank) $('rankLine').textContent = rank.place === 1 ? `Your area is the cleanest of Britain's ${rank.total} regions right now.` : rank.place === rank.total ? `Your area has the most carbon-heavy power of Britain's ${rank.total} regions right now.` : `Your area is the ${ordinal(rank.place)} cleanest of Britain's ${rank.total} regions right now.`;
     prepareShare(f, w, outward);
+    placeNext(f, where, outward);
+    if (!example) rememberArea(f, where, outward);
   }
+  /* where next: a nearby big city on a different part of the grid, and the place most unlike yours right now. Keeps people
+     looking around, and every tap is a fresh reason to share. */
+  const CITIES = [['Glasgow', 'G1'], ['Edinburgh', 'EH1'], ['Aberdeen', 'AB10'], ['Inverness', 'IV1'], ['Newcastle', 'NE1'], ['Carlisle', 'CA1'],
+    ['Leeds', 'LS1'], ['Sheffield', 'S1'], ['York', 'YO1'], ['Hull', 'HU1'], ['Manchester', 'M1'], ['Preston', 'PR1'], ['Liverpool', 'L1'], ['Chester', 'CH1'],
+    ['Bangor', 'LL57'], ['Birmingham', 'B1'], ['Stoke-on-Trent', 'ST1'], ['Nottingham', 'NG1'], ['Leicester', 'LE1'], ['Norwich', 'NR1'], ['Cambridge', 'CB1'],
+    ['Cardiff', 'CF10'], ['Swansea', 'SA1'], ['Bristol', 'BS1'], ['Exeter', 'EX1'], ['Plymouth', 'PL1'], ['Southampton', 'SO14'], ['Oxford', 'OX1'],
+    ['London', 'SE1'], ['Brighton', 'BN1'], ['Canterbury', 'CT1']];
+  function renewNow(id) { const row = (SNAPSHOT.mix[id] || [])[slotNow()]; return row ? renewOfMix(Object.fromEntries(row.map((v, i) => [SNAPSHOT.fuels[i], v]))) : null; }
+  function placeNext(f, where, outward) {
+    const box = $('nextPlaces'), mine = renewNow(f.id), p = locate(outward);
+    const options = CITIES.map(([name, code]) => ({ name, code, id: regionFor(code), xy: locate(code) })).filter((c) => c.id && c.id !== f.id && c.xy && renewNow(c.id) != null);
+    if (mine == null || !options.length) { box.replaceChildren(); $('nextHead').textContent = 'See how somewhere else compares.'; return; }
+    const picks = [];
+    const BIG = new Set(['Glasgow', 'Edinburgh', 'Newcastle', 'Leeds', 'Sheffield', 'Manchester', 'Liverpool', 'Birmingham', 'Nottingham', 'Cardiff', 'Bristol', 'London']);
+    const pull = (c) => distKm(p, c.xy) * (BIG.has(c.name) ? 0.4 : 1);  // a big city wins unless a smaller one is much nearer
+    if (p) picks.push(options.slice().sort((a, b) => pull(a) - pull(b))[0]);
+    const unlike = options.filter((c) => !picks.some((x) => x.id === c.id)).sort((a, b) => Math.abs(renewNow(b.id) - mine) - Math.abs(renewNow(a.id) - mine))[0];
+    if (unlike) picks.push(unlike);
+    $('nextHead').textContent = `${where} is ${mine}% renewable right now. How about somewhere else?`;
+    box.replaceChildren(...picks.map((c, i) => {
+      const v = renewNow(c.id), b = make('button', 'place');
+      b.type = 'button';
+      const versus = Math.abs(v - mine) < 3 ? 'about the same as you' : `against ${mine}% for you`;
+      b.append(make('b', '', i === 0 && p ? `Nearby: ${c.name}` : `Very different: ${c.name}`), make('span', '', `${v}% renewable right now, ${versus}.`));
+      b.addEventListener('click', () => { countEvent('step', 'tap-next-place'); $('address').value = `${c.name}, ${c.code}`; $('lookup').requestSubmit(); });
+      return b;
+    }));
+  }
+  $('nextShare').addEventListener('click', () => { countEvent('step', 'tap-share-story'); $('shareBtn').click(); });
+
+  /* coming back: remember the last area looked at (on this device only) and open with how it's doing now */
+  const LAST = 'wme-last';
+  function rememberArea(f, where, outward) { try { localStorage.setItem(LAST, JSON.stringify({ o: outward, l: where, r: renewNow(f.id), t: Date.now() })); } catch (e) {} }
+  setTimeout(() => {  // after the whole script has run, so the snapshot helpers further down exist
+    let last = null;
+    try { last = JSON.parse(localStorage.getItem(LAST) || 'null'); } catch (e) {}
+    if (!last || !last.o || Date.now() - last.t > 90 * 86400000 || new URLSearchParams(location.search).get('pc')) return;
+    const id = regionFor(last.o), now = id && renewNow(id);
+    if (now == null) return;
+    const moved = last.r == null || Math.abs(now - last.r) < 2 ? '' : `, ${now > last.r ? 'up' : 'down'} from ${last.r}% when you last looked`;
+    $('welcomeText').textContent = `Welcome back. ${last.l} is ${now}% renewable right now${moved}.`;
+    $('welcomeGo').textContent = `See ${last.l} now`;
+    $('welcomeGo').addEventListener('click', () => { countEvent('step', 'tap-welcome-back'); $('address').value = last.l === last.o ? last.o : `${last.l}, ${last.o}`; $('lookup').requestSubmit(); });
+    $('welcome').hidden = false;
+  });
   const whenText = (t) => `${dayKey.format(new Date(t)) === dayKey.format(new Date()) ? 'today' : weekday.format(new Date(t))} at ${clock.format(new Date(t))}`;
 
   /* sharing: the card and link only ever carry the postcode district, never the address typed in */

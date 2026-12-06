@@ -73,7 +73,7 @@ async function stats(url, env) {
 }
 
 /* plain daily totals of page opens, where visits came from, and how far through the slides people get; nothing about any one person is kept */
-const HIT_STEPS = new Set(['your-gas', 'the-whole-country', 'across-britain', 'cost-and-next-24-hours', 'your-area-s-history', 'best-times', 'free-alerts', 'could-you-pay-less']);
+const HIT_STEPS = new Set(['your-gas', 'the-whole-country', 'across-britain', 'cost-and-next-24-hours', 'your-area-s-history', 'best-times', 'free-alerts', 'could-you-pay-less', 'where-next', 'tap-next-place', 'tap-share-story', 'tap-welcome-back']);
 const HIT_SOURCES = new Set(['direct', 'instagram', 'facebook', 'search', 'x', 'whatsapp', 'telegram', 'reddit', 'tiktok', 'linkedin', 'other']);
 const HIT_SQL = 'INSERT INTO hits (day, name, detail, n) VALUES (?1, ?2, ?3, 1) ON CONFLICT (day, name, detail) DO UPDATE SET n = n + 1';
 async function hit(request, env, headers) {

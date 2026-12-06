@@ -342,7 +342,7 @@ def build(snapshot, geo, lookup, site, icons, facts):
                 f'{low:.0f}% of its power is low-carbon: renewables plus nuclear. Updated every 30 minutes.</p></div>']
         if rows:
             items = ''.join(f"<li><strong>{esc(s['name'])}</strong>, {esc(FUEL[s['f']])}: about {s['share']:.0f}% of the area's power, {s['km']:,.0f} km away along the grid</li>" for s in rows)
-            body.append(f'<h2>The power stations most likely supplying {esc(name)}</h2>'
+            body.append(f'<h2>Power stations near {esc(name)} most likely supplying it</h2>'
                         f'<p>Electricity mixes once it\'s on the grid, so nobody can trace it exactly. This is our best estimate: each fuel\'s share of the region is split between the stations running now, '
                         f'with bigger and closer ones along the real high-voltage lines counting for more.</p><ol class="list">{items}</ol>')
         if best is not None:
@@ -381,8 +381,9 @@ def build(snapshot, geo, lookup, site, icons, facts):
                     + ''.join(f'<li><a href="/?pc={d}">{d}</a></li>' for d in a['districts']) + '</ul></div>')
         neighbours = sorted((b for b in areas.values() if b['code'] != a['code']), key=lambda b: math.hypot(b['xy'][0] - a['xy'][0], b['xy'][1] - a['xy'][1]))[:6]
         body.append('<h2>Nearby areas</h2><ul class="list">' + ''.join(f'<li><a href="/area/{b["slug"]}/">Where {esc(b["name"])} gets its electricity</a></li>' for b in neighbours) + '</ul>')
-        title = f"Where does {name} get its electricity from? Live | Where's My Energy From?"
-        description = f"{lead} See the power stations most likely supplying {a['code']} postcodes, the cleanest time today and what's being built nearby."
+        # Google keeps an old copy of the description, so it holds no live figures; words match what people search for (Search Console, Dec 2026)
+        title = f"{name} electricity: where it comes from now and power stations nearby"
+        description = f"Where {name}'s electricity is coming from right now: the power stations, wind farms and batteries most likely supplying {a['code']} postcodes, the cleanest time to use power today and what's being built nearby."
         path = f"area/{a['slug']}/"
         (out_dir / a['slug']).mkdir(exist_ok=True)
         (out_dir / a['slug'] / 'index.html').write_text(page(title, description, path, '\n'.join(body), [('Home', ''), ('Areas', 'area/'), (Name, path)], modified, icons), encoding='utf8')
