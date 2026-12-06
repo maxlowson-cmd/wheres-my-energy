@@ -21,6 +21,9 @@ on:
       reel_style:
         description: 'Which look in a test: dark, light or sunrise (blank takes turns)'
         default: ''
+      reel_send:
+        description: 'In a test, also send the Reel to Telegram for approval (1 or 0)'
+        default: '0'
       publish_reel:
         description: 'Post a Reel the owner approved on Telegram (its name)'
         default: ''
@@ -56,6 +59,7 @@ jobs:
           PUBLISH_REEL: ${{ inputs.publish_reel }}
           REEL_FORMAT: ${{ inputs.reel_format }}
           REEL_STYLE: ${{ inputs.reel_style }}
+          REEL_SEND: ${{ inputs.reel_send }}
         run: python social/agent.py
       - uses: actions/upload-artifact@v4
         if: ${{ inputs.dry_run == '1' }}

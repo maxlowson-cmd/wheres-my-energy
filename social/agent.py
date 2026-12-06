@@ -771,7 +771,8 @@ def reel_post(today, slot, history=()):
         OUT.mkdir(exist_ok=True)
         (OUT / 'reel.mp4').write_bytes(video)
         (OUT / 'reel.txt').write_text(caption, encoding='utf8')
-        return True
+        if os.environ.get('REEL_SEND') != '1':  # a test can still send it to Telegram, to watch it on the phone (Post it then really posts it)
+            return True
     name = f"{today}-{slot}-reel-{time.strftime('%H%M%S', time.gmtime())}"  # a fresh name each attempt: a retry's pieces can't mix with an earlier, longer video's
     try:
         upload_video(name, video)
