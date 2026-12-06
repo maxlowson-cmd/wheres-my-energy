@@ -73,6 +73,8 @@ must('subdomain', call('POST', f'{base}/subdomain', {'enabled': True}))
 if '--instagram' in sys.argv:
     ig = max(re.findall(r'(?:EA|IG)[A-Za-z0-9_-]{80,}', (KEYS / 'Meta-Token.txt').read_text(encoding='utf8')), key=len)
     must('INSTAGRAM_TOKEN secret', call('PUT', f'{base}/secrets', {'name': 'INSTAGRAM_TOKEN', 'text': ig, 'type': 'secret_text'}))
+    vers = must('versions after secret', call('GET', f'{base}/versions'))  # storing a secret makes a new version of the same code
+    v = (vers['items'] if isinstance(vers, dict) else vers)[0]['id']
 dep = must('deployments', call('GET', f'{base}/deployments'))['deployments'][0]
 print('live version is newest:', dep['versions'][0]['version_id'] == v)
 print('schedules', [x['cron'] for x in must('schedules', call('GET', f'{base}/schedules'))['schedules']])
