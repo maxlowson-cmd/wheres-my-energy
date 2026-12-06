@@ -73,7 +73,7 @@ async function stats(url, env) {
 }
 
 /* plain daily totals of page opens, where visits came from, and how far through the slides people get; nothing about any one person is kept */
-const HIT_STEPS = new Set(['your-gas', 'the-whole-country', 'across-britain', 'cost-and-next-24-hours', 'your-area-s-history', 'best-times', 'free-alerts', 'could-you-pay-less', 'where-next', 'tap-next-place', 'tap-share-story', 'tap-welcome-back', 'tap-remind', 'tap-challenge', 'challenge-open', 'tap-moment-share', 'tap-install', 'tap-alerts']);
+const HIT_STEPS = new Set(['britain', 'the-world', 'your-scorecard', 'tap-scorebar', 'your-gas', 'the-whole-country', 'across-britain', 'cost-and-next-24-hours', 'your-area-s-history', 'best-times', 'free-alerts', 'could-you-pay-less', 'where-next', 'tap-next-place', 'tap-share-story', 'tap-welcome-back', 'tap-remind', 'tap-challenge', 'challenge-open', 'tap-moment-share', 'tap-install', 'tap-alerts']);
 const HIT_SOURCES = new Set(['direct', 'instagram', 'facebook', 'search', 'x', 'whatsapp', 'telegram', 'reddit', 'tiktok', 'linkedin', 'other']);
 const HIT_SQL = 'INSERT INTO hits (day, name, detail, n) VALUES (?1, ?2, ?3, 1) ON CONFLICT (day, name, detail) DO UPDATE SET n = n + 1';
 async function hit(request, env, headers) {
@@ -513,10 +513,26 @@ async function morningEmails(env) {
   if (problems.length) await telegram(env, problems.join('\n'));
 }
 
+/* a calendar entry for the greenest time, as a real file: iPhone Safari ignores the page's own data: links, but opens this
+   straight into "Add to Calendar". Nothing is stored. /ics?d=SW9&n=Brixton&s=<start ms>&e=<end ms> */
+function ics(url) {
+  const d = (url.searchParams.get('d') || '').toUpperCase(), s = Number(url.searchParams.get('s')), e = Number(url.searchParams.get('e'));
+  const now = Date.now();
+  if (!DISTRICT.test(d) || !Number.isFinite(s) || !Number.isFinite(e) || e <= s || e - s > 12 * 3600000 || s < now - 86400000 || s > now + 3 * 86400000) return new Response('Bad link', { status: 400 });
+  const name = (url.searchParams.get('n') || d).replace(/[^\w '&-]/g, '').slice(0, 30).trim() || d;
+  const z = (t) => new Date(t).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+  const link = `https://wheresmyenergyfrom.co.uk/?pc=${d}`;
+  const body = ['BEGIN:VCALENDAR', 'VERSION:2.0', "PRODID:-//Where's My Energy From//EN", 'METHOD:PUBLISH', 'BEGIN:VEVENT', `UID:${z(s)}-${d}@wheresmyenergyfrom.co.uk`, `DTSTAMP:${z(now)}`,
+    `DTSTART:${z(s)}`, `DTEND:${z(e)}`, `SUMMARY:Greenest time for power in ${name}`, `DESCRIPTION:Good time to run the washing or charge up. See the latest: ${link}`, `URL:${link}`,
+    'BEGIN:VALARM', 'TRIGGER:-PT10M', 'ACTION:DISPLAY', `DESCRIPTION:Greenest time for power in ${name} starts soon`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  return new Response(body, { headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Content-Disposition': 'inline; filename="greenest-time.ics"', 'Cache-Control': 'no-store' } });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method === 'GET' && url.pathname === '/stats') return stats(url, env);
+    if (request.method === 'GET' && url.pathname === '/ics') return ics(url);
     if (request.method === 'GET' && url.pathname === '/dashboard') return dashboard(url, env);
     if (request.method === 'GET' && url.pathname.startsWith('/social/img/')) return socialServe(url, env);
     if (['GET', 'HEAD'].includes(request.method) && url.pathname.startsWith('/social/vid/')) return socialVideo(request, url, env);
