@@ -33,7 +33,6 @@ REPO = 'https://api.github.com/repos/maxlowson-cmd/wheres-my-energy'
 RELAY = 'https://wheres-my-energy-relay.wheresmyenergy.workers.dev'
 LONDON = zoneinfo.ZoneInfo('Europe/London')
 THREE_A_DAY_UNTIL = dt.date(2026, 11, 24)
-REEL_DAILY_UNTIL = dt.date(2026, 12, 20)  # matches social/agent.py: every evening is a Reel until then
 SLOTS = {'am': (8, 11), 'noon': (12, 17), 'pm': (20, 24)}  # posting hour, and the hour the slot closes (UK clock)
 now = dt.datetime.now(dt.timezone.utc)
 state = json.loads(STATE.read_text(encoding='utf8')) if STATE.exists() else {}
@@ -143,8 +142,6 @@ if history is not None:
     for slot, (hour, closes) in SLOTS.items():
         if slot == 'noon' and uk.date() > THREE_A_DAY_UNTIL:
             continue
-        if slot == 'pm' and (uk.weekday() in (1, 4) or uk.date() <= REEL_DAILY_UNTIL):
-            continue  # Reel evenings: the Reel waits for the owner's approval on Telegram, so no stand-in post
         due = uk.replace(hour=hour, minute=15, second=0, microsecond=0)
         if uk < due + dt.timedelta(minutes=60) or slot in done:
             continue

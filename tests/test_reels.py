@@ -272,7 +272,7 @@ class SendForApproval(unittest.TestCase):
         """A retry reusing a name would serve the earlier video's leftover pieces after the new ones."""
         names = []
         made = (b'x' * 4_000_000, 'caption', {'format': 'two', 'style': 'dark', 'seconds': 13, 'track': 't', 'bpm': 120, 'thumb': 8000})
-        with mock.patch.object(agent, 'make_reel', return_value=made), mock.patch.object(agent, 'DRY', False), \
+        with mock.patch.object(agent, 'make_reel', return_value=made), mock.patch.object(agent, 'DRY', False), mock.patch.object(agent, 'REEL_APPROVAL', True), \
                 mock.patch.object(agent, 'http', side_effect=lambda url, *a, **k: names.append(url) or (200, {})), \
                 mock.patch.object(agent, 'relay', side_effect=lambda op, **b: names.append(b['name'])), \
                 mock.patch.object(agent.time, 'gmtime', side_effect=[agent.time.gmtime(1796760901), agent.time.gmtime(1796762709)]):
@@ -286,6 +286,34 @@ class SendForApproval(unittest.TestCase):
         pieces = [u for u in names if u.startswith('http')]
         self.assertEqual(len(pieces), 6, 'each attempt sends 4 MB in three pieces under 1.8 MB')
         self.assertEqual(len({u.split('id=')[1] for u in pieces}), 6, 'no piece name is reused')
+
+
+class PostStraightAway(unittest.TestCase):
+    """With REEL_APPROVAL off, the Reel goes to Instagram in the same run and is logged, so the slot counts as posted."""
+    made = (b'x' * 1_000_000, 'Line one\nmore', {'format': 'race', 'style': 'dark', 'seconds': 14, 'track': 't', 'bpm': 120, 'thumb': 11000})
+
+    def run_post(self, graph_replies):
+        calls, replies = [], iter(graph_replies)
+        with mock.patch.object(agent, 'make_reel', return_value=self.made), mock.patch.object(agent, 'DRY', False), mock.patch.object(agent, 'REEL_APPROVAL', False), \
+                mock.patch.object(agent, 'http', return_value=(200, {})), mock.patch.object(agent.time, 'sleep'), \
+                mock.patch.object(agent, 'relay', side_effect=lambda op, **b: calls.append(op)), \
+                mock.patch.object(agent, 'relay_soft', side_effect=lambda op, **b: calls.append((op, b))), \
+                mock.patch.object(agent, 'graph', side_effect=lambda *a, **k: next(replies)):
+            return agent.reel_post('2026-12-08', 'pm'), calls
+
+    def test_posts_and_logs_without_waiting(self):
+        ok, calls = self.run_post([(200, {'id': 'box'}), (200, {'status_code': 'FINISHED'}), (200, {'id': 'media1'})])
+        self.assertTrue(ok)
+        self.assertNotIn('reel_ready', calls)
+        logged = [c[1] for c in calls if isinstance(c, tuple) and c[0] == 'log']
+        self.assertEqual(len(logged), 1)
+        self.assertEqual(logged[0]['type'], 'reel|race|subj:regions')
+        self.assertTrue(any(isinstance(c, tuple) and c[0] == 'telegram' and c[1]['text'].startswith('Reel posted') for c in calls))
+
+    def test_instagram_saying_no_falls_back_to_a_picture_post(self):
+        ok, calls = self.run_post([(400, {'error': {'message': 'bad'}})])
+        self.assertFalse(ok, 'False makes main() post a normal picture post instead')
+        self.assertFalse(any(isinstance(c, tuple) and c[0] == 'log' for c in calls))
 
 
 if __name__ == '__main__':

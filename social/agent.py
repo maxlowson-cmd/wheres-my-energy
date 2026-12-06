@@ -556,6 +556,7 @@ def publish(image_url, caption=None, story=False, alt=None):
 
 
 REEL_DAYS = (1, 4)  # Tuesday and Friday: the evening post is a Reel
+REEL_APPROVAL = False  # Max (6 Dec 2026): post Reels straight away; True brings back the Telegram Post it step
 REEL_DAILY_UNTIL = dt.date(2026, 12, 20)  # Max's two-week test (from 6 Dec): every evening is a Reel, then compare follows with picture posts
 
 
@@ -782,12 +783,28 @@ def reel_post(today, slot, history=()):
     name = f"{today}-{slot}-reel-{time.strftime('%H%M%S', time.gmtime())}"  # a fresh name each attempt: a retry's pieces can't mix with an earlier, longer video's
     try:
         upload_video(name, video)
-        relay('reel_ready', name=name, caption=caption, thumb=info['thumb'], format=info['format'])  # the owner watches it on Telegram and taps Post it
     except Exception as e:
-        print('reel not sent for approval:', str(e)[:200])
+        print('reel not uploaded:', str(e)[:200])
         relay_soft('telegram', text='Reel failed, posting a normal post.')
         return False
-    print('reel sent for approval', name)
+    if REEL_APPROVAL or DRY:  # a test sent to the phone always waits for Post it
+        try:
+            relay('reel_ready', name=name, caption=caption, thumb=info['thumb'], format=info['format'])  # the owner watches it on Telegram and taps Post it
+        except Exception as e:
+            print('reel not sent for approval:', str(e)[:200])
+            relay_soft('telegram', text='Reel failed, posting a normal post.')
+            return False
+        print('reel sent for approval', name)
+        return True
+    try:  # straight to Instagram: the checks in encode_reel stand in for the owner's look
+        media = publish_reel(f'{RELAY}/social/vid/{name}.mp4', caption, info['thumb'])
+    except Exception as e:
+        print('reel not posted:', str(e)[:300])
+        relay_soft('telegram', text='Reel turned down by Instagram, posting a normal post.')
+        return False
+    relay_soft('log', media_id=media, day=today, type=f"reel|{info['format']}|subj:regions", caption=caption, novelty=0.5)
+    relay_soft('telegram', text=f"Reel posted ({info['format']}): {short(caption.split(chr(10))[0], 60)}")
+    print('posted reel', media)
     return True
 
 
