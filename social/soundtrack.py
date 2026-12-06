@@ -1,47 +1,88 @@
-"""A short electronic backing track, made from scratch, for Reels when social/music has no chosen tracks.
+"""Short original backing tracks, made from scratch, for Reels when social/music has no chosen tracks.
 
-Reels with sound reach more people than silent ones, and a silent Reel reads as unfinished. This is the stand-in: a
-four-on-the-floor kick, off-beat hats, a bass line and soft chords, with the chords ducking under the kick. It is original
-(nothing sampled), so there is no licence to worry about. Tracks saved into social/music always win over it.
-Each Reel gets a different key, chords and tempo, chosen by `n`, so back-to-back Reels don't sound the same.
+Reels with sound reach more people than silent ones, and a silent Reel reads as unfinished. Nothing is sampled, so there
+is no licence to worry about. Tracks saved into social/music always win over these.
+
+There are four styles, each with its own drums, instruments and feel:
+  house      four-on-the-floor kick, off-beat open hats, pumping chords, a plucked hook
+  lofi       laid-back swung beat, warm electric piano, round bass, a little vinyl crackle
+  synthwave  big snare, running 16th-note arpeggio, pulsing bass, wide pad
+  pop        bouncy kick pattern, claps, shaker, bell melody, chord stabs
+`n` picks the style, key, chords, tempo and melody, so two Reels rarely sound alike.
 """
 import math, pathlib, wave
 import numpy as np
 
 RATE = 44100
-TEMPOS = (118, 124, 112, 128, 120)
-# chord progressions as semitone offsets from the key's root (minor-ish, upbeat), four bars each
+STYLES = ('house', 'lofi', 'synthwave', 'pop')
+TEMPO = {'house': (120, 124, 126, 122), 'lofi': (100, 104, 98, 102), 'synthwave': (110, 114, 108, 116), 'pop': (118, 124, 112, 128)}
+TEMPOS = tuple(sorted({b for v in TEMPO.values() for b in v}))  # every tempo used, for tests
+# chord progressions as scale-degree triads in a minor key (0 = the key's root), four bars each
 PROGRESSIONS = (
     ((0, 3, 7), (-4, 0, 3), (-9, -5, -2), (-2, 2, 5)),   # i  VI  III  VII
     ((0, 3, 7), (-2, 2, 5), (-4, 0, 3), (-5, -2, 2)),    # i  VII VI   v
-    ((0, 4, 7), (-3, 0, 4), (-7, -3, 0), (-5, -1, 2)),   # I  vi  IV   V
+    ((-4, 0, 3), (-2, 2, 5), (0, 3, 7), (0, 3, 7)),      # VI VII i    i
+    ((0, 3, 7), (5, 8, 12), (-4, 0, 3), (-2, 2, 5)),     # i  iv  VI   VII
 )
-ROOTS = (57, 55, 60, 52, 53)  # MIDI notes: A3, G3, C4, E3, F3
+ROOTS = (57, 55, 60, 52, 53, 50, 58)  # A3 G3 C4 E3 F3 D3 Bb3
+PENTA = (0, 3, 5, 7, 10, 12, 15)      # minor pentatonic, for melodies that can't clash
 
 
 def hz(midi):
     return 440.0 * 2 ** ((midi - 69) / 12)
 
 
+def _t(n):
+    return np.arange(n) / RATE
+
+
 def _env(n, attack, decay):
-    t = np.arange(n) / RATE
+    t = _t(n)
     return np.minimum(1, t / max(attack, 1e-4)) * np.exp(-t / decay)
 
 
-def _kick(n):
-    t = np.arange(n) / RATE
-    freq = 45 + 110 * np.exp(-t * 28)
-    return np.sin(2 * np.pi * np.cumsum(freq) / RATE) * np.exp(-t * 7.5)
+def lowpass(x, cutoff, order=2):
+    """A gentle low-pass, done in the frequency domain so it's fast without scipy."""
+    spec = np.fft.rfft(x)
+    f = np.fft.rfftfreq(len(x), 1 / RATE)
+    spec /= np.sqrt(1 + (f / cutoff) ** (2 * order))
+    return np.fft.irfft(spec, len(x))
 
 
-def _hat(n, rng):
-    noise = rng.standard_normal(n)
-    noise = np.diff(noise, prepend=0)  # tilt towards the top end
-    return noise * _env(n, .001, .03) * .25
+def highpass(x, cutoff):
+    return x - lowpass(x, cutoff, 1)
 
 
-def _saw(f, n, voices=3, detune=.006):
-    t = np.arange(n) / RATE
+# ---- sounds -------------------------------------------------------------------------------------------------------
+def kick(punch=1.0, length=.45):
+    t = _t(int(length * RATE))
+    f = 44 + 120 * punch * np.exp(-t * 30)
+    return np.sin(2 * np.pi * np.cumsum(f) / RATE) * np.exp(-t * (6.5 / length * .45))
+
+
+def snare(rng, tone=185, length=.22, body=.5):
+    n = int(length * RATE)
+    noise = highpass(rng.standard_normal(n), 1200) * _env(n, .001, length * .3)
+    return noise * .8 + np.sin(2 * np.pi * tone * _t(n)) * _env(n, .001, .05) * body
+
+
+def clap(rng):
+    n = int(.18 * RATE)
+    burst = np.zeros(n)
+    for k, d in enumerate((0, .011, .022)):  # three quick hands
+        s = int(d * RATE)
+        m = n - s
+        burst[s:] += rng.standard_normal(m) * _env(m, .001, .012 if k < 2 else .06)
+    return highpass(burst, 900) * .7
+
+
+def hat(rng, length=.05, open_=False):
+    n = int((.22 if open_ else length) * RATE)
+    return highpass(rng.standard_normal(n), 7000) * _env(n, .001, .09 if open_ else length * .45)
+
+
+def saw(f, n, voices=3, detune=.007):
+    t = _t(n)
     out = np.zeros(n)
     for v in range(voices):
         ff = f * (1 + detune * (v - (voices - 1) / 2))
@@ -49,67 +90,152 @@ def _saw(f, n, voices=3, detune=.006):
     return out / voices
 
 
-def _lowpass(x, cutoff):
-    a = math.exp(-2 * math.pi * cutoff / RATE)
-    y = np.empty_like(x)
-    acc = 0.0
-    for i, v in enumerate(x):  # one-pole; short tracks, so plain Python is fast enough
-        acc = (1 - a) * v + a * acc
-        y[i] = acc
-    return y
+def square(f, n):
+    return np.sign(np.sin(2 * np.pi * f * _t(n))) * .7
+
+
+def epiano(f, n):
+    t = _t(n)
+    tone = np.sin(2 * np.pi * f * t) + .35 * np.sin(2 * np.pi * 2 * f * t) * np.exp(-t * 6) + .15 * np.sin(2 * np.pi * 7 * f * t) * np.exp(-t * 22)
+    return tone * _env(n, .004, .9) * (1 + .12 * np.sin(2 * np.pi * 4.5 * t))
+
+
+def bell(f, n):
+    t = _t(n)
+    return (np.sin(2 * np.pi * f * t) + .5 * np.sin(2 * np.pi * 2.76 * f * t) * np.exp(-t * 5)) * _env(n, .002, .35)
+
+
+def pluck(f, n):
+    return lowpass(saw(f, n, 2, .004), 2500) * _env(n, .002, .16)
+
+
+def sub(f, n, decay=.25):
+    t = _t(n)
+    return np.sin(2 * np.pi * f * t) * _env(n, .006, decay)
+
+
+# ---- arranging ----------------------------------------------------------------------------------------------------
+class Mix:
+    def __init__(self, seconds, beat):
+        self.n, self.beat = int(seconds * RATE), beat
+        self.parts = {}
+
+    def put(self, part, at_beats, sound, gain=1.0):
+        buf = self.parts.setdefault(part, np.zeros(self.n))
+        at = int(at_beats * self.beat * RATE)
+        if at >= self.n or at < 0:
+            return
+        end = min(self.n, at + len(sound))
+        buf[at:end] += sound[:end - at] * gain
+
+    def get(self, part):
+        return self.parts.get(part, np.zeros(self.n))
+
+
+def melody(rng, bars, steps=8):
+    """A short pentatonic hook, repeated with a small change every other bar."""
+    motif = [int(rng.integers(0, 5)) if rng.random() < .7 else None for _ in range(steps)]
+    motif[0] = 0
+    out = []
+    for b in range(bars):
+        m = list(motif)
+        if b % 2 == 1:
+            k = int(rng.integers(steps // 2, steps))
+            m[k] = int(rng.integers(2, 7))
+        out.append(m)
+    return out
 
 
 def make(n=0, seconds=20.0):
     """Returns (samples as float32 stereo array, bpm)."""
-    rng = np.random.default_rng(1000 + n)
-    bpm = TEMPOS[n % len(TEMPOS)]
-    prog = PROGRESSIONS[(n // len(TEMPOS) + n) % len(PROGRESSIONS)]
-    root = ROOTS[(n * 2) % len(ROOTS)]
+    rng = np.random.default_rng(7919 * n + 13)
+    style = STYLES[n % len(STYLES)]
+    bpm = TEMPO[style][(n // len(STYLES)) % len(TEMPO[style])]
+    prog = PROGRESSIONS[(n // 3) % len(PROGRESSIONS)]
+    root = ROOTS[(n * 3 + n // 5) % len(ROOTS)]
     beat = 60 / bpm
-    total = int(seconds * RATE)
-    drums, bass, pads, duck = (np.zeros(total) for _ in range(4))
-    nb = int(seconds / beat) + 1
-    kick, k_len = _kick(int(.45 * RATE)), int(.45 * RATE)
-    for b in range(nb):
-        at = int(b * beat * RATE)
-        if at >= total:
-            break
-        end = min(total, at + k_len)
-        drums[at:end] += kick[:end - at] * .9
-        d_len = min(total - at, int(beat * RATE))
-        duck[at:at + d_len] = np.maximum(duck[at:at + d_len], np.exp(-np.arange(d_len) / RATE / (beat * .28)))
-        off = int((b + .5) * beat * RATE)  # the hat sits between the kicks
-        if off < total:
-            h = _hat(min(total - off, int(.08 * RATE)), rng)
-            drums[off:off + len(h)] += h
-        if b % 4 in (1, 3):  # a clap-ish noise burst on 2 and 4
-            c = rng.standard_normal(min(total - at, int(.12 * RATE))) * _env(min(total - at, int(.12 * RATE)), .002, .05) * .18
-            drums[at:at + len(c)] += c
-    bar = 4 * beat
-    for k in range(int(seconds / bar) + 1):
-        chord = prog[k % 4]
-        at = int(k * bar * RATE)
-        if at >= total:
-            break
-        n_bar = min(total - at, int(bar * RATE))
-        pad = sum(_saw(hz(root + 12 + s), n_bar, voices=4, detune=.008) for s in chord) / 3
-        pads[at:at + n_bar] += pad * _env(n_bar, .25, bar * 2) * .32
-        for e in range(8):  # bass: off-beat eighths on the chord's root
-            if e % 2 == 0:
-                continue
-            s0 = at + int(e * beat / 2 * RATE)
-            if s0 >= total:
-                break
-            ln = min(total - s0, int(beat / 2 * RATE * .9))
-            bass[s0:s0 + ln] += _saw(hz(root - 12 + chord[0]), ln, voices=2) * _env(ln, .005, .12) * .5
-    pads = _lowpass(pads, 1800)
-    bass = _lowpass(bass, 420)
-    side = 1 - .65 * duck
-    mono = drums + (bass + pads) * side
-    left = mono + .12 * pads * side  # a little width from the chords; drums and bass stay in the middle
-    right = mono - .12 * pads * side
+    mx = Mix(seconds, beat)
+    bars = int(seconds / (4 * beat)) + 1
+    hook = melody(rng, bars)
+    b_len = int(4 * beat * RATE)
+    for bar in range(bars):
+        chord, at = prog[bar % 4], bar * 4
+        notes = [root + s for s in chord]
+        if style == 'house':
+            for q in range(4):
+                mx.put('drums', at + q, kick(1.0), .95)
+                mx.put('duck', at + q, np.exp(-_t(int(beat * RATE)) / (beat * .3)))
+                mx.put('drums', at + q + .5, hat(rng, open_=True), .22)
+            for q in (1, 3):
+                mx.put('drums', at + q, clap(rng), .5)
+            for q in range(4):
+                mx.put('bass', at + q + .5, lowpass(saw(hz(notes[0] - 12), int(beat * .45 * RATE), 2), 500) * _env(int(beat * .45 * RATE), .004, .12), .7)
+            mx.put('keys', at, sum(saw(hz(x + 12), b_len, 4, .009) for x in notes) / 3 * _env(b_len, .2, 6), .3)
+            for s, deg in enumerate(hook[bar]):
+                if deg is not None:
+                    mx.put('lead', at + s / 2, pluck(hz(root + 12 + PENTA[deg]), int(.4 * RATE)), .35)
+        elif style == 'lofi':
+            swing = .58  # the off-beat lands late: the lazy feel
+            for q, g in ((0, 1.0), (2.5, .8)):
+                mx.put('drums', at + q, kick(.6, .5), g * .9)
+            for q in (1, 3):
+                mx.put('drums', at + q, snare(rng, 200, .25, .35), .45)
+            for q in range(4):
+                for half, g in ((0, .16), (swing, .1)):
+                    mx.put('drums', at + q + half, hat(rng, .04), g)
+            for x in notes + [root + prog[bar % 4][0] + 10]:  # a seventh on top makes it jazzy
+                mx.put('keys', at, epiano(hz(x + 12), b_len), .22)
+                mx.put('keys', at + 2.5, epiano(hz(x + 12), int(beat * 1.5 * RATE)), .12)
+            mx.put('bass', at, sub(hz(notes[0] - 12), int(beat * 1.8 * RATE), .6), .55)
+            mx.put('bass', at + 2.5, sub(hz(notes[0] - 12 + (7 if bar % 2 else 0)), int(beat * 1.2 * RATE), .4), .45)
+            for s, deg in enumerate(hook[bar]):
+                if deg is not None and s % 2 == 0:
+                    mx.put('lead', at + s / 2 + (swing - .5 if s % 2 else 0), epiano(hz(root + 24 + PENTA[deg]), int(.6 * RATE)), .12)
+        elif style == 'synthwave':
+            for q in (0, 2):
+                mx.put('drums', at + q, kick(1.1, .5), .95)
+                mx.put('duck', at + q, np.exp(-_t(int(beat * RATE)) / (beat * .4)))
+            for q in (1, 3):
+                mx.put('drums', at + q, snare(rng, 170, .5, .6), .55)
+            for q in range(8):
+                mx.put('drums', at + q / 2, hat(rng, .03), .12)
+            arp = [notes[0], notes[1], notes[2], notes[1] + 12]
+            for s in range(16):
+                mx.put('lead', at + s / 4, lowpass(square(hz(arp[s % 4] + 12), int(beat / 4 * RATE)), 1800 + 900 * math.sin(bar + s / 4)) * _env(int(beat / 4 * RATE), .002, .08), .2)
+            for s in range(8):
+                mx.put('bass', at + s / 2, lowpass(saw(hz(notes[0] - 12), int(beat / 2 * .8 * RATE), 2), 350) * _env(int(beat / 2 * .8 * RATE), .003, .14), .65)
+            mx.put('keys', at, lowpass(sum(saw(hz(x), b_len, 5, .012) for x in notes) / 3, 1400) * _env(b_len, .5, 8), .28)
+        else:  # pop
+            for q in (0, 1.5, 2):
+                mx.put('drums', at + q, kick(.9, .4), .9)
+            for q in (1, 3):
+                mx.put('drums', at + q, clap(rng), .55)
+            for s in range(16):
+                mx.put('drums', at + s / 4, hat(rng, .025), .07 + .05 * (s % 2))
+            for q in range(4):
+                mx.put('keys', at + q + .5, sum(pluck(hz(x + 12), int(.3 * RATE)) for x in notes) / 3, .45)
+            mx.put('bass', at, sub(hz(notes[0] - 12), int(beat * 1.4 * RATE), .35), .6)
+            mx.put('bass', at + 1.5, sub(hz(notes[0] - 12), int(beat * 1.4 * RATE), .35), .5)
+            mx.put('bass', at + 3, sub(hz(notes[0]), int(beat * .9 * RATE), .25), .4)
+            for s, deg in enumerate(hook[bar]):
+                if deg is not None:
+                    mx.put('lead', at + s / 2, bell(hz(root + 24 + PENTA[deg]), int(.5 * RATE)), .18)
+    duck = np.clip(mx.get('duck'), 0, 1)
+    side = 1 - .6 * duck
+    drums, bass, keys, lead = mx.get('drums'), mx.get('bass'), mx.get('keys') * side, mx.get('lead')
+    if style == 'lofi':
+        keys, lead = lowpass(keys, 2600), lowpass(lead, 3000)
+        drums = lowpass(drums, 6000) + (rng.random(mx.n) < .0004) * rng.standard_normal(mx.n) * .15  # vinyl crackle
+    bass = bass * side
+    mid = drums + bass + .7 * keys + lead
+    delay = int(beat * .75 * RATE)  # a little echo on the hook, panned, for width
+    echo = np.zeros(mx.n)
+    echo[delay:] = lead[:-delay] * .35
+    left, right = mid + .25 * keys + echo, mid - .1 * keys + np.roll(echo, delay // 3)
+    total = mx.n
     fade = np.minimum(1, np.minimum(np.arange(total), total - np.arange(total)) / (.02 * RATE))
     out = np.stack([left, right], axis=1) * fade[:, None]
+    out = np.tanh(out / max(1e-9, np.abs(out).max()) * 1.6)  # glue it together, like a bus compressor
     out *= .89 / max(1e-9, np.abs(out).max())
     return out.astype(np.float32), bpm
 
@@ -129,4 +255,5 @@ def write(path, n=0, seconds=20.0):
 if __name__ == '__main__':
     import sys
     out = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else 'soundtrack.wav')
-    print(out, write(out, int(sys.argv[2]) if len(sys.argv) > 2 else 0), 'bpm')
+    k = int(sys.argv[2]) if len(sys.argv) > 2 else 0
+    print(out, STYLES[k % len(STYLES)], write(out, k), 'bpm')

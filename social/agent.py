@@ -718,9 +718,9 @@ def make_reel(history=(), url=None):
             print('beat not measured:', str(e)[:120])
     else:  # no chosen tracks yet: a made-up one rather than silence, at a tempo we know exactly
         import soundtrack
-        used = sum(1 for r in history if str(r.get('type', '')).startswith('reel'))
-        track = work / f'made-{used % 15}.wav'
-        beat = 60 / soundtrack.write(track, used)
+        pick = int(time.time() // 60)  # a different style, key, tempo and tune for (almost) every Reel
+        track = work / f'made-{soundtrack.STYLES[pick % len(soundtrack.STYLES)]}-{pick % 997}.wav'
+        beat = 60 / soundtrack.write(track, pick)
     order, style = reel_plan(history)
     with sync_playwright() as p:
         browser, page = open_site(p, url)

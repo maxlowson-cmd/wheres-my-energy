@@ -167,12 +167,22 @@ class Soundtrack(unittest.TestCase):
     def test_made_tracks_keep_a_beat_the_cuts_can_follow(self):
         import imageio_ffmpeg
         ff = imageio_ffmpeg.get_ffmpeg_exe()
-        for n in range(len(soundtrack.TEMPOS)):
+        for n in range(2 * len(soundtrack.STYLES)):  # every style, twice
             with self.subTest(n=n):
                 path = TMP / f'track{n}.wav'
                 bpm = soundtrack.write(path, n)
                 beat, _ = agent.beat_of(path, ff)
                 self.assertAlmostEqual(60 / beat, bpm, delta=1.5)  # 1.5 bpm drifts under 0.2 s over a whole Reel
+
+    def test_styles_really_differ(self):
+        spectra = []
+        for n in range(len(soundtrack.STYLES)):
+            x, _ = soundtrack.make(n, 6)
+            spec = abs(__import__('numpy').fft.rfft(x[:, 0]))
+            spectra.append(spec / spec.sum())
+        for a in range(len(spectra)):
+            for b in range(a + 1, len(spectra)):
+                self.assertGreater(abs(spectra[a][:len(spectra[b])] - spectra[b][:len(spectra[a])]).sum(), .3, f'styles {a} and {b} sound too alike')
 
     def test_tracks_vary_and_stay_in_range(self):
         a, bpm_a = soundtrack.make(0, 4)

@@ -2363,7 +2363,7 @@
             slam(c, 'power race.', M, 530, 104, DK.go, B, t, { glow: true });
             slam(c, 'Which fuel wins the day?', M, 625, 52, DK.muted, 2 * B, t, { weight: 600, fam: BODY });
           } else {
-            const future = at > d.now, top = 660, gap = 160, bh = 92, maxW = W - 2 * M - 170, vmax = Math.max(45, ...vals);
+            const future = at > d.now, top = 660, gap = Math.min(160, 940 / Math.max(1, ks.length - 1)), bh = Math.min(92, gap - 62), maxW = W - 2 * M - 170, vmax = Math.max(45, ...vals);
             const ms = Date.parse(SNAPSHOT.start) + at * SLOT, hm = clock.format(new Date(ms)), hour = Number(hm.slice(0, 2)) + Number(hm.slice(3)) / 60;
             skyArc(c, hour, t);
             slam(c, future ? `${d.short} · FORECAST` : d.short, M, 300, 36, future ? DK.muted : DK.go, 3 * B, t, { weight: 700, fam: BODY, spacing: '5px' });
@@ -2387,7 +2387,7 @@
               if (leading) { const lw = c.measureText(FUEL_NAME[k]).width; setFont(c, 26, 800, BODY); const tw = c.measureText('IN THE LEAD').width + 28; c.fillStyle = col; c.beginPath(); c.roundRect(M + lw + 16, y - 50, tw, 40, 20); c.fill(); c.fillStyle = DK.bg0; c.fillText('IN THE LEAD', M + lw + 30, y - 21); }
               setFont(c, 60, 800, DISPLAY); c.fillStyle = col; c.fillText(`${Math.round(vals[a])}%`, M + w + 26, y + 66); c.globalAlpha = 1;
             });
-            slam(c, `${FUEL_NAME[s.race.win]} led for ${s.race.hours} of 24 hours`, M, 1720, 60, fuelDk(s.race.win), 21 * B, t, { weight: 800, glow: true });
+            slam(c, `${FUEL_NAME[s.race.win]} led for ${s.race.hours} of 24 hours`, M, 1790, 60, fuelDk(s.race.win), 21 * B, t, { weight: 800, glow: true });
             flash(c, t, 3 * B);
           }
           endCard(c, t, 24 * B);
@@ -2469,8 +2469,9 @@
       };
       /* the race: the six fuels with the most power over the day, and who led for longest */
       const raceOf = (rows) => {
-        const avg = SNAPSHOT.fuels.map((k, x) => [k, rows.reduce((a, r) => a + r[x], 0) / (rows.length || 1)]).filter(([k, v]) => v >= 1 && k !== 'other').sort((a, b) => b[1] - a[1]);
-        const fuels = avg.slice(0, 6).map(([k]) => k), led = {};
+        /* every fuel that reaches 1% at any point of the day gets a bar (December solar is small but it's there), ordered by its day's average */
+        const avg = SNAPSHOT.fuels.map((k, x) => [k, rows.reduce((a, r) => a + r[x], 0) / (rows.length || 1), Math.max(0, ...rows.map((r) => r[x]))]).filter(([k, , top]) => top >= 1 && (k !== 'other' || top >= 3)).sort((a, b) => b[1] - a[1]);
+        const fuels = avg.slice(0, 8).map(([k]) => k), led = {};
         rows.forEach((r) => { const best = fuels.reduce((b, k) => r[SNAPSHOT.fuels.indexOf(k)] > r[SNAPSHOT.fuels.indexOf(b)] ? k : b, fuels[0]); led[best] = (led[best] || 0) + 1; });
         const order = Object.entries(led).sort((a, b) => b[1] - a[1]), hrs = (v) => `${v / 2 * 48 / (rows.length || 48)}`.replace(/\.(\d)\d*/, '.$1').replace('.0', '');
         return { fuels, win: order[0] && order[0][0], hours: order[0] ? hrs(order[0][1]) : '0', lead2: order[1] && order[1][0], hours2: order[1] ? `${hrs(order[1][1])} hour${order[1][1] === 2 ? '' : 's'}` : '' };
