@@ -1436,8 +1436,9 @@
     const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', "PRODID:-//Where's My Energy From//EN", 'BEGIN:VEVENT', `UID:${z(win.from)}-${outward}@wheresmyenergyfrom.co.uk`, `DTSTAMP:${z(Date.now())}`,
       `DTSTART:${z(win.from)}`, `DTEND:${z(win.to)}`, `SUMMARY:Greenest time for power in ${where}`, `DESCRIPTION:Good time to run the washing or charge up. See the latest: ${link}`, `URL:${link}`,
       'BEGIN:VALARM', 'TRIGGER:-PT10M', 'ACTION:DISPLAY', `DESCRIPTION:Greenest time for power in ${where} starts soon`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
-    const href = `data:text/calendar;charset=utf-8,${encodeURIComponent(ics)}`;
-    ['remindBest', 'remindNext'].forEach((id) => { $(id).href = href; });
+    /* iPhone Safari does nothing with a data: link, so on a live site the relay serves the same entry as a real calendar file */
+    const href = API ? `${API}/ics?d=${outward}&n=${encodeURIComponent(where.slice(0, 30))}&s=${win.from}&e=${win.to}` : `data:text/calendar;charset=utf-8,${encodeURIComponent(ics)}`;
+    ['remindBest', 'remindNext'].forEach((id) => { $(id).href = href; if (API) $(id).removeAttribute('download'); else $(id).setAttribute('download', 'greenest-time.ics'); });
   }
   ['remindBest', 'remindNext'].forEach((id) => $(id).addEventListener('click', () => countEvent('step', 'tap-remind')));
 
