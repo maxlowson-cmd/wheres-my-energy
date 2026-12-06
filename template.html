@@ -1978,12 +1978,12 @@
     const typed = shown && shown.where && !shown.example && shown.where !== outward && shown.where.length <= 18 ? shown.where : null;
     const place = typed || AREA_NAMES[outward.match(/^[A-Z]+/)[0]] || outward;
     const brag = !rank ? null : rank.place === 1 ? `The cleanest of Britain's ${rank.total} regions right now.` : rank.place === rank.total ? `The most carbon-heavy of Britain's ${rank.total} regions right now.` : `The ${ordinal(rank.place)} cleanest of Britain's ${rank.total} regions right now.`;
-    /* one comparison worth sharing: London if you beat it, else the least renewable big city you beat, else Britain as a whole */
-    const others = CITIES.map(([name, code]) => ({ name, id: regionFor(code) })).filter((x) => x.id && x.id !== f.id).map((x) => ({ ...x, v: renewNow(x.id) })).filter((x) => x.v != null);
-    const london = others.find((x) => x.name === 'London'), weakest = others.slice().sort((x, y) => x.v - y.v)[0], gb = renewNow(18);
-    const beat = london && renew > london.v + 2 ? london : weakest && renew > weakest.v + 2 ? weakest : null;
-    let versus = beat ? `Greener than ${beat.name} right now.` : gb != null && renew >= gb ? `Above Britain's ${gb}% right now.` : brag;
-    let versusDetail = beat ? `${place} ${renew}%  \u00b7  ${beat.name} ${beat.v}%` : gb != null && renew >= gb ? null : null;
+    /* the comparison on the picture: against Great Britain as a whole, so it means the same wherever you are (a friend's challenge still wins) */
+    const gb = renewNow(18);
+    /* only when it's good news: nobody shares a picture saying their area is below average, so then there's no line at all */
+    const ahead = gb != null && renew > gb + 1;
+    let versus = ahead ? 'Greener than the GB average right now.' : null;
+    let versusDetail = ahead ? `${place} ${renew}%  \u00b7  Great Britain ${gb}%` : null;
     if (rival && rival.code !== outward && regionFor(rival.code) !== f.id) {
       const rv = renewNow(regionFor(rival.code));
       if (rv != null) { versus = renew > rv + 1 ? `Greener than ${rival.name} right now.` : rv > renew + 1 ? `${rival.name} wins this time.` : `Neck and neck with ${rival.name}.`; versusDetail = `${place} ${renew}%  \u00b7  ${rival.name} ${rv}%`; }
