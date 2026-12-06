@@ -2310,7 +2310,7 @@
       s.format = format; s.beat = beat || .5; s.style = STYLES[style] ? style : 'dark';
       reelSpec = s;
       const seconds = F.beats * s.beat;
-      return { format, seconds, fps: 30, frames: Math.round(seconds * 30), thumb: Math.round((format === 'guess' ? 13 : format === 'day' ? 12 : 13) * s.beat * 1000), caption: F.caption(s), top: top.name, low: low.name };
+      return { format, seconds, fps: 30, frames: Math.round(seconds * 30), thumb: Math.round((format === 'day' ? 12 : 16) * s.beat * 1000) /* the cover: a moment when the big number has finished counting up and every label is in */, caption: F.caption(s), top: top.name, low: low.name };
     }
     function reelFrame(i) {
       const s = reelSpec, cv = document.createElement('canvas');

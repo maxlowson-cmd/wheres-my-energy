@@ -270,7 +270,10 @@ async function reelApprove(request, url, env) {
   if (done) return alertPage('Already posted', 'This Reel has gone to Instagram.');
   if (request.method === 'GET') return alertPage('Post this Reel to Instagram?', meta.caption.split('\n')[0], 'Yes, post it');
   await env.DB.prepare('INSERT INTO social_images (id, data, created) VALUES (?1, ?2, ?3)').bind(`${id}-done`, new Uint8Array([1]), Date.now()).run();
-  await rebuild(env, 'social.yml', { dry_run: '0', publish_reel: id });
+  if (!await rebuild(env, 'social.yml', { dry_run: '0', publish_reel: id })) {  // GitHub didn't take it: free the button rather than claim it's posting
+    await env.DB.prepare('DELETE FROM social_images WHERE id = ?1').bind(`${id}-done`).run();
+    return alertPage("Couldn't start the post", 'GitHub did not answer. Tap Post it again in a minute.');
+  }
   return alertPage('Posting now', "You'll get a Telegram when it's live on Instagram.");
 }
 
@@ -287,6 +290,7 @@ async function socialOp(request, env) {
   if (b.op === 'stats') { await env.DB.prepare('UPDATE social_posts SET stats = ?2 WHERE media_id = ?1').bind(String(b.media_id), JSON.stringify(b.stats)).run(); return ok(); }
   if (b.op === 'telegram') { await telegram(env, String(b.text)); return ok(); }
   if (b.op === 'reel_ready') return (await reelReady(env, b)) ? ok() : new Response('not sent', { status: 502 });
+  if (b.op === 'reel_retry') { if (IMAGE_ID.test(String(b.name || ''))) await env.DB.prepare('DELETE FROM social_images WHERE id = ?1').bind(`${b.name}-done`).run(); return ok(); }  // Instagram turned it down: Post it works again
   if (b.op === 'reel_get') { const meta = IMAGE_ID.test(String(b.name || '')) ? await reelMeta(env, b.name) : null; return meta ? ok(meta) : new Response('not found', { status: 404 }); }
   if (b.op === 'update') return ok({ text: await numbersUpdate(env, b.send !== true) }); // a preview unless told to send
   return new Response('unknown op', { status: 400 });
@@ -294,13 +298,14 @@ async function socialOp(request, env) {
 
 /* tell GitHub to rebuild; its own schedule has been unreliable. Does nothing until GITHUB_TOKEN is set. */
 async function rebuild(env, file = env.GH_WORKFLOW || 'build.yml', inputs) {
-  if (!env.GITHUB_TOKEN || !env.GH_REPO) return;
+  if (!env.GITHUB_TOKEN || !env.GH_REPO) return false;
   const r = await fetch(`https://api.github.com/repos/${env.GH_REPO}/actions/workflows/${file}/dispatches`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.GITHUB_TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'wheres-my-energy-relay', 'Content-Type': 'application/json' },
     body: JSON.stringify({ ref: env.GH_REF || 'main', ...(inputs ? { inputs } : {}) }),
   });
   if (!r.ok && await underLimit(env, 'rebuild-alert', 6 * 3600000, 1)) await telegram(env, 'Site rebuild could not start.');
+  return r.ok;
 }
 
 /* is the public site up to date? Every half-hourly rebuild also reads the readings baked into the live page. If they are

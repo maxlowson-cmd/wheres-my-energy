@@ -577,9 +577,15 @@ def beat_of(track, ff):
     rate = 11025 / hop
     lags = np.arange(int(rate * 60 / 150), int(rate * 60 / 95) + 1)
     ac = np.array([np.dot(onset[:-l], onset[l:]) for l in lags])
-    lag = int(lags[int(np.argmax(ac))])
+    k = int(np.argmax(ac))
+    lag = int(lags[k])
+    exact = float(lag)
+    if 0 < k < len(ac) - 1:  # the true beat falls between analysis frames: fit a parabola through the peak, or the cuts drift ~3% off the music
+        a, b, c = ac[k - 1], ac[k], ac[k + 1]
+        if a - 2 * b + c < 0:
+            exact += 0.5 * (a - c) / (a - 2 * b + c)
     phases = [onset[ph::lag].sum() for ph in range(lag)]
-    return lag / rate, int(np.argmax(phases)) / rate
+    return exact / rate, int(np.argmax(phases)) / rate
 
 
 def pick_track(history):
@@ -590,10 +596,116 @@ def pick_track(history):
     return tracks[used % len(tracks)]  # take turns, so the same track never plays twice in a row
 
 
-def make_reel(history=()):
+def reel_plan(history):
+    """Which formats to try, in order, and which look. Formats take turns; looks take turns out of step with them, so over
+    nine Reels every format appears in every look. REEL_FORMAT and REEL_STYLE (tests) pick one."""
+    used = sum(1 for r in history if str(r.get('type', '')).startswith('reel'))
+    order = list(REEL_FORMATS[used % 3:] + REEL_FORMATS[:used % 3])
+    if os.environ.get('REEL_FORMAT') in REEL_FORMATS:
+        order = [os.environ['REEL_FORMAT']]
+    style = os.environ.get('REEL_STYLE') if os.environ.get('REEL_STYLE') in REEL_STYLES else REEL_STYLES[(used // 3 + used) % 3]
+    return order, style
+
+
+FONTS = pathlib.Path(__file__).resolve().parent.parent / 'fonts'
+_FONT_DATA = {}
+
+
+def use_local_fonts(page):
+    """Load the house fonts from fonts/ into the page, so a slow or blocked Google Fonts can't silently swap them for a
+    fallback (document.fonts.status says "loaded" either way). The local files are variable fonts, so weight 800 is real too."""
+    if not _FONT_DATA:
+        for fam, f in (('Bricolage Grotesque', 'Bricolage.ttf'), ('Figtree', 'Figtree.ttf')):
+            _FONT_DATA[fam] = base64.b64encode((FONTS / f).read_bytes()).decode()
+    return page.evaluate("""async (fonts) => {
+        for (const [fam, data] of Object.entries(fonts)) {
+            const face = new FontFace(fam, `url(data:font/ttf;base64,${data})`, { weight: '200 900' });
+            await face.load(); document.fonts.add(face);
+        }
+        await document.fonts.ready;
+        return document.fonts.check('800 80px "Bricolage Grotesque"') && document.fonts.check('600 30px Figtree');
+    }""", _FONT_DATA)
+
+
+def open_site(p, url=None):
+    """The site page, ready for WMESocial: loaded (one retry, since a single slow load shouldn't cost a post) and with the house fonts."""
+    browser = p.chromium.launch(executable_path=os.environ.get('WME_CHROMIUM') or None)
+    page = browser.new_page(viewport={'width': 1080, 'height': 1400})
+    target = url or f'{SITE}?agent={int(time.time())}'
+    for attempt in (1, 2):
+        try:
+            page.goto(target, wait_until='load', timeout=120000)
+            page.wait_for_function('window.WMESocial && document.fonts.status === "loaded"', timeout=60000)
+            break
+        except Exception as e:
+            if attempt == 2:
+                browser.close()
+                raise
+            print('site slow to load, trying again:', str(e)[:120])
+    try:
+        if not use_local_fonts(page):
+            print('house fonts not confirmed; using what loaded')
+    except Exception as e:
+        print('house fonts not loaded:', str(e)[:120])
+    return browser, page
+
+
+def render_reel(page, order, beat, style, work):
+    """Draw the first format with a story today into work/f0000.jpg ... Returns its info (with the caption's sign-off) or None."""
+    info = None
+    for fmt in order:
+        info = page.evaluate('([f, b, s]) => WMESocial.reel(f, b, s)', [fmt, beat, style])
+        if info:
+            break
+    if not info:
+        return None
+    for i in range(info['frames']):
+        (work / f'f{i:04d}.jpg').write_bytes(base64.b64decode(page.evaluate('i => WMESocial.reelFrame(i)', i).split(',', 1)[1]))
+    info['signoff'] = page.evaluate('WMESocial.signoff')
+    return info
+
+
+REEL_MAX_BYTES = 9_000_000  # Telegram shows a video inline up to 20 MB and the relay keeps it in 1.8 MB pieces; keep well under
+
+
+def video_facts(ff, path):
+    """(seconds, has sound) from ffmpeg's own reading of the file."""
+    import subprocess
+    err = subprocess.run([ff, '-hide_banner', '-i', str(path)], capture_output=True, text=True).stderr
+    m = re.search(r'Duration: (\d+):(\d+):([\d.]+)', err)
+    secs = int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3]) if m else 0.0
+    return secs, 'Audio:' in err
+
+
+def encode_reel(work, secs, ff, track=None, first=0.0):
+    """Join work/f%04d.jpg (30 fps) into an Instagram-ready MP4 with the track (or silence). Lowers the bitrate if the file
+    comes out too big, and checks the length and sound before handing it on. Returns the video bytes."""
+    import subprocess
+    video = work / 'reel.mp4'
+    if track:
+        audio = ['-ss', f'{first:.3f}', '-i', str(track)]  # the Reel's first cut lands on one of the track's beats
+        fade = ['-af', f'afade=t=in:st=0:d=0.08,afade=t=out:st={max(0, secs - 1.4):.2f}:d=1.4']
+    else:
+        audio, fade = ['-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo'], []
+    for rate in ('5M', '3M', '2M'):
+        subprocess.run([ff, '-y', '-loglevel', 'error', '-framerate', '30', '-i', str(work / 'f%04d.jpg'), *audio, '-t', f'{secs:.3f}', *fade,
+                        '-c:v', 'libx264', '-preset', 'medium', '-crf', '23', '-maxrate', rate, '-bufsize', f'{int(rate[0]) * 2}M', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-r', '30',
+                        '-c:a', 'aac', '-b:a', '160k', '-ar', '44100', '-movflags', '+faststart', str(video)], check=True)
+        if video.stat().st_size <= REEL_MAX_BYTES:
+            break
+        print('reel', video.stat().st_size, 'bytes at', rate, '- making it smaller')
+    else:
+        raise RuntimeError(f'reel too big: {video.stat().st_size} bytes')
+    got, sound = video_facts(ff, video)
+    if got < 3 or abs(got - secs) > 0.5 or not sound:  # Instagram refuses Reels under 3 seconds; a missing sound track fails its checks
+        raise RuntimeError(f'reel came out wrong: {got:.2f}s of {secs:.2f}s, sound {sound}')
+    return video.read_bytes()
+
+
+def make_reel(history=(), url=None):
     """Draw the Reel in the site page frame by frame and join the frames into an MP4 with the chosen music, cut to its beat
     (a silent track when there's no music). Returns (video bytes, caption, info) or None when there isn't a story today."""
-    import subprocess, tempfile, imageio_ffmpeg
+    import tempfile, imageio_ffmpeg
     ff = imageio_ffmpeg.get_ffmpeg_exe()
     work = pathlib.Path(tempfile.mkdtemp())
     track = pick_track(history)
@@ -603,42 +715,25 @@ def make_reel(history=()):
             beat, first = beat_of(track, ff)
         except Exception as e:
             print('beat not measured:', str(e)[:120])
-    used = sum(1 for r in history if str(r.get('type', '')).startswith('reel'))
-    order = list(REEL_FORMATS[used % 3:] + REEL_FORMATS[:used % 3])
-    if os.environ.get('REEL_FORMAT') in REEL_FORMATS:
-        order = [os.environ['REEL_FORMAT']]
-    style = os.environ.get('REEL_STYLE') if os.environ.get('REEL_STYLE') in REEL_STYLES else REEL_STYLES[(used // 3 + used) % 3]  # not in step with the formats, so each format gets each look
+    else:  # no chosen tracks yet: a made-up one rather than silence, at a tempo we know exactly
+        import soundtrack
+        used = sum(1 for r in history if str(r.get('type', '')).startswith('reel'))
+        track = work / f'made-{used % 15}.wav'
+        beat = 60 / soundtrack.write(track, used)
+    order, style = reel_plan(history)
     with sync_playwright() as p:
-        browser = p.chromium.launch()
-        page = browser.new_page(viewport={'width': 1080, 'height': 1400})
-        page.goto(f'{SITE}?agent={int(time.time())}', wait_until='load', timeout=120000)
-        page.wait_for_function('window.WMESocial && document.fonts.status === "loaded"', timeout=60000)
-        info = None
-        for fmt in order:  # the first format with a story today
-            info = page.evaluate('([f, b, s]) => WMESocial.reel(f, b, s)', [fmt, beat, style])
-            if info:
-                break
-        if not info:
+        browser, page = open_site(p, url)
+        try:
+            info = render_reel(page, order, beat, style, work)
+        finally:
             browser.close()
-            return None
-        for i in range(info['frames']):
-            (work / f'f{i:04d}.jpg').write_bytes(base64.b64decode(page.evaluate('i => WMESocial.reelFrame(i)', i).split(',', 1)[1]))
-        signoff = page.evaluate('WMESocial.signoff')
-        browser.close()
-    video, secs = work / 'reel.mp4', info['seconds']
-    if track:
-        start = first  # the Reel's first cut lands on one of the track's beats
-        audio = ['-ss', f'{start:.3f}', '-i', str(track)]
-        fade = ['-af', f'afade=t=in:st=0:d=0.08,afade=t=out:st={max(0, secs - 1.4):.2f}:d=1.4']
-    else:
-        audio, fade = ['-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo'], []
-    subprocess.run([ff, '-y', '-loglevel', 'error', '-framerate', '30', '-i', str(work / 'f%04d.jpg'), *audio, '-t', f'{secs:.3f}', *fade,
-                    '-c:v', 'libx264', '-preset', 'medium', '-crf', '23', '-maxrate', '5M', '-bufsize', '10M', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-r', '30',  # about 8 MB: small enough for Telegram and the relay
-                    '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', str(video)], check=True)
-    info['track'] = track.name if track else None
+    if not info:
+        return None
+    video = encode_reel(work, info['seconds'], ff, track, first)
+    info['track'] = track.name
     info['style'] = style
     info['bpm'] = round(60 / beat)
-    return video.read_bytes(), no_sources(info['caption'] + signoff), info
+    return video, no_sources(info['caption'] + info.pop('signoff')), info
 
 
 def upload_video(name, data):
@@ -677,7 +772,7 @@ def reel_post(today, slot, history=()):
         (OUT / 'reel.mp4').write_bytes(video)
         (OUT / 'reel.txt').write_text(caption, encoding='utf8')
         return True
-    name = f'{today}-{slot}-reel'
+    name = f"{today}-{slot}-reel-{time.strftime('%H%M%S', time.gmtime())}"  # a fresh name each attempt: a retry's pieces can't mix with an earlier, longer video's
     try:
         upload_video(name, video)
         relay('reel_ready', name=name, caption=caption, thumb=info['thumb'], format=info['format'])  # the owner watches it on Telegram and taps Post it
@@ -690,12 +785,20 @@ def reel_post(today, slot, history=()):
 
 
 def post_approved_reel(name):
-    """The owner tapped Post it: publish exactly the video and caption they saw."""
-    meta = relay('reel_get', name=name)
-    media = publish_reel(f'{RELAY}/social/vid/{name}.mp4', meta['caption'], meta.get('thumb', 0))
+    """The owner tapped Post it: publish exactly the video and caption they saw. If Instagram turns it down, say so in one
+    line and free the Post it button so a second tap tries again (the run itself succeeds, so nothing re-runs it and posts twice)."""
+    try:
+        meta = relay('reel_get', name=name)
+        media = publish_reel(f'{RELAY}/social/vid/{name}.mp4', meta['caption'], meta.get('thumb', 0))
+    except Exception as e:
+        print('reel not posted:', str(e)[:300])
+        relay_soft('reel_retry', name=name)
+        relay_soft('telegram', text="Reel didn't post: Instagram turned it down. Tap Post it again to retry.")
+        return False
     relay_soft('log', media_id=media, day=name[:10], type=f"reel|{meta.get('format', 'two')}|subj:regions", caption=meta['caption'], novelty=0.5)
     relay_soft('telegram', text=f"Reel posted: {short(meta['caption'].split(chr(10))[0], 70)}")
     print('posted reel', media)
+    return True
 
 
 def refresh_stats(history):
@@ -848,10 +951,7 @@ def main():
         if reel_post(today, slot, history):
             return
     with sync_playwright() as p:
-        browser = p.chromium.launch()
-        page = browser.new_page(viewport={'width': 1080, 'height': 1400})
-        page.goto(f'{SITE}?agent={int(time.time())}', wait_until='load', timeout=120000)
-        page.wait_for_function('window.WMESocial && document.fonts.status === "loaded"', timeout=60000)
+        browser, page = open_site(p)
         page.add_script_tag(path=str(pathlib.Path(__file__).resolve().parent / 'covers.js'))
         ideas = page.evaluate('WMESocial.candidates()')
         if ideas:

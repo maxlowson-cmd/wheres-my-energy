@@ -33,6 +33,16 @@ Keys never live in this folder: every tool reads them from the Claude folder abo
 | `tools/deploy_relay.py` | Put `worker/worker.js` live as the relay (needs a working Cloudflare token); `--instagram` also updates its token |
 | `tools/dry2.py` | Run the Instagram agent on GitHub without posting and fetch what it would have made |
 | `tools/fetch_world.py` | Refresh `social/world.json` (January and August) |
+| `tools/reel_test.py` | Make test Reels on GitHub without posting and download them with a contact sheet |
+| `tools/reel_samples.py` | Draw every Reel format in every look offline (from `tests/reel_fixture.py`), with a contact sheet each and one MP4 per format |
+
+## Tests
+
+`python -m unittest discover -s tests -v` builds the page offline from made-up data and checks every Reel format in every look, the finished video, the soundtrack's beat and what happens after Post it. GitHub runs them on every pull request (`tests.yml`).
+
+## Reel music
+
+MP3s saved in `social/music` take turns as Reel soundtracks, cut to their beat. Until there are some, `social/soundtrack.py` makes an original backing track for each Reel (a different key and tempo each time), so no Reel goes out silent.
 
 ## Publishing
 
