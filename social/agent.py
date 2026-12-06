@@ -631,7 +631,7 @@ def make_reel(history=()):
     else:
         audio, fade = ['-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo'], []
     subprocess.run([ff, '-y', '-loglevel', 'error', '-framerate', '30', '-i', str(work / 'f%04d.jpg'), *audio, '-t', f'{secs:.3f}', *fade,
-                    '-c:v', 'libx264', '-preset', 'medium', '-crf', '21', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-r', '30',
+                    '-c:v', 'libx264', '-preset', 'medium', '-crf', '23', '-maxrate', '5M', '-bufsize', '10M', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-r', '30',  # about 8 MB: small enough for Telegram and the relay
                     '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', str(video)], check=True)
     info['track'] = track.name if track else None
     info['bpm'] = round(60 / beat)

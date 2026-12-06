@@ -2077,7 +2077,7 @@
         for (let p = 0; p < d.data.length; p += 4) { const n = hash(p) * 255; d.data[p] = d.data[p + 1] = d.data[p + 2] = n; d.data[p + 3] = 16; }
         g.putImageData(d, 0, 0);
       }
-      c.save(); c.translate(-Math.floor(hash(i) * 256), -Math.floor(hash(i + 9) * 256)); c.fillStyle = c.createPattern(grain, 'repeat'); c.fillRect(0, 0, W + 256, H + 256); c.restore();
+      c.save(); c.fillStyle = c.createPattern(grain, 'repeat');  /* still grain: moving grain makes the video too big to send */ c.fillRect(0, 0, W + 256, H + 256); c.restore();
     }
     /* the real high-voltage grid with power streaming along every line, stations pulsing; cam puts geo point (x, y) at screen (sx, sy), h is the zoom */
     function gridScene(c, t, cam, o = {}) {
@@ -2136,7 +2136,7 @@
       const e = easeOut((t - t0) / .45);
       if (e <= 0) return;
       flash(c, t, t0);
-      c.fillStyle = DK.bg0; c.globalAlpha = e * .86; c.fillRect(0, 0, W, H); c.globalAlpha = 1;
+      c.fillStyle = DK.bg0; c.globalAlpha = e * .93; c.fillRect(0, 0, W, H); c.globalAlpha = 1;
       const p = .5 + .5 * Math.sin((t - t0) * 6);
       c.save(); c.globalAlpha = e; c.strokeStyle = DK.go; c.lineWidth = 6; c.shadowColor = DK.go; c.shadowBlur = DK.blur ? 30 : 0;
       c.beginPath(); c.arc(W / 2, 700, 54 + 10 * p, 0, Math.PI * 2); c.stroke();
@@ -2297,7 +2297,9 @@
       const fuel = (gb.wind || 0) >= 12 ? 'wind' : (gb.solar || 0) >= 12 ? 'solar' : 'gas';
       const dayRows = SNAPSHOT.mix[18].slice(0, 48).filter(Boolean);
       let peak = { v: -1 };
-      dayRows.forEach((row, x) => SNAPSHOT.fuels.forEach((k, y) => { if (['wind', 'solar', 'nuclear', 'gas'].includes(k) && row[y] > peak.v) peak = { v: row[y], k, x }; }));
+      const peakOf = (kinds) => { let best = { v: -1 }; dayRows.forEach((row, x) => SNAPSHOT.fuels.forEach((k, y) => { if (kinds.includes(k) && row[y] > best.v) best = { v: row[y], k, x }; })); return best; };
+      peak = peakOf(['wind', 'solar']);
+      if (peak.v < 15) peak = peakOf(['wind', 'solar', 'nuclear', 'gas']);  // a renewable high is the better story when there's a decent one
       const s = {
         regs: regs.sort((a, b) => a.cy - b.cy), top, low, mainly: mainFuels(low.mix).map((x) => x.fuel).join(' and ') || 'gas',
         guess: { fuel, word: FUEL_WORD[fuel] || fuel, v: Math.round(gb[fuel] || 0), year: year && year[fuel] != null ? Math.round(year[fuel]) : null },
