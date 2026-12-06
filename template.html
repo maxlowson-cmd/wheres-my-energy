@@ -2173,12 +2173,14 @@
       let at = x;
       rows.forEach(([k, v]) => { const ww = (w - 4 * (rows.length - 1)) * v / total * p; if (ww <= 0) return; c.fillStyle = fuelDk(k); c.beginPath(); c.roundRect(at, y, Math.max(ww, 2), h, 12); c.fill(); at += ww + 4; });
     }
+    /* when the figures are from, small at the top of every scene: an approved Reel can go out hours later, and people watch it days after that */
+    function whenStamp(c, s, t) { if (t < .15) return; setFont(c, 30, 700, BODY); c.fillStyle = DK.muted; c.textAlign = 'left'; if ('letterSpacing' in c) c.letterSpacing = '4px'; c.fillText(s.when.stamp, M, 200); if ('letterSpacing' in c) c.letterSpacing = '0px'; }
     /* the formats; each returns its length in beats */
     const FORMATS = {
       two: {
         beats: 26,
         ok: (s) => s.top.v - s.low.v >= 15,
-        caption: (s) => `Same moment, very different power. Right now ${s.top.name} is ${s.top.v}% renewable, while ${s.low.name} is running mainly on ${s.mainly}. Where's yours from?`,
+        caption: (s) => `Same moment, very different power. At ${s.when.time} on ${s.when.date}, ${s.top.name} is ${s.top.v}% renewable, while ${s.low.name} is running mainly on ${s.mainly}. Where's yours from?`,
         frame(c, t, i, s, B) {
           storyFrame(c, {}, DK.go);
           if (t < 6 * B) {
@@ -2211,6 +2213,7 @@
             });
             flash(c, t, 17 * B);
           }
+          whenStamp(c, s, t);
           endCard(c, t, 21 * B);
           film(c, i);
         },
@@ -2218,7 +2221,7 @@
       guess: {
         beats: 24,
         ok: (s) => s.guess.v >= 5,
-        caption: (s) => `Quick one: how much of Britain's electricity is coming from ${s.guess.word} right now? Have a guess before the reveal, then see where yours comes from.`,
+        caption: (s) => `Quick one: how much of Britain's electricity is coming from ${s.guess.word} at ${s.when.time} on ${s.when.date}? Have a guess before the reveal, then see where yours comes from.`,
         frame(c, t, i, s, B) {
           const g = s.guess, col = fuelDk(g.fuel);
           storyFrame(c, {}, col);
@@ -2245,6 +2248,7 @@
             if (g.year != null) slam(c, `12-month average: ${g.year}%`, M, 930, 44, DK.muted, 15 * B, t, { weight: 600, fam: BODY });
             flash(c, t, 12 * B);
           }
+          whenStamp(c, s, t);
           endCard(c, t, 18 * B);
           film(c, i);
         },
@@ -2252,7 +2256,7 @@
       day: {
         beats: 26,
         ok: (s) => s.day.rows.length >= 40,
-        caption: (s) => `Britain's electricity today, midnight to midnight in a few seconds. ${s.day.peakName} peaked at ${s.day.peak}% at ${s.day.peakAt}. Where's yours from?`,
+        caption: (s) => `Britain's electricity on ${s.day.date}, midnight to midnight in a few seconds. ${s.day.peakName} peaked at ${s.day.peak}% at ${s.day.peakAt}. Where's yours from?`,
         frame(c, t, i, s, B) {
           const d = s.day, n = d.rows.length - 1, p = clamp01((t - 3 * B) / (19 * B)), at = p * n, j = Math.min(n - 1, Math.floor(at)), f = at - j;
           const mix = Object.fromEntries(SNAPSHOT.fuels.map((k, x) => [k, lerp(d.rows[j][x], d.rows[j + 1][x], f)]));
@@ -2261,13 +2265,13 @@
           gridScene(c, t, { x: geoCentre[0], y: geoCentre[1], h: 1450 }, { sy: H * .62, flow: fuelDk(lead[0]), density: .3 + .5 * renewOfMix(mix) / 100 });
           shade(c, 0, 1100, .9);
           if (t < 3 * B) {
-            slam(c, "Today's power,", M, 420, 92, DK.ink, .05, t);
+            slam(c, `${d.weekday}'s power,`, M, 420, 92, DK.ink, .05, t);
             slam(c, 'midnight to midnight.', M, 525, 80, DK.go, B, t, { glow: true });
             slam(c, 'In a few seconds.', M, 620, 56, DK.muted, 2 * B, t, { weight: 600, fam: BODY });
           } else {
             const ms = Date.parse(SNAPSHOT.start) + at * SLOT, future = at > d.now;
             slam(c, clock.format(new Date(ms)), M, 470, 200, DK.ink, 3 * B, t);
-            slam(c, future ? 'FORECAST' : 'TODAY', M, 300, 36, future ? DK.muted : DK.go, 3 * B, t, { weight: 700, fam: BODY, spacing: '5px' });
+            slam(c, future ? `${d.short} · FORECAST` : d.short, M, 300, 36, future ? DK.muted : DK.go, 3 * B, t, { weight: 700, fam: BODY, spacing: '5px' });  /* the day, so a Reel watched later still makes sense */
             mixBar(c, rows, M, 540, W - 2 * M - 60, 80, 1);
             rows.slice(0, 4).forEach(([k, v], x) => {
               const cx = M + (x % 2) * 450, cy = 720 + Math.floor(x / 2) * 92;
@@ -2282,6 +2286,7 @@
         },
       },
     };
+    const dayNames = (ms) => { const f = (o) => new Intl.DateTimeFormat('en-GB', { timeZone: TZ, ...o }).format(new Date(ms)); return { weekday: f({ weekday: 'long' }), date: f({ weekday: 'long', day: 'numeric', month: 'long' }).replace(',', ''), short: f({ weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '').toUpperCase() }; };
     function reel(format, beat, style) {
       if (dataAge() > 6 * HOUR) return null;
       const probe = document.createElement('canvas').getContext('2d');
@@ -2301,9 +2306,10 @@
       peak = peakOf(['wind', 'solar']);
       if (peak.v < 15) peak = peakOf(['wind', 'solar', 'nuclear', 'gas']);  // a renewable high is the better story when there's a decent one
       const s = {
+        when: (() => { const n = dayNames(Date.now()), time = clock.format(new Date()); return { time, date: n.date, stamp: `${n.short} · ${time}` }; })(),
         regs: regs.sort((a, b) => a.cy - b.cy), top, low, mainly: mainFuels(low.mix).map((x) => x.fuel).join(' and ') || 'gas',
         guess: { fuel, word: FUEL_WORD[fuel] || fuel, v: Math.round(gb[fuel] || 0), year: year && year[fuel] != null ? Math.round(year[fuel]) : null },
-        day: { rows: dayRows, now: slotNow(), peak: Math.round(peak.v), peakFuel: peak.k, peakName: FUEL_NAME[peak.k] || peak.k, peakSlot: peak.x, peakAt: clock.format(new Date(Date.parse(SNAPSHOT.start) + peak.x * SLOT)) },
+        day: { ...dayNames(Date.parse(SNAPSHOT.start) + 12 * HOUR), rows: dayRows, now: slotNow(), peak: Math.round(peak.v), peakFuel: peak.k, peakName: FUEL_NAME[peak.k] || peak.k, peakSlot: peak.x, peakAt: clock.format(new Date(Date.parse(SNAPSHOT.start) + peak.x * SLOT)) },
       };
       const F = FORMATS[format];
       if (!F || !F.ok(s)) return null;

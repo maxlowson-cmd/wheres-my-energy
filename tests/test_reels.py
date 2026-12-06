@@ -111,6 +111,7 @@ class FormatsAndLooks(Browser, unittest.TestCase):
             caption = agent.no_sources(info['caption'] + signoff)
             self.assertNotRegex(caption, r'(?i)NESO|Elexon|Carbon Intensity|free data|public data|open data')
             self.assertIn('wheresmyenergyfrom.co.uk', caption)
+            self.assertRegex(caption, r'(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day \d{1,2} [A-Z][a-z]+', 'every Reel says which day its figures are from')
 
     def test_cover_shows_the_finished_number(self):
         """The cover (thumb) must not catch the guess reveal half-way through counting up."""
