@@ -5,9 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Page not found | Where's My Energy From?</title>
 <meta name="robots" content="noindex">
+<script>try { var t = localStorage.getItem('wme-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}</script>
 <style>
   :root { --bg: #dfeae6; --ink: #10302a; --muted: #4c6a62; color-scheme: light dark; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #0f211d; --ink: #e6f2ee; --muted: #9db8b0; } }
+  /* the colours choice on the main page carries over here */
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #0f211d; --ink: #e6f2ee; --muted: #9db8b0; color-scheme: dark; } }
+  :root[data-theme="dark"] { --bg: #0f211d; --ink: #e6f2ee; --muted: #9db8b0; color-scheme: dark; }
+  :root[data-theme="light"] { color-scheme: light; }
   body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 "Segoe UI", system-ui, -apple-system, sans-serif; }
   main { max-width: 40rem; margin: 0 auto; padding: 2.5rem 16px 4rem; }
   h1 { font-size: clamp(2.1rem, 7vw, 3rem); line-height: 1.08; margin: .6rem 0 1rem; }

@@ -205,8 +205,11 @@ def day_word(t, now):
 
 
 STYLE = """
-  :root { --bg: #dfeae6; --panel: #f4f8f6; --ink: #10302a; --muted: #4c6a62; --line: #bfd2cb; --brand: #06704b; color-scheme: light dark; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #0f211d; --panel: #18302a; --ink: #e6f2ee; --muted: #9db8b0; --line: #2d4a42; --brand: #3fbf8f; } }
+  :root { --bg: #dfeae6; --panel: #f4f8f6; --ink: #10302a; --muted: #4c6a62; --line: #bfd2cb; --brand: #06704b; --on-brand: #f2fbf7; color-scheme: light dark; }
+  /* the colours choice on the main page carries over here */
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #0f211d; --panel: #18302a; --ink: #e6f2ee; --muted: #9db8b0; --line: #2d4a42; --brand: #3fbf8f; --on-brand: #0f211d; color-scheme: dark; } }
+  :root[data-theme="dark"] { --bg: #0f211d; --panel: #18302a; --ink: #e6f2ee; --muted: #9db8b0; --line: #2d4a42; --brand: #3fbf8f; --on-brand: #0f211d; color-scheme: dark; }
+  :root[data-theme="light"] { color-scheme: light; }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 "Segoe UI", system-ui, -apple-system, sans-serif; }
   main { max-width: 42rem; margin: 0 auto; padding: 1.6rem 16px 4rem; }
@@ -222,12 +225,11 @@ STYLE = """
   ol.list, ul.list { padding-left: 1.3rem; margin: .4rem 0; } ol.list li, ul.list li { margin: .35rem 0; }
   .small { color: var(--muted); font-size: .92rem; }
   a { color: inherit; }
-  .go { display: inline-block; background: var(--brand); color: #f2fbf7; text-decoration: none; font-weight: 700; border-radius: 999px; padding: 13px 22px; margin: .4rem 0; }
-  @media (prefers-color-scheme: dark) { .go { color: #0f211d; } }
+  .go { display: inline-block; background: var(--brand); color: var(--on-brand); text-decoration: none; font-weight: 700; border-radius: 999px; padding: 13px 22px; margin: .4rem 0; }
   form.pc { display: flex; gap: 8px; flex-wrap: wrap; margin: .6rem 0 0; }
   form.pc input { flex: 1 1 10rem; min-width: 0; font: inherit; padding: 11px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
-  a.live { display: inline-block; font-weight: 700; text-decoration: none; border-radius: 999px; padding: 11px 20px; background: var(--brand); color: #f2fbf7; }
-  form.pc button { font: inherit; font-weight: 700; border: 0; border-radius: 999px; padding: 11px 20px; background: var(--brand); color: #f2fbf7; cursor: pointer; }
+  a.live { display: inline-block; font-weight: 700; text-decoration: none; border-radius: 999px; padding: 11px 20px; background: var(--brand); color: var(--on-brand); }
+  form.pc button { font: inherit; font-weight: 700; border: 0; border-radius: 999px; padding: 11px 20px; background: var(--brand); color: var(--on-brand); cursor: pointer; }
   .districts { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; list-style: none; }
   .districts a { display: inline-block; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; text-decoration: none; font-size: .95rem; }
   .cols { columns: 2 12rem; padding-left: 1.2rem; } .cols li { break-inside: avoid; }
@@ -262,6 +264,7 @@ def page(title, description, path, body, crumbs, modified, icons):
 <meta name="theme-color" content="#06704b">
 {icons}
 <script type="application/ld+json">{schema}</script>
+<script>try {{ var t = localStorage.getItem('wme-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; }} catch (e) {{}}</script>
 <style>{STYLE}</style>
 </head>
 <body>

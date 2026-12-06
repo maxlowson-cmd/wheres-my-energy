@@ -4,6 +4,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600&display=swap">
+<script>/* a Light or Dark choice from the footer, applied before the page paints; with none the device's own setting decides */ try { var t = localStorage.getItem('wme-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}</script>
 <style>
   /* Layout: one left-aligned column, read like the delay-start display on an appliance. One answer first, then a few swipeable cards that explain it, one idea each. */
   :root {
@@ -227,6 +228,12 @@
   .foot p { margin: .4rem 0 0; max-width: 40rem; }
   .foot ul { margin: .4rem 0 0; padding-left: 1.1rem; }
   .foot a { color: inherit; }
+  .themepick { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; margin: .4rem 0 0; padding: 0; border: 0; min-inline-size: 0; }
+  .themepick legend { float: left; margin-right: .3rem; padding: 0; }
+  .themepick label { position: relative; display: inline-flex; align-items: center; min-height: 2rem; padding: 0 .8rem; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--ink); font-weight: 500; cursor: pointer; }
+  .themepick input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+  .themepick label:has(input:checked) { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .themepick label:has(input:focus-visible) { outline: 2px solid var(--go); outline-offset: 2px; }
   @media (max-width: 560px) {
     .map:not(.tall) .lab { font-size: 27px; stroke-width: 6px; }
     .home { padding-block-start: 2rem; }
@@ -620,6 +627,12 @@
       </form>
     </details>
     <p class="contact"><a href="area/">Every area</a> &middot; <a href="method.html">How the estimates work</a> &middot; <a href="privacy.html">Privacy</a></p>
+    <fieldset class="themepick" id="themePick">
+      <legend>Colours</legend>
+      <label><input type="radio" name="theme" value="auto">Match device</label>
+      <label><input type="radio" name="theme" value="light">Light</label>
+      <label><input type="radio" name="theme" value="dark">Dark</label>
+    </fieldset>
     <details>
       <summary>How this works</summary>
       <p>The fuel mix and carbon forecast for your area come from the Carbon Intensity API, which covers 14 regions of Great Britain. The stations on your map are the ones running right now, matched to the real high-voltage lines. Each fuel's share of your area is split between its stations, and bigger, closer ones count for more.</p>
@@ -2786,6 +2799,18 @@
       else msg.textContent = r.status === 429 ? "That's a lot of messages. Please try again later." : "That didn't send. Please try again.";
     } catch (err) { msg.textContent = "That didn't send. Please try again."; }
   });
+
+  /* colours: match the device unless Light or Dark is picked, remembered on this device */
+  (() => {
+    const root = document.documentElement, pick = $('themePick');
+    const now = root.dataset.theme === 'light' || root.dataset.theme === 'dark' ? root.dataset.theme : 'auto';
+    pick.querySelector(`input[value="${now}"]`).checked = true;
+    pick.addEventListener('change', (e) => {
+      const v = e.target.value;
+      if (v === 'auto') delete root.dataset.theme; else root.dataset.theme = v;
+      try { if (v === 'auto') localStorage.removeItem('wme-theme'); else localStorage.setItem('wme-theme', v); } catch (err) {}
+    });
+  })();
 
   /* a shared link opens straight on that district */
   (async () => {
