@@ -1218,7 +1218,7 @@
     if (rank) $('rankLine').textContent = rank.place === 1 ? `Your area is the cleanest of Britain's ${rank.total} regions right now.` : rank.place === rank.total ? `Your area has the most carbon-heavy power of Britain's ${rank.total} regions right now.` : `Your area is the ${ordinal(rank.place)} cleanest of Britain's ${rank.total} regions right now.`;
     prepareShare(f, w, outward);
     placeNext(f, where, outward);
-    if (!example) rememberArea(f, where, outward);
+    if (!example && !exploring) rememberArea(f, where, outward);
   }
   /* where next: a nearby big city on a different part of the grid, and the place most unlike yours right now. Keeps people
      looking around, and every tap is a fresh reason to share. */
@@ -1227,10 +1227,11 @@
     ['Bangor', 'LL57'], ['Birmingham', 'B1'], ['Stoke-on-Trent', 'ST1'], ['Nottingham', 'NG1'], ['Leicester', 'LE1'], ['Norwich', 'NR1'], ['Cambridge', 'CB1'],
     ['Cardiff', 'CF10'], ['Swansea', 'SA1'], ['Bristol', 'BS1'], ['Exeter', 'EX1'], ['Plymouth', 'PL1'], ['Southampton', 'SO14'], ['Oxford', 'OX1'],
     ['London', 'SE1'], ['Brighton', 'BN1'], ['Canterbury', 'CT1']];
+  let nextTap = false, exploring = false, homeArea = null;  // homeArea: the place the person typed; exploring: looking at a suggested place
   function renewNow(id) { const row = (SNAPSHOT.mix[id] || [])[slotNow()]; return row ? renewOfMix(Object.fromEntries(row.map((v, i) => [SNAPSHOT.fuels[i], v]))) : null; }
   function placeNext(f, where, outward) {
     const box = $('nextPlaces'), mine = renewNow(f.id), p = locate(outward);
-    const options = CITIES.map(([name, code]) => ({ name, code, id: regionFor(code), xy: locate(code) })).filter((c) => c.id && c.id !== f.id && c.xy && renewNow(c.id) != null);
+    const options = CITIES.map(([name, code]) => ({ name, code, id: regionFor(code), xy: locate(code) })).filter((c) => c.id && c.id !== f.id && c.xy && renewNow(c.id) != null && !(exploring && homeArea && c.id === regionFor(homeArea.outward)));  // home has its own Back button
     if (mine == null || !options.length) { box.replaceChildren(); $('nextHead').textContent = 'See how somewhere else compares.'; return; }
     const picks = [];
     const BIG = new Set(['Glasgow', 'Edinburgh', 'Newcastle', 'Leeds', 'Sheffield', 'Manchester', 'Liverpool', 'Birmingham', 'Nottingham', 'Cardiff', 'Bristol', 'London']);
@@ -1239,12 +1240,20 @@
     const unlike = options.filter((c) => !picks.some((x) => x.id === c.id)).sort((a, b) => Math.abs(renewNow(b.id) - mine) - Math.abs(renewNow(a.id) - mine))[0];
     if (unlike) picks.push(unlike);
     $('nextHead').textContent = `${where} is ${mine}% renewable right now. How about somewhere else?`;
-    box.replaceChildren(...picks.map((c, i) => {
+    const back = [];
+    if (exploring && homeArea && homeArea.outward !== outward) {
+      const hb = make('button', 'place'), hv = renewNow(regionFor(homeArea.outward));
+      hb.type = 'button';
+      hb.append(make('b', '', `Back to ${homeArea.label}`), make('span', '', hv == null ? 'Your own area.' : `Your area: ${hv}% renewable right now.`));
+      hb.addEventListener('click', () => { $('address').value = homeArea.label === homeArea.outward ? homeArea.outward : `${homeArea.label}, ${homeArea.outward}`; $('lookup').requestSubmit(); });
+      back.push(hb);
+    }
+    box.replaceChildren(...back, ...picks.map((c, i) => {
       const v = renewNow(c.id), b = make('button', 'place');
       b.type = 'button';
-      const versus = Math.abs(v - mine) < 3 ? 'about the same as you' : `against ${mine}% for you`;
+      const versus = Math.abs(v - mine) < 3 ? `about the same as ${exploring ? where : 'you'}` : `against ${mine}% ${exploring ? `in ${where}` : 'for you'}`;
       b.append(make('b', '', i === 0 && p ? `Nearby: ${c.name}` : `Very different: ${c.name}`), make('span', '', `${v}% renewable right now, ${versus}.`));
-      b.addEventListener('click', () => { countEvent('step', 'tap-next-place'); $('address').value = `${c.name}, ${c.code}`; $('lookup').requestSubmit(); });
+      b.addEventListener('click', () => { countEvent('step', 'tap-next-place'); nextTap = true; $('address').value = `${c.name}, ${c.code}`; $('lookup').requestSubmit(); });
       return b;
     }));
   }
@@ -1923,6 +1932,7 @@
 
   $('lookup').addEventListener('submit', async (e) => {
     e.preventDefault();
+    const tapped = nextTap; nextTap = false;  // read first, so a failed search can't leave it set
     $('error').hidden = true;
     const raw = $('address').value.trim();
     if (!raw) return fail('Type your address, including your postcode.');
@@ -1933,6 +1943,8 @@
     if (!f) f = storedForecast(a.outward);
     if (f === 'unknown') return fail(`We couldn't find ${a.outward}. Check the postcode and try again.`);
     if (!f) return fail(NO_DATA);
+    exploring = tapped;
+    if (!exploring) homeArea = { label: a.label, outward: a.outward };
     openResults(() => show(f, a.label, false, a.outward));
     go(0);
     setAddressBar(a.outward); countDistrict(a.outward);
