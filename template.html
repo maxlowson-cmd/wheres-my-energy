@@ -2282,12 +2282,12 @@
         ok: (s) => s.day.rows.length >= 40,
         caption: (s) => `Britain's electricity on ${s.day.date}, midnight to midnight in a few seconds. ${s.day.peakName} peaked at ${s.day.peak}% at ${s.day.peakAt}. Where's yours from?`,
         frame(c, t, i, s, B) {
-          const d = s.day, n = d.rows.length - 1, p = clamp01((t - 3 * B) / (19 * B)), at = p * n, j = Math.min(n - 1, Math.floor(at)), f = at - j;
+          const d = s.day, n = d.rows.length - 1, p = clamp01((t - 3 * B) / (16 * B)), at = p * n, j = Math.min(n - 1, Math.floor(at)), f = at - j;
           const mix = Object.fromEntries(SNAPSHOT.fuels.map((k, x) => [k, lerp(d.rows[j][x], d.rows[j + 1][x], f)]));
           const rows = fuelRows(mix), lead = rows[0];
           storyFrame(c, {}, fuelDk(lead[0]));
           gridScene(c, t, { x: geoCentre[0], y: geoCentre[1], h: 1450 }, { sy: H * .62, flow: fuelDk(lead[0]), density: .3 + .5 * renewOfMix(mix) / 100 });
-          shade(c, 0, 1100, .9);
+          shade(c, 0, 1300, .9);
           if (t < 3 * B) {
             slam(c, `${d.weekday}'s power,`, M, 420, 92, DK.ink, .05, t);
             slam(c, 'midnight to midnight.', M, 525, 80, DK.go, B, t, { glow: true });
@@ -2302,7 +2302,9 @@
               glowDot(c, cx + 12, cy - 14, 12, fuelDk(k));
               setFont(c, 40, 700, BODY); c.fillStyle = DK.ink; c.fillText(`${FUEL_NAME[k]} ${Math.round(v)}%`, cx + 38, cy);
             });
-            if (at >= d.peakSlot) slam(c, `${d.peakName} peaked at ${d.peak}% at ${d.peakAt}`, M, 960, 44, fuelDk(d.peakFuel), 3 * B + d.peakSlot / n * 19 * B, t, { weight: 700, fam: BODY });
+            /* every fuel's high for the day, each added as the clock passes it, in the order they happen so nothing moves */
+            if (at >= d.highs.reduce((m, h) => Math.min(m, h.x), n)) slam(c, "DAY'S HIGHS", M, 975, 30, DK.muted, 3 * B + d.highs.reduce((m, h) => Math.min(m, h.x), n) / n * 16 * B, t, { weight: 700, fam: BODY, spacing: '5px' });
+            d.highs.forEach((h, x) => { if (at >= h.x) slam(c, `${FUEL_NAME[h.k]} ${h.v}% at ${h.at}`, M + (x % 2) * 470, 1040 + Math.floor(x / 2) * 60, 38, fuelDk(h.k), 3 * B + h.x / n * 16 * B, t, { weight: 700, fam: BODY }); });
             flash(c, t, 3 * B);
           }
           endCard(c, t, 22 * B);
@@ -2505,7 +2507,7 @@
         regs: regs.sort((a, b) => a.cy - b.cy), top, low, mainly: mainFuels(low.mix).map((x) => x.fuel).join(' and ') || 'gas',
         guess: { fuel, word: FUEL_WORD[fuel] || fuel, v: Math.round(gb[fuel] || 0), year: year && year[fuel] != null ? Math.round(year[fuel]) : null },
         homes: homesOf(gb), race: raceOf(dayRows), clock: clockOf(),
-        day: { ...dayNames(Date.parse(SNAPSHOT.start) + 12 * HOUR), rows: dayRows, now: slotNow(), peak: Math.round(peak.v), peakFuel: peak.k, peakName: FUEL_NAME[peak.k] || peak.k, peakSlot: peak.x, peakAt: clock.format(new Date(Date.parse(SNAPSHOT.start) + peak.x * SLOT)) },
+        day: { ...dayNames(Date.parse(SNAPSHOT.start) + 12 * HOUR), highs: SNAPSHOT.fuels.map((k, y) => { let x = 0; dayRows.forEach((r, z) => { if (r[y] > dayRows[x][y]) x = z; }); return { k, x, v: dayRows.length ? dayRows[x][y] : 0, at: clock.format(new Date(Date.parse(SNAPSHOT.start) + x * SLOT)) }; }).filter((h) => h.v >= 1 && h.k !== 'other').sort((a, b) => b.v - a.v).slice(0, 8).sort((a, b) => a.x - b.x || b.v - a.v), rows: dayRows, now: slotNow(), peak: Math.round(peak.v), peakFuel: peak.k, peakName: FUEL_NAME[peak.k] || peak.k, peakSlot: peak.x, peakAt: clock.format(new Date(Date.parse(SNAPSHOT.start) + peak.x * SLOT)) },
       };
       const F = FORMATS[format];
       if (!F || !F.ok(s)) return null;
