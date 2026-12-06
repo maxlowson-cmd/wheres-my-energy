@@ -43,6 +43,24 @@ def without_bots(rows):
 
 
 rows = without_bots(rows)
+
+
+def follow_rows(path=pathlib.Path('follows.json')):
+    """The private data repo's follows.json: the day following stopped (with the follower count then) and any exact
+    counts from Instagram data downloads (tools/follow_check.py). The dashboard works out organic followers from these."""
+    if not path.exists():
+        return []
+    saved = json.loads(path.read_text(encoding='utf8'))
+    base = saved.get('baseline') or {}
+    out = [{'table': 'follow_baseline', **{k: base.get(k) for k in ('day', 'followers', 'following')}}] if base.get('day') else []
+    keep = ('day', 'followers', 'following', 'mutual', 'not_followed_back', 'not_followed_back_since')
+    return out + [{'table': 'follow_check', **{k: c.get(k) for k in keep}} for c in saved.get('checks', [])]
+
+
+try:
+    rows += follow_rows()
+except Exception as e:  # a broken follows.json mustn't stop the rest of the numbers
+    print('follows.json not read:', type(e).__name__)
 pathlib.Path(sys.argv[1]).write_text(json.dumps(rows, separators=(',', ':')), encoding='utf8')
 summary = next(r for r in rows if r['table'] == 'summary')
 print('saved', len(rows), 'rows; followers', summary['followers'], '; counting since', summary['counting_since'], ';', google)

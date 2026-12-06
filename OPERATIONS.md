@@ -52,3 +52,17 @@ first if you aren't sure the repo matches what's live.
 - `social/music/*.mp3`: Pixabay tracks still to be added; until then Reels are silent.
 - The D1 database id in `worker/wrangler.toml` is a placeholder. `deploy_relay.py` keeps the live bindings, so it doesn't
   need it; fill it in from the Cloudflare dashboard only if you ever deploy with `wrangler`.
+
+## Organic followers (people who follow the account that it doesn't follow back)
+
+Instagram's API gives totals only: `followers_count` and `follows_count`, never the lists. So:
+
+- **Daily estimate.** The relay records both totals each morning (`hits` rows `followers` and `following`). The private
+  data repo's `follows.json` holds the baseline: the day follow-for-follow stopped (2026-12-06, 68 followers). The
+  dashboard shows followers gained since then. While "accounts you follow" stays flat, every new follower is one the
+  account doesn't follow. Limits: it's net (unfollows hide new follows), it can't name anyone, and late follow-backs
+  from accounts followed before the baseline are counted as organic.
+- **Exact check, now and then.** Ask Instagram for a data download (Followers and following, JSON, All time), then
+  `python tools/follow_check.py <download.zip> --save ../wheres-my-energy-data/follows.json` and commit `follows.json`
+  in the private repo. It saves counts only, never usernames (`--names` prints them on screen).
+- The relay change needs a deploy (`relay.yml`, mode deploy) before `following` appears.

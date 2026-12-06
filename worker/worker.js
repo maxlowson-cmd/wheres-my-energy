@@ -98,8 +98,8 @@ async function igNumbers(env) {
       const r = await fetch(`${IG_GRAPH}/${path}?fields=${fields}&limit=100&access_token=${encodeURIComponent(env.INSTAGRAM_TOKEN)}`);
       return r.ok ? r.json() : null;
     };
-    const [account, media] = await Promise.all([get(IG_ACCOUNT, 'followers_count,media_count'), get(`${IG_ACCOUNT}/media`, 'id,timestamp,permalink,like_count,comments_count')]);
-    return account ? { followers: account.followers_count, posts: account.media_count, media: media ? media.data : [] } : null;
+    const [account, media] = await Promise.all([get(IG_ACCOUNT, 'followers_count,follows_count,media_count'), get(`${IG_ACCOUNT}/media`, 'id,timestamp,permalink,like_count,comments_count')]);
+    return account ? { followers: account.followers_count, following: account.follows_count ?? null, posts: account.media_count, media: media ? media.data : [] } : null;
   } catch { return null; }
 }
 const postGroup = (kind) => { const lead = String(kind).split('|')[0]; return lead === 'explainer' ? 'How it works' : lead === 'new-site' ? 'New' : ['on-this-day', 'growth'].includes(lead) ? 'History' : lead === 'fact' ? 'Did you know?' : 'Right now'; };
@@ -109,7 +109,9 @@ async function dashboard(url, env) {
   if (!env.STATS_KEY || url.searchParams.get('key') !== env.STATS_KEY) return new Response('Not found', { status: 404 });
   const iso = (back) => new Date(Date.now() - back * 86400000).toISOString().slice(0, 10);
   const since = iso(59), month = iso(29), ig = await igNumbers(env);
-  if (ig) await env.DB.prepare("INSERT INTO hits (day, name, detail, n) VALUES (?1, 'followers', 'instagram', ?2) ON CONFLICT (day, name, detail) DO UPDATE SET n = ?2").bind(today(), ig.followers).run();
+  const keep = (name, n) => env.DB.prepare("INSERT INTO hits (day, name, detail, n) VALUES (?1, ?2, 'instagram', ?3) ON CONFLICT (day, name, detail) DO UPDATE SET n = ?3").bind(today(), name, n).run();
+  if (ig) await keep('followers', ig.followers);
+  if (ig && ig.following !== null) await keep('following', ig.following); // how many accounts we follow: if it stays flat, new followers are people we don't follow
   const all = (sql, ...args) => env.DB.prepare(sql).bind(...args).all().then((r) => r.results);
   const [hits, searches, areas, alerts, posts] = await Promise.all([
     all('SELECT day, name, detail, n FROM hits WHERE day >= ?1', since),
@@ -123,9 +125,9 @@ async function dashboard(url, env) {
   const grouped = (name) => [...hits.filter((h) => h.name === name && h.day >= month).reduce((m, h) => m.set(h.detail, (m.get(h.detail) || 0) + h.n), new Map())].sort((a, b) => b[1] - a[1]);
   const rows = [];
   for (let back = 59; back >= 0; back--) {
-    const day = iso(back), that = hits.filter((h) => h.day === day), live = counted && day >= counted, follow = that.find((h) => h.name === 'followers');
+    const day = iso(back), that = hits.filter((h) => h.day === day), live = counted && day >= counted, follow = that.find((h) => h.name === 'followers'), following = that.find((h) => h.name === 'following');
     const searched = searches.find((s) => s.day === day);
-    rows.push({ table: 'daily', day, views: live ? total(that.filter((h) => h.name === 'view')) : null, visits: live ? total(that.filter((h) => h.name === 'visit')) : null, searches: searched ? searched.n : 0, followers: follow ? follow.n : null });
+    rows.push({ table: 'daily', day, views: live ? total(that.filter((h) => h.name === 'view')) : null, visits: live ? total(that.filter((h) => h.name === 'visit')) : null, searches: searched ? searched.n : 0, followers: follow ? follow.n : null, following: following ? following.n : null });
   }
   grouped('visit').forEach(([source, n]) => rows.push({ table: 'source', source, visits: n }));
   grouped('view').forEach(([page, n]) => rows.push({ table: 'page', page, views: n }));
@@ -136,7 +138,7 @@ async function dashboard(url, env) {
     const now = live.get(p.media_id), saved = p.stats ? JSON.parse(p.stats) : {};
     rows.push({ table: 'post', post: p.media_id, day: p.day, group: postGroup(p.type), likes: now ? now.like_count ?? 0 : saved.likes ?? null, comments: now ? now.comments_count ?? 0 : saved.comments ?? null, reach: saved.reach ?? null, link: now ? now.permalink : null, caption: String(p.caption || '').split('\n')[0].slice(0, 120) });
   });
-  rows.push({ table: 'summary', followers: ig ? ig.followers : null, instagram_posts: ig ? ig.posts : null, alert_signups: alerts[0].n, share_opens: grouped('share').reduce((a, s) => a + s[1], 0), counting_since: counted, taken: new Date().toISOString() });
+  rows.push({ table: 'summary', followers: ig ? ig.followers : null, following: ig ? ig.following : null, instagram_posts: ig ? ig.posts : null, alert_signups: alerts[0].n, share_opens: grouped('share').reduce((a, s) => a + s[1], 0), counting_since: counted, taken: new Date().toISOString() });
   return new Response(JSON.stringify(rows), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 }
 
