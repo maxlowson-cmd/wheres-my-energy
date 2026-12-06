@@ -1,0 +1,35 @@
+name: Relay (Cloudflare Worker)
+
+# Compare or deploy worker/worker.js as the live relay, from GitHub instead of the PC.
+# "check" changes nothing and prints how the live relay differs from the repo; "deploy" puts the repo's version live,
+# keeping every binding and secret the relay already has. Needs the CLOUDFLARE_API_TOKEN secret (Workers Scripts: Edit).
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'check or deploy'
+        default: 'check'
+        type: choice
+        options: [check, deploy]
+      instagram:
+        description: 'Also copy the INSTAGRAM_TOKEN secret to the relay (deploy only)'
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: relay
+
+jobs:
+  relay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python tools/deploy_relay.py $ARGS
+        env:
+          ARGS: ${{ inputs.mode == 'check' && '--check' || (inputs.instagram && '--instagram' || '') }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          INSTAGRAM_TOKEN: ${{ secrets.INSTAGRAM_TOKEN }}
