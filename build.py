@@ -156,6 +156,7 @@ for icon in ('favicon.ico', 'favicon.svg', 'icon-192.png', 'icon-512.png'):
     shutil.copy(HERE / 'brand' / icon, HERE / 'site' / icon)
 shutil.copy(HERE / 'brand' / 'share_preview.png', HERE / 'site' / 'share.png')
 shutil.copy(HERE / 'gas_net.json', HERE / 'site' / 'gas_net.json')
+shutil.copy(HERE / 'member.json', HERE / 'site' / 'member.json')  # the next build falls back to this if a price source fails
 shutil.copy(HERE / 'pages' / 'hit.js', HERE / 'site' / 'hit.js')
 shutil.copy(HERE / 'brand' / 'apple_touch_icon.png', HERE / 'site' / 'apple-touch-icon.png')  # the icon a phone shows when the site is added to the home screen
 # a page for every postcode area, written as plain text so search engines can read each area's answer
