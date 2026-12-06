@@ -159,6 +159,7 @@ for icon in ('favicon.ico', 'favicon.svg', 'icon-192.png', 'icon-512.png'):
     shutil.copy(HERE / 'brand' / icon, HERE / 'site' / icon)
 shutil.copy(HERE / 'brand' / 'share_preview.png', HERE / 'site' / 'share.png')
 shutil.copy(HERE / 'gas_net.json', HERE / 'site' / 'gas_net.json')
+shutil.copy(HERE / 'data' / 'world_map.json', HERE / 'site' / 'world_map.json')  # outlines for the 'UK and the world' map, made by tools/make_world_map.py
 shutil.copy(HERE / 'member.json', HERE / 'site' / 'member.json')
 # lets phones add the site to the home screen like an app
 (HERE / 'site' / 'manifest.webmanifest').write_text(json.dumps({'name': "Where's My Energy From?", 'short_name': 'My Energy', 'start_url': '/?from=home', 'display': 'standalone',
