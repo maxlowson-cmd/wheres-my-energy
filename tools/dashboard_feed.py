@@ -1,11 +1,14 @@
-"""Save the private dashboard's numbers to a local file. The key stays in wme-stats-url.txt and is never printed.
+"""Save the private dashboard's numbers to a file. Keys come from tools/keys.py (STATS_URL, GOOGLE_SERVICE_ACCOUNT,
+SOCIAL_KEY) and are never printed. Runs each morning on GitHub Actions in the private data repo (see OPERATIONS.md), or by hand.
 
 Usage: python dashboard_feed.py <output.json>
 """
 import json, pathlib, re, sys, urllib.request
 
-HERE = pathlib.Path(__file__).resolve().parent
-link = re.search(r'https://\S+', (HERE.parent.parent / 'wme-stats-url.txt').read_text(encoding='utf8', errors='ignore')).group(0)
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import keys
+
+link = keys.get('STATS_URL')
 key = re.search(r'[?&]key=([^&\s]+)', link).group(1)
 base = link.split('/stats')[0]
 request = urllib.request.Request(f'{base}/dashboard?key={key}', headers={'User-Agent': 'wme-dashboard/1.0'})
@@ -42,8 +45,4 @@ def without_bots(rows):
 rows = without_bots(rows)
 pathlib.Path(sys.argv[1]).write_text(json.dumps(rows, separators=(',', ':')), encoding='utf8')
 summary = next(r for r in rows if r['table'] == 'summary')
-try:  # tells the 11:30 watchdog (.github/workflows/dash_watch.yml) the morning figures were fetched and saved
-    dash_ping.stamp()
-except Exception as e:
-    print('stamp failed', type(e).__name__)
 print('saved', len(rows), 'rows; followers', summary['followers'], '; counting since', summary['counting_since'], ';', google)
