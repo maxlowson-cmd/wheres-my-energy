@@ -676,6 +676,10 @@
       const tokens = [...text.matchAll(/\b[A-Z]{1,2}\d[A-Z\d]?\b/g)];
       if (tokens.length) { const t = tokens[tokens.length - 1]; outward = t[0]; cut = t.index; }
     }
+    if (!outward) {  // half-typed, like DE738 or DE73 8A: the district is all we need
+      const part = [...text.matchAll(/\b([A-Z]{1,2}\d[A-Z\d]?)\s*\d[A-Z]?\b/g)].pop();
+      if (part) { outward = part[1]; cut = part.index; }
+    }
     if (!outward) return null;
     const before = raw.slice(0, cut).split(',')[0].trim();
     return { outward, label: before.length > 2 ? before : outward };
@@ -2610,7 +2614,7 @@
     const raw = $('address').value.trim();
     if (!raw) return fail('Type your address, including your postcode.');
     const a = parseAddress(raw);
-    if (!a) return fail("We couldn't spot a postcode in that. Add it to the end, like SW9 0HB.");
+    if (!a) return fail("We couldn't spot a postcode in that. Add it to the end, like SW1A 1AA.");
     if (/^(BT|JE|GY|IM)\d/.test(a.outward)) return fail('This forecast covers England, Scotland and Wales only.');
     let f = await liveForecast(a.outward);
     if (!f) f = storedForecast(a.outward);
