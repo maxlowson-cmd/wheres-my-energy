@@ -25,7 +25,7 @@ Keys never live in this folder: every tool reads them from the Claude folder abo
 
 | File | What it does |
 |---|---|
-| `tools/fixer.py` | Every-4-hours health check (desktop task `wme-fixer`): retries failed builds and posts, restarts a stale site, one-line Telegram |
+| `tools/fixer.py` | Every-4-hours health check, run on GitHub by `fixer.yml` (works with the PC off): retries failed builds and posts, restarts a stale site, one-line Telegram |
 | `tools/dashboard_feed.py` | Morning numbers for the private dashboard (desktop task `wme-numbers-refresh`), with Google figures from `google_feed.py` |
 | `tools/dash_ping.py`, `tools/dash_watch.py` | The dashboard's finish stamp and the 11:30 GitHub check that warns if it's missing |
 | `tools/build_alert.py` | Telegram when site builds start or stop failing |
