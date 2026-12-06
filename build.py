@@ -93,6 +93,8 @@ page = page.replace('/*SNAPSHOT*/null/*END*/', json.dumps(snapshot, separators=(
 page = page.replace('/*LOOKUP*/null/*END*/', json.dumps(lookup, separators=(',', ':')))
 page = page.replace('/*MEMBER*/null/*END*/', (HERE / 'member.json').read_text(encoding='utf8'))
 page = page.replace('/*GAS*/null/*END*/', (HERE / 'gas.json').read_text(encoding='utf8'))
+import places as _places
+page = page.replace('/*AREA_NAMES*/{}/*END*/', json.dumps(_places.AREAS, separators=(',', ':')))  # postcode area to town, for share pictures opened from a link
 config = json.loads((HERE / 'site_config.json').read_text(encoding='utf8'))
 page = page.replace("/*API*/''/*END*/", json.dumps(config['api'].rstrip('/')))
 page = page.replace('/*FACTS*/[]/*END*/', json.dumps(json.loads((HERE / 'facts.json').read_text(encoding='utf8')), separators=(',', ':')))

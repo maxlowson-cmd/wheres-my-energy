@@ -324,7 +324,8 @@
     <dialog class="sharesheet" id="shareSheet" aria-labelledby="shareTitle">
       <div class="sheetin">
         <div class="sheethead"><h2 id="shareTitle">Share your area</h2><button class="sheetclose" id="shareClose" type="button" aria-label="Close">&times;</button></div>
-        <div class="stylepick" id="stylePick" role="group" aria-label="Picture style"></div>
+        <div class="stylepick" id="layoutPick" role="group" aria-label="Picture design"></div>
+        <div class="stylepick" id="stylePick" role="group" aria-label="Picture colours"></div>
         <div class="sheetimg"><img id="shareImg" alt="An image showing the power mix for your postcode district" hidden><p class="note" id="shareBusy">Making your image&hellip;</p></div>
         <div class="sheetbtns">
           <button class="next main wide" id="shareInsta" type="button" disabled>Share to Instagram</button>
@@ -1376,7 +1377,75 @@
     let x = M;
     parts.forEach(([colour, v]) => { const w = (width - gap * (parts.length - 1)) * v / total; c.fillStyle = colour; c.beginPath(); c.roundRect(x, y, Math.max(w, 3), h, 10); c.fill(); x += w + gap; });
   }
+  /* a ring of the mix with the renewable share inside */
+  function mixRing(c, s, cx, cy, R, T, bigSize, labelSize) {
+    const acc = accent(s), total = s.mix.reduce((a, x) => a + x[2], 0) || 1;
+    c.save(); c.lineWidth = T; c.strokeStyle = DK.track; c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.stroke(); c.restore();
+    let a = -Math.PI / 2;
+    const gap = s.mix.length > 1 ? 0.035 : 0;
+    s.mix.forEach(([colour, , v]) => {
+      const sweep = v / total * Math.PI * 2;
+      if (sweep > gap * 1.5) { c.save(); c.strokeStyle = colour; c.lineWidth = T; if (DK.blur) { c.shadowColor = colour; c.shadowBlur = 24; } c.beginPath(); c.arc(cx, cy, R, a + gap / 2, a + sweep - gap / 2); c.stroke(); c.restore(); }
+      a += sweep;
+    });
+    c.textAlign = 'center';
+    setFont(c, bigSize, 800, DISPLAY); c.fillStyle = acc; c.shadowColor = acc; c.shadowBlur = DK.blur; c.fillText(s.big, cx + bigSize * .03, cy + bigSize * .27); c.shadowBlur = 0;
+    setFont(c, labelSize, 600, BODY); c.fillStyle = DK.muted; c.fillText('renewable', cx, cy + bigSize * .27 + labelSize * 1.6);
+    c.textAlign = 'left';
+  }
+  /* the map close to you, with the lines from your area to the stations most likely supplying it, faded in and out at the given heights */
+  function nearMap(c, s, ax, ay, top, bottom) {
+    if (!s.you || !(s.routes || []).length) return;
+    const layer = document.createElement('canvas'); layer.width = W; layer.height = H;
+    const m = layer.getContext('2d'), A = GEO.all;
+    const far = Math.max(30, ...s.routes.map((r) => Math.hypot(r.pts[0][0] - s.you[0], r.pts[0][1] - s.you[1])));
+    const mapH = Math.min(6000, Math.max(1130, 300 / (far * A.k) * 770)), k = mapH / 770;
+    const P = drawBritain(m, ax - (s.you[0] - A.x0) * A.k * k, ay - (A.y1 - s.you[1]) * A.k * k, mapH, { sites: true, dotPx: 3.4, fill: DK.land });
+    const P2 = (q) => { const [x, y] = P(q); return [Math.max(40, Math.min(x, W - 40)), y]; };
+    s.routes.forEach((r) => glowLine(m, r.pts.map(P2), r.colour, r.width || 6, r.dashed));
+    s.routes.forEach((r) => (r.stops || []).forEach((q) => { const [x, y] = P2(q); glowDot(m, x, y, r.dot || 15, r.colour); }));
+    const g = m.createLinearGradient(0, top, 0, bottom);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.22, 'rgba(0,0,0,1)'); g.addColorStop(.78, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    m.globalCompositeOperation = 'destination-in'; m.fillStyle = g; m.fillRect(0, 0, W, H); m.globalCompositeOperation = 'source-over';
+    c.drawImage(layer, 0, 0);
+    let last = -99;
+    s.routes.map((r) => { const [x, y] = P2(r.pts[0]); return { x, y, text: r.label }; }).filter((q) => q.text && q.y > top + 40 && q.y < bottom - 40).sort((p1, p2) => p1.y - p2.y).forEach((q) => {
+      const base = Math.max(q.y + 11, last + 46); last = base;
+      setFont(c, 30, 700, BODY); const w = c.measureText(q.text).width;
+      const x = q.x + 28 + w < W - 24 ? q.x + 28 : q.x - 28 - w;
+      c.fillStyle = DK.bg0 + 'b0'; c.beginPath(); c.roundRect(x - 10, base - 32, w + 20, 44, 12); c.fill();
+      c.fillStyle = DK.ink; c.fillText(q.text, x, base);
+    });
+    const [yx, yy] = P(s.you); youMarker(c, yx, yy);
+  }
   const artists = {
+    /* the share picture, map and ring together: your place in huge type over the map of where your power comes from, the ring below */
+    both(c, s) {
+      storyFrame(c, s, s.glow);
+      const acc = accent(s);
+      nearMap(c, s, 640, 860, 470, 1170);
+      setFont(c, 28, 700, BODY); if ('letterSpacing' in c) c.letterSpacing = '4px';
+      c.fillStyle = DK.muted; c.fillText(`RIGHT NOW \u00b7 ${s.stamp.toUpperCase()} \u00b7 ESTIMATE`, M, 300);
+      if ('letterSpacing' in c) c.letterSpacing = '0px';
+      const nameSize = fitSize(c, s.place, W - 2 * M, 190, [170, 150, 130, 112, 96, 84], 800, DISPLAY, 1.0);
+      textLines(c, s.place, M - 4, 300 + nameSize * .95, W - 2 * M, nameSize, 800, DISPLAY, DK.ink, 1.0, 1);
+      setFont(c, 34, 600, BODY); c.fillStyle = DK.muted; c.fillText('and where its power is coming from', M, 300 + nameSize * .95 + 62);
+      mixRing(c, s, M + 160, 1335, 140, 42, 92, 26);
+      const kx = M + 360, colW = W - M - kx;
+      s.mix.slice(0, 4).forEach(([colour, label, v], i) => {
+        const y = 1262 + i * 58;
+        glowDot(c, kx + 12, y - 12, 12, colour);
+        setFont(c, 36, 600, BODY); c.fillStyle = DK.ink; c.fillText(label, kx + 40, y);
+        setFont(c, 36, 700, BODY); c.textAlign = 'right'; c.fillText(`${Math.round(v)}%`, kx + colW, y); c.textAlign = 'left';
+      });
+      if (s.versus) {
+        const end = textLines(c, s.versus, M, 1560, W - 2 * M, 50, 800, DISPLAY, acc, 1.08, 1);
+        if (s.versusDetail) { setFont(c, 28, 600, BODY); c.fillStyle = DK.muted; c.fillText(s.versusDetail, M, end - 6); }
+      }
+      setFont(c, 34, 700, BODY); c.fillStyle = acc; c.fillText("Where's yours from?", M, 1662);
+      setFont(c, 44, 800, DISPLAY); c.fillStyle = DK.ink; c.fillText('wheresmyenergyfrom.co.uk', M, 1716);
+      return c;
+    },
     /* the share picture: your place in huge type, a ring of your mix with the renewable share inside, and one line to show off */
     hero(c, s) {
       storyFrame(c, s, s.glow);
@@ -1390,18 +1459,7 @@
       const nameBottom = nameEnd - nameSize * .8, R = 262, T = 66, cy = Math.max(nameBottom + 56 + R + T / 2, 840), total = s.mix.reduce((a, x) => a + x[2], 0) || 1;
       const halo = c.createRadialGradient(cx, cy, 40, cx, cy, R + 220); halo.addColorStop(0, acc + (DK.blur ? '40' : '22')); halo.addColorStop(1, acc + '00');
       c.fillStyle = halo; c.fillRect(0, cy - R - 240, W, 2 * R + 480);
-      c.lineWidth = T; c.strokeStyle = DK.track; c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.stroke();
-      let a = -Math.PI / 2;
-      const gap = s.mix.length > 1 ? 0.035 : 0;
-      s.mix.forEach(([colour, , v]) => {
-        const sweep = v / total * Math.PI * 2;
-        if (sweep > gap * 1.5) { c.save(); c.strokeStyle = colour; c.lineWidth = T; c.lineCap = 'butt'; if (DK.blur) { c.shadowColor = colour; c.shadowBlur = 24; } c.beginPath(); c.arc(cx, cy, R, a + gap / 2, a + sweep - gap / 2); c.stroke(); c.restore(); }
-        a += sweep;
-      });
-      c.textAlign = 'center';
-      setFont(c, 196, 800, DISPLAY); c.fillStyle = acc; c.shadowColor = acc; c.shadowBlur = DK.blur; c.fillText(s.big, cx + 6, cy + 52); c.shadowBlur = 0;
-      setFont(c, 40, 600, BODY); c.fillStyle = DK.muted; c.fillText('renewable', cx, cy + 116);
-      c.textAlign = 'left';
+      mixRing(c, s, cx, cy, R, T, 196, 40);
       /* the key, two columns */
       const keyTop = cy + R + T / 2 + 76, colW = (W - 2 * M) / 2;
       s.mix.slice(0, 4).forEach(([colour, label, v], i) => {  // the ring shows everything; the key, the four biggest
@@ -1603,6 +1661,8 @@
       biomass: '#4d7c0f', solar: '#b7791f', hydro: '#0f8b80', coal: '#2f2d2b', other: '#8d6e5a' },
   };
   const STYLE_NAMES = { dark: 'Dark', light: 'Light', sunrise: 'Sunrise' };
+  const LAYOUTS = { both: 'Map + ring', ring: 'Ring', map: 'Map' };
+  let shareLayout = (() => { try { const v = localStorage.getItem('wme-layout'); return LAYOUTS[v] ? v : 'both'; } catch (e) { return 'both'; } })();
   let shareStyle = (() => { try { const v = localStorage.getItem('wme-style'); return STYLES[v] ? v : 'dark'; } catch (e) { return 'dark'; } })();
   /* a spec's colours were picked from the dark palette; swap each for the same role in the chosen style */
   function restyle(v, from, to) {
@@ -1612,10 +1672,16 @@
     return v;
   }
   function styled(s) {
-    if (!s || shareStyle === 'dark') return s;
+    if (!s) return s;
+    const layout = s.key === 'main' ? shareLayout : '', id = `${shareStyle}|${layout}`;
     s.styles = s.styles || {};
-    if (!s.styles[shareStyle]) { const copy = restyle({ ...s, styles: null, started: false, blob: null, url: null }, DARK, STYLES[shareStyle]); copy.style = shareStyle; copy.prepare = s.prepare; s.styles[shareStyle] = copy; }
-    return s.styles[shareStyle];
+    if (!s.styles[id]) {
+      const copy = restyle({ ...s, styles: null, started: false, blob: null, url: null }, DARK, STYLES[shareStyle]);
+      copy.style = shareStyle; copy.prepare = s.prepare;
+      if (layout) { copy.art = { both: 'both', ring: 'hero', map: 'map' }[layout]; copy.key = `main-${layout}`; }
+      s.styles[id] = copy;
+    }
+    return s.styles[id];
   }
   async function drawCard(s) {
     try { await Promise.all([document.fonts.load('800 80px "Bricolage Grotesque"'), document.fonts.load('700 80px "Bricolage Grotesque"'), document.fonts.load('600 30px Figtree'), document.fonts.load('700 30px Figtree'), document.fonts.load('500 30px Figtree')]); } catch (e) {}
@@ -1693,7 +1759,8 @@
     const cleanest = nextWindow(f, WASH_HOURS, 5), rank = regionRank(f.id);
     const time = `${clock.format(new Date())} ${shortDate(dayKey.format(new Date()))}`;
     const picks = lastMap ? lastMap.picks.slice(0, 3) : [];
-    const place = shown && shown.where && !shown.example && shown.where.length <= 18 ? shown.where : outward;
+    const typed = shown && shown.where && !shown.example && shown.where !== outward && shown.where.length <= 18 ? shown.where : null;
+    const place = typed || AREA_NAMES[outward.match(/^[A-Z]+/)[0]] || outward;
     const brag = !rank ? null : rank.place === 1 ? `The cleanest of Britain's ${rank.total} regions right now.` : rank.place === rank.total ? `The most carbon-heavy of Britain's ${rank.total} regions right now.` : `The ${ordinal(rank.place)} cleanest of Britain's ${rank.total} regions right now.`;
     /* one comparison worth sharing: London if you beat it, else the least renewable big city you beat, else Britain as a whole */
     const others = CITIES.map(([name, code]) => ({ name, id: regionFor(code) })).filter((x) => x.id && x.id !== f.id).map((x) => ({ ...x, v: renewNow(x.id) })).filter((x) => x.v != null);
@@ -1899,6 +1966,20 @@
     countEvent('share', 'open'); sheet.showModal();
   });
   function drawStylePick() {
+    $('layoutPick').hidden = !share || !String(share.key).startsWith('main');
+    $('layoutPick').replaceChildren(...Object.keys(LAYOUTS).map((k) => {
+      const b = make('button', '', LAYOUTS[k]);
+      b.type = 'button'; b.setAttribute('aria-pressed', String(k === shareLayout));
+      b.addEventListener('click', () => {
+        if (k === shareLayout) return;
+        shareLayout = k; try { localStorage.setItem('wme-layout', k); } catch (e) {}
+        share = styled(currentShare());
+        drawStylePick();
+        $('shareBusy').textContent = 'Making your image\u2026';
+        setShareLinks(share); renderShare(share); fillSheet(share);
+      });
+      return b;
+    }));
     $('stylePick').replaceChildren(...Object.keys(STYLES).map((k) => {
       const b = make('button'), dot = make('i');
       b.type = 'button'; b.setAttribute('aria-pressed', String(k === shareStyle));
@@ -2056,6 +2137,7 @@
   });
 
   /* v2: free and member views. The plan switch stands in for a real sign-in. */
+  const AREA_NAMES = /*AREA_NAMES*/{}/*END*/;
   const MEMBER = /*MEMBER*/null/*END*/;
   /* Ofgem's price cap (GB average, direct debit) for 1 Oct to 31 Dec 2026, and its typical home of 2,500 kWh a year from 1 July 2026.
      When the cap runs out, the comparisons that need it drop away rather than show an old figure. */
