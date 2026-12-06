@@ -158,6 +158,11 @@ class Plan(unittest.TestCase):
             self.assertEqual(sorted(order), sorted(agent.REEL_FORMATS), 'every format stays as a fallback')
         self.assertEqual(len(seen), len(agent.REEL_FORMATS) * 3)
 
+    def test_daily_reels_for_two_weeks_then_tuesday_and_friday(self):
+        import datetime as dt
+        self.assertTrue(all(agent.reel_evening(dt.date(2026, 12, d)) for d in range(7, 21)))
+        self.assertEqual([d for d in range(21, 28) if agent.reel_evening(dt.date(2026, 12, d))], [22, 25])  # Tue 22, Fri 25
+
     def test_test_inputs_pick_format_and_look(self):
         with mock.patch.dict(os.environ, {'REEL_FORMAT': 'day', 'REEL_STYLE': 'sunrise'}):
             self.assertEqual(agent.reel_plan([]), (['day'], 'sunrise'))

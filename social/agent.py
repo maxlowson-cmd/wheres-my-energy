@@ -556,6 +556,11 @@ def publish(image_url, caption=None, story=False, alt=None):
 
 
 REEL_DAYS = (1, 4)  # Tuesday and Friday: the evening post is a Reel
+REEL_DAILY_UNTIL = dt.date(2026, 12, 20)  # Max's two-week test (from 6 Dec): every evening is a Reel, then compare follows with picture posts
+
+
+def reel_evening(day):
+    return day.weekday() in REEL_DAYS or day <= REEL_DAILY_UNTIL
 
 
 REEL_FORMATS = ('two', 'homes', 'guess', 'race', 'day', 'clock')  # map and no-map formats alternate, so the feed doesn't look the same twice
@@ -949,7 +954,9 @@ def main():
             relay('telegram', text="All explainer posts used. Time to plan new ones.")
     LESSONS.extend(archive_lessons(history))  # what archived posts taught us
     uk_now = dt.datetime.now(ZoneInfo('Europe/London'))
-    if os.environ.get('REEL') == '1' or (slot == 'pm' and uk_now.weekday() in REEL_DAYS and os.environ.get('MOCK_ALBUM', '0') == '0'):
+    if not DRY and slot == 'am' and uk_now.date() == REEL_DAILY_UNTIL + dt.timedelta(days=1):
+        relay_soft('telegram', text='Daily Reel test done. Compare Reel follows with picture posts, then ask Claude.')
+    if os.environ.get('REEL') == '1' or (slot == 'pm' and reel_evening(uk_now.date()) and os.environ.get('MOCK_ALBUM', '0') == '0'):
         if reel_post(today, slot, history):
             return
     with sync_playwright() as p:
