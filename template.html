@@ -1407,7 +1407,7 @@
   }
   /* one layout for every slide: a headline, then whichever of bar, chart and rows that slide has */
   /* story images, 1080 x 1920: everything important stays between y 250 and y 1680, clear of Instagram's own buttons */
-  const DK = { bg0: '#0a1b17', bg1: '#0e2a23', stationFill: '#163e34', faint: 'rgba(163,190,182,.34)', plainFill: '#123229', regionFill: '#17433a', veil: 'rgba(10,27,23,.25)', blur: 40, ink: '#f0f8f5', muted: '#a3beb6', go: '#4fd6a2', land: '#1b4a3e', line: 'rgba(124,240,196,.32)', track: 'rgba(240,248,245,.10)', stop: '#ff8a70', gas: '#e0735c', wind: '#58a6da', nuclear: '#9a82d6', imports: '#cf93b9', biomass: '#9dbb5f', solar: '#e8bb49', hydro: '#4cc4ba', coal: '#5f5a54', other: '#d2cbbe' };
+  const DK = { bg0: '#0a1b17', bg1: '#0e2a23', stationFill: '#163e34', faint: 'rgba(163,190,182,.34)', plainFill: '#123229', regionFill: '#17433a', veil: 'rgba(10,27,23,.25)', blur: 40, grid: 'rgba(124,240,196,.15)', shadeRgb: '10,27,23', vignette: 'rgba(0,0,0,.6)', fillRgb: '79,214,162', ink: '#f0f8f5', muted: '#a3beb6', go: '#4fd6a2', land: '#1b4a3e', line: 'rgba(124,240,196,.32)', track: 'rgba(240,248,245,.10)', stop: '#ff8a70', gas: '#e0735c', wind: '#58a6da', nuclear: '#9a82d6', imports: '#cf93b9', biomass: '#9dbb5f', solar: '#e8bb49', hydro: '#4cc4ba', coal: '#5f5a54', other: '#d2cbbe' };
   const fuelDk = (k) => DK[k] || DK.other;
   /* each kind of post has its own colour, so a glance at the feed shows what's what */
   const CATEGORY = { now: '#4fd6a2', history: '#f2b84b', new: '#5db4f0', explain: '#b79cf2', fact: '#ff8a70' };
@@ -1764,10 +1764,10 @@
   const DARK = { ...DK };
   const STYLES = {
     dark: DARK,
-    light: { ...DARK, bg0: '#f7fbf9', bg1: '#e4efea', stationFill: '#d3e3dc', faint: 'rgba(76,106,98,.28)', plainFill: '#dbe8e2', regionFill: '#cfe0d8', veil: 'rgba(247,251,249,.2)', blur: 0, ink: '#10302a', muted: '#4c6a62', go: '#178a60',
+    light: { ...DARK, bg0: '#f7fbf9', bg1: '#e4efea', stationFill: '#d3e3dc', faint: 'rgba(76,106,98,.28)', plainFill: '#dbe8e2', regionFill: '#cfe0d8', veil: 'rgba(247,251,249,.2)', blur: 0, grid: 'rgba(16,48,42,.2)', shadeRgb: '247,251,249', vignette: 'rgba(16,48,42,.16)', fillRgb: '23,138,96', ink: '#10302a', muted: '#4c6a62', go: '#178a60',
       land: '#d3e3dc', line: 'rgba(16,48,42,.22)', track: 'rgba(16,48,42,.10)', stop: '#c8553d', gas: '#c8553d', wind: '#2f7fb5', nuclear: '#6a4fa3', imports: '#b0719a',
       biomass: '#5f7f2a', solar: '#c48d0c', hydro: '#1f8f86', coal: '#2f2d2b', other: '#8d8577' },
-    sunrise: { ...DARK, bg0: '#fff1e2', bg1: '#ffd9bd', stationFill: '#ffe2c8', faint: 'rgba(122,62,30,.26)', plainFill: '#ffe6cf', regionFill: '#ffd4b0', veil: 'rgba(255,241,226,.2)', blur: 0, ink: '#2e160a', muted: '#7a4a2e', go: '#c2410c',
+    sunrise: { ...DARK, bg0: '#fff1e2', bg1: '#ffd9bd', stationFill: '#ffe2c8', faint: 'rgba(122,62,30,.26)', plainFill: '#ffe6cf', regionFill: '#ffd4b0', veil: 'rgba(255,241,226,.2)', blur: 0, grid: 'rgba(122,62,30,.22)', shadeRgb: '255,241,226', vignette: 'rgba(122,62,30,.16)', fillRgb: '194,65,12', ink: '#2e160a', muted: '#7a4a2e', go: '#c2410c',
       land: '#ffdcbf', line: 'rgba(122,62,30,.22)', track: 'rgba(46,22,10,.10)', stop: '#b42318', gas: '#c2410c', wind: '#1d6fa5', nuclear: '#6941c6', imports: '#a83f78',
       biomass: '#4d7c0f', solar: '#b7791f', hydro: '#0f8b80', coal: '#2f2d2b', other: '#8d6e5a' },
   };
@@ -2069,7 +2069,7 @@
     }
     function film(c, i) {
       const v = c.createRadialGradient(W / 2, H / 2, H * .22, W / 2, H / 2, H * .78);
-      v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.6)');
+      v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, DK.vignette);
       c.fillStyle = v; c.fillRect(0, 0, W, H);
       if (!grain) {
         grain = document.createElement('canvas'); grain.width = grain.height = 256;
@@ -2084,7 +2084,7 @@
       const A = GEO.all, k = cam.h / 770, sx = o.sx == null ? W / 2 : o.sx, sy = o.sy == null ? H * .56 : o.sy;
       const P = drawBritain(c, sx - (cam.x - A.x0) * A.k * k, sy - (A.y1 - cam.y) * A.k * k, cam.h, { fill: DK.land, noLine: true });
       const ways = waysPrepared();
-      c.save(); c.strokeStyle = 'rgba(124,240,196,.15)'; c.lineWidth = Math.max(.7, cam.h / 1700); c.beginPath();
+      c.save(); c.strokeStyle = DK.grid; c.lineWidth = Math.max(.7, cam.h / 1700); c.beginPath();
       ways.forEach((w) => w.pts.forEach((q, j) => { const [x, y] = P(q); if (j) c.lineTo(x, y); else c.moveTo(x, y); }));
       c.stroke(); c.restore();
       const col = o.flow || DK.go, speed = o.speed || 34, r = Math.max(1.8, cam.h / 950);
@@ -2128,10 +2128,10 @@
     }
     function flash(c, t, at) {
       const a = 1 - clamp01((t - at) / .28);
-      if (t >= at && a > 0) { c.fillStyle = `rgba(255,255,255,${(.32 * a).toFixed(3)})`; c.fillRect(0, 0, W, H); }
+      if (t >= at && a > 0) { c.fillStyle = DK.blur ? `rgba(255,255,255,${(.32 * a).toFixed(3)})` : `rgba(${DK.fillRgb},${(.18 * a).toFixed(3)})`; c.fillRect(0, 0, W, H); }
     }
     const counting = (v, t, t0, dur = .7) => Math.round(v * easeOut((t - t0) / dur));
-    function shade(c, top, bottom, a) { const g = c.createLinearGradient(0, top, 0, bottom); g.addColorStop(0, `rgba(10,27,23,${a})`); g.addColorStop(1, 'rgba(10,27,23,0)'); c.fillStyle = g; c.fillRect(0, top, W, bottom - top); }
+    function shade(c, top, bottom, a) { const g = c.createLinearGradient(0, top, 0, bottom); g.addColorStop(0, `rgba(${DK.shadeRgb},${a})`); g.addColorStop(1, `rgba(${DK.shadeRgb},0)`); c.fillStyle = g; c.fillRect(0, top, W, bottom - top); }
     function endCard(c, t, t0) {
       const e = easeOut((t - t0) / .45);
       if (e <= 0) return;
@@ -2151,7 +2151,7 @@
       s.regs.forEach((r, n) => {
         const a = easeOut((t - t0 - .1 - n * .07) / .3);
         c.fillStyle = DK.regionFill; c.fill(r.path);
-        if (a > 0) { c.fillStyle = `rgba(79,214,162,${((.1 + .9 * r.v / 100) * a).toFixed(3)})`; c.fill(r.path); }
+        if (a > 0) { c.fillStyle = `rgba(${DK.fillRgb},${((.1 + .9 * r.v / 100) * a).toFixed(3)})`; c.fill(r.path); }
         c.strokeStyle = DK.bg0; c.lineWidth = 1.2; c.stroke(r.path);
       });
       const pulse = .55 + .45 * Math.sin((t - t0) * 7);
@@ -2282,7 +2282,7 @@
         },
       },
     };
-    function reel(format, beat) {
+    function reel(format, beat, style) {
       if (dataAge() > 6 * HOUR) return null;
       const probe = document.createElement('canvas').getContext('2d');
       const regs = [...document.querySelectorAll('.regions .reg')].map((el) => {
@@ -2307,7 +2307,7 @@
       };
       const F = FORMATS[format];
       if (!F || !F.ok(s)) return null;
-      s.format = format; s.beat = beat || .5;
+      s.format = format; s.beat = beat || .5; s.style = STYLES[style] ? style : 'dark';
       reelSpec = s;
       const seconds = F.beats * s.beat;
       return { format, seconds, fps: 30, frames: Math.round(seconds * 30), thumb: Math.round((format === 'guess' ? 13 : format === 'day' ? 12 : 13) * s.beat * 1000), caption: F.caption(s), top: top.name, low: low.name };
@@ -2315,7 +2315,8 @@
     function reelFrame(i) {
       const s = reelSpec, cv = document.createElement('canvas');
       cv.width = W; cv.height = H;
-      FORMATS[s.format].frame(cv.getContext('2d'), i / 30, i, s, s.beat);
+      Object.assign(DK, STYLES[s.style]);
+      try { FORMATS[s.format].frame(cv.getContext('2d'), i / 30, i, s, s.beat); } finally { Object.assign(DK, DARK); }
       return cv.toDataURL('image/jpeg', .9);
     }
     return { addExtras, candidates, image, facts, reel, reelFrame, spec: (id) => cache.get(id), signoff: '\n\nSee where your power comes from: wheresmyenergyfrom.co.uk (link in bio)\n\nEstimates from the NESO Carbon Intensity forecast.\n\n#energy #renewables #uk #electricity #climate' };

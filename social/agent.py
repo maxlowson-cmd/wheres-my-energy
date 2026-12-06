@@ -559,6 +559,7 @@ REEL_DAYS = (1, 4)  # Tuesday and Friday: the evening post is a Reel
 
 
 REEL_FORMATS = ('two', 'guess', 'day')
+REEL_STYLES = ('dark', 'light', 'sunrise')  # the same looks as the site's share pictures; they take turns too
 MUSIC = pathlib.Path(__file__).resolve().parent / 'music'  # royalty-free tracks the owner chose (Pixabay licence: social use, no credit needed)
 
 
@@ -606,6 +607,7 @@ def make_reel(history=()):
     order = list(REEL_FORMATS[used % 3:] + REEL_FORMATS[:used % 3])
     if os.environ.get('REEL_FORMAT') in REEL_FORMATS:
         order = [os.environ['REEL_FORMAT']]
+    style = os.environ.get('REEL_STYLE') if os.environ.get('REEL_STYLE') in REEL_STYLES else REEL_STYLES[(used // 3 + used) % 3]  # not in step with the formats, so each format gets each look
     with sync_playwright() as p:
         browser = p.chromium.launch()
         page = browser.new_page(viewport={'width': 1080, 'height': 1400})
@@ -613,7 +615,7 @@ def make_reel(history=()):
         page.wait_for_function('window.WMESocial && document.fonts.status === "loaded"', timeout=60000)
         info = None
         for fmt in order:  # the first format with a story today
-            info = page.evaluate('([f, b]) => WMESocial.reel(f, b)', [fmt, beat])
+            info = page.evaluate('([f, b, s]) => WMESocial.reel(f, b, s)', [fmt, beat, style])
             if info:
                 break
         if not info:
@@ -634,6 +636,7 @@ def make_reel(history=()):
                     '-c:v', 'libx264', '-preset', 'medium', '-crf', '23', '-maxrate', '5M', '-bufsize', '10M', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-r', '30',  # about 8 MB: small enough for Telegram and the relay
                     '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', str(video)], check=True)
     info['track'] = track.name if track else None
+    info['style'] = style
     info['bpm'] = round(60 / beat)
     return video.read_bytes(), no_sources(info['caption'] + signoff), info
 
@@ -668,7 +671,7 @@ def reel_post(today, slot, history=()):
     if not made:
         return False
     video, caption, info = made
-    print('reel made', info['format'], len(video), 'bytes,', info['seconds'], 's, track', info['track'], info['bpm'], 'bpm')
+    print('reel made', info['format'], info['style'], len(video), 'bytes,', info['seconds'], 's, track', info['track'], info['bpm'], 'bpm')
     if DRY:
         OUT.mkdir(exist_ok=True)
         (OUT / 'reel.mp4').write_bytes(video)

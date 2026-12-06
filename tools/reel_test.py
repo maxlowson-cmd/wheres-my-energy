@@ -1,5 +1,5 @@
 """Make test Reels on GitHub without posting, download them, and save a contact sheet of frames for each.
-Usage: python tools/reel_test.py <commit> [format ...]   (formats: two guess day; default all three)
+Usage: python tools/reel_test.py <commit> [format[:style] ...]   (formats: two guess day; styles: dark light sunrise)
 Saves tools/preview/reel_<format>.mp4 and tools/preview/reel_<format>_frames.png. Prints statuses only."""
 import io, json, pathlib, subprocess, sys, time, urllib.error, urllib.request, zipfile
 HERE = pathlib.Path(__file__).resolve().parent
@@ -43,9 +43,10 @@ for _ in range(60):
     time.sleep(15)
 print('site build', b['conclusion'])
 ff = imageio_ffmpeg.get_ffmpeg_exe()
-for fmt in formats:
+for spec in formats:
+    fmt, _, style = spec.partition(':')
     before = api('/actions/workflows/social.yml/runs?per_page=1')['total_count']
-    api('/actions/workflows/social.yml/dispatches', 'POST', {'ref': 'main', 'inputs': {'dry_run': '1', 'reel': '1', 'reel_format': fmt}})
+    api('/actions/workflows/social.yml/dispatches', 'POST', {'ref': 'main', 'inputs': {'dry_run': '1', 'reel': '1', 'reel_format': fmt, 'reel_style': style}})
     run = None
     for _ in range(90):
         time.sleep(10)
@@ -66,7 +67,8 @@ for fmt in formats:
     if 'reel.mp4' not in z.namelist():
         print('  no video')
         continue
-    mp4 = OUT / f'reel_{fmt}.mp4'
+    tag = f'{fmt}_{style}' if style else fmt
+    mp4 = OUT / f'reel_{tag}.mp4'
     mp4.write_bytes(z.read('reel.mp4'))
     info = subprocess.run([ff, '-i', str(mp4)], capture_output=True, text=True).stderr
     dur = [l.strip() for l in info.splitlines() if 'Duration' in l]
@@ -81,6 +83,6 @@ for fmt in formats:
     sheet = Image.new('RGB', (cols * 276, ((len(frames) + cols - 1) // cols) * 486), (128, 128, 128))
     for n, im in enumerate(frames):
         sheet.paste(im, ((n % cols) * 276, (n // cols) * 486))
-    sheet.save(OUT / f'reel_{fmt}_frames.png')
+    sheet.save(OUT / f'reel_{tag}_frames.png')
     for p in OUT.glob('_f*.png'):
         p.unlink()
