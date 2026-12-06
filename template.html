@@ -1356,7 +1356,7 @@
     if (dashed) c.setLineDash([2, width * 3.2]);
     c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); c.restore();
   }
-  function glowDot(c, x, y, r, colour) { c.save(); c.shadowColor = colour; c.shadowBlur = 28; c.fillStyle = colour; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.restore(); }
+  function glowDot(c, x, y, r, colour) { c.save(); c.shadowColor = colour; c.shadowBlur = DK.blur ? 28 : 0; c.fillStyle = colour; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.restore(); }
   function youMarker(c, x, y) {
     c.strokeStyle = DK.ink; c.lineWidth = 4; c.beginPath(); c.arc(x, y, 30, 0, 7); c.stroke();
     glowDot(c, x, y, 15, DK.ink);
@@ -1377,6 +1377,50 @@
     parts.forEach(([colour, v]) => { const w = (width - gap * (parts.length - 1)) * v / total; c.fillStyle = colour; c.beginPath(); c.roundRect(x, y, Math.max(w, 3), h, 10); c.fill(); x += w + gap; });
   }
   const artists = {
+    /* the share picture: your place in huge type, a ring of your mix with the renewable share inside, and one line to show off */
+    hero(c, s) {
+      storyFrame(c, s, s.glow);
+      const acc = accent(s), cx = W / 2;
+      setFont(c, 28, 700, BODY); if ('letterSpacing' in c) c.letterSpacing = '4px';
+      c.fillStyle = DK.muted; c.fillText(`RIGHT NOW \u00b7 ${s.stamp.toUpperCase()} · ESTIMATE`, M, 300);
+      if ('letterSpacing' in c) c.letterSpacing = '0px';
+      const nameSize = fitSize(c, s.place, W - 2 * M, 300, [210, 190, 170, 150, 130, 112, 96], 800, DISPLAY, 1.0);
+      const nameEnd = textLines(c, s.place, M - 4, 300 + nameSize * .95, W - 2 * M, nameSize, 800, DISPLAY, DK.ink, 1.0, 2);
+      /* the ring */
+      const nameBottom = nameEnd - nameSize * .8, R = 262, T = 66, cy = Math.max(nameBottom + 56 + R + T / 2, 840), total = s.mix.reduce((a, x) => a + x[2], 0) || 1;
+      const halo = c.createRadialGradient(cx, cy, 40, cx, cy, R + 220); halo.addColorStop(0, acc + (DK.blur ? '40' : '22')); halo.addColorStop(1, acc + '00');
+      c.fillStyle = halo; c.fillRect(0, cy - R - 240, W, 2 * R + 480);
+      c.lineWidth = T; c.strokeStyle = DK.track; c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.stroke();
+      let a = -Math.PI / 2;
+      const gap = s.mix.length > 1 ? 0.035 : 0;
+      s.mix.forEach(([colour, , v]) => {
+        const sweep = v / total * Math.PI * 2;
+        if (sweep > gap * 1.5) { c.save(); c.strokeStyle = colour; c.lineWidth = T; c.lineCap = 'butt'; if (DK.blur) { c.shadowColor = colour; c.shadowBlur = 24; } c.beginPath(); c.arc(cx, cy, R, a + gap / 2, a + sweep - gap / 2); c.stroke(); c.restore(); }
+        a += sweep;
+      });
+      c.textAlign = 'center';
+      setFont(c, 196, 800, DISPLAY); c.fillStyle = acc; c.shadowColor = acc; c.shadowBlur = DK.blur; c.fillText(s.big, cx + 6, cy + 52); c.shadowBlur = 0;
+      setFont(c, 40, 600, BODY); c.fillStyle = DK.muted; c.fillText('renewable', cx, cy + 116);
+      c.textAlign = 'left';
+      /* the key, two columns */
+      const keyTop = cy + R + T / 2 + 76, colW = (W - 2 * M) / 2;
+      s.mix.slice(0, 4).forEach(([colour, label, v], i) => {  // the ring shows everything; the key, the four biggest
+        const x = M + (i % 2) * colW, y = keyTop + Math.floor(i / 2) * 62;
+        glowDot(c, x + 13, y - 13, 13, colour);
+        setFont(c, 38, 600, BODY); c.fillStyle = DK.ink; c.fillText(label, x + 44, y);
+        setFont(c, 38, 700, BODY); c.textAlign = 'right'; c.fillText(`${Math.round(v)}%`, x + colW - 36, y); c.textAlign = 'left';
+      });
+      const keyEnd = keyTop + Math.ceil(Math.min(4, s.mix.length) / 2) * 62;
+      /* the line to show off */
+      if (s.versus) {
+        const y = keyEnd + 56;
+        const end = textLines(c, s.versus, M, y, W - 2 * M, 58, 800, DISPLAY, acc, 1.08, 2);
+        if (s.versusDetail) { setFont(c, 32, 600, BODY); c.fillStyle = DK.muted; c.fillText(s.versusDetail, M, end + 6); }
+      }
+      setFont(c, 36, 700, BODY); c.fillStyle = acc; c.fillText("Where's yours from?", M, 1652);
+      setFont(c, 44, 800, DISPLAY); c.fillStyle = DK.ink; c.fillText('wheresmyenergyfrom.co.uk', M, 1710);
+      return c;
+    },
     /* a big number beside a glowing map of Britain */
     map(c, s) {
       storyFrame(c, s, s.glow);
@@ -1651,7 +1695,13 @@
     const picks = lastMap ? lastMap.picks.slice(0, 3) : [];
     const place = shown && shown.where && !shown.example && shown.where.length <= 18 ? shown.where : outward;
     const brag = !rank ? null : rank.place === 1 ? `The cleanest of Britain's ${rank.total} regions right now.` : rank.place === rank.total ? `The most carbon-heavy of Britain's ${rank.total} regions right now.` : `The ${ordinal(rank.place)} cleanest of Britain's ${rank.total} regions right now.`;
-    const main = { key: 'main', art: 'map', glow: DK.go, title: 'your area', district: outward, eyebrow: `RIGHT NOW IN ${place.toUpperCase()}`, big: `${renew}%`, sub: place === outward ? "of this area's power is renewable." : `of ${place}'s power is renewable.`, badge: brag, listTitle: 'Your mix right now',
+    /* one comparison worth sharing: London if you beat it, else the least renewable big city you beat, else Britain as a whole */
+    const others = CITIES.map(([name, code]) => ({ name, id: regionFor(code) })).filter((x) => x.id && x.id !== f.id).map((x) => ({ ...x, v: renewNow(x.id) })).filter((x) => x.v != null);
+    const london = others.find((x) => x.name === 'London'), weakest = others.slice().sort((x, y) => x.v - y.v)[0], gb = renewNow(18);
+    const beat = london && renew > london.v + 2 ? london : weakest && renew > weakest.v + 2 ? weakest : null;
+    const versus = beat ? `Greener than ${beat.name} right now.` : gb != null && renew >= gb ? `Above Britain's ${gb}% right now.` : brag;
+    const versusDetail = beat ? `${place} ${renew}%  \u00b7  ${beat.name} ${beat.v}%` : gb != null && renew >= gb ? null : null;
+    const main = { key: 'main', art: 'hero', glow: DK.go, place, stamp: time, mix: fuelRows(mix).map(([k, p]) => [fuelDk(k), FUEL_NAME[k] || k, p]), versus, versusDetail, title: 'your area', district: outward, eyebrow: `RIGHT NOW IN ${place.toUpperCase()}`, big: `${renew}%`, sub: place === outward ? "of this area's power is renewable." : `of ${place}'s power is renewable.`, badge: brag, listTitle: 'Your mix right now',
       list: fuelRows(mix).slice(0, 5).map(([k, p]) => [fuelDk(k), FUEL_NAME[k] || k, `${Math.round(p)}%`]), zoom: true, routes: picks.map((x) => ({ pts: lastMap.model.route(x), stops: [x.xy], colour: fuelDk(x.f), width: 7, dot: 18, label: x.short })), you: lastMap && lastMap.p, strip: fuelStrip(mix),
       note: cleanest ? `Cleanest for the washing: ${say(cleanest.from, cleanest.to)}.` : null, foot: [`Estimate for ${f.area}, ${time}.`, 'Renewable includes biomass.'], link: pageLink(),
       text: `Right now ${renew}% of the power around ${outward} is renewable${rank ? `, the ${ordinal(rank.place)} cleanest of Britain's ${rank.total} regions` : ''}. Where's yours from?`, blob: null };
