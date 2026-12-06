@@ -92,6 +92,12 @@
   .strip.thin { height: 2.6rem; }
   h3 { margin: 0; font-family: var(--display); font-weight: 700; font-size: clamp(1.15rem, 3.4vw, 1.45rem); line-height: 1.2; text-wrap: balance; }
   h3 em { font-style: normal; color: var(--go); }
+  .moment { display: flex; flex-direction: column; gap: .5rem; border: 1px solid var(--go); border-radius: 12px; padding: .8rem 1rem; }
+  .moment p { margin: 0; font-weight: 700; font-size: 1.05rem; }
+  .pair { display: flex; gap: .5rem; flex-wrap: wrap; }
+  .pair > * { flex: 1 1 9rem; }
+  .remind { text-align: center; }
+  .next.fit { align-self: flex-start; }
   .places { display: flex; flex-direction: column; gap: .6rem; }
   .place { display: flex; flex-direction: column; gap: .15rem; text-align: left; font: inherit; color: var(--ink); background: var(--bg, transparent); border: 1px solid var(--line); border-radius: 12px; padding: .8rem 1rem; cursor: pointer; }
   .place b { font-size: 1.1rem; }
@@ -294,6 +300,8 @@
   <div class="welcome" id="welcome" hidden>
     <p id="welcomeText"></p>
     <button class="primary fit" id="welcomeGo" type="button"></button>
+    <button class="next fit" id="installGo" type="button" hidden>Add to your home screen</button>
+    <p class="note" id="installHint" hidden>Tip: tap Share, then Add to Home Screen, to keep this one tap away.</p>
   </div>
 
   <form id="lookup" novalidate>
@@ -329,6 +337,7 @@
         <div class="sheetimg"><img id="shareImg" alt="An image showing the power mix for your postcode district" hidden><p class="note" id="shareBusy">Making your image&hellip;</p></div>
         <div class="sheetbtns">
           <button class="next main wide" id="shareInsta" type="button" disabled>Share to Instagram</button>
+          <button class="next wide" id="shareVs" type="button">Challenge a friend</button>
           <a class="next" id="shareWa" target="_blank" rel="noopener">WhatsApp</a>
           <a class="next" id="shareFb" target="_blank" rel="noopener">Facebook</a>
           <a class="next" id="shareX" target="_blank" rel="noopener">X</a>
@@ -354,6 +363,7 @@
           <ul class="legend" id="legend"></ul>
           <p class="note"><span id="hint"></span> An estimate for your whole region.</p>
           <p class="note" id="rankLine" hidden></p>
+          <div class="moment" id="moment" hidden><p id="momentText"></p><button class="primary fit" id="momentShare" type="button">Share it</button></div>
         </section>
         <section class="block">
           <p class="eyebrow">Likely coming from</p>
@@ -483,6 +493,7 @@
           <div class="slot"><span class="what">Electric car <span>6 hour charge</span></span><span class="when" id="myCarWhen"></span><span class="gain" id="myCarGain"></span></div>
           <p class="note" id="priceNote" hidden>Tonight's exact prices arrive about 4pm. Until then this is our best guess.</p>
           <p class="avoid" id="avoidLine"><b>Try to avoid:</b> <span id="avoidWhen"></span></p>
+          <a class="next fit remind" id="remindBest" download="greenest-time.ics">Remind me at the greenest time</a>
         </section>
         <section class="block" id="alertsBlock" hidden>
           <p class="eyebrow">Free alerts</p>
@@ -538,6 +549,14 @@
         <p class="eyebrow">Where next?</p>
         <h3 id="nextHead">See how somewhere else compares right now.</h3>
         <div class="places" id="nextPlaces"></div>
+        <section class="block">
+          <h3>Come back at the best time.</h3>
+          <p class="lead" id="remindLine"></p>
+          <div class="pair">
+            <a class="next remind" id="remindNext" download="greenest-time.ics">Remind me</a>
+            <button class="next" id="alertsJump" type="button">Email me</button>
+          </div>
+        </section>
         <section class="block">
           <h3>Show your friends where your power's from.</h3>
           <p class="lead">Your area on one picture, sized for your story.</p>
@@ -600,6 +619,7 @@
 <script>
   const SNAPSHOT = /*SNAPSHOT*/null/*END*/;
   const LOOKUP = /*LOOKUP*/null/*END*/;
+  const AREA_NAMES = /*AREA_NAMES*/{}/*END*/, AREA_SLUGS = /*AREA_SLUGS*/{}/*END*/;
   const GEO = /*GEO*/null/*END*/;
   const GAS = /*GAS*/null/*END*/;
   const API = /*API*/''/*END*/;
@@ -1224,6 +1244,8 @@
     if (rank) $('rankLine').textContent = rank.place === 1 ? `Your area is the cleanest of Britain's ${rank.total} regions right now.` : rank.place === rank.total ? `Your area has the most carbon-heavy power of Britain's ${rank.total} regions right now.` : `Your area is the ${ordinal(rank.place)} cleanest of Britain's ${rank.total} regions right now.`;
     prepareShare(f, w, outward);
     placeNext(f, where, outward);
+    drawMoment(f, where);
+    setReminder(f, where, outward);
     if (!example && !exploring) rememberArea(f, where, outward);
   }
   /* where next: a nearby big city on a different part of the grid, and the place most unlike yours right now. Keeps people
@@ -1247,6 +1269,13 @@
     if (unlike) picks.push(unlike);
     $('nextHead').textContent = `${where} is ${mine}% renewable right now. How about somewhere else?`;
     const back = [];
+    if (rival && rival.code !== outward && renewNow(regionFor(rival.code)) != null) {
+      const rv = renewNow(regionFor(rival.code)), rb = make('button', 'place');
+      rb.type = 'button';
+      rb.append(make('b', '', mine > rv + 1 ? `You beat ${rival.name}!` : rv > mine + 1 ? `${rival.name} wins this time` : `Neck and neck with ${rival.name}`), make('span', '', `${rival.name} ${rv}% renewable, against ${mine}% for ${where}. Challenge someone else from the share button.`));
+      rb.addEventListener('click', () => $('shareBtn').click());
+      back.push(rb);
+    }
     if (exploring && homeArea && homeArea.outward !== outward) {
       const hb = make('button', 'place'), hv = renewNow(regionFor(homeArea.outward));
       hb.type = 'button';
@@ -1269,6 +1298,7 @@
   const LAST = 'wme-last';
   function rememberArea(f, where, outward) { try { localStorage.setItem(LAST, JSON.stringify({ o: outward, l: where, r: renewNow(f.id), t: Date.now() })); } catch (e) {} }
   setTimeout(() => {  // after the whole script has run, so the snapshot helpers further down exist
+    if (rival) return showChallenge();
     let last = null;
     try { last = JSON.parse(localStorage.getItem(LAST) || 'null'); } catch (e) {}
     if (!last || !last.o || Date.now() - last.t > 90 * 86400000 || new URLSearchParams(location.search).get('pc')) return;
@@ -1279,6 +1309,87 @@
     $('welcomeGo').textContent = `See ${last.l} now`;
     $('welcomeGo').addEventListener('click', () => { countEvent('step', 'tap-welcome-back'); $('address').value = last.l === last.o ? last.o : `${last.l}, ${last.o}`; $('lookup').requestSubmit(); });
     $('welcome').hidden = false;
+    offerInstall();
+  });
+  /* a friend's challenge link: ?vs=CW1&n=Crewe */
+  const rival = (() => {
+    const q = new URLSearchParams(location.search), code = (q.get('vs') || '').toUpperCase();
+    if (!/^[A-Z]{1,2}\d[A-Z\d]?$/.test(code) || !regionFor(code)) return null;
+    const name = (q.get('n') || '').replace(/[^\w '&-]/g, '').slice(0, 18).trim();
+    return { code, name: name || AREA_NAMES[code.match(/^[A-Z]+/)[0]] || code };
+  })();
+  function showChallenge() {
+    const v = renewNow(regionFor(rival.code));
+    $('welcomeText').textContent = v == null ? `Your friend in ${rival.name} wants to compare. Where's your power from?` : `Your friend in ${rival.name} is ${v}% renewable right now. Is your power greener?`;
+    $('welcomeGo').textContent = 'Type your postcode below';
+    $('welcomeGo').onclick = () => $('address').focus();
+    $('welcome').hidden = false;
+    countEvent('step', 'challenge-open');
+  }
+  function areaLink(outward) {
+    const slug = AREA_SLUGS[outward.match(/^[A-Z]+/)[0]];
+    return slug ? `${pageLink().replace(/\/?$/, '/')}area/${slug}/` : pageLink();
+  }
+  $('shareVs').addEventListener('click', async () => {
+    if (!shareBase) return;
+    const m = shareBase.main, place = m.place || shareBase.d;
+    const url = `${pageLink().replace(/\/?$/, '/')}?vs=${shareBase.d}&n=${encodeURIComponent(place)}`;
+    const text = `${place} is ${m.big} renewable right now. Can your area beat it?`;
+    countEvent('step', 'tap-challenge');
+    try { if (navigator.share) { await navigator.share({ text, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(`${text} ${url}`); sheetSay('Challenge copied. Paste it to a friend.'); } catch (e) { sheetSay(url); }
+  });
+
+  /* when the moment is worth sharing, say so on the first card */
+  function drawMoment(f, where) {
+    const mine = renewNow(f.id), rank = regionRank(f.id), london = renewNow(13);
+    let text = null;
+    if (mine == null) text = null;
+    else if (rank && rank.place === 1) text = `${where} has Britain's cleanest power right now.`;
+    else if (mine >= 75) text = `${mine}% of ${where}'s power is renewable right now. That's a good one to share.`;
+    else if (f.id !== 13 && london != null && mine - london >= 25) text = `${where} is ${mine}% renewable right now, against ${london}% in London.`;
+    $('moment').hidden = !text;
+    if (text) $('momentText').textContent = text;
+  }
+  $('momentShare').addEventListener('click', () => { countEvent('step', 'tap-moment-share'); $('shareBtn').click(); });
+
+  /* remind me: tomorrow's (or today's) greenest washing slot, straight into the phone's calendar. No sign-up, no email. */
+  function setReminder(f, where, outward) {
+    const win = nextWindow(f, WASH_HOURS, 5);
+    ['remindBest', 'remindNext'].forEach((id) => { $(id).hidden = !win; });
+    $('remindLine').textContent = win ? `The greenest time to use power in ${where} is ${say(win.from, win.to).replace(/^\w/, (x) => x.toLowerCase())}.` : 'Check back later for the greenest time.';
+    if (!win) return;
+    const z = (t) => new Date(t).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+    const link = `${pageLink().replace(/\/?$/, '/')}?pc=${outward}`;
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', "PRODID:-//Where's My Energy From//EN", 'BEGIN:VEVENT', `UID:${z(win.from)}-${outward}@wheresmyenergyfrom.co.uk`, `DTSTAMP:${z(Date.now())}`,
+      `DTSTART:${z(win.from)}`, `DTEND:${z(win.to)}`, `SUMMARY:Greenest time for power in ${where}`, `DESCRIPTION:Good time to run the washing or charge up. See the latest: ${link}`, `URL:${link}`,
+      'BEGIN:VALARM', 'TRIGGER:-PT10M', 'ACTION:DISPLAY', `DESCRIPTION:Greenest time for power in ${where} starts soon`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    const href = `data:text/calendar;charset=utf-8,${encodeURIComponent(ics)}`;
+    ['remindBest', 'remindNext'].forEach((id) => { $(id).href = href; });
+  }
+  ['remindBest', 'remindNext'].forEach((id) => $(id).addEventListener('click', () => countEvent('step', 'tap-remind')));
+  $('alertsJump').addEventListener('click', () => {
+    countEvent('step', 'tap-alerts');
+    const i = cards.findIndex((c) => c.dataset.name === 'Best times');
+    if (i >= 0) go(i);
+    setTimeout(() => { const box = $('alertEmail'); if (box && !$('alertsBlock').hidden) { box.scrollIntoView({ block: 'center', behavior: 'smooth' }); box.focus({ preventScroll: true }); } }, 600);
+  });
+
+  /* add to home screen, offered on a return visit */
+  let installEvent = null;
+  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; if (!$('welcome').hidden) offerInstall(); });
+  function offerInstall() {
+    const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    if (standalone) return;
+    if (installEvent) $('installGo').hidden = false;
+    else if (/iPhone|iPad|iPod/.test(navigator.userAgent)) $('installHint').hidden = false;
+  }
+  $('installGo').addEventListener('click', async () => {
+    if (!installEvent) return;
+    countEvent('step', 'tap-install');
+    installEvent.prompt();
+    try { await installEvent.userChoice; } catch (e) {}
+    installEvent = null; $('installGo').hidden = true;
   });
   const whenText = (t) => `${dayKey.format(new Date(t)) === dayKey.format(new Date()) ? 'today' : weekday.format(new Date(t))} at ${clock.format(new Date(t))}`;
 
@@ -1766,12 +1877,16 @@
     const others = CITIES.map(([name, code]) => ({ name, id: regionFor(code) })).filter((x) => x.id && x.id !== f.id).map((x) => ({ ...x, v: renewNow(x.id) })).filter((x) => x.v != null);
     const london = others.find((x) => x.name === 'London'), weakest = others.slice().sort((x, y) => x.v - y.v)[0], gb = renewNow(18);
     const beat = london && renew > london.v + 2 ? london : weakest && renew > weakest.v + 2 ? weakest : null;
-    const versus = beat ? `Greener than ${beat.name} right now.` : gb != null && renew >= gb ? `Above Britain's ${gb}% right now.` : brag;
-    const versusDetail = beat ? `${place} ${renew}%  \u00b7  ${beat.name} ${beat.v}%` : gb != null && renew >= gb ? null : null;
+    let versus = beat ? `Greener than ${beat.name} right now.` : gb != null && renew >= gb ? `Above Britain's ${gb}% right now.` : brag;
+    let versusDetail = beat ? `${place} ${renew}%  \u00b7  ${beat.name} ${beat.v}%` : gb != null && renew >= gb ? null : null;
+    if (rival && rival.code !== outward && regionFor(rival.code) !== f.id) {
+      const rv = renewNow(regionFor(rival.code));
+      if (rv != null) { versus = renew > rv + 1 ? `Greener than ${rival.name} right now.` : rv > renew + 1 ? `${rival.name} wins this time.` : `Neck and neck with ${rival.name}.`; versusDetail = `${place} ${renew}%  \u00b7  ${rival.name} ${rv}%`; }
+    }
     const main = { key: 'main', art: 'hero', glow: DK.go, place, stamp: time, mix: fuelRows(mix).map(([k, p]) => [fuelDk(k), FUEL_NAME[k] || k, p]), versus, versusDetail, title: 'your area', district: outward, eyebrow: `RIGHT NOW IN ${place.toUpperCase()}`, big: `${renew}%`, sub: place === outward ? "of this area's power is renewable." : `of ${place}'s power is renewable.`, badge: brag, listTitle: 'Your mix right now',
       list: fuelRows(mix).slice(0, 5).map(([k, p]) => [fuelDk(k), FUEL_NAME[k] || k, `${Math.round(p)}%`]), zoom: true, routes: picks.map((x) => ({ pts: lastMap.model.route(x), stops: [x.xy], colour: fuelDk(x.f), width: 7, dot: 18, label: x.short })), you: lastMap && lastMap.p, strip: fuelStrip(mix),
-      note: cleanest ? `Cleanest for the washing: ${say(cleanest.from, cleanest.to)}.` : null, foot: [`Estimate for ${f.area}, ${time}.`, 'Renewable includes biomass.'], link: pageLink(),
-      text: `Right now ${renew}% of the power around ${outward} is renewable${rank ? `, the ${ordinal(rank.place)} cleanest of Britain's ${rank.total} regions` : ''}. Where's yours from?`, blob: null };
+      note: cleanest ? `Cleanest for the washing: ${say(cleanest.from, cleanest.to)}.` : null, foot: [`Estimate for ${f.area}, ${time}.`, 'Renewable includes biomass.'], link: areaLink(outward),
+      text: `Right now ${renew}% of the power around ${place} is renewable${rank ? `, the ${ordinal(rank.place)} cleanest of Britain's ${rank.total} regions` : ''}. Where's yours from?`, blob: null };
     shareBase = { f, w, d: outward, time, main };
     shareCache = new Map();
     share = main;
@@ -2137,7 +2252,6 @@
   });
 
   /* v2: free and member views. The plan switch stands in for a real sign-in. */
-  const AREA_NAMES = /*AREA_NAMES*/{}/*END*/;
   const MEMBER = /*MEMBER*/null/*END*/;
   /* Ofgem's price cap (GB average, direct debit) for 1 Oct to 31 Dec 2026, and its typical home of 2,500 kWh a year from 1 July 2026.
      When the cap runs out, the comparisons that need it drop away rather than show an old figure. */
@@ -2256,7 +2370,7 @@
     button.disabled = true;
     try {
       const r = await fetch(`${API}/alerts`, { method: 'POST', body: JSON.stringify({ email, d: shown.outward, website: $('alertSite').value }) });
-      say(r.status === 204 ? 'Nearly done. Check your inbox and click the link to confirm.' : r.status === 429 ? 'Too many tries. Please try again later.' : "That didn't work. Please try again in a few minutes.");
+      say(r.status === 204 ? 'Nearly done. Check your inbox and click the link to confirm.' : r.status === 409 ? "Email alerts are full for now. Tap 'Remind me' above to put the best time in your calendar instead." : r.status === 429 ? 'Too many tries. Please try again later.' : "That didn't work. Please try again in a few minutes.");
     } catch (err) { say("That didn't work. Please try again in a few minutes."); }
     button.disabled = false;
   });

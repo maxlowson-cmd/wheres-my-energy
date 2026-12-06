@@ -226,6 +226,7 @@ STYLE = """
   @media (prefers-color-scheme: dark) { .go { color: #0f211d; } }
   form.pc { display: flex; gap: 8px; flex-wrap: wrap; margin: .6rem 0 0; }
   form.pc input { flex: 1 1 10rem; min-width: 0; font: inherit; padding: 11px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+  a.live { display: inline-block; font-weight: 700; text-decoration: none; border-radius: 999px; padding: 11px 20px; background: var(--brand); color: #f2fbf7; }
   form.pc button { font: inherit; font-weight: 700; border: 0; border-radius: 999px; padding: 11px 20px; background: var(--brand); color: #f2fbf7; cursor: pointer; }
   .districts { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; list-style: none; }
   .districts a { display: inline-block; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; text-decoration: none; font-size: .95rem; }
@@ -337,6 +338,7 @@ def build(snapshot, geo, lookup, site, icons, facts):
             lead += f" That's {renew:.0f}% renewable."
         body = [f'<h1>Where does {esc(name)} get its electricity from?</h1>',
                 f'<p class="lead">{esc(lead)}</p>',
+                f'<p><a class="live" href="/?pc={esc(first)}">See {esc(name)} live, with the map</a></p>',
                 f'<div class="card"><strong>{esc(REGION[rid])} electricity region, at {esc(stamp)}</strong>{mix_bar(mix)}'
                 f'<p class="small" style="margin:.6rem 0 0">{esc(Name)} ({a["code"]} postcodes) is in the grid\'s {esc(REGION[rid])} region, {esc(rank)}. '
                 f'{low:.0f}% of its power is low-carbon: renewables plus nuclear. Updated every 30 minutes.</p></div>']

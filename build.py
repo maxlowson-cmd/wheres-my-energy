@@ -94,7 +94,8 @@ page = page.replace('/*LOOKUP*/null/*END*/', json.dumps(lookup, separators=(',',
 page = page.replace('/*MEMBER*/null/*END*/', (HERE / 'member.json').read_text(encoding='utf8'))
 page = page.replace('/*GAS*/null/*END*/', (HERE / 'gas.json').read_text(encoding='utf8'))
 import places as _places
-page = page.replace('/*AREA_NAMES*/{}/*END*/', json.dumps(_places.AREAS, separators=(',', ':')))  # postcode area to town, for share pictures opened from a link
+page = page.replace('/*AREA_NAMES*/{}/*END*/', json.dumps(_places.AREAS, separators=(',', ':')))
+page = page.replace('/*AREA_SLUGS*/{}/*END*/', json.dumps({k: _places.slug(v) for k, v in _places.AREAS.items()}, separators=(',', ':')))  # shared links go to the area page, whose preview names the place  # postcode area to town, for share pictures opened from a link
 config = json.loads((HERE / 'site_config.json').read_text(encoding='utf8'))
 page = page.replace("/*API*/''/*END*/", json.dumps(config['api'].rstrip('/')))
 page = page.replace('/*FACTS*/[]/*END*/', json.dumps(json.loads((HERE / 'facts.json').read_text(encoding='utf8')), separators=(',', ':')))
@@ -107,7 +108,7 @@ DESCRIPTION = "Type your postcode to see what's powering your area right now, wh
 SEARCH_TITLE = "Where's My Energy From? What's powering your postcode right now"  # the line a search result shows; shares keep the plain name
 SITE = 'https://wheresmyenergyfrom.co.uk/'
 # the icon as real files, linked from every page: search engines only show an icon they can download
-ICONS = '<link rel="icon" href="/favicon.ico" sizes="48x48">\n<link rel="icon" href="/favicon.svg" type="image/svg+xml">\n<link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">\n<link rel="apple-touch-icon" href="/apple-touch-icon.png">'
+ICONS = '<link rel="manifest" href="/manifest.webmanifest">\n<meta name="theme-color" content="#0a1b17">\n<link rel="icon" href="/favicon.ico" sizes="48x48">\n<link rel="icon" href="/favicon.svg" type="image/svg+xml">\n<link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">\n<link rel="apple-touch-icon" href="/apple-touch-icon.png">'
 # tells search engines the site's name (shown above the result instead of the bare address), its logo and its Instagram
 SCHEMA = json.dumps({'@context': 'https://schema.org', '@graph': [
     {'@type': 'WebSite', '@id': SITE + '#website', 'name': TITLE, 'alternateName': ['Wheres My Energy From', 'wheresmyenergyfrom.co.uk'], 'url': SITE},
@@ -158,7 +159,10 @@ for icon in ('favicon.ico', 'favicon.svg', 'icon-192.png', 'icon-512.png'):
     shutil.copy(HERE / 'brand' / icon, HERE / 'site' / icon)
 shutil.copy(HERE / 'brand' / 'share_preview.png', HERE / 'site' / 'share.png')
 shutil.copy(HERE / 'gas_net.json', HERE / 'site' / 'gas_net.json')
-shutil.copy(HERE / 'member.json', HERE / 'site' / 'member.json')  # the next build falls back to this if a price source fails
+shutil.copy(HERE / 'member.json', HERE / 'site' / 'member.json')
+# lets phones add the site to the home screen like an app
+(HERE / 'site' / 'manifest.webmanifest').write_text(json.dumps({'name': "Where's My Energy From?", 'short_name': 'My Energy', 'start_url': '/?from=home', 'display': 'standalone',
+    'background_color': '#0a1b17', 'theme_color': '#0a1b17', 'icons': [{'src': '/icon-192.png', 'sizes': '192x192', 'type': 'image/png'}, {'src': '/icon-512.png', 'sizes': '512x512', 'type': 'image/png'}]}), encoding='utf8')  # the next build falls back to this if a price source fails
 shutil.copy(HERE / 'pages' / 'hit.js', HERE / 'site' / 'hit.js')
 shutil.copy(HERE / 'brand' / 'apple_touch_icon.png', HERE / 'site' / 'apple-touch-icon.png')  # the icon a phone shows when the site is added to the home screen
 # a page for every postcode area, written as plain text so search engines can read each area's answer

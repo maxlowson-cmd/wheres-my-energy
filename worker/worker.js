@@ -73,7 +73,7 @@ async function stats(url, env) {
 }
 
 /* plain daily totals of page opens, where visits came from, and how far through the slides people get; nothing about any one person is kept */
-const HIT_STEPS = new Set(['your-gas', 'the-whole-country', 'across-britain', 'cost-and-next-24-hours', 'your-area-s-history', 'best-times', 'free-alerts', 'could-you-pay-less', 'where-next', 'tap-next-place', 'tap-share-story', 'tap-welcome-back']);
+const HIT_STEPS = new Set(['your-gas', 'the-whole-country', 'across-britain', 'cost-and-next-24-hours', 'your-area-s-history', 'best-times', 'free-alerts', 'could-you-pay-less', 'where-next', 'tap-next-place', 'tap-share-story', 'tap-welcome-back', 'tap-remind', 'tap-challenge', 'challenge-open', 'tap-moment-share', 'tap-install', 'tap-alerts']);
 const HIT_SOURCES = new Set(['direct', 'instagram', 'facebook', 'search', 'x', 'whatsapp', 'telegram', 'reddit', 'tiktok', 'linkedin', 'other']);
 const HIT_SQL = 'INSERT INTO hits (day, name, detail, n) VALUES (?1, ?2, ?3, 1) ON CONFLICT (day, name, detail) DO UPDATE SET n = n + 1';
 async function hit(request, env, headers) {
@@ -338,6 +338,11 @@ async function alertSignup(request, env, headers) {
   const email = String(body.email || '').trim().toLowerCase();
   const district = String(body.d || '').toUpperCase();
   if (email.length > 200 || !EMAIL.test(email) || !DISTRICT.test(district)) return reply(400, headers, { error: 'bad details' });
+  const signed = await env.DB.prepare('SELECT COUNT(*) AS n FROM subscribers WHERE confirmed = 1').first();
+  if (signed && signed.n >= DAILY_CAP) {  // the free email plan can't send more each morning: say so instead of signing people up for nothing
+    if (await underLimit(env, 'alerts-full', 86400000, 1)) await telegram(env, `Email alerts full (${signed.n}). Ask Claude.`);
+    return reply(409, headers, { error: 'full' });
+  }
   const who = await sha(`${request.headers.get('CF-Connecting-IP') || ''}|${env.STATS_KEY}`);
   if (!await underLimit(env, `alerts:${who}`, 3600000, 5)) return reply(429, headers, { error: 'too many' });
   if (!await underLimit(env, `alerts-to:${await sha(`${email}|${env.STATS_KEY}`)}`, 86400000, 2)) return reply(204, headers); // nobody can use the form to flood someone's inbox
