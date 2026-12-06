@@ -94,7 +94,7 @@ class FormatsAndLooks(Browser, unittest.TestCase):
                     self.assertIsNotNone(info, 'the fixture day has a story for every format')
                     self.assertEqual(info['format'], fmt)
                     self.assertEqual(info['frames'], round(info['seconds'] * 30))
-                    self.assertTrue(10 <= info['seconds'] <= 17, info['seconds'])  # short enough to rewatch, long enough to land
+                    self.assertTrue(10 <= info['seconds'] <= 15, info['seconds'])  # at 120 bpm; slower tracks stretch it up to about 18 s  # short enough to rewatch, long enough to land
                     self.assertTrue(0 < info['thumb'] < info['seconds'] * 1000)
                     a, b, c = self.frame(15), self.frame(info['frames'] // 2), self.frame(info['frames'] - 5)
                     self.assertEqual(a.size, (1080, 1920))
@@ -150,13 +150,13 @@ class NoStoryDays(unittest.TestCase):
 
 
 class Plan(unittest.TestCase):
-    def test_nine_reels_cover_every_format_in_every_look(self):
+    def test_every_format_meets_every_look(self):
         seen = set()
-        for n in range(9):
+        for n in range(len(agent.REEL_FORMATS) * 3):
             order, style = agent.reel_plan([{'type': 'reel|x'}] * n)
             seen.add((order[0], style))
             self.assertEqual(sorted(order), sorted(agent.REEL_FORMATS), 'every format stays as a fallback')
-        self.assertEqual(len(seen), 9)
+        self.assertEqual(len(seen), len(agent.REEL_FORMATS) * 3)
 
     def test_test_inputs_pick_format_and_look(self):
         with mock.patch.dict(os.environ, {'REEL_FORMAT': 'day', 'REEL_STYLE': 'sunrise'}):

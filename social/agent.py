@@ -558,7 +558,7 @@ def publish(image_url, caption=None, story=False, alt=None):
 REEL_DAYS = (1, 4)  # Tuesday and Friday: the evening post is a Reel
 
 
-REEL_FORMATS = ('two', 'guess', 'day')
+REEL_FORMATS = ('two', 'homes', 'guess', 'race', 'day', 'clock')  # map and no-map formats alternate, so the feed doesn't look the same twice
 REEL_STYLES = ('dark', 'light', 'sunrise')  # the same looks as the site's share pictures; they take turns too
 MUSIC = pathlib.Path(__file__).resolve().parent / 'music'  # royalty-free tracks the owner chose (Pixabay licence: social use, no credit needed)
 
@@ -598,12 +598,13 @@ def pick_track(history):
 
 def reel_plan(history):
     """Which formats to try, in order, and which look. Formats take turns; looks take turns out of step with them, so over
-    nine Reels every format appears in every look. REEL_FORMAT and REEL_STYLE (tests) pick one."""
+    18 Reels every format appears in every look. REEL_FORMAT and REEL_STYLE (tests) pick one."""
     used = sum(1 for r in history if str(r.get('type', '')).startswith('reel'))
-    order = list(REEL_FORMATS[used % 3:] + REEL_FORMATS[:used % 3])
+    k = len(REEL_FORMATS)
+    order = list(REEL_FORMATS[used % k:] + REEL_FORMATS[:used % k])
     if os.environ.get('REEL_FORMAT') in REEL_FORMATS:
         order = [os.environ['REEL_FORMAT']]
-    style = os.environ.get('REEL_STYLE') if os.environ.get('REEL_STYLE') in REEL_STYLES else REEL_STYLES[(used // 3 + used) % 3]
+    style = os.environ.get('REEL_STYLE') if os.environ.get('REEL_STYLE') in REEL_STYLES else REEL_STYLES[(used // k + used) % 3]
     return order, style
 
 

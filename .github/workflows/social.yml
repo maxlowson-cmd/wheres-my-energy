@@ -16,7 +16,7 @@ on:
         description: 'Make a Reel instead of a picture post (1 or 0)'
         default: '0'
       reel_format:
-        description: 'Which Reel to make in a test: two, guess or day (blank takes turns)'
+        description: 'Which Reel to make in a test: two, homes, guess, race, day or clock (blank takes turns)'
         default: ''
       reel_style:
         description: 'Which look in a test: dark, light or sunrise (blank takes turns)'
