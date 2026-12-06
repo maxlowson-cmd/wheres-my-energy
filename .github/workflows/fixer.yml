@@ -1,0 +1,48 @@
+name: Fixer
+
+# Every 4 hours: checks the site, the Instagram posts and the token, fixes what it safely can, and Telegrams one line.
+# Runs here so it works with the PC off. Its memory of what it has already said lives in the Actions cache.
+on:
+  schedule:
+    - cron: '42 1,5,9,13,17,21 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write  # re-run failed jobs and start builds and posts
+
+concurrency:
+  group: fixer
+  cancel-in-progress: false
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools
+      - uses: actions/cache/restore@v4
+        with:
+          path: fixer-state.json
+          key: fixer-state-${{ github.run_id }}
+          restore-keys: fixer-state-
+      - id: fixer
+        continue-on-error: true  # a fixer fault must never become a GitHub failure email; it Telegrams instead (below)
+        run: python tools/fixer.py
+        env:
+          FIXER_STATE: fixer-state.json
+          GITHUB_TOKEN: ${{ github.token }}
+          SOCIAL_KEY: ${{ secrets.SOCIAL_KEY }}
+          INSTAGRAM_TOKEN: ${{ secrets.INSTAGRAM_TOKEN }}
+      - if: always() && hashFiles('fixer-state.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: fixer-state.json
+          key: fixer-state-${{ github.run_id }}
+      - if: steps.fixer.outcome == 'failure'
+        run: |
+          curl -s -o /dev/null -X POST "https://wheres-my-energy-relay.wheresmyenergy.workers.dev/social" \
+            -H "X-Key: $SOCIAL_KEY" -H "Content-Type: text/plain" -d '{"op":"telegram","text":"Fixer broke. Ask Claude."}' || true
+        env:
+          SOCIAL_KEY: ${{ secrets.SOCIAL_KEY }}

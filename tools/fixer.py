@@ -1,7 +1,7 @@
-"""Every-4-hours health check that fixes what it safely can and Telegrams one line about it. Run by the desktop scheduled task
-wme-fixer: python fixer.py. Keys come from the Claude folder and are never printed. Prints one line per finding; a line
-starting DASHBOARD_STALE asks the task to run the numbers refresh. Each problem is messaged at most once a day (state in
-Claude/wme-fixer-state.json); a fix is always messaged.
+"""Every-4-hours health check that fixes what it safely can and Telegrams one line about it. Runs on GitHub
+(.github/workflows/fixer.yml), so it works with the PC off: keys come from the workflow's secrets, and its memory of what it
+has already said is kept in the Actions cache (FIXER_STATE). Run on the PC (python fixer.py) it uses the keys in the Claude
+folder instead. Keys are never printed. Each problem is messaged at most once a day; a fix is always messaged.
 
 What it fixes by itself:
   - live page older than 90 minutes: re-runs the failed build, or starts a new one
@@ -12,10 +12,22 @@ broken after a retry."""
 import datetime as dt, json, pathlib, re, sys, time, urllib.error, urllib.request, zoneinfo
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import dash_ping
-
-KEYS = dash_ping.KEYS
-STATE = KEYS / 'wme-fixer-state.json'
+import os
+ON_GITHUB = bool(os.environ.get('GITHUB_ACTIONS'))
+if ON_GITHUB:
+    KEYS = None
+    STATE = pathlib.Path(os.environ.get('FIXER_STATE', 'fixer-state.json'))
+    GH_TOKEN, SOCIAL_KEY, IG_TOKEN = os.environ['GITHUB_TOKEN'], os.environ['SOCIAL_KEY'], os.environ.get('INSTAGRAM_TOKEN', '')
+else:
+    import dash_ping
+    KEYS = dash_ping.KEYS
+    STATE = KEYS / 'wme-fixer-state.json'
+    GH_TOKEN = dash_ping.github_token()
+    SOCIAL_KEY = (KEYS / 'wme-social-key.txt').read_text(encoding='utf8').strip()
+    try:
+        IG_TOKEN = max(re.findall(r'(?:EA|IG)[A-Za-z0-9_-]{80,}', (KEYS / 'Meta-Token.txt').read_text(encoding='utf8')), key=len)
+    except Exception:
+        IG_TOKEN = ''
 SITE = 'https://wheresmyenergyfrom.co.uk/'
 REPO = 'https://api.github.com/repos/maxlowson-cmd/wheres-my-energy'
 RELAY = 'https://wheres-my-energy-relay.wheresmyenergy.workers.dev'
@@ -35,7 +47,7 @@ def gh(path, method='GET', body=None):
         lines.append(f'(test: would {method} {path})')
         return {}
     req = urllib.request.Request(REPO + path, data=json.dumps(body).encode() if body is not None else None, method=method,
-                                 headers={'Authorization': f'Bearer {dash_ping.github_token()}', 'Accept': 'application/vnd.github+json', 'User-Agent': 'wme-fixer'})
+                                 headers={'Authorization': f'Bearer {GH_TOKEN}', 'Accept': 'application/vnd.github+json', 'User-Agent': 'wme-fixer'})
     with urllib.request.urlopen(req, timeout=30) as r:
         raw = r.read()
         return json.loads(raw) if raw else {}
@@ -46,8 +58,14 @@ def say(kind, key, text):
     lines.append(f'{kind.upper()}: {text}')
     last = state.get(key, 0)
     if (kind == 'fixed' or time.time() - last > 86400) and not DRY:
-        dash_ping.telegram(text)
+        telegram(text)
         state[key] = time.time()
+
+
+def telegram(text):
+    req = urllib.request.Request(f'{RELAY}/social', data=json.dumps({'op': 'telegram', 'text': text}).encode(), method='POST',
+                                 headers={'X-Key': SOCIAL_KEY, 'Content-Type': 'text/plain', 'User-Agent': 'wme-fixer'})
+    urllib.request.urlopen(req, timeout=30)
 
 
 def clear(key):
@@ -113,7 +131,7 @@ for wf, name in (('build.yml', 'Site build'), ('social.yml', 'Instagram post'), 
 uk = now.astimezone(LONDON)
 try:
     history = json.load(urllib.request.urlopen(urllib.request.Request(f'{RELAY}/social', data=json.dumps({'op': 'history'}).encode(), method='POST',
-                        headers={'X-Key': (KEYS / 'wme-social-key.txt').read_text(encoding='utf8').strip(), 'Content-Type': 'text/plain', 'User-Agent': 'wme-fixer'}), timeout=60))['posts']
+                        headers={'X-Key': SOCIAL_KEY, 'Content-Type': 'text/plain', 'User-Agent': 'wme-fixer'}), timeout=60))['posts']
     clear('relay-down')
 except Exception:
     history = None
@@ -137,9 +155,9 @@ if history is not None:
             say('problem', f'missed-{uk.date()}-{slot}', f'The {slot} Instagram post was missed today.')
     lines.append(f'OK: posts today {sorted(done) or "none"}')
 try:
-    meta = (KEYS / 'Meta-Token.txt').read_text(encoding='utf8')
-    tok = max(re.findall(r'(?:EA|IG)[A-Za-z0-9_-]{80,}', meta), key=len)
-    me = json.load(urllib.request.urlopen(f'https://graph.facebook.com/v25.0/17841480414221894?fields=username&access_token={tok}', timeout=30))
+    if not IG_TOKEN:
+        raise LookupError('no token here')
+    me = json.load(urllib.request.urlopen(f'https://graph.facebook.com/v25.0/17841480414221894?fields=username&access_token={IG_TOKEN}', timeout=30))
     ok = me.get('username') == 'wheresmyenergyfrom'
 except urllib.error.HTTPError:
     ok = False
@@ -150,10 +168,7 @@ if ok is False:
 elif ok:
     clear('meta-token')
 
-# 4. the numbers dashboard was refreshed in the last day (the task runs the refresh when this is printed)
-saved = KEYS / 'wheres-my-energy-v2' / 'out' / 'wme_numbers.json'
-if not saved.exists() or time.time() - saved.stat().st_mtime > 26 * 3600:
-    lines.append('DASHBOARD_STALE: run the numbers refresh')
+# the numbers dashboard is checked separately by dash_watch.yml
 
 for key in [k for k, v in state.items() if k.startswith(('retried-', 'posted-')) and time.time() - v > 7 * 86400]:
     state.pop(key)
