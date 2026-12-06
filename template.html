@@ -2285,10 +2285,10 @@
             slam(c, clock.format(new Date(ms)), M, 470, 200, DK.ink, 3 * B, t);
             slam(c, future ? `${d.short} · FORECAST` : d.short, M, 300, 36, future ? DK.muted : DK.go, 3 * B, t, { weight: 700, fam: BODY, spacing: '5px' });  /* the day, so a Reel watched later still makes sense */
             mixBar(c, rows, M, 540, W - 2 * M - 60, 80, 1);
-            rows.slice(0, 4).forEach(([k, v], x) => {
-              const cx = M + (x % 2) * 450, cy = 720 + Math.floor(x / 2) * 92;
-              glowDot(c, cx + 14, cy - 16, 14, fuelDk(k));
-              setFont(c, 50, 700, BODY); c.fillStyle = DK.ink; c.fillText(`${FUEL_NAME[k]} ${Math.round(v)}%`, cx + 46, cy);
+            rows.forEach(([k, v], x) => {  /* every fuel in the bar gets a line in the key: three columns */
+              const cx = M + (x % 3) * 318, cy = 710 + Math.floor(x / 3) * 74;
+              glowDot(c, cx + 12, cy - 14, 12, fuelDk(k));
+              setFont(c, 40, 700, BODY); c.fillStyle = DK.ink; c.fillText(`${FUEL_NAME[k]} ${Math.round(v)}%`, cx + 38, cy);
             });
             if (at >= d.peakSlot) slam(c, `${d.peakName} peaked at ${d.peak}% at ${d.peakAt}`, M, 960, 44, fuelDk(d.peakFuel), 3 * B + d.peakSlot / n * 19 * B, t, { weight: 700, fam: BODY });
             flash(c, t, 3 * B);
