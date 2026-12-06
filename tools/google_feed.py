@@ -1,10 +1,11 @@
-"""Google Search Console figures for the private dashboard, read-only, with the service-account key kept outside the code folder
-(Claude/wme-search-console.json). Never prints the key. Used by dashboard_feed.py; run alone to test: python google_feed.py"""
-import datetime as dt, json, pathlib, re, urllib.error, urllib.parse, urllib.request
+"""Google Search Console figures for the private dashboard, read-only. The service-account key is GOOGLE_SERVICE_ACCOUNT (the
+whole JSON file as one secret; on the PC, Claude/wme-search-console.json). Never prints the key. Used by dashboard_feed.py; run alone to test: python google_feed.py"""
+import datetime as dt, json, pathlib, re, sys, urllib.error, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
-HERE = pathlib.Path(__file__).resolve().parent
-KEY = HERE.parent.parent / 'wme-search-console.json'
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import keys
+
 SITE = 'sc-domain:wheresmyenergyfrom.co.uk'
 API = 'https://www.googleapis.com/webmasters/v3/sites/' + urllib.parse.quote(SITE, safe='')
 HOME = 'https://wheresmyenergyfrom.co.uk/'
@@ -13,7 +14,7 @@ HOME = 'https://wheresmyenergyfrom.co.uk/'
 def token():
     from google.oauth2 import service_account
     import google.auth.transport.requests as transport
-    creds = service_account.Credentials.from_service_account_file(str(KEY), scopes=['https://www.googleapis.com/auth/webmasters.readonly'])
+    creds = service_account.Credentials.from_service_account_info(json.loads(keys.get('GOOGLE_SERVICE_ACCOUNT')), scopes=['https://www.googleapis.com/auth/webmasters.readonly'])
     creds.refresh(transport.Request())
     return creds.token
 

@@ -1,0 +1,59 @@
+# Copy of the workflow that lives in the PRIVATE repo maxlowson-cmd/wheres-my-energy-data as .github/workflows/numbers.yml.
+# It is kept here so all the code is in one place. It does nothing in this public repo (this folder isn't .github/workflows).
+#
+# Each morning it fetches the numbers dashboard's figures with the code from the public repo and commits them as
+# numbers.json in the private repo, where only the owner (and the Claude scheduled task that copies them into the
+# dashboard) can read them. Secrets, set in the PRIVATE repo: STATS_URL, GOOGLE_SERVICE_ACCOUNT, SOCIAL_KEY.
+name: Numbers for the dashboard
+
+on:
+  schedule:
+    - cron: '41 7 * * *'  # 07:41 UTC: 07:41 UK in winter, 08:41 in summer
+  workflow_dispatch:
+    inputs:
+      code_ref:
+        description: 'Branch of the public repo to take the code from'
+        default: 'main'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: numbers
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: maxlowson-cmd/wheres-my-energy
+          ref: ${{ inputs.code_ref || 'main' }}
+          path: code
+          sparse-checkout: tools
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet google-auth requests
+      - id: feed
+        continue-on-error: true  # no failure emails: the feed Telegrams its own problems, and the step below covers the rest
+        run: python code/tools/dashboard_feed.py numbers.json
+        env:
+          STATS_URL: ${{ secrets.STATS_URL }}
+          GOOGLE_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_SERVICE_ACCOUNT }}
+          SOCIAL_KEY: ${{ secrets.SOCIAL_KEY }}
+      - if: steps.feed.outcome == 'success'
+        run: |
+          date -u +%Y-%m-%dT%H:%M:%SZ > fetched_at.txt
+          git config user.name github-actions
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add numbers.json fetched_at.txt
+          git commit -q -m "Numbers $(cat fetched_at.txt)" && git push -q || echo 'nothing new'
+      - if: steps.feed.outcome == 'failure'
+        run: |
+          curl -s -o /dev/null -X POST "https://wheres-my-energy-relay.wheresmyenergy.workers.dev/social" \
+            -H "X-Key: $SOCIAL_KEY" -H "Content-Type: text/plain" -d '{"op":"telegram","text":"Numbers dashboard: fetch failed. Ask Claude."}' || true
+        env:
+          SOCIAL_KEY: ${{ secrets.SOCIAL_KEY }}
