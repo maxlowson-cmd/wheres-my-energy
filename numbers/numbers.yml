@@ -10,6 +10,10 @@ on:
   schedule:
     - cron: '41 7 * * *'  # 07:41 UTC: 07:41 UK in winter, 08:41 in summer
   workflow_dispatch:
+    inputs:
+      code_ref:
+        description: 'Branch of the public repo to take the code from'
+        default: 'main'
 
 permissions:
   contents: write
@@ -26,6 +30,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: maxlowson-cmd/wheres-my-energy
+          ref: ${{ inputs.code_ref || 'main' }}
           path: code
           sparse-checkout: tools
       - uses: actions/setup-python@v5
