@@ -243,7 +243,7 @@ async function reelMeta(env, id) {
 async function reelReady(env, b) {
   const id = String(b.name || '');
   if (!IMAGE_ID.test(id)) return false;
-  const meta = { caption: String(b.caption || ''), thumb: Number(b.thumb) || 0, made: Date.now() };
+  const meta = { caption: String(b.caption || ''), thumb: Number(b.thumb) || 0, format: String(b.format || 'two').slice(0, 12), made: Date.now() };
   await env.DB.prepare('INSERT INTO social_images (id, data, created) VALUES (?1, ?2, ?3) ON CONFLICT (id) DO UPDATE SET data = ?2, created = ?3')
     .bind(`${id}-meta`, new TextEncoder().encode(JSON.stringify(meta)), Date.now()).run();
   const approve = `${RELAY_URL}/social/approve?id=${id}&k=${await reelKey(id, env)}`, video = `${RELAY_URL}/social/vid/${id}.mp4`;

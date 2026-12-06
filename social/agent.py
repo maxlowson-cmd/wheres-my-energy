@@ -558,28 +558,83 @@ def publish(image_url, caption=None, story=False, alt=None):
 REEL_DAYS = (1, 4)  # Tuesday and Friday: the evening post is a Reel
 
 
-def make_reel():
-    """Draw the Reel in the site page frame by frame, then join the frames into an MP4 with a silent sound track (Instagram
-    plays videos more reliably with one). Returns (video bytes, caption, info) or None when there isn't a story today."""
+REEL_FORMATS = ('two', 'guess', 'day')
+MUSIC = pathlib.Path(__file__).resolve().parent / 'music'  # royalty-free tracks the owner chose (Pixabay licence: social use, no credit needed)
+
+
+def beat_of(track, ff):
+    """The track's beat length and where its beats fall, so the Reel's cuts land on them. A simple onset-strength tempo
+    estimate in the 95-150 bpm range; good enough for the electronic tracks used here. Returns (beat seconds, first beat seconds)."""
+    import subprocess, numpy as np
+    raw = subprocess.run([ff, '-v', 'error', '-i', str(track), '-t', '60', '-ac', '1', '-ar', '11025', '-f', 'f32le', '-'], capture_output=True, check=True).stdout
+    x = np.frombuffer(raw, dtype=np.float32)
+    hop = 256
+    frames = len(x) // hop
+    energy = np.sqrt(np.add.reduceat(x[:frames * hop] ** 2, np.arange(0, frames * hop, hop)) / hop)
+    onset = np.maximum(0, np.diff(energy, prepend=energy[0]))
+    onset = onset - onset.mean()
+    rate = 11025 / hop
+    lags = np.arange(int(rate * 60 / 150), int(rate * 60 / 95) + 1)
+    ac = np.array([np.dot(onset[:-l], onset[l:]) for l in lags])
+    lag = int(lags[int(np.argmax(ac))])
+    phases = [onset[ph::lag].sum() for ph in range(lag)]
+    return lag / rate, int(np.argmax(phases)) / rate
+
+
+def pick_track(history):
+    tracks = sorted(MUSIC.glob('*.mp3'))
+    if not tracks:
+        return None
+    used = sum(1 for r in history if str(r.get('type', '')).startswith('reel'))
+    return tracks[used % len(tracks)]  # take turns, so the same track never plays twice in a row
+
+
+def make_reel(history=()):
+    """Draw the Reel in the site page frame by frame and join the frames into an MP4 with the chosen music, cut to its beat
+    (a silent track when there's no music). Returns (video bytes, caption, info) or None when there isn't a story today."""
     import subprocess, tempfile, imageio_ffmpeg
+    ff = imageio_ffmpeg.get_ffmpeg_exe()
     work = pathlib.Path(tempfile.mkdtemp())
+    track = pick_track(history)
+    beat, first = .5, 0.0
+    if track:
+        try:
+            beat, first = beat_of(track, ff)
+        except Exception as e:
+            print('beat not measured:', str(e)[:120])
+    used = sum(1 for r in history if str(r.get('type', '')).startswith('reel'))
+    order = list(REEL_FORMATS[used % 3:] + REEL_FORMATS[:used % 3])
+    if os.environ.get('REEL_FORMAT') in REEL_FORMATS:
+        order = [os.environ['REEL_FORMAT']]
     with sync_playwright() as p:
         browser = p.chromium.launch()
         page = browser.new_page(viewport={'width': 1080, 'height': 1400})
         page.goto(f'{SITE}?agent={int(time.time())}', wait_until='load', timeout=120000)
         page.wait_for_function('window.WMESocial && document.fonts.status === "loaded"', timeout=60000)
-        info = page.evaluate('WMESocial.reel()')
+        info = None
+        for fmt in order:  # the first format with a story today
+            info = page.evaluate('([f, b]) => WMESocial.reel(f, b)', [fmt, beat])
+            if info:
+                break
         if not info:
             browser.close()
             return None
-        for i in range(info['seconds'] * info['fps']):
+        for i in range(info['frames']):
             (work / f'f{i:04d}.jpg').write_bytes(base64.b64decode(page.evaluate('i => WMESocial.reelFrame(i)', i).split(',', 1)[1]))
         signoff = page.evaluate('WMESocial.signoff')
         browser.close()
-    video = work / 'reel.mp4'
-    subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), '-y', '-loglevel', 'error', '-framerate', str(info['fps']), '-i', str(work / 'f%04d.jpg'),
-                    '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo', '-shortest', '-c:v', 'libx264', '-preset', 'medium', '-crf', '23',
-                    '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-r', str(info['fps']), '-c:a', 'aac', '-b:a', '64k', '-movflags', '+faststart', str(video)], check=True)
+    video, secs = work / 'reel.mp4', info['seconds']
+    if track:
+        start = first  # the Reel's first cut lands on one of the track's beats
+        audio = ['-ss', f'{start:.3f}', '-i', str(track)]
+        fade = ['-af', f'afade=t=in:st=0:d=0.08,afade=t=out:st={max(0, secs - 1.4):.2f}:d=1.4']
+    else:
+        audio, fade = ['-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo'], []
+    subprocess.run([ff, '-y', '-loglevel', 'error', '-framerate', '30', '-i', str(work / 'f%04d.jpg'), *audio, '-t', f'{secs:.3f}', *fade,
+                    '-c:v', 'libx264', '-preset', 'medium', '-crf', '21', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-r', '30',
+                    '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', str(video)], check=True)
+    info['track'] = track.name if track else None
+    info['bpm'] = round(60 / beat)
     return video.read_bytes(), no_sources(info['caption'] + signoff), info
 
 
@@ -603,17 +658,17 @@ def publish_reel(video_url, caption, thumb):
     return d['id']
 
 
-def reel_post(today, slot):
+def reel_post(today, slot, history=()):
     """Make and post the Reel. True when it went out (or, in a test, was made); False means post a normal post instead."""
     try:
-        made = make_reel()
+        made = make_reel(history)
     except Exception as e:
         print('reel not made:', str(e)[:200])
         made = None
     if not made:
         return False
     video, caption, info = made
-    print('reel made', len(video), 'bytes:', info['top'], 'vs', info['low'])
+    print('reel made', info['format'], len(video), 'bytes,', info['seconds'], 's, track', info['track'], info['bpm'], 'bpm')
     if DRY:
         OUT.mkdir(exist_ok=True)
         (OUT / 'reel.mp4').write_bytes(video)
@@ -622,7 +677,7 @@ def reel_post(today, slot):
     name = f'{today}-{slot}-reel'
     try:
         upload_video(name, video)
-        relay('reel_ready', name=name, caption=caption, thumb=info['thumb'])  # the owner watches it on Telegram and taps Post it
+        relay('reel_ready', name=name, caption=caption, thumb=info['thumb'], format=info['format'])  # the owner watches it on Telegram and taps Post it
     except Exception as e:
         print('reel not sent for approval:', str(e)[:200])
         relay_soft('telegram', text='Reel failed, posting a normal post.')
@@ -635,7 +690,7 @@ def post_approved_reel(name):
     """The owner tapped Post it: publish exactly the video and caption they saw."""
     meta = relay('reel_get', name=name)
     media = publish_reel(f'{RELAY}/social/vid/{name}.mp4', meta['caption'], meta.get('thumb', 0))
-    relay_soft('log', media_id=media, day=name[:10], type='reel|subj:regions', caption=meta['caption'], novelty=0.5)
+    relay_soft('log', media_id=media, day=name[:10], type=f"reel|{meta.get('format', 'two')}|subj:regions", caption=meta['caption'], novelty=0.5)
     relay_soft('telegram', text=f"Reel posted: {short(meta['caption'].split(chr(10))[0], 70)}")
     print('posted reel', media)
 
@@ -787,7 +842,7 @@ def main():
     LESSONS.extend(archive_lessons(history))  # what archived posts taught us
     uk_now = dt.datetime.now(ZoneInfo('Europe/London'))
     if os.environ.get('REEL') == '1' or (slot == 'pm' and uk_now.weekday() in REEL_DAYS and os.environ.get('MOCK_ALBUM', '0') == '0'):
-        if reel_post(today, slot):
+        if reel_post(today, slot, history):
             return
     with sync_playwright() as p:
         browser = p.chromium.launch()

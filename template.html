@@ -2042,90 +2042,278 @@
         cache.set(x.id, s);
       });
     }
-    /* Reels: Britain's 14 regions light up north to south by how renewable each is right now, then the cleanest and the most
-       fossil-heavy are called out, then the ask. Kept clear of Instagram's own buttons: nothing important below about y 1480
-       or right of about x 930. The agent turns the frames into a video. */
-    let reelSpec = null;
-    function reel() {
+    /* ---------------- Reels ----------------
+       Three formats that take turns: "two" (the cleanest and dirtiest regions), "guess" (a countdown and a reveal) and "day"
+       (today's mix as a timelapse). Every scene change lands on a beat of the chosen music: the agent measures the track and
+       passes its beat length (0.5 s when there's no music). Nothing important sits below about y 1480 or right of about x 930,
+       where Instagram's own buttons and caption go. */
+    const clamp01 = (x) => Math.max(0, Math.min(1, x));
+    const easeOut = (x) => 1 - Math.pow(1 - clamp01(x), 3);
+    const easeInOut = (x) => { x = clamp01(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+    const lerp = (a, b, p) => a + (b - a) * p;
+    const hash = (i) => { const s = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); };
+    let wayCache = null, grain = null, reelSpec = null;
+    function waysPrepared() {
+      if (wayCache) return wayCache;
+      wayCache = GEO.ways.map((w, i) => {
+        const pts = []; for (let j = 0; j + 1 < w.length; j += 2) pts.push([w[j], w[j + 1]]);
+        const cum = [0]; for (let j = 1; j < pts.length; j++) cum.push(cum[j - 1] + Math.hypot(pts[j][0] - pts[j - 1][0], pts[j][1] - pts[j - 1][1]));
+        return { pts, cum, len: cum[cum.length - 1], seed: hash(i + 1) };
+      }).filter((w) => w.len > 1.5);
+      return wayCache;
+    }
+    const geoCentre = (() => { let x = 0, y = 0, n = 0; Object.values(GEO.out).forEach((q) => { x += q[0]; y += q[1]; n++; }); return [x / n, y / n + 60]; })();
+    function placeOf(id) {
+      const city = CITIES.find(([, code]) => regionFor(code) === id);
+      return (city && locate(city[1])) || geoCentre;
+    }
+    function film(c, i) {
+      const v = c.createRadialGradient(W / 2, H / 2, H * .22, W / 2, H / 2, H * .78);
+      v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.6)');
+      c.fillStyle = v; c.fillRect(0, 0, W, H);
+      if (!grain) {
+        grain = document.createElement('canvas'); grain.width = grain.height = 256;
+        const g = grain.getContext('2d'), d = g.createImageData(256, 256);
+        for (let p = 0; p < d.data.length; p += 4) { const n = hash(p) * 255; d.data[p] = d.data[p + 1] = d.data[p + 2] = n; d.data[p + 3] = 16; }
+        g.putImageData(d, 0, 0);
+      }
+      c.save(); c.translate(-Math.floor(hash(i) * 256), -Math.floor(hash(i + 9) * 256)); c.fillStyle = c.createPattern(grain, 'repeat'); c.fillRect(0, 0, W + 256, H + 256); c.restore();
+    }
+    /* the real high-voltage grid with power streaming along every line, stations pulsing; cam puts geo point (x, y) at screen (sx, sy), h is the zoom */
+    function gridScene(c, t, cam, o = {}) {
+      const A = GEO.all, k = cam.h / 770, sx = o.sx == null ? W / 2 : o.sx, sy = o.sy == null ? H * .56 : o.sy;
+      const P = drawBritain(c, sx - (cam.x - A.x0) * A.k * k, sy - (A.y1 - cam.y) * A.k * k, cam.h, { fill: DK.land, noLine: true });
+      const ways = waysPrepared();
+      c.save(); c.strokeStyle = 'rgba(124,240,196,.15)'; c.lineWidth = Math.max(.7, cam.h / 1700); c.beginPath();
+      ways.forEach((w) => w.pts.forEach((q, j) => { const [x, y] = P(q); if (j) c.lineTo(x, y); else c.moveTo(x, y); }));
+      c.stroke(); c.restore();
+      const col = o.flow || DK.go, speed = o.speed || 34, r = Math.max(1.8, cam.h / 950);
+      c.save(); c.fillStyle = col; c.shadowColor = col; c.shadowBlur = 12;
+      ways.forEach((w) => {
+        if (w.seed > (o.density == null ? .6 : o.density)) return;
+        const d = (t * speed + w.seed * 997) % w.len;
+        let j = 1; while (j < w.cum.length - 1 && w.cum[j] < d) j++;
+        const a = w.pts[j - 1], b = w.pts[j], f = (d - w.cum[j - 1]) / ((w.cum[j] - w.cum[j - 1]) || 1);
+        const [x, y] = P([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]);
+        if (x < -20 || x > W + 20 || y < -20 || y > H + 20) return;
+        c.globalAlpha = .45 + .55 * w.seed; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+      });
+      c.restore();
+      if (o.sites) {
+        const pts = GEO.sites[o.sites] || [];
+        c.save(); c.fillStyle = fuelDk(o.sites); c.shadowColor = fuelDk(o.sites); c.shadowBlur = 14;
+        for (let j = 0; j + 1 < pts.length; j += 2) { const [x, y] = P([pts[j], pts[j + 1]]); if (x < 0 || x > W || y < 0 || y > H) continue; c.globalAlpha = .35 + .65 * (.5 + .5 * Math.sin(t * 5 + j)); c.beginPath(); c.arc(x, y, Math.max(2.5, cam.h / 700), 0, 7); c.fill(); }
+        c.restore();
+      }
+      GEO.stations.forEach((s, n) => {
+        if (o.only && s[2] !== o.only) return;
+        const [x, y] = P([s[5], s[6]]);
+        if (x < -40 || x > W + 40 || y < -40 || y > H + 40) return;
+        const pulse = .5 + .5 * Math.sin(t * 4 + n), rad = Math.max(3.5, Math.sqrt(s[4]) * cam.h / 8500);
+        glowDot(c, x, y, rad * (.85 + .3 * pulse), fuelDk(s[2]));
+      });
+      return P;
+    }
+    /* words that punch in: scale down from 135% with a quick fade, optionally out again */
+    function slam(c, text, x, y, size, colour, t0, t, o = {}) {
+      const p = clamp01((t - t0) / .22);
+      if (p <= 0) return;
+      const a = easeOut(p) * (o.out != null ? 1 - easeOut((t - o.out) / .2) : 1);
+      if (a <= 0) return;
+      c.save(); c.globalAlpha = a; c.translate(x, y); c.scale(1 + .35 * (1 - easeOut(p)), 1 + .35 * (1 - easeOut(p)));
+      setFont(c, size, o.weight || 800, o.fam || DISPLAY); c.textAlign = o.align || 'left'; c.fillStyle = colour;
+      if (o.glow && DK.blur) { c.shadowColor = colour; c.shadowBlur = 34; }
+      if ('letterSpacing' in c && o.spacing) c.letterSpacing = o.spacing;
+      c.fillText(text, 0, 0); c.restore();
+    }
+    function flash(c, t, at) {
+      const a = 1 - clamp01((t - at) / .28);
+      if (t >= at && a > 0) { c.fillStyle = `rgba(255,255,255,${(.32 * a).toFixed(3)})`; c.fillRect(0, 0, W, H); }
+    }
+    const counting = (v, t, t0, dur = .7) => Math.round(v * easeOut((t - t0) / dur));
+    function shade(c, top, bottom, a) { const g = c.createLinearGradient(0, top, 0, bottom); g.addColorStop(0, `rgba(10,27,23,${a})`); g.addColorStop(1, 'rgba(10,27,23,0)'); c.fillStyle = g; c.fillRect(0, top, W, bottom - top); }
+    function endCard(c, t, t0) {
+      const e = easeOut((t - t0) / .45);
+      if (e <= 0) return;
+      flash(c, t, t0);
+      c.fillStyle = DK.bg0; c.globalAlpha = e * .86; c.fillRect(0, 0, W, H); c.globalAlpha = 1;
+      const p = .5 + .5 * Math.sin((t - t0) * 6);
+      c.save(); c.globalAlpha = e; c.strokeStyle = DK.go; c.lineWidth = 6; c.shadowColor = DK.go; c.shadowBlur = DK.blur ? 30 : 0;
+      c.beginPath(); c.arc(W / 2, 700, 54 + 10 * p, 0, Math.PI * 2); c.stroke();
+      glowDot(c, W / 2, 700, 18 + 4 * p, DK.go); c.restore();
+      slam(c, "Where's yours from?", W / 2, 900, 96, DK.ink, t0 + .1, t, { align: 'center' });
+      slam(c, 'Type your postcode at', W / 2, 1000, 40, DK.muted, t0 + .45, t, { align: 'center', weight: 600, fam: BODY });
+      slam(c, 'wheresmyenergyfrom.co.uk', W / 2, 1082, 60, DK.go, t0 + .65, t, { align: 'center', glow: true });
+    }
+    function regionsScene(c, t, t0, s) {
+      const k = 2.08, x0 = (W - 364 * k) / 2 - 40, y0 = 600, at = (r) => [x0 + r.cx * k, y0 + r.cy * k];
+      c.save(); c.translate(x0, y0); c.scale(k, k);
+      s.regs.forEach((r, n) => {
+        const a = easeOut((t - t0 - .1 - n * .07) / .3);
+        c.fillStyle = DK.regionFill; c.fill(r.path);
+        if (a > 0) { c.fillStyle = `rgba(79,214,162,${((.1 + .9 * r.v / 100) * a).toFixed(3)})`; c.fill(r.path); }
+        c.strokeStyle = DK.bg0; c.lineWidth = 1.2; c.stroke(r.path);
+      });
+      const pulse = .55 + .45 * Math.sin((t - t0) * 7);
+      [[s.top, DK.ink], [s.low, DK.stop]].forEach(([r, col]) => { c.save(); c.strokeStyle = col; c.lineWidth = 2.4 + pulse * 1.6; c.shadowColor = col; c.shadowBlur = 14 * pulse; c.stroke(r.path); c.restore(); });
+      c.restore();
+      s.regs.forEach((r, n) => {
+        const a = easeOut((t - t0 - .2 - n * .07) / .25), big = r === s.top || r === s.low;
+        if (a <= 0) return;
+        const [x, y] = at(r), size = big ? 46 : 26;
+        c.globalAlpha = big ? a : a * .8; setFont(c, size, 800, DISPLAY); c.textAlign = 'center';
+        if (big) { const w = c.measureText(`${r.v}%`).width + 34; c.fillStyle = r === s.top ? DK.go : DK.stop; c.beginPath(); c.roundRect(x - w / 2, y - 40, w, 58, 29); c.fill(); c.fillStyle = DK.bg0; }
+        else c.fillStyle = DK.ink;
+        c.fillText(`${r.v}%`, x, y + (big ? 3 : 9));
+        c.textAlign = 'left'; c.globalAlpha = 1;
+      });
+    }
+    function mixBar(c, rows, x, y, w, h, p) {
+      const total = rows.reduce((a, r) => a + r[1], 0) || 1;
+      let at = x;
+      rows.forEach(([k, v]) => { const ww = (w - 4 * (rows.length - 1)) * v / total * p; if (ww <= 0) return; c.fillStyle = fuelDk(k); c.beginPath(); c.roundRect(at, y, Math.max(ww, 2), h, 12); c.fill(); at += ww + 4; });
+    }
+    /* the formats; each returns its length in beats */
+    const FORMATS = {
+      two: {
+        beats: 26,
+        ok: (s) => s.top.v - s.low.v >= 15,
+        caption: (s) => `Same moment, very different power. Right now ${s.top.name} is ${s.top.v}% renewable, while ${s.low.name} is running mainly on ${s.mainly}. Where's yours from?`,
+        frame(c, t, i, s, B) {
+          storyFrame(c, {}, DK.go);
+          if (t < 6 * B) {
+            const first = t < 3 * B, r = first ? s.top : s.low, t0 = first ? 0 : 3 * B, col = first ? DK.go : DK.stop;
+            gridScene(c, t, { x: r.at[0], y: r.at[1], h: 5600 - 1500 * easeOut((t - t0) / (3 * B)) }, { sy: H * .66, flow: col, density: .75 });
+            shade(c, 0, 900, .85);
+            slam(c, r.name.toUpperCase(), M, 360, 44, DK.ink, t0 + .05, t, { weight: 700, fam: BODY, spacing: '4px' });
+            slam(c, `${counting(r.v, t, t0 + .05, .55)}%`, M - 10, 650, 300, col, t0, t, { glow: true });
+            slam(c, first ? 'renewable, right now.' : 'renewable. Same moment.', M, 750, 58, DK.ink, t0 + .3, t);
+            flash(c, t, t0);
+          } else if (t < 12 * B) {
+            const p = easeInOut((t - 6 * B) / (5 * B));
+            gridScene(c, t, { x: lerp(s.low.at[0], geoCentre[0], p), y: lerp(s.low.at[1], geoCentre[1], p), h: lerp(3200, 1500, p) }, { sy: lerp(H * .62, H * .6, p) });
+            shade(c, 0, 760, .85);
+            slam(c, 'Same grid.', M, 380, 100, DK.ink, 6 * B + .05, t);
+            slam(c, 'Same moment.', M, 495, 100, DK.ink, 8 * B, t);
+            slam(c, 'Different power.', M, 610, 90, DK.go, 10 * B, t, { glow: true });
+            flash(c, t, 6 * B);
+          } else if (t < 17 * B) {
+            regionsScene(c, t, 12 * B, s);
+            slam(c, `${s.top.name}: ${s.top.v}%`, M, 400, 72, DK.go, 12 * B + .1, t);
+            slam(c, `${s.low.name}: ${s.low.v}%`, M, 490, 72, DK.stop, 14 * B, t);
+            flash(c, t, 12 * B);
+          } else {
+            [[s.top, 520], [s.low, 1000]].forEach(([r, y], n) => {
+              const t0 = 17 * B + n * B, rows = fuelRows(r.mix), p = easeOut((t - t0) / .9), lead = rows[0];
+              slam(c, r.name, M, y, 60, DK.ink, t0, t);
+              c.globalAlpha = clamp01((t - t0) / .2); mixBar(c, rows, M, y + 40, W - 2 * M - 60, 76, p); c.globalAlpha = 1;
+              slam(c, `${FUEL_NAME[lead[0]]} ${counting(lead[1], t, t0 + .2, .7)}%`, M, y + 230, 96, fuelDk(lead[0]), t0 + .2, t, { glow: true });
+            });
+            flash(c, t, 17 * B);
+          }
+          endCard(c, t, 21 * B);
+          film(c, i);
+        },
+      },
+      guess: {
+        beats: 24,
+        ok: (s) => s.guess.v >= 5,
+        caption: (s) => `Quick one: how much of Britain's electricity is coming from ${s.guess.word} right now? Have a guess before the reveal, then see where yours comes from.`,
+        frame(c, t, i, s, B) {
+          const g = s.guess, col = fuelDk(g.fuel);
+          storyFrame(c, {}, col);
+          gridScene(c, t, { x: geoCentre[0], y: geoCentre[1], h: 1500 + 300 * easeInOut(t / (24 * B)) }, { sy: H * .6, flow: col, density: .45, only: g.fuel, sites: GEO.sites[g.fuel] ? g.fuel : null });
+          if (t < 6 * B) {
+            shade(c, 0, 900, .9);
+            slam(c, 'GUESS', M, 330, 40, col, .05, t, { weight: 700, fam: BODY, spacing: '6px' });
+            slam(c, "How much of Britain's", M, 450, 78, DK.ink, .3, t);
+            slam(c, 'power is coming from', M, 545, 78, DK.ink, B + .1, t);
+            slam(c, `${g.word} right now?`, M, 650, 96, col, 2 * B + .1, t, { glow: true });
+          } else if (t < 12 * B) {
+            shade(c, 0, H, .55);
+            const n = 3 - Math.floor((t - 6 * B) / (2 * B)), t0 = 6 * B + (3 - n) * 2 * B, p = clamp01((t - t0) / (2 * B));
+            c.save(); c.strokeStyle = col; c.lineWidth = 16; c.lineCap = 'round'; c.shadowColor = col; c.shadowBlur = DK.blur ? 24 : 0;
+            c.beginPath(); c.arc(W / 2, 820, 230, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - p)); c.stroke(); c.restore();
+            slam(c, String(n), W / 2, 920, 300, DK.ink, t0, t, { align: 'center' });
+            slam(c, 'Lock in your guess', W / 2, 1160, 48, DK.muted, 6 * B, t, { align: 'center', weight: 600, fam: BODY });
+            flash(c, t, t0);
+          } else {
+            shade(c, 0, 1100, .9);
+            slam(c, `${counting(g.v, t, 12 * B, .9)}%`, M - 10, 640, 330, col, 12 * B, t, { glow: true });
+            slam(c, "of Britain's power is", M, 740, 56, DK.ink, 12 * B + .3, t);
+            slam(c, `${g.word}, right now.`, M, 812, 56, DK.ink, 12 * B + .5, t);
+            if (g.year != null) slam(c, `12-month average: ${g.year}%`, M, 930, 44, DK.muted, 15 * B, t, { weight: 600, fam: BODY });
+            flash(c, t, 12 * B);
+          }
+          endCard(c, t, 18 * B);
+          film(c, i);
+        },
+      },
+      day: {
+        beats: 26,
+        ok: (s) => s.day.rows.length >= 40,
+        caption: (s) => `Britain's electricity today, midnight to midnight in a few seconds. ${s.day.peakName} peaked at ${s.day.peak}% at ${s.day.peakAt}. Where's yours from?`,
+        frame(c, t, i, s, B) {
+          const d = s.day, n = d.rows.length - 1, p = clamp01((t - 3 * B) / (19 * B)), at = p * n, j = Math.min(n - 1, Math.floor(at)), f = at - j;
+          const mix = Object.fromEntries(SNAPSHOT.fuels.map((k, x) => [k, lerp(d.rows[j][x], d.rows[j + 1][x], f)]));
+          const rows = fuelRows(mix), lead = rows[0];
+          storyFrame(c, {}, fuelDk(lead[0]));
+          gridScene(c, t, { x: geoCentre[0], y: geoCentre[1], h: 1450 }, { sy: H * .62, flow: fuelDk(lead[0]), density: .3 + .5 * renewOfMix(mix) / 100 });
+          shade(c, 0, 1100, .9);
+          if (t < 3 * B) {
+            slam(c, "Today's power,", M, 420, 92, DK.ink, .05, t);
+            slam(c, 'midnight to midnight.', M, 525, 80, DK.go, B, t, { glow: true });
+            slam(c, 'In a few seconds.', M, 620, 56, DK.muted, 2 * B, t, { weight: 600, fam: BODY });
+          } else {
+            const ms = Date.parse(SNAPSHOT.start) + at * SLOT, future = at > d.now;
+            slam(c, clock.format(new Date(ms)), M, 470, 200, DK.ink, 3 * B, t);
+            slam(c, future ? 'FORECAST' : 'TODAY', M, 300, 36, future ? DK.muted : DK.go, 3 * B, t, { weight: 700, fam: BODY, spacing: '5px' });
+            mixBar(c, rows, M, 540, W - 2 * M - 60, 80, 1);
+            rows.slice(0, 4).forEach(([k, v], x) => {
+              const cx = M + (x % 2) * 450, cy = 720 + Math.floor(x / 2) * 92;
+              glowDot(c, cx + 14, cy - 16, 14, fuelDk(k));
+              setFont(c, 50, 700, BODY); c.fillStyle = DK.ink; c.fillText(`${FUEL_NAME[k]} ${Math.round(v)}%`, cx + 46, cy);
+            });
+            if (at >= d.peakSlot) slam(c, `${d.peakName} peaked at ${d.peak}% at ${d.peakAt}`, M, 960, 44, fuelDk(d.peakFuel), 3 * B + d.peakSlot / n * 19 * B, t, { weight: 700, fam: BODY });
+            flash(c, t, 3 * B);
+          }
+          endCard(c, t, 22 * B);
+          film(c, i);
+        },
+      },
+    };
+    function reel(format, beat) {
       if (dataAge() > 6 * HOUR) return null;
       const probe = document.createElement('canvas').getContext('2d');
       const regs = [...document.querySelectorAll('.regions .reg')].map((el) => {
         const id = Number(el.dataset.id), mix = nowOf(id), path = new Path2D(el.getAttribute('d'));
         let sx = 0, sy = 0, n = 0;
         for (let x = 0; x < 364; x += 3) for (let y = 0; y < 560; y += 3) if (probe.isPointInPath(path, x, y)) { sx += x; sy += y; n++; }
-        return { id, name: NAMES[id], path, mix, v: mix ? renewOfMix(mix) : null, cx: n ? sx / n : 182, cy: n ? sy / n : 280 };
+        return { id, name: NAMES[id], path, mix, v: mix ? renewOfMix(mix) : null, cx: n ? sx / n : 182, cy: n ? sy / n : 280, at: placeOf(id) };
       }).filter((r) => r.v != null);
-      if (regs.length < 10) return null;
+      const gb = nowOf(18), year = yearOf(18);
+      if (regs.length < 10 || !gb) return null;
       const byV = regs.slice().sort((a, b) => b.v - a.v), top = byV[0], low = byV[byV.length - 1];
-      if (top.v - low.v < 15) return null;  // not much of a story when everywhere is alike
-      const mainly = mainFuels(low.mix).map((x) => x.fuel).join(' and ') || 'gas';
-      const time = `${clock.format(new Date())} ${shortDate(dayKey.format(new Date()))}`;
-      reelSpec = { regs: regs.sort((a, b) => a.cy - b.cy), top, low, mainly, time };
-      return {
-        seconds: 13, fps: 30, thumb: 6500,
-        caption: `Same moment, very different power. Right now ${top.name} is ${top.v}% renewable, while ${low.name} is running mainly on ${mainly}. Where's yours from?`,
-        top: top.name, low: low.name,
+      const fuel = (gb.wind || 0) >= 12 ? 'wind' : (gb.solar || 0) >= 12 ? 'solar' : 'gas';
+      const dayRows = SNAPSHOT.mix[18].slice(0, 48).filter(Boolean);
+      let peak = { v: -1 };
+      dayRows.forEach((row, x) => SNAPSHOT.fuels.forEach((k, y) => { if (['wind', 'solar', 'nuclear', 'gas'].includes(k) && row[y] > peak.v) peak = { v: row[y], k, x }; }));
+      const s = {
+        regs: regs.sort((a, b) => a.cy - b.cy), top, low, mainly: mainFuels(low.mix).map((x) => x.fuel).join(' and ') || 'gas',
+        guess: { fuel, word: FUEL_WORD[fuel] || fuel, v: Math.round(gb[fuel] || 0), year: year && year[fuel] != null ? Math.round(year[fuel]) : null },
+        day: { rows: dayRows, now: slotNow(), peak: Math.round(peak.v), peakFuel: peak.k, peakName: FUEL_NAME[peak.k] || peak.k, peakSlot: peak.x, peakAt: clock.format(new Date(Date.parse(SNAPSHOT.start) + peak.x * SLOT)) },
       };
+      const F = FORMATS[format];
+      if (!F || !F.ok(s)) return null;
+      s.format = format; s.beat = beat || .5;
+      reelSpec = s;
+      const seconds = F.beats * s.beat;
+      return { format, seconds, fps: 30, frames: Math.round(seconds * 30), thumb: Math.round((format === 'guess' ? 13 : format === 'day' ? 12 : 13) * s.beat * 1000), caption: F.caption(s), top: top.name, low: low.name };
     }
     function reelFrame(i) {
-      const s = reelSpec, t = i / 30, ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : 1 - Math.pow(1 - x, 3));
-      const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-      const c = cv.getContext('2d');
-      storyFrame(c, {}, DK.go);
-      const k = 2.08, x0 = (W - 364 * k) / 2 - 40, y0 = 560, at = (r) => [x0 + r.cx * k, y0 + r.cy * k];
-      const B = 4.6, END = 8.8;  // when the call-outs start, when the end card starts
-      /* the time */
-      c.globalAlpha = ease(t / .5);
-      setFont(c, 28, 700, BODY); if ('letterSpacing' in c) c.letterSpacing = '4px';
-      c.fillStyle = DK.muted; c.fillText(`RIGHT NOW \u00b7 ${s.time.toUpperCase()}`, M, 290);
-      if ('letterSpacing' in c) c.letterSpacing = '0px';
-      /* headline: "Same moment. Very different power." then the two call-outs */
-      const a1 = ease((t - .2) / .5) * (1 - ease((t - B) / .4)), a2 = ease((t - 1.2) / .5) * (1 - ease((t - B) / .4));
-      c.globalAlpha = a1; textLines(c, 'Same moment.', M, 400, 820, 92, 800, DISPLAY, DK.ink, 1.05, 1);
-      c.globalAlpha = a2; textLines(c, 'Very different power.', M, 500, 820, 92, 800, DISPLAY, DK.go, 1.05, 1);
-      const b1 = ease((t - B - .2) / .5), b2 = ease((t - B - .9) / .5);
-      c.globalAlpha = b1; textLines(c, `${s.top.name}: ${s.top.v}% renewable.`, M, 400, 830, 72, 800, DISPLAY, DK.go, 1.05, 1);
-      c.globalAlpha = b2; textLines(c, `${s.low.name}: mainly ${s.low.mainly || s.mainly}.`, M, 492, 830, 72, 800, DISPLAY, DK.stop, 1.05, 1);
-      c.globalAlpha = 1;
-      /* the regions, filling in from the north */
-      c.save(); c.translate(x0, y0); c.scale(k, k);
-      s.regs.forEach((r, n) => {
-        const a = ease((t - .5 - n * .24) / .45);
-        c.fillStyle = DK.regionFill; c.fill(r.path);
-        if (a > 0) { c.fillStyle = `rgba(79,214,162,${((.1 + .9 * r.v / 100) * a).toFixed(3)})`; c.fill(r.path); }
-        c.strokeStyle = DK.bg0; c.lineWidth = 1.2; c.stroke(r.path);
-      });
-      if (t >= B) {
-        const pulse = .55 + .45 * Math.sin((t - B) * 6);
-        [[s.top, DK.ink, b1], [s.low, DK.stop, b2]].forEach(([r, col, a]) => {
-          c.save(); c.globalAlpha = a; c.strokeStyle = col; c.lineWidth = 2.4 + pulse * 1.6; c.shadowColor = col; c.shadowBlur = 14 * pulse; c.stroke(r.path); c.restore();
-        });
-      }
-      c.restore();
-      /* each region's number pops in as it lights up; the two call-outs get big labels */
-      s.regs.forEach((r, n) => {
-        const a = ease((t - .7 - n * .24) / .35) * (t >= B && r !== s.top && r !== s.low ? 1 - ease((t - B) / .4) * .7 : 1);
-        if (a <= 0) return;
-        const [x, y] = at(r), big = t >= B && (r === s.top || r === s.low), size = big ? 46 : 26;
-        const shown = Math.round(r.v * Math.min(1, ease((t - .7 - n * .24) / .8)));
-        c.globalAlpha = a; setFont(c, size, 800, DISPLAY); c.textAlign = 'center';
-        if (big) { const w = c.measureText(`${shown}%`).width + 34; c.fillStyle = r === s.top ? DK.go : DK.stop; c.beginPath(); c.roundRect(x - w / 2, y - 40, w, 58, 29); c.fill(); c.fillStyle = DK.bg0; }
-        else c.fillStyle = DK.ink;
-        c.fillText(`${shown}%`, x, y + (big ? 3 : 9));
-        c.textAlign = 'left'; c.globalAlpha = 1;
-      });
-      /* the ask, in the middle where nothing covers it */
-      const e = ease((t - END) / .6);
-      if (e > 0) {
-        c.fillStyle = DK.bg0; c.globalAlpha = e * .82; c.fillRect(0, 0, W, H); c.globalAlpha = e;
-        c.textAlign = 'center';
-        textLines(c, "Where's yours from?", W / 2, 860, 900, 100, 800, DISPLAY, DK.ink, 1.05, 2);
-        setFont(c, 40, 600, BODY); c.fillStyle = DK.muted; c.fillText('Type your postcode at', W / 2, 1010);
-        setFont(c, 58, 800, DISPLAY); c.fillStyle = DK.go; c.fillText('wheresmyenergyfrom.co.uk', W / 2, 1090);
-        const p = .5 + .5 * Math.sin((t - END) * 5);
-        c.globalAlpha = e * (.4 + .6 * p); c.fillStyle = DK.go; c.beginPath(); c.arc(W / 2, 1180, 12 + 6 * p, 0, Math.PI * 2); c.fill();
-        c.textAlign = 'left'; c.globalAlpha = 1;
-      }
+      const s = reelSpec, cv = document.createElement('canvas');
+      cv.width = W; cv.height = H;
+      FORMATS[s.format].frame(cv.getContext('2d'), i / 30, i, s, s.beat);
       return cv.toDataURL('image/jpeg', .9);
     }
     return { addExtras, candidates, image, facts, reel, reelFrame, spec: (id) => cache.get(id), signoff: '\n\nSee where your power comes from: wheresmyenergyfrom.co.uk (link in bio)\n\nEstimates from the NESO Carbon Intensity forecast.\n\n#energy #renewables #uk #electricity #climate' };
