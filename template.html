@@ -1980,8 +1980,10 @@
     const brag = !rank ? null : rank.place === 1 ? `The cleanest of Britain's ${rank.total} regions right now.` : rank.place === rank.total ? `The most carbon-heavy of Britain's ${rank.total} regions right now.` : `The ${ordinal(rank.place)} cleanest of Britain's ${rank.total} regions right now.`;
     /* the comparison on the picture: against Great Britain as a whole, so it means the same wherever you are (a friend's challenge still wins) */
     const gb = renewNow(18);
-    let versus = gb == null ? brag : renew > gb + 1 ? 'Greener than the GB average right now.' : gb > renew + 1 ? 'Below the GB average right now.' : 'Level with the GB average right now.';
-    let versusDetail = gb == null ? null : `${place} ${renew}%  \u00b7  Great Britain ${gb}%`;
+    /* only when it's good news: nobody shares a picture saying their area is below average, so then there's no line at all */
+    const ahead = gb != null && renew > gb + 1;
+    let versus = ahead ? 'Greener than the GB average right now.' : null;
+    let versusDetail = ahead ? `${place} ${renew}%  \u00b7  Great Britain ${gb}%` : null;
     if (rival && rival.code !== outward && regionFor(rival.code) !== f.id) {
       const rv = renewNow(regionFor(rival.code));
       if (rv != null) { versus = renew > rv + 1 ? `Greener than ${rival.name} right now.` : rv > renew + 1 ? `${rival.name} wins this time.` : `Neck and neck with ${rival.name}.`; versusDetail = `${place} ${renew}%  \u00b7  ${rival.name} ${rv}%`; }
