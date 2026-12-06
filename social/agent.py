@@ -632,7 +632,7 @@ def open_site(p, url=None):
     """The site page, ready for WMESocial: loaded (one retry, since a single slow load shouldn't cost a post) and with the house fonts."""
     browser = p.chromium.launch(executable_path=os.environ.get('WME_CHROMIUM') or None)
     page = browser.new_page(viewport={'width': 1080, 'height': 1400})
-    target = url or f'{SITE}?agent={int(time.time())}'
+    target = url or os.environ.get('REEL_SITE') or f'{SITE}?agent={int(time.time())}'  # REEL_SITE: a page built from a branch, to test changes before they're live
     for attempt in (1, 2):
         try:
             page.goto(target, wait_until='load', timeout=120000)
