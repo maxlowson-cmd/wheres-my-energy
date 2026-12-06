@@ -2042,7 +2042,93 @@
         cache.set(x.id, s);
       });
     }
-    return { addExtras, candidates, image, facts, spec: (id) => cache.get(id), signoff: '\n\nSee where your power comes from: wheresmyenergyfrom.co.uk (link in bio)\n\nEstimates from the NESO Carbon Intensity forecast.\n\n#energy #renewables #uk #electricity #climate' };
+    /* Reels: Britain's 14 regions light up north to south by how renewable each is right now, then the cleanest and the most
+       fossil-heavy are called out, then the ask. Kept clear of Instagram's own buttons: nothing important below about y 1480
+       or right of about x 930. The agent turns the frames into a video. */
+    let reelSpec = null;
+    function reel() {
+      if (dataAge() > 6 * HOUR) return null;
+      const probe = document.createElement('canvas').getContext('2d');
+      const regs = [...document.querySelectorAll('.regions .reg')].map((el) => {
+        const id = Number(el.dataset.id), mix = nowOf(id), path = new Path2D(el.getAttribute('d'));
+        let sx = 0, sy = 0, n = 0;
+        for (let x = 0; x < 364; x += 3) for (let y = 0; y < 560; y += 3) if (probe.isPointInPath(path, x, y)) { sx += x; sy += y; n++; }
+        return { id, name: NAMES[id], path, mix, v: mix ? renewOfMix(mix) : null, cx: n ? sx / n : 182, cy: n ? sy / n : 280 };
+      }).filter((r) => r.v != null);
+      if (regs.length < 10) return null;
+      const byV = regs.slice().sort((a, b) => b.v - a.v), top = byV[0], low = byV[byV.length - 1];
+      if (top.v - low.v < 15) return null;  // not much of a story when everywhere is alike
+      const mainly = mainFuels(low.mix).map((x) => x.fuel).join(' and ') || 'gas';
+      const time = `${clock.format(new Date())} ${shortDate(dayKey.format(new Date()))}`;
+      reelSpec = { regs: regs.sort((a, b) => a.cy - b.cy), top, low, mainly, time };
+      return {
+        seconds: 13, fps: 30, thumb: 6500,
+        caption: `Same moment, very different power. Right now ${top.name} is ${top.v}% renewable, while ${low.name} is running mainly on ${mainly}. Where's yours from?`,
+        top: top.name, low: low.name,
+      };
+    }
+    function reelFrame(i) {
+      const s = reelSpec, t = i / 30, ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : 1 - Math.pow(1 - x, 3));
+      const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+      const c = cv.getContext('2d');
+      storyFrame(c, {}, DK.go);
+      const k = 2.08, x0 = (W - 364 * k) / 2 - 40, y0 = 560, at = (r) => [x0 + r.cx * k, y0 + r.cy * k];
+      const B = 4.6, END = 8.8;  // when the call-outs start, when the end card starts
+      /* the time */
+      c.globalAlpha = ease(t / .5);
+      setFont(c, 28, 700, BODY); if ('letterSpacing' in c) c.letterSpacing = '4px';
+      c.fillStyle = DK.muted; c.fillText(`RIGHT NOW \u00b7 ${s.time.toUpperCase()}`, M, 290);
+      if ('letterSpacing' in c) c.letterSpacing = '0px';
+      /* headline: "Same moment. Very different power." then the two call-outs */
+      const a1 = ease((t - .2) / .5) * (1 - ease((t - B) / .4)), a2 = ease((t - 1.2) / .5) * (1 - ease((t - B) / .4));
+      c.globalAlpha = a1; textLines(c, 'Same moment.', M, 400, 820, 92, 800, DISPLAY, DK.ink, 1.05, 1);
+      c.globalAlpha = a2; textLines(c, 'Very different power.', M, 500, 820, 92, 800, DISPLAY, DK.go, 1.05, 1);
+      const b1 = ease((t - B - .2) / .5), b2 = ease((t - B - .9) / .5);
+      c.globalAlpha = b1; textLines(c, `${s.top.name}: ${s.top.v}% renewable.`, M, 400, 830, 72, 800, DISPLAY, DK.go, 1.05, 1);
+      c.globalAlpha = b2; textLines(c, `${s.low.name}: mainly ${s.low.mainly || s.mainly}.`, M, 492, 830, 72, 800, DISPLAY, DK.stop, 1.05, 1);
+      c.globalAlpha = 1;
+      /* the regions, filling in from the north */
+      c.save(); c.translate(x0, y0); c.scale(k, k);
+      s.regs.forEach((r, n) => {
+        const a = ease((t - .5 - n * .24) / .45);
+        c.fillStyle = DK.regionFill; c.fill(r.path);
+        if (a > 0) { c.fillStyle = `rgba(79,214,162,${((.1 + .9 * r.v / 100) * a).toFixed(3)})`; c.fill(r.path); }
+        c.strokeStyle = DK.bg0; c.lineWidth = 1.2; c.stroke(r.path);
+      });
+      if (t >= B) {
+        const pulse = .55 + .45 * Math.sin((t - B) * 6);
+        [[s.top, DK.ink, b1], [s.low, DK.stop, b2]].forEach(([r, col, a]) => {
+          c.save(); c.globalAlpha = a; c.strokeStyle = col; c.lineWidth = 2.4 + pulse * 1.6; c.shadowColor = col; c.shadowBlur = 14 * pulse; c.stroke(r.path); c.restore();
+        });
+      }
+      c.restore();
+      /* each region's number pops in as it lights up; the two call-outs get big labels */
+      s.regs.forEach((r, n) => {
+        const a = ease((t - .7 - n * .24) / .35) * (t >= B && r !== s.top && r !== s.low ? 1 - ease((t - B) / .4) * .7 : 1);
+        if (a <= 0) return;
+        const [x, y] = at(r), big = t >= B && (r === s.top || r === s.low), size = big ? 46 : 26;
+        const shown = Math.round(r.v * Math.min(1, ease((t - .7 - n * .24) / .8)));
+        c.globalAlpha = a; setFont(c, size, 800, DISPLAY); c.textAlign = 'center';
+        if (big) { const w = c.measureText(`${shown}%`).width + 34; c.fillStyle = r === s.top ? DK.go : DK.stop; c.beginPath(); c.roundRect(x - w / 2, y - 40, w, 58, 29); c.fill(); c.fillStyle = DK.bg0; }
+        else c.fillStyle = DK.ink;
+        c.fillText(`${shown}%`, x, y + (big ? 3 : 9));
+        c.textAlign = 'left'; c.globalAlpha = 1;
+      });
+      /* the ask, in the middle where nothing covers it */
+      const e = ease((t - END) / .6);
+      if (e > 0) {
+        c.fillStyle = DK.bg0; c.globalAlpha = e * .82; c.fillRect(0, 0, W, H); c.globalAlpha = e;
+        c.textAlign = 'center';
+        textLines(c, "Where's yours from?", W / 2, 860, 900, 100, 800, DISPLAY, DK.ink, 1.05, 2);
+        setFont(c, 40, 600, BODY); c.fillStyle = DK.muted; c.fillText('Type your postcode at', W / 2, 1010);
+        setFont(c, 58, 800, DISPLAY); c.fillStyle = DK.go; c.fillText('wheresmyenergyfrom.co.uk', W / 2, 1090);
+        const p = .5 + .5 * Math.sin((t - END) * 5);
+        c.globalAlpha = e * (.4 + .6 * p); c.fillStyle = DK.go; c.beginPath(); c.arc(W / 2, 1180, 12 + 6 * p, 0, Math.PI * 2); c.fill();
+        c.textAlign = 'left'; c.globalAlpha = 1;
+      }
+      return cv.toDataURL('image/jpeg', .9);
+    }
+    return { addExtras, candidates, image, facts, reel, reelFrame, spec: (id) => cache.get(id), signoff: '\n\nSee where your power comes from: wheresmyenergyfrom.co.uk (link in bio)\n\nEstimates from the NESO Carbon Intensity forecast.\n\n#energy #renewables #uk #electricity #climate' };
   })();
 
   function currentShare() {

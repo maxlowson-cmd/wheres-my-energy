@@ -527,8 +527,8 @@ def publish_album(urls, caption):
     return d['id']
 
 
-def wait_ready(box):
-    for _ in range(18):
+def wait_ready(box, tries=18):
+    for _ in range(tries):
         s, st = graph(f'/{box}', fields='status_code')
         if st.get('status_code') == 'FINISHED':
             return
@@ -553,6 +553,91 @@ def publish(image_url, caption=None, story=False, alt=None):
     if s >= 300:
         raise RuntimeError(f'publish: {s} {d}')
     return d['id']
+
+
+REEL_DAYS = (1, 4)  # Tuesday and Friday: the evening post is a Reel
+
+
+def make_reel():
+    """Draw the Reel in the site page frame by frame, then join the frames into an MP4 with a silent sound track (Instagram
+    plays videos more reliably with one). Returns (video bytes, caption, info) or None when there isn't a story today."""
+    import subprocess, tempfile, imageio_ffmpeg
+    work = pathlib.Path(tempfile.mkdtemp())
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page(viewport={'width': 1080, 'height': 1400})
+        page.goto(f'{SITE}?agent={int(time.time())}', wait_until='load', timeout=120000)
+        page.wait_for_function('window.WMESocial && document.fonts.status === "loaded"', timeout=60000)
+        info = page.evaluate('WMESocial.reel()')
+        if not info:
+            browser.close()
+            return None
+        for i in range(info['seconds'] * info['fps']):
+            (work / f'f{i:04d}.jpg').write_bytes(base64.b64decode(page.evaluate('i => WMESocial.reelFrame(i)', i).split(',', 1)[1]))
+        signoff = page.evaluate('WMESocial.signoff')
+        browser.close()
+    video = work / 'reel.mp4'
+    subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), '-y', '-loglevel', 'error', '-framerate', str(info['fps']), '-i', str(work / 'f%04d.jpg'),
+                    '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo', '-shortest', '-c:v', 'libx264', '-preset', 'medium', '-crf', '23',
+                    '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-r', str(info['fps']), '-c:a', 'aac', '-b:a', '64k', '-movflags', '+faststart', str(video)], check=True)
+    return video.read_bytes(), no_sources(info['caption'] + signoff), info
+
+
+def upload_video(name, data):
+    """The relay keeps the video in pieces of under 1.8 MB and serves them back as one file."""
+    for n, at in enumerate(range(0, len(data), 1_800_000)):
+        s, d = http(f'{RELAY}/social/image?id={name}-v{n:02d}', 'POST', data[at:at + 1_800_000], {'X-Key': KEY, 'Content-Type': 'application/octet-stream'})
+        if s >= 300:
+            raise RuntimeError(f'video upload: {s} {d}')
+    return f'{RELAY}/social/vid/{name}.mp4'
+
+
+def publish_reel(video_url, caption, thumb):
+    s, d = graph(f'/{IG}/media', 'POST', media_type='REELS', video_url=video_url, caption=caption, share_to_feed='true', thumb_offset=str(thumb))
+    if s >= 300:
+        raise RuntimeError(f'reel container: {s} {d}')
+    wait_ready(d['id'], tries=40)  # video takes Instagram longer than a picture
+    s, d = graph(f'/{IG}/media_publish', 'POST', creation_id=d['id'])
+    if s >= 300:
+        raise RuntimeError(f'reel publish: {s} {d}')
+    return d['id']
+
+
+def reel_post(today, slot):
+    """Make and post the Reel. True when it went out (or, in a test, was made); False means post a normal post instead."""
+    try:
+        made = make_reel()
+    except Exception as e:
+        print('reel not made:', str(e)[:200])
+        made = None
+    if not made:
+        return False
+    video, caption, info = made
+    print('reel made', len(video), 'bytes:', info['top'], 'vs', info['low'])
+    if DRY:
+        OUT.mkdir(exist_ok=True)
+        (OUT / 'reel.mp4').write_bytes(video)
+        (OUT / 'reel.txt').write_text(caption, encoding='utf8')
+        return True
+    name = f'{today}-{slot}-reel'
+    try:
+        upload_video(name, video)
+        relay('reel_ready', name=name, caption=caption, thumb=info['thumb'])  # the owner watches it on Telegram and taps Post it
+    except Exception as e:
+        print('reel not sent for approval:', str(e)[:200])
+        relay_soft('telegram', text='Reel failed, posting a normal post.')
+        return False
+    print('reel sent for approval', name)
+    return True
+
+
+def post_approved_reel(name):
+    """The owner tapped Post it: publish exactly the video and caption they saw."""
+    meta = relay('reel_get', name=name)
+    media = publish_reel(f'{RELAY}/social/vid/{name}.mp4', meta['caption'], meta.get('thumb', 0))
+    relay_soft('log', media_id=media, day=name[:10], type='reel|subj:regions', caption=meta['caption'], novelty=0.5)
+    relay_soft('telegram', text=f"Reel posted: {short(meta['caption'].split(chr(10))[0], 70)}")
+    print('posted reel', media)
 
 
 def refresh_stats(history):
@@ -673,6 +758,8 @@ def slot_name(moment):
 
 
 def main():
+    if os.environ.get('PUBLISH_REEL'):
+        return post_approved_reel(os.environ['PUBLISH_REEL'])
     today = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%d')
     history = relay('history').get('posts', [])
     now_utc = dt.datetime.now(dt.timezone.utc)
@@ -698,6 +785,10 @@ def main():
         if review_due(history):
             relay('telegram', text="All explainer posts used. Time to plan new ones.")
     LESSONS.extend(archive_lessons(history))  # what archived posts taught us
+    uk_now = dt.datetime.now(ZoneInfo('Europe/London'))
+    if os.environ.get('REEL') == '1' or (slot == 'pm' and uk_now.weekday() in REEL_DAYS and os.environ.get('MOCK_ALBUM', '0') == '0'):
+        if reel_post(today, slot):
+            return
     with sync_playwright() as p:
         browser = p.chromium.launch()
         page = browser.new_page(viewport={'width': 1080, 'height': 1400})

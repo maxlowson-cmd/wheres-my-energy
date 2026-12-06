@@ -214,6 +214,66 @@ async function socialServe(url, env) {
   return new Response(new Uint8Array(row.data), { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=3600' } });
 }
 
+/* a Reel's video, stored in pieces (name-v00, name-v01 ...) because one database row holds under 2 MB; Instagram fetches it from here */
+async function socialVideo(request, url, env) {
+  const id = url.pathname.slice('/social/vid/'.length).replace(/\.mp4$/, '');
+  if (!IMAGE_ID.test(id)) return new Response('Not found', { status: 404 });
+  const { results } = await env.DB.prepare('SELECT id, data FROM social_images WHERE id >= ?1 AND id < ?2 ORDER BY id').bind(`${id}-v00`, `${id}-v~`).all();
+  if (!results.length) return new Response('Not found', { status: 404 });
+  const parts = results.map((r) => new Uint8Array(r.data)), size = parts.reduce((a, p) => a + p.length, 0), body = new Uint8Array(size);
+  let at = 0;
+  parts.forEach((p) => { body.set(p, at); at += p.length; });
+  const head = { 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=3600' };
+  const range = /bytes=(\d*)-(\d*)/.exec(request.headers.get('Range') || '');
+  if (range && (range[1] || range[2])) {
+    const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2])), end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+    if (start >= size || start > end) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${size}` } });
+    return new Response(request.method === 'HEAD' ? null : body.slice(start, end + 1), { status: 206, headers: { ...head, 'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': String(end - start + 1) } });
+  }
+  return new Response(request.method === 'HEAD' ? null : body, { headers: { ...head, 'Content-Length': String(size) } });
+}
+
+/* Reels wait for the owner: the video goes to Telegram with a Post it button, and only an approval starts the Instagram post */
+const REEL_HOURS = 12;  // "right now" figures go stale, so an approval only counts for this long
+const reelKey = async (id, env) => (await sha(`reel|${id}|${env.SOCIAL_KEY}`)).slice(0, 24);
+async function reelMeta(env, id) {
+  const row = await env.DB.prepare('SELECT data FROM social_images WHERE id = ?1').bind(`${id}-meta`).first();
+  return row ? JSON.parse(new TextDecoder().decode(new Uint8Array(row.data))) : null;
+}
+async function reelReady(env, b) {
+  const id = String(b.name || '');
+  if (!IMAGE_ID.test(id)) return false;
+  const meta = { caption: String(b.caption || ''), thumb: Number(b.thumb) || 0, made: Date.now() };
+  await env.DB.prepare('INSERT INTO social_images (id, data, created) VALUES (?1, ?2, ?3) ON CONFLICT (id) DO UPDATE SET data = ?2, created = ?3')
+    .bind(`${id}-meta`, new TextEncoder().encode(JSON.stringify(meta)), Date.now()).run();
+  const approve = `${RELAY_URL}/social/approve?id=${id}&k=${await reelKey(id, env)}`, video = `${RELAY_URL}/social/vid/${id}.mp4`;
+  const buttons = { inline_keyboard: [[{ text: 'Post it', url: approve }]] };
+  const sent = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendVideo`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT, video, caption: 'Reel ready. Watch it, then tap Post it.', supports_streaming: true, reply_markup: buttons }),
+  });
+  if (sent.ok) return true;
+  const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, {  // the video didn't go through: send the link instead
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT, text: `Reel ready: ${video}`, reply_markup: buttons }),
+  });
+  return r.ok;
+}
+/* opening the link only shows a button, so a link checker can't post anything */
+async function reelApprove(request, url, env) {
+  const id = url.searchParams.get('id') || '', k = url.searchParams.get('k') || '';
+  if (!IMAGE_ID.test(id) || k !== await reelKey(id, env)) return alertPage('That link is not right', 'Ask Claude for a new one.');
+  const meta = await reelMeta(env, id);
+  if (!meta) return alertPage('That Reel has gone', 'Videos are kept for three days.');
+  if (Date.now() - meta.made > REEL_HOURS * 3600000) return alertPage('Too late for this one', `Its figures are over ${REEL_HOURS} hours old, so it won't be posted.`);
+  const done = await env.DB.prepare('SELECT id FROM social_images WHERE id = ?1').bind(`${id}-done`).first();
+  if (done) return alertPage('Already posted', 'This Reel has gone to Instagram.');
+  if (request.method === 'GET') return alertPage('Post this Reel to Instagram?', meta.caption.split('\n')[0], 'Yes, post it');
+  await env.DB.prepare('INSERT INTO social_images (id, data, created) VALUES (?1, ?2, ?3)').bind(`${id}-done`, new Uint8Array([1]), Date.now()).run();
+  await rebuild(env, 'social.yml', { dry_run: '0', publish_reel: id });
+  return alertPage('Posting now', "You'll get a Telegram when it's live on Instagram.");
+}
+
 async function socialOp(request, env) {
   if (request.headers.get('X-Key') !== env.SOCIAL_KEY || !env.SOCIAL_KEY) return new Response('Not found', { status: 404 });
   const b = await readJson(request);
@@ -226,6 +286,8 @@ async function socialOp(request, env) {
   if (b.op === 'log') { await env.DB.prepare('INSERT OR REPLACE INTO social_posts (media_id, day, type, caption, novelty, posted) VALUES (?1, ?2, ?3, ?4, ?5, ?6)').bind(String(b.media_id), String(b.day), String(b.type), String(b.caption).slice(0, 2200), Number(b.novelty) || 0, Date.now()).run(); return ok(); }
   if (b.op === 'stats') { await env.DB.prepare('UPDATE social_posts SET stats = ?2 WHERE media_id = ?1').bind(String(b.media_id), JSON.stringify(b.stats)).run(); return ok(); }
   if (b.op === 'telegram') { await telegram(env, String(b.text)); return ok(); }
+  if (b.op === 'reel_ready') return (await reelReady(env, b)) ? ok() : new Response('not sent', { status: 502 });
+  if (b.op === 'reel_get') { const meta = IMAGE_ID.test(String(b.name || '')) ? await reelMeta(env, b.name) : null; return meta ? ok(meta) : new Response('not found', { status: 404 }); }
   if (b.op === 'update') return ok({ text: await numbersUpdate(env, b.send !== true) }); // a preview unless told to send
   return new Response('unknown op', { status: 400 });
 }
@@ -452,6 +514,8 @@ export default {
     if (request.method === 'GET' && url.pathname === '/stats') return stats(url, env);
     if (request.method === 'GET' && url.pathname === '/dashboard') return dashboard(url, env);
     if (request.method === 'GET' && url.pathname.startsWith('/social/img/')) return socialServe(url, env);
+    if (['GET', 'HEAD'].includes(request.method) && url.pathname.startsWith('/social/vid/')) return socialVideo(request, url, env);
+    if (['GET', 'POST'].includes(request.method) && url.pathname === '/social/approve') return reelApprove(request, url, env);
     if (request.method === 'POST' && url.pathname === '/social/image') return socialImage(request, url, env);
     if (request.method === 'POST' && url.pathname === '/social') return socialOp(request, env);
     if (['GET', 'POST'].includes(request.method) && url.pathname === '/alerts/confirm') return alertConfirm(request, url, env);
