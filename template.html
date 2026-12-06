@@ -2175,6 +2175,18 @@
     }
     /* when the figures are from, small at the top of every scene: an approved Reel can go out hours later, and people watch it days after that */
     function whenStamp(c, s, t) { if (t < .15) return; setFont(c, 30, 700, BODY); c.fillStyle = DK.muted; c.textAlign = 'left'; if ('letterSpacing' in c) c.letterSpacing = '4px'; c.fillText(s.when.stamp, M, 200); if ('letterSpacing' in c) c.letterSpacing = '0px'; }
+    /* the sun (or moon) crossing the top of the frame as the race's clock runs */
+    function skyArc(c, hour, t) {
+      const day = hour >= 7 && hour < 17, p = day ? (hour - 7) / 10 : ((hour + 7) % 24) / 14;  /* winter-ish daylight, 07:00 to 17:00 */
+      const x = M + 40 + p * (W - 2 * M - 80), y = 250 - Math.sin(p * Math.PI) * 130, col = day ? fuelDk('solar') : DK.muted;
+      c.save(); c.strokeStyle = col; c.globalAlpha = .18; c.setLineDash([6, 14]); c.lineWidth = 3; c.beginPath();
+      for (let q = 0; q <= 40; q++) { const qx = M + 40 + q / 40 * (W - 2 * M - 80), qy = 250 - Math.sin(q / 40 * Math.PI) * 130; if (q) c.lineTo(qx, qy); else c.moveTo(qx, qy); }
+      c.stroke(); c.restore();
+      c.save(); c.globalAlpha = day ? .95 : .7;
+      if (day) { for (let r = 0; r < 8; r++) { const a = r / 8 * Math.PI * 2 + t * .8; c.strokeStyle = col; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.moveTo(x + Math.cos(a) * 46, y + Math.sin(a) * 46); c.lineTo(x + Math.cos(a) * 62, y + Math.sin(a) * 62); c.stroke(); } glowDot(c, x, y, 34, col); }
+      else { c.fillStyle = col; c.shadowColor = col; c.shadowBlur = DK.blur ? 24 : 0; c.beginPath(); c.arc(x, y, 30, 0, Math.PI * 2); c.arc(x + 14, y - 8, 27, 0, Math.PI * 2, true); c.fill('evenodd'); }  /* a crescent moon */
+      c.restore();
+    }
     /* a little house for the 100 homes Reel */
     function homeIcon(c, x, y, sz, col, lit) {
       c.save(); c.translate(x, y); c.fillStyle = col;
@@ -2351,19 +2363,31 @@
             slam(c, 'power race.', M, 530, 104, DK.go, B, t, { glow: true });
             slam(c, 'Which fuel wins the day?', M, 625, 52, DK.muted, 2 * B, t, { weight: 600, fam: BODY });
           } else {
-            const future = at > d.now, top = 610, gap = 138, maxW = W - 2 * M - 170, vmax = Math.max(45, ...vals);
+            const future = at > d.now, top = 660, gap = 160, bh = 92, maxW = W - 2 * M - 170, vmax = Math.max(45, ...vals);
+            const ms = Date.parse(SNAPSHOT.start) + at * SLOT, hm = clock.format(new Date(ms)), hour = Number(hm.slice(0, 2)) + Number(hm.slice(3)) / 60;
+            skyArc(c, hour, t);
             slam(c, future ? `${d.short} · FORECAST` : d.short, M, 300, 36, future ? DK.muted : DK.go, 3 * B, t, { weight: 700, fam: BODY, spacing: '5px' });
-            slam(c, clock.format(new Date(Date.parse(SNAPSHOT.start) + at * SLOT)), M, 470, 200, DK.ink, 3 * B, t);
+            slam(c, hm, M, 470, 200, DK.ink, 3 * B, t);
+            const leadAt = (tt) => { const pp = clamp01((tt - 3 * B) / (18 * B)) * n, jj = Math.min(n - 1, Math.floor(pp)), ff = pp - jj; let best = null, bv = -1; ks.forEach((k) => { const x = SNAPSHOT.fuels.indexOf(k), v = lerp(d.rows[jj][x], d.rows[jj + 1][x], ff); if (v > bv) { bv = v; best = k; } }); return best; };
+            for (let back = 0; back < .35; back += .05) if (t - back > 3.5 * B && leadAt(t - back) !== leadAt(t - back - .05)) { flash(c, t, t - back); break; }  /* a flash on every overtake at the top */
+            const valsAt = (tt) => { const pp = clamp01((tt - 3 * B) / (18 * B)) * n, jj = Math.min(n - 1, Math.floor(pp)), ff = pp - jj; return ks.map((k) => { const x = SNAPSHOT.fuels.indexOf(k); return Math.round(lerp(d.rows[jj][x], d.rows[jj + 1][x], ff)); }); };
+            const ranks = ks.map(() => 0);  /* place in the order, averaged over the last third of a second: overtakes glide, ties never overlap */
+            for (let q = 0; q < 8; q++) { const v = valsAt(t - q * .04); ks.forEach((_, a) => { ranks[a] += ks.reduce((r, _, b) => r + (b !== a && (v[b] > v[a] || (v[b] === v[a] && b < a)) ? 1 : 0), 0) / 8; }); }
             ks.forEach((k, a) => {
-              const rank = ks.reduce((r, _, b) => b === a ? r : r + 1 / (1 + Math.exp(-((vals[b] - vals[a]) + (a - b) * .3) / .45)), 0);  /* ties keep the day's order */  // a smooth place in the order, so overtakes glide
-              const y = top + rank * gap, e = easeOut((t - 3 * B - a * .06) / .4), w = Math.max(10, maxW * vals[a] / vmax) * e;
+              const y = top + ranks[a] * gap, e = easeOut((t - 3 * B - a * .06) / .4), w = Math.max(12, maxW * vals[a] / vmax) * e, col = fuelDk(k), leading = k === lead;
               c.save(); c.globalAlpha = e;
-              if (k === lead && DK.blur) { c.shadowColor = fuelDk(k); c.shadowBlur = 26; }
-              c.fillStyle = fuelDk(k); c.beginPath(); c.roundRect(M, y, w, 68, 16); c.fill(); c.restore();
-              c.globalAlpha = e; setFont(c, 38, 700, BODY); c.fillStyle = DK.ink; c.textAlign = 'left'; c.fillText(FUEL_NAME[k], M, y - 12);
-              setFont(c, 52, 800, DISPLAY); c.fillStyle = fuelDk(k); c.fillText(`${Math.round(vals[a])}%`, M + w + 18, y + 54); c.globalAlpha = 1;
+              if (leading && DK.blur) { c.shadowColor = col; c.shadowBlur = 34; }
+              c.fillStyle = col; c.beginPath(); c.roundRect(M, y, w, bh, 22); c.fill(); c.restore();
+              c.save(); c.beginPath(); c.roundRect(M, y, w, bh, 22); c.clip();  /* power streaming along the bar, faster the more there is */
+              c.fillStyle = 'rgba(255,255,255,.55)';
+              for (let q = 0; q < 14; q++) { const x = M + ((t * (60 + 9 * vals[a]) + q * 97 + a * 41) % (maxW + 40)) - 20, yy = y + bh * (.25 + .5 * ((q * 37 + a * 13) % 10) / 10); if (x < M + w) { c.globalAlpha = .25 + .5 * ((q * 7) % 5) / 5; c.beginPath(); c.arc(x, yy, 4 + (q % 3), 0, 7); c.fill(); } }
+              c.restore();
+              glowDot(c, M + w, y + bh / 2, (leading ? 14 : 9) * (1 + .25 * Math.sin(t * 8 + a)) * e, col);
+              c.globalAlpha = e; setFont(c, 40, 700, BODY); c.fillStyle = DK.ink; c.textAlign = 'left'; c.fillText(FUEL_NAME[k], M, y - 14);
+              if (leading) { const lw = c.measureText(FUEL_NAME[k]).width; setFont(c, 26, 800, BODY); const tw = c.measureText('IN THE LEAD').width + 28; c.fillStyle = col; c.beginPath(); c.roundRect(M + lw + 16, y - 50, tw, 40, 20); c.fill(); c.fillStyle = DK.bg0; c.fillText('IN THE LEAD', M + lw + 30, y - 21); }
+              setFont(c, 60, 800, DISPLAY); c.fillStyle = col; c.fillText(`${Math.round(vals[a])}%`, M + w + 26, y + 66); c.globalAlpha = 1;
             });
-            slam(c, `${FUEL_NAME[s.race.win]} led for ${s.race.hours} of 24 hours`, M, 1560, 56, fuelDk(s.race.win), 21 * B, t, { weight: 800 });
+            slam(c, `${FUEL_NAME[s.race.win]} led for ${s.race.hours} of 24 hours`, M, 1720, 60, fuelDk(s.race.win), 21 * B, t, { weight: 800, glow: true });
             flash(c, t, 3 * B);
           }
           endCard(c, t, 24 * B);
