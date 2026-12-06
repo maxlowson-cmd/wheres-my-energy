@@ -188,6 +188,22 @@
   .wmap .frame { fill: none; stroke: var(--muted); stroke-width: 1.4; stroke-dasharray: 5 4; }
   .wkey { grid-column: 1 / -1; display: flex; align-items: center; gap: .5rem; font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
   .wkey i { flex: 0 1 9rem; height: .5rem; border-radius: 3px; }
+  /* the scorecard at the end, and the bar that leads to it */
+  .score { list-style: none; margin: .2rem 0 0; padding: 0; display: flex; flex-direction: column; }
+  .score li { display: grid; grid-template-columns: 1.4rem minmax(0, 1fr); column-gap: .5rem; padding: .55rem 0; border-top: 1px solid var(--line); }
+  .score li:first-child { border-top: 0; }
+  .score li::before { content: ''; grid-row: 1 / 3; align-self: center; width: 1.1rem; height: 1.1rem; border-radius: 50%; border: 2px solid var(--line); box-sizing: border-box; }
+  .score li.got::before { background: var(--go); border-color: var(--go); box-shadow: inset 0 0 0 3px var(--panel); }
+  .score .sl { font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .score b { font-size: 1.08rem; font-weight: 700; }
+  .score li.todo .linkbtn { justify-self: start; color: var(--muted); }
+  #scoreShareBlock .pair > * { flex: 1 1 auto; }
+  .scorepic { width: 62%; max-width: 15rem; margin: .2rem auto; border-radius: 12px; display: block; box-shadow: 0 6px 20px color-mix(in srgb, var(--ink) 18%, transparent); }
+  .scorebar { display: flex; align-items: center; gap: .6rem; width: 100%; margin: .7rem 0 0; padding: .6rem .9rem; font: inherit; font-size: .92rem; color: var(--ink); background: color-mix(in srgb, var(--go) 12%, var(--panel)); border: 1px solid color-mix(in srgb, var(--go) 35%, var(--line)); border-radius: 12px; cursor: pointer; text-align: left; }
+  .scorebar b { margin-left: auto; color: var(--go); font-weight: 700; white-space: nowrap; }
+  .scorebar .pips { display: flex; gap: .25rem; }
+  .scorebar .pips i { width: .55rem; height: .55rem; border-radius: 50%; background: var(--line); }
+  .scorebar .pips i.on { background: var(--go); }
   .wpick { margin: 0; font-size: 1rem; min-height: 1.4em; }
   .wpick b { font-weight: 700; }
   .worldmaps:not([hidden]) ~ .rows { display: none; }
@@ -383,7 +399,6 @@
           <ul class="legend" id="legend"></ul>
           <p class="note"><span id="hint"></span> An estimate for your whole region.</p>
           <p class="note" id="rankLine" hidden></p>
-          <div class="moment" id="moment" hidden><p id="momentText"></p><button class="primary fit" id="momentShare" type="button">Share it</button></div>
         </section>
         <section class="block">
           <p class="eyebrow">Likely coming from</p>
@@ -400,8 +415,7 @@
             <li><button class="legbtn" type="button" data-f="imports"><i style="background:var(--imports)"></i>Imports</button></li>
             <li><button class="legbtn" type="button" data-f="other"><i style="background:var(--other)"></i>Battery and other</button></li>
           </ul>
-            <div class="rows" id="likelyRows"></div>
-            <p class="note">The other <span id="likelyRest"></span> comes from stations further away, shown on the Britain slide. The percentages are an estimate: each fuel's share of your area is split between its stations, and bigger, closer ones count for more.</p>
+            <div class="rows" id="likelyRows" hidden></div><span id="likelyRest" hidden></span>
           </div>
           <div class="mapOff" id="mapOff" hidden>
             <h2>We couldn't place that postcode on the map.</h2>
@@ -471,20 +485,8 @@
         </div>
       </article>
 
-      <article class="card" data-name="Your area and the world">
+      <article class="card" data-name="The world">
         <section class="block first">
-          <p class="eyebrow">Your area, last 12 months</p>
-          <h3><span id="yearName"></span> against Great Britain</h3>
-          <div class="compare" id="yearCompare"></div>
-        </section>
-        <section class="block">
-          <p class="eyebrow">Last 30 days</p>
-          <h3 id="monthLine"></h3>
-          <div class="bars" id="monthBars" aria-hidden="true"></div>
-          <div class="ticks" id="monthTicks" aria-hidden="true"></div>
-          <p class="note" id="monthNote"></p>
-        </section>
-        <section class="block">
           <p class="eyebrow" id="worldEyebrow">The UK and the world</p>
           <h3 id="worldLine"></h3>
           <div class="seg wide four" id="worldSeg" role="group" aria-label="Compare countries by">
@@ -521,21 +523,6 @@
           <p class="avoid" id="avoidLine"><b>Try to avoid:</b> <span id="avoidWhen"></span></p>
           <a class="next fit remind" id="remindBest" download="greenest-time.ics">Put the cleanest time in my calendar</a>
         </section>
-        <section class="block" id="alertsBlock" hidden>
-          <p class="eyebrow">Free alerts</p>
-          <h3>We'll tell you when.</h3>
-          <p class="lead">One email each morning with the cleanest time to run the washing or charge the car around your area. Unsubscribe in one click.</p>
-          <form id="alertForm" novalidate>
-            <label for="alertEmail">Your email</label>
-            <div class="field">
-              <input id="alertEmail" type="email" autocomplete="email" placeholder="you@example.com">
-              <button class="primary" type="submit">Turn on alerts</button>
-            </div>
-            <input id="alertSite" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
-            <p class="note">We only use your email for these alerts. <a href="privacy.html">Privacy</a></p>
-            <p class="note" id="alertMsg" role="status"></p>
-          </form>
-        </section>
       </article>
 
       <article class="card" data-name="Could you pay less?">
@@ -563,34 +550,51 @@
             <p class="note" id="payNote">If you switch through this link we may earn a fee. We only show it when the sums point that way.</p>
           </div>
         </section>
-      <section class="block">
-          <p class="eyebrow">What it costs</p>
-          <h3>Wholesale power was cheapest at <em id="cheapAt"></em> and dearest at <em id="dearAt"></em>.</h3>
-          <div class="bars" id="priceBars" aria-hidden="true"></div>
-          <div class="ticks" id="priceTicks" aria-hidden="true"></div>
-          <p class="note"><span id="priceLine"></span> Most fixed tariffs don't follow these prices hour by hour.</p>
-        </section>
+        <div hidden><em id="cheapAt"></em><em id="dearAt"></em><div id="priceBars"></div><div id="priceTicks"></div><span id="priceLine"></span></div>
       </article>
-      <article class="card" data-name="Where next?">
-        <p class="eyebrow">Where next?</p>
-        <h3 id="nextHead">See how somewhere else compares right now.</h3>
-        <div class="places" id="nextPlaces"></div>
-        <section class="block">
-          <h3>Come back at the best time.</h3>
-          <p class="lead" id="remindLine"></p>
+      <article class="card finale" data-name="Your scorecard">
+        <section class="block first">
+          <p class="eyebrow">Your scorecard</p>
+          <h2 id="scoreHead"></h2>
+          <ol class="score" id="scoreList"></ol>
+          <p class="note" id="scoreLeft"></p>
+        </section>
+        <section class="block" id="scoreShareBlock">
+          <h3>Show your friends where your power's from.</h3>
+          <img class="scorepic" id="scorePic" alt="Your area's picture, ready to share" hidden>
           <div class="pair">
-            <a class="next remind" id="remindNext" download="greenest-time.ics">Remind me</a>
-            <button class="next" id="alertsJump" type="button">Email me</button>
+            <button class="primary" id="nextShare" type="button">Share your area</button>
+            <button class="next" id="scoreVs" type="button">Challenge a friend</button>
           </div>
         </section>
         <section class="block">
-          <h3>Show your friends where your power's from.</h3>
-          <p class="lead">Your area on one picture, sized for your story.</p>
-          <button class="primary fit" id="nextShare" type="button">Share to your story</button>
+          <h3>Come back at the best time.</h3>
+          <p class="lead" id="remindLine"></p>
+          <a class="next fit remind" id="remindNext" download="greenest-time.ics">Put it in my calendar</a>
+        </section>
+        <section class="block" id="alertsBlock" hidden>
+          <p class="eyebrow">Free alerts</p>
+          <h3>We'll tell you when.</h3>
+          <p class="lead">One email each morning with the cleanest time to run the washing or charge the car around your area. Unsubscribe in one click.</p>
+          <form id="alertForm" novalidate>
+            <label for="alertEmail">Your email</label>
+            <div class="field">
+              <input id="alertEmail" type="email" autocomplete="email" placeholder="you@example.com">
+              <button class="primary" type="submit">Turn on alerts</button>
+            </div>
+            <input id="alertSite" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
+            <p class="note">We only use your email for these alerts. <a href="privacy.html">Privacy</a></p>
+            <p class="note" id="alertMsg" role="status"></p>
+          </form>
+        </section>
+        <section class="block">
+          <h3 id="nextHead">See how somewhere else compares right now.</h3>
+          <div class="places" id="nextPlaces"></div>
         </section>
       </article>
     </div>
 
+    <button class="scorebar" id="scoreBar" type="button" hidden></button>
     <div class="nav">
       <button class="arrow" id="prev" type="button" aria-label="Previous card">&#8592;</button>
       <div class="dots" id="dots"></div>
@@ -1325,7 +1329,6 @@
     if (rank) $('rankLine').textContent = rank.place === 1 ? `Your area is the cleanest of Britain's ${rank.total} regions right now.` : rank.place === rank.total ? `Your area has the most carbon-heavy power of Britain's ${rank.total} regions right now.` : `Your area is the ${ordinal(rank.place)} cleanest of Britain's ${rank.total} regions right now.`;
     prepareShare(f, w, outward);
     placeNext(f, where, outward);
-    drawMoment(f, where);
     setReminder(f, where, outward);
     if (!example && !exploring) rememberArea(f, where, outward);
   }
@@ -1341,7 +1344,8 @@
   function placeNext(f, where, outward) {
     const box = $('nextPlaces'), mine = renewNow(f.id), p = locate(outward);
     const options = CITIES.map(([name, code]) => ({ name, code, id: regionFor(code), xy: locate(code) })).filter((c) => c.id && c.id !== f.id && c.xy && renewNow(c.id) != null && !(exploring && homeArea && c.id === regionFor(homeArea.outward)));  // home has its own Back button
-    if (mine == null || !options.length) { box.replaceChildren(); $('nextHead').textContent = 'See how somewhere else compares.'; return; }
+    $('nextHead').parentElement.hidden = mine == null || !options.length;
+    if (mine == null || !options.length) { box.replaceChildren(); return; }
     const picks = [];
     const BIG = new Set(['Glasgow', 'Edinburgh', 'Newcastle', 'Leeds', 'Sheffield', 'Manchester', 'Liverpool', 'Birmingham', 'Nottingham', 'Cardiff', 'Bristol', 'London']);
     const pull = (c) => distKm(p, c.xy) * (BIG.has(c.name) ? 0.4 : 1);  // a big city wins unless a smaller one is much nearer
@@ -1421,19 +1425,6 @@
     try { await navigator.clipboard.writeText(`${text} ${url}`); sheetSay('Challenge copied. Paste it to a friend.'); } catch (e) { sheetSay(url); }
   });
 
-  /* when the moment is worth sharing, say so on the first card */
-  function drawMoment(f, where) {
-    const mine = renewNow(f.id), rank = regionRank(f.id), london = renewNow(13);
-    let text = null;
-    if (mine == null) text = null;
-    else if (rank && rank.place === 1) text = `${where} has Britain's cleanest power right now.`;
-    else if (mine >= 75) text = `${mine}% of ${where}'s power is renewable right now. That's a good one to share.`;
-    else if (f.id !== 13 && london != null && mine - london >= 25) text = `${where} is ${mine}% renewable right now, against ${london}% in London.`;
-    $('moment').hidden = !text;
-    if (text) $('momentText').textContent = text;
-  }
-  $('momentShare').addEventListener('click', () => { countEvent('step', 'tap-moment-share'); $('shareBtn').click(); });
-
   /* remind me: tomorrow's (or today's) greenest washing slot, straight into the phone's calendar. No sign-up, no email. */
   function setReminder(f, where, outward) {
     const win = nextWindow(f, WASH_HOURS, 5);
@@ -1449,12 +1440,39 @@
     ['remindBest', 'remindNext'].forEach((id) => { $(id).href = href; });
   }
   ['remindBest', 'remindNext'].forEach((id) => $(id).addEventListener('click', () => countEvent('step', 'tap-remind')));
-  $('alertsJump').addEventListener('click', () => {
-    countEvent('step', 'tap-alerts');
-    const i = cards.findIndex((c) => c.dataset.name === 'Best times');
-    if (i >= 0) go(i);
-    setTimeout(() => { const box = $('alertEmail'); if (box && !$('alertsBlock').hidden) { box.scrollIntoView({ block: 'center', behavior: 'smooth' }); box.focus({ preventScroll: true }); } }, 600);
-  });
+
+  /* the scorecard: one line from each card, filled in as you reach it, so there's a reason to get to the end.
+     The last card shows the lot with your share picture; the bar above the arrows shows how far you've got. */
+  const SCORE = [
+    { card: "Where it's from", label: 'Right now', get: (f, w) => { const mix = f.mix[Math.min(w.skip, f.mix.length - 1)], top = fuelRows(mix)[0]; return `${renewOfMix(mix)}% renewable, mostly ${(FUEL_NAME[top[0]] || top[0]).toLowerCase()}`; } },
+    { card: 'Your gas', label: 'Your gas', get: () => { if (!gasCtx) return null; const t = gasCtx.o.sources[0]; return `${Math.round(t.share * 100)}% from ${{ uk: 'the North Sea', norway: 'Norway', lng: 'tankers', europe: 'Europe' }[t.key] || t.key}`; } },
+    { card: 'Britain', label: 'Across Britain', get: (f) => { const r = regionRank(f.id); return r ? `${r.place === 1 ? 'The' : ordinal(r.place)} cleanest of ${r.total} regions` : null; } },
+    { card: 'The world', label: 'The UK and the world', get: () => { const W = SNAPSHOT.world; if (!W) return null; const c = W.countries, ranked = Object.keys(c).filter((k) => k !== 'World' && c[k].renewables != null).sort((a, b) => c[b].renewables - c[a].renewables); return `The UK is ${ordinal(ranked.indexOf('United Kingdom') + 1)} of ${ranked.length} for renewables`; } },
+    { card: 'Best times', label: 'Best time for washing', get: (f) => { const x = nextWindow(f, WASH_HOURS, 5); return !x ? null : isFlat(x, KWH.wash) ? 'Any time works today' : say(x.from, x.to); } },
+    { card: 'Could you pay less?', label: 'Your bill', get: () => $('payResult').hidden ? null : $('payHead').textContent },
+  ];
+  function drawScore() {
+    if (!lastF || !shown) return;
+    const f = lastF, w = windows(f), names = cards.map((c) => c.dataset.name);
+    const rows = SCORE.filter((r) => names.includes(r.card)).map((r) => { let v = null; try { v = r.get(f, w); } catch (e) {} return { ...r, v, open: reached.has(cards[names.indexOf(r.card)]) || names.indexOf(r.card) === 0 }; }).filter((r) => r.v || !r.open);
+    const got = rows.filter((r) => r.open).length;
+    const where = shown.where || f.area;
+    $('scoreHead').textContent = got === rows.length ? `${where} at a glance.` : `${got} of ${rows.length} filled in. Keep going to finish it.`;
+    $('scoreList').replaceChildren(...rows.map((r) => {
+      const li = make('li', r.open ? 'got' : 'todo');
+      li.append(make('span', 'sl', r.label));
+      if (r.open) li.append(make('b', '', r.v));
+      else { const b = make('button', 'linkbtn', `See ${r.card}`); b.type = 'button'; b.addEventListener('click', () => go(names.indexOf(r.card))); li.append(b); }
+      return li;
+    }));
+    $('scoreLeft').textContent = got === rows.length ? '' : 'Lines fill in as you go through the cards.';
+    const bar = $('scoreBar'), last = names.length - 1;
+    bar.hidden = current === last;
+    bar.innerHTML = `<span class="pips">${rows.map((r) => `<i class="${r.open ? 'on' : ''}"></i>`).join('')}</span><span>${got === rows.length ? 'Your scorecard is ready' : `Your scorecard: ${got} of ${rows.length}`}</span><b>See it &rarr;</b>`;
+  }
+  $('scoreBar').addEventListener('click', () => { countEvent('step', 'tap-scorebar'); go(cards.length - 1); });
+  $('scoreVs').addEventListener('click', () => $('shareVs').click());
+  function showScorePic(s) { if (!s.url) s.url = URL.createObjectURL(s.blob); $('scorePic').src = s.url; $('scorePic').hidden = false; }
 
   /* add to home screen, offered on a return visit */
   let installEvent = null;
@@ -1943,7 +1961,7 @@
   function renderShare(s) {
     if (s.started) return;
     s.started = true;
-    (s.prepare ? s.prepare(s).catch(() => {}) : Promise.resolve()).then(() => drawCard(s)).then((b) => { s.blob = b; if (share === s && sheet.open) fillSheet(s); }).catch(() => { if (share === s) $('shareBusy').textContent = "The image couldn't be made, but the links still work."; });
+    (s.prepare ? s.prepare(s).catch(() => {}) : Promise.resolve()).then(() => drawCard(s)).then((b) => { s.blob = b; if (share === s && sheet.open) fillSheet(s); if (s.key === 'main') showScorePic(s); }).catch(() => { if (share === s) $('shareBusy').textContent = "The image couldn't be made, but the links still work."; });
   }
   function prepareShare(f, w, outward) {
     const mix = f.mix[Math.min(w.skip, f.mix.length - 1)];
@@ -2001,11 +2019,6 @@
       if (mine && mine.at > 5) top5[4] = mine;
       const when = region.period === 'now' ? 'right now' : 'over 12 months', what = METRICS[region.metric][0], line = `${NAMES[list[0].id]} is top for ${what} ${when}.`;
       return make({ art: 'league', eyebrow: 'ACROSS BRITAIN', headline: line, shares, mine: region.mine, rows: top5.map((x) => [NAMES[x.id], `${Math.round(x.v)}%`, x.id === region.mine, x.at]), foot: [`Share of power from ${what}, ${region.period === 'now' ? time : 'last 12 months'}. Your region is outlined.`], messageText: `${line} Where does your area rank?` });
-    }
-    if (name === 'Your area and the world') {
-      const toMix = (id) => Object.fromEntries(SNAPSHOT.year.regions[id].map((p, i) => [SNAPSHOT.fuels[i], p])), mine = toMix(f.id), gbMix = toMix(18), gb = renewOfMix(gbMix), pct = renewOfMix(mine);
-      const month = [...$('monthBars').children].map((b) => [parseFloat(b.style.height) || 0, b.classList.contains('hi') ? 'hi' : b.classList.contains('bad') ? 'bad' : '']);
-      return make({ art: 'year', eyebrow: `${f.area.toUpperCase()}, LAST 12 MONTHS`, big: `${pct}%`, sub: `of ${f.area}'s power was renewable.`, bars: [[f.area, fuelStrip(mine), pct], ['Great Britain', fuelStrip(gbMix), gb]], legend: fuelRows(mine).slice(0, 6).map(([k]) => [fuelDk(k), FUEL_NAME[k] || k]), month, foot: [`12-month estimate for ${f.area}. Renewable includes biomass.`], messageText: `${pct}% of ${f.area}'s power was renewable over the last 12 months. Great Britain managed ${gb}%. How does your area compare?` });
     }
     if (name === 'Best times') {
       const wash = lastDay && lastDay.wash, car = lastDay && lastDay.car;
@@ -2539,6 +2552,7 @@
   function fit() { deck.style.height = `${cards[current].offsetHeight}px`; }
   function sync() {
     fit();
+    if (!reached.has(cards[current])) queueMicrotask(drawScore);
     if (current > 0 && !reached.has(cards[current])) { reached.add(cards[current]); countEvent('step', cards[current].dataset.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')); }
     $('prev').hidden = current === 0;
     [...$('dots').children].forEach((d, i) => d.setAttribute('aria-current', String(i === current)));
@@ -2711,24 +2725,7 @@
     $('payLink').hidden = true; /* comes back when there is a link to send people to */
   }
 
-  function drawYear(f) {
-    const mine = SNAPSHOT.year.regions[f.id], gb = SNAPSHOT.year.regions[GB];
-    $('yearName').textContent = f.area;
-    const shown = SNAPSHOT.fuels.map((k, i) => ({ k, a: mine[i], b: gb[i] })).filter((x) => x.a >= 1 || x.b >= 1).sort((x, y) => y.a - x.a);
-    const top = Math.max(...shown.map((x) => Math.max(x.a, x.b)));
-    const cell = (v, k) => { const c = make('div', 'cc'), track = make('div', 'ct'), bar = make('i'); bar.style.width = `${v / top * 100}%`; bar.style.background = `var(--${k})`; track.append(bar); c.append(track, make('span', '', `${Math.round(v)}%`)); return c; };
-    $('yearCompare').replaceChildren(make('span'), make('b', '', f.area), make('b', '', 'Great Britain'), ...shown.flatMap((x) => [make('span', '', FUEL_NAME[x.k]), cell(x.a, x.k), cell(x.b, x.k)]));
-    const rows = MEMBER.regions[f.id].map((r, i) => r && { r, d: MEMBER.days[i] }).filter(Boolean);
-    const lo = rows.reduce((a, b) => b.r.cd < a.r.cd ? b : a), hi = rows.reduce((a, b) => b.r.cd > a.r.cd ? b : a), max = hi.r.cd;
-    $('monthLine').textContent = `Your cleanest day in the last 30 was ${shortDate(lo.d)}.`;
-    $('monthBars').replaceChildren(...MEMBER.days.map((d, i) => { const r = MEMBER.regions[f.id][i], b = make('div', !r ? 'dim' : d === lo.d ? 'hi' : d === hi.d ? 'bad' : ''); b.style.height = r ? `${r.cd / max * 100}%` : '2px'; if (r) b.title = `${shortDate(d)}: ${Math.round(r.cd)} g per kWh`; return b; }));
-    const a = make('span', 'first', shortDate(MEMBER.days[0])), z = make('span', 'last', shortDate(MEMBER.days[MEMBER.days.length - 1]));
-    a.style.left = '0'; z.style.left = '100%';
-    $('monthTicks').replaceChildren(a, z);
-    $('monthNote').textContent = `Average ${Math.round(mean(rows.map((x) => x.r.cd)))} g of CO₂ per unit. Agile averaged ${mean(rows.map((x) => x.r.pd)).toFixed(1)}p per unit here, and its cheapest 2.5 daytime hours averaged ${mean(rows.map((x) => x.r.pw)).toFixed(1)}p.`;
-  }
-
-  function renderMember() { if (!lastF) return; drawMyDay(lastF, windows(lastF)); drawPay(lastF); drawYear(lastF); fit(); }
+  function renderMember() { if (!lastF) return; drawMyDay(lastF, windows(lastF)); drawPay(lastF); drawScore(); fit(); }
   $('tariffSeg').addEventListener('click', (e) => { const b = e.target.closest('button[data-tariff]'); if (b) { S.tariff = b.dataset.tariff; save(); renderMember(); } });
   $('carSeg').addEventListener('click', (e) => { const b = e.target.closest('button[data-car]'); if (b) { S.car = b.dataset.car; save(); renderMember(); } });
   $('alertForm').addEventListener('submit', async (e) => {
