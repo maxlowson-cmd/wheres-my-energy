@@ -1310,6 +1310,7 @@
   }
   let shown = null;
   function show(f, where, example, outward) {
+    if (!shown || shown.where !== where) seenCards.clear();  // a new area starts a new scorecard (a refresh of the same one keeps it)
     applyPause();
     shown = { where, example, outward, at: Date.now() };
     const w = windows(f);
@@ -1459,7 +1460,7 @@
   function drawScore() {
     if (!lastF || !shown) return;
     const f = lastF, w = windows(f), names = cards.map((c) => c.dataset.name);
-    const rows = SCORE.filter((r) => names.includes(r.card)).map((r) => { let v = null; try { v = r.get(f, w); } catch (e) {} return { ...r, v, open: reached.has(cards[names.indexOf(r.card)]) || names.indexOf(r.card) === 0 }; }).filter((r) => r.v || !r.open);
+    const rows = SCORE.filter((r) => names.includes(r.card)).map((r) => { let v = null; try { v = r.get(f, w); } catch (e) {} return { ...r, v, open: seenCards.has(cards[names.indexOf(r.card)]) || names.indexOf(r.card) === 0 }; }).filter((r) => r.v || !r.open);
     const got = rows.filter((r) => r.open).length;
     const where = shown.where || f.area;
     $('scoreHead').textContent = got === rows.length ? `${where} at a glance.` : `${got} of ${rows.length} filled in. Keep going to finish it.`;
@@ -2534,7 +2535,8 @@
   /* cards */
   const deck = $('deck');
   let cards = [];
-  const reached = new Set();
+  const reached = new Set();  // for counting: once per visit
+  const seenCards = new Set();  // for the scorecard: starts again for each area looked up
   let current = 0;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function setCards() {
@@ -2557,7 +2559,7 @@
   function fit() { deck.style.height = `${cards[current].offsetHeight}px`; }
   function sync() {
     fit();
-    if (!reached.has(cards[current])) queueMicrotask(drawScore);
+    if (!seenCards.has(cards[current])) { seenCards.add(cards[current]); queueMicrotask(drawScore); }
     if (current > 0 && !reached.has(cards[current])) { reached.add(cards[current]); countEvent('step', cards[current].dataset.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')); }
     $('prev').hidden = current === 0;
     [...$('dots').children].forEach((d, i) => d.setAttribute('aria-current', String(i === current)));
