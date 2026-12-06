@@ -2286,12 +2286,36 @@
       let at = x;
       rows.forEach(([k, v]) => { const ww = (w - 4 * (rows.length - 1)) * v / total * p; if (ww <= 0) return; c.fillStyle = fuelDk(k); c.beginPath(); c.roundRect(at, y, Math.max(ww, 2), h, 12); c.fill(); at += ww + 4; });
     }
+    /* when the figures are from, small at the top of every scene: an approved Reel can go out hours later, and people watch it days after that */
+    function whenStamp(c, s, t) { if (t < .15) return; setFont(c, 30, 700, BODY); c.fillStyle = DK.muted; c.textAlign = 'left'; if ('letterSpacing' in c) c.letterSpacing = '4px'; c.fillText(s.when.stamp, M, 200); if ('letterSpacing' in c) c.letterSpacing = '0px'; }
+    /* the sun (or moon) crossing the top of the frame as the race's clock runs */
+    function skyArc(c, hour, t) {
+      const day = hour >= 7 && hour < 17, p = day ? (hour - 7) / 10 : ((hour + 7) % 24) / 14;  /* winter-ish daylight, 07:00 to 17:00 */
+      const x = M + 40 + p * (W - 2 * M - 80), y = 250 - Math.sin(p * Math.PI) * 130, col = day ? fuelDk('solar') : DK.muted;
+      c.save(); c.strokeStyle = col; c.globalAlpha = .18; c.setLineDash([6, 14]); c.lineWidth = 3; c.beginPath();
+      for (let q = 0; q <= 40; q++) { const qx = M + 40 + q / 40 * (W - 2 * M - 80), qy = 250 - Math.sin(q / 40 * Math.PI) * 130; if (q) c.lineTo(qx, qy); else c.moveTo(qx, qy); }
+      c.stroke(); c.restore();
+      c.save(); c.globalAlpha = day ? .95 : .7;
+      if (day) { for (let r = 0; r < 8; r++) { const a = r / 8 * Math.PI * 2 + t * .8; c.strokeStyle = col; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.moveTo(x + Math.cos(a) * 46, y + Math.sin(a) * 46); c.lineTo(x + Math.cos(a) * 62, y + Math.sin(a) * 62); c.stroke(); } glowDot(c, x, y, 34, col); }
+      else { c.fillStyle = col; c.shadowColor = col; c.shadowBlur = DK.blur ? 24 : 0; c.beginPath(); c.arc(x, y, 30, 0, Math.PI * 2); c.arc(x + 14, y - 8, 27, 0, Math.PI * 2, true); c.fill('evenodd'); }  /* a crescent moon */
+      c.restore();
+    }
+    /* a little house for the 100 homes Reel */
+    function homeIcon(c, x, y, sz, col, lit) {
+      c.save(); c.translate(x, y); c.fillStyle = col;
+      if (lit > 0 && DK.blur) { c.shadowColor = col; c.shadowBlur = 16 * lit; }
+      c.beginPath(); c.moveTo(-sz * .5, -sz * .02); c.lineTo(0, -sz * .46); c.lineTo(sz * .5, -sz * .02); c.closePath(); c.fill();
+      c.beginPath(); c.roundRect(-sz * .36, -sz * .06, sz * .72, sz * .5, sz * .05); c.fill();
+      c.restore();
+    }
+    const HOME_WORD = (k) => k === 'other' ? 'everything else' : FUEL_WORD[k] || k;
     /* the formats; each returns its length in beats */
     const FORMATS = {
       two: {
         beats: 26,
+        cover: 16,
         ok: (s) => s.top.v - s.low.v >= 15,
-        caption: (s) => `Same moment, very different power. Right now ${s.top.name} is ${s.top.v}% renewable, while ${s.low.name} is running mainly on ${s.mainly}. Where's yours from?`,
+        caption: (s) => `Same moment, very different power. At ${s.when.time} on ${s.when.date}, ${s.top.name} is ${s.top.v}% renewable, while ${s.low.name} is running mainly on ${s.mainly}. Where's yours from?`,
         frame(c, t, i, s, B) {
           storyFrame(c, {}, DK.go);
           if (t < 6 * B) {
@@ -2324,18 +2348,20 @@
             });
             flash(c, t, 17 * B);
           }
+          whenStamp(c, s, t);
           endCard(c, t, 21 * B);
           film(c, i);
         },
       },
       guess: {
         beats: 24,
+        cover: 16,
         ok: (s) => s.guess.v >= 5,
-        caption: (s) => `Quick one: how much of Britain's electricity is coming from ${s.guess.word} right now? Have a guess before the reveal, then see where yours comes from.`,
+        caption: (s) => `Quick one: how much of Britain's electricity is coming from ${s.guess.word} at ${s.when.time} on ${s.when.date}? Have a guess before the reveal, then see where yours comes from.`,
         frame(c, t, i, s, B) {
           const g = s.guess, col = fuelDk(g.fuel);
           storyFrame(c, {}, col);
-          gridScene(c, t, { x: geoCentre[0], y: geoCentre[1], h: 1500 + 300 * easeInOut(t / (24 * B)) }, { sy: H * .6, flow: col, density: .45, only: g.fuel, sites: GEO.sites[g.fuel] ? g.fuel : null });
+          gridScene(c, t, { x: geoCentre[0], y: geoCentre[1], h: 1650 + 250 * easeInOut(t / (24 * B)) }, { sy: H * .7, flow: col, density: .45, only: g.fuel, sites: GEO.sites[g.fuel] ? g.fuel : null });
           if (t < 6 * B) {
             shade(c, 0, 900, .9);
             slam(c, 'GUESS', M, 330, 40, col, .05, t, { weight: 700, fam: BODY, spacing: '6px' });
@@ -2358,43 +2384,180 @@
             if (g.year != null) slam(c, `12-month average: ${g.year}%`, M, 930, 44, DK.muted, 15 * B, t, { weight: 600, fam: BODY });
             flash(c, t, 12 * B);
           }
+          whenStamp(c, s, t);
           endCard(c, t, 18 * B);
           film(c, i);
         },
       },
       day: {
         beats: 26,
+        cover: 12,
         ok: (s) => s.day.rows.length >= 40,
-        caption: (s) => `Britain's electricity today, midnight to midnight in a few seconds. ${s.day.peakName} peaked at ${s.day.peak}% at ${s.day.peakAt}. Where's yours from?`,
+        caption: (s) => `Britain's electricity on ${s.day.date}, midnight to midnight in a few seconds. ${s.day.peakName} peaked at ${s.day.peak}% at ${s.day.peakAt}. Where's yours from?`,
         frame(c, t, i, s, B) {
-          const d = s.day, n = d.rows.length - 1, p = clamp01((t - 3 * B) / (19 * B)), at = p * n, j = Math.min(n - 1, Math.floor(at)), f = at - j;
+          const d = s.day, n = d.rows.length - 1, p = clamp01((t - 3 * B) / (16 * B)), at = p * n, j = Math.min(n - 1, Math.floor(at)), f = at - j;
           const mix = Object.fromEntries(SNAPSHOT.fuels.map((k, x) => [k, lerp(d.rows[j][x], d.rows[j + 1][x], f)]));
           const rows = fuelRows(mix), lead = rows[0];
           storyFrame(c, {}, fuelDk(lead[0]));
-          gridScene(c, t, { x: geoCentre[0], y: geoCentre[1], h: 1450 }, { sy: H * .62, flow: fuelDk(lead[0]), density: .3 + .5 * renewOfMix(mix) / 100 });
-          shade(c, 0, 1100, .9);
+          gridScene(c, t, { x: geoCentre[0], y: geoCentre[1], h: 1650 }, { sy: H * .71,  /* low and large: the map fills the bottom half and only its top sits behind the figures */ flow: fuelDk(lead[0]), density: .3 + .5 * renewOfMix(mix) / 100 });
+          shade(c, 0, 1300, .9);
           if (t < 3 * B) {
-            slam(c, "Today's power,", M, 420, 92, DK.ink, .05, t);
+            slam(c, `${d.weekday}'s power,`, M, 420, 92, DK.ink, .05, t);
             slam(c, 'midnight to midnight.', M, 525, 80, DK.go, B, t, { glow: true });
             slam(c, 'In a few seconds.', M, 620, 56, DK.muted, 2 * B, t, { weight: 600, fam: BODY });
           } else {
             const ms = Date.parse(SNAPSHOT.start) + at * SLOT, future = at > d.now;
             slam(c, clock.format(new Date(ms)), M, 470, 200, DK.ink, 3 * B, t);
-            slam(c, future ? 'FORECAST' : 'TODAY', M, 300, 36, future ? DK.muted : DK.go, 3 * B, t, { weight: 700, fam: BODY, spacing: '5px' });
+            slam(c, future ? `${d.short} · FORECAST` : d.short, M, 300, 36, future ? DK.muted : DK.go, 3 * B, t, { weight: 700, fam: BODY, spacing: '5px' });  /* the day, so a Reel watched later still makes sense */
             mixBar(c, rows, M, 540, W - 2 * M - 60, 80, 1);
-            rows.slice(0, 4).forEach(([k, v], x) => {
-              const cx = M + (x % 2) * 450, cy = 720 + Math.floor(x / 2) * 92;
-              glowDot(c, cx + 14, cy - 16, 14, fuelDk(k));
-              setFont(c, 50, 700, BODY); c.fillStyle = DK.ink; c.fillText(`${FUEL_NAME[k]} ${Math.round(v)}%`, cx + 46, cy);
+            rows.forEach(([k, v], x) => {  /* every fuel in the bar gets a line in the key: three columns */
+              const cx = M + (x % 3) * 318, cy = 710 + Math.floor(x / 3) * 74;
+              glowDot(c, cx + 12, cy - 14, 12, fuelDk(k));
+              setFont(c, 40, 700, BODY); c.fillStyle = DK.ink; c.fillText(`${FUEL_NAME[k]} ${Math.round(v)}%`, cx + 38, cy);
             });
-            if (at >= d.peakSlot) slam(c, `${d.peakName} peaked at ${d.peak}% at ${d.peakAt}`, M, 960, 44, fuelDk(d.peakFuel), 3 * B + d.peakSlot / n * 19 * B, t, { weight: 700, fam: BODY });
+            /* every fuel's high for the day, each added as the clock passes it, in the order they happen so nothing moves */
+            if (at >= d.highs.reduce((m, h) => Math.min(m, h.x), n)) slam(c, "DAY'S HIGHS", M, 975, 30, DK.muted, 3 * B + d.highs.reduce((m, h) => Math.min(m, h.x), n) / n * 16 * B, t, { weight: 700, fam: BODY, spacing: '5px' });
+            d.highs.forEach((h, x) => { if (at >= h.x) slam(c, `${FUEL_NAME[h.k]} ${h.v}% at ${h.at}`, M + (x % 2) * 470, 1040 + Math.floor(x / 2) * 60, 38, fuelDk(h.k), 3 * B + h.x / n * 16 * B, t, { weight: 700, fam: BODY }); });
             flash(c, t, 3 * B);
           }
           endCard(c, t, 22 * B);
           film(c, i);
         },
       },
+      /* 100 homes: the mix as a street of houses lighting up, fuel by fuel. No map. */
+      homes: {
+        beats: 24,
+        cover: 18,
+        ok: (s) => s.homes.groups.length >= 3,
+        caption: (s) => `If Britain were 100 homes at ${s.when.time} on ${s.when.date}: ${s.homes.groups.map(([k, n]) => `${n} on ${HOME_WORD(k)}`).join(', ').replace(/, ([^,]*)$/, ' and $1')}. That's ${s.homes.renew} of the 100 running on renewables. Where's yours from?`,
+        frame(c, t, i, s, B) {
+          const g = s.homes.groups, step = 12 * B / g.length, start = 4 * B, cell = 92, gx = (W - cell * 10) / 2, gy = 760;
+          storyFrame(c, {}, DK.go);
+          let n = 0;
+          g.forEach(([k, count], gi) => {
+            for (let j = 0; j < count; j++, n++) {
+              const x = gx + (n % 10) * cell + cell / 2, y = gy + Math.floor(n / 10) * cell + cell / 2;
+              const pop = easeOut((t - .3 * B - n * .012) / .25);  // the street builds in a wave
+              if (pop <= 0) continue;
+              const lit = clamp01((t - (start + gi * step + j * Math.min(.03, step * .6 / count))) / .15);
+              homeIcon(c, x, y, 64 * pop * (1 + .18 * Math.sin(Math.PI * lit)), lit > 0 ? fuelDk(k) : DK.regionFill, lit);
+            }
+          });
+          if (t < start) {
+            slam(c, 'If Britain were', M, 380, 84, DK.ink, .05, t);
+            slam(c, '100 homes', M, 500, 120, DK.go, B, t, { glow: true });
+            slam(c, 'right now...', M, 590, 56, DK.muted, 2 * B, t, { weight: 600, fam: BODY });
+          } else if (t < 16 * B) {
+            const gi = Math.min(g.length - 1, Math.floor((t - start) / step)), [k, count] = g[gi], t0 = start + gi * step;
+            slam(c, `${counting(count, t, t0, Math.min(.6, step * .6))}`, M - 6, 540, 230, fuelDk(k), t0, t, { glow: true });
+            slam(c, `homes on ${HOME_WORD(k)}`, M, 640, 64, DK.ink, t0 + .12, t);
+            flash(c, t, t0);
+          } else {
+            slam(c, `${counting(s.homes.renew, t, 16 * B, .6)} of 100`, M - 6, 540, 200, DK.go, 16 * B, t, { glow: true });
+            slam(c, 'on renewables, right now.', M, 640, 64, DK.ink, 16 * B + .15, t);
+            flash(c, t, 16 * B);
+          }
+          whenStamp(c, s, t);
+          endCard(c, t, 20 * B);
+          film(c, i);
+        },
+      },
+      /* the day as a race: fuels as bars overtaking each other, midnight to midnight. No map. */
+      race: {
+        beats: 28,
+        cover: 22,
+        ok: (s) => s.day.rows.length >= 40 && s.race.fuels.length >= 4,
+        caption: (s) => `Britain's power race on ${s.day.date}, midnight to midnight: ${FUEL_NAME[s.race.win]} led for ${s.race.hours} of the 24 hours${s.race.lead2 ? `, with ${FUEL_WORD[s.race.lead2]} in front for ${s.race.hours2}` : ''}. Who wins tomorrow?`,
+        frame(c, t, i, s, B) {
+          const d = s.day, n = d.rows.length - 1, p = clamp01((t - 3 * B) / (18 * B)), at = p * n, j = Math.min(n - 1, Math.floor(at)), f = at - j;
+          const ks = s.race.fuels, vals = ks.map((k) => { const x = SNAPSHOT.fuels.indexOf(k); return lerp(d.rows[j][x], d.rows[j + 1][x], f); });
+          const lead = ks[vals.indexOf(Math.max(...vals))];
+          storyFrame(c, {}, fuelDk(lead));
+          if (t < 3 * B) {
+            slam(c, `${d.weekday}'s`, M, 420, 104, DK.ink, .05, t);
+            slam(c, 'power race.', M, 530, 104, DK.go, B, t, { glow: true });
+            slam(c, 'Which fuel wins the day?', M, 625, 52, DK.muted, 2 * B, t, { weight: 600, fam: BODY });
+          } else {
+            const future = at > d.now, top = 660, gap = Math.min(160, 940 / Math.max(1, ks.length - 1)), bh = Math.min(92, gap - 62), maxW = W - 2 * M - 170, vmax = Math.max(45, ...vals);
+            const ms = Date.parse(SNAPSHOT.start) + at * SLOT, hm = clock.format(new Date(ms)), hour = Number(hm.slice(0, 2)) + Number(hm.slice(3)) / 60;
+            skyArc(c, hour, t);
+            slam(c, future ? `${d.short} · FORECAST` : d.short, M, 300, 36, future ? DK.muted : DK.go, 3 * B, t, { weight: 700, fam: BODY, spacing: '5px' });
+            slam(c, hm, M, 470, 200, DK.ink, 3 * B, t);
+            const leadAt = (tt) => { const pp = clamp01((tt - 3 * B) / (18 * B)) * n, jj = Math.min(n - 1, Math.floor(pp)), ff = pp - jj; let best = null, bv = -1; ks.forEach((k) => { const x = SNAPSHOT.fuels.indexOf(k), v = lerp(d.rows[jj][x], d.rows[jj + 1][x], ff); if (v > bv) { bv = v; best = k; } }); return best; };
+            for (let back = 0; back < .35; back += .05) if (t - back > 3.5 * B && leadAt(t - back) !== leadAt(t - back - .05)) { flash(c, t, t - back); break; }  /* a flash on every overtake at the top */
+            const valsAt = (tt) => { const pp = clamp01((tt - 3 * B) / (18 * B)) * n, jj = Math.min(n - 1, Math.floor(pp)), ff = pp - jj; return ks.map((k) => { const x = SNAPSHOT.fuels.indexOf(k); return Math.round(lerp(d.rows[jj][x], d.rows[jj + 1][x], ff)); }); };
+            const ranks = ks.map(() => 0);  /* place in the order, averaged over the last third of a second: overtakes glide, ties never overlap */
+            for (let q = 0; q < 8; q++) { const v = valsAt(t - q * .04); ks.forEach((_, a) => { ranks[a] += ks.reduce((r, _, b) => r + (b !== a && (v[b] > v[a] || (v[b] === v[a] && b < a)) ? 1 : 0), 0) / 8; }); }
+            ks.forEach((k, a) => {
+              const y = top + ranks[a] * gap, e = easeOut((t - 3 * B - a * .06) / .4), w = Math.max(12, maxW * vals[a] / vmax) * e, col = fuelDk(k), leading = k === lead;
+              c.save(); c.globalAlpha = e;
+              if (leading && DK.blur) { c.shadowColor = col; c.shadowBlur = 34; }
+              c.fillStyle = col; c.beginPath(); c.roundRect(M, y, w, bh, 22); c.fill(); c.restore();
+              c.save(); c.beginPath(); c.roundRect(M, y, w, bh, 22); c.clip();  /* power streaming along the bar, faster the more there is */
+              c.fillStyle = 'rgba(255,255,255,.55)';
+              for (let q = 0; q < 14; q++) { const x = M + ((t * (60 + 9 * vals[a]) + q * 97 + a * 41) % (maxW + 40)) - 20, yy = y + bh * (.25 + .5 * ((q * 37 + a * 13) % 10) / 10); if (x < M + w) { c.globalAlpha = .25 + .5 * ((q * 7) % 5) / 5; c.beginPath(); c.arc(x, yy, 4 + (q % 3), 0, 7); c.fill(); } }
+              c.restore();
+              glowDot(c, M + w, y + bh / 2, (leading ? 14 : 9) * (1 + .25 * Math.sin(t * 8 + a)) * e, col);
+              c.globalAlpha = e; setFont(c, 40, 700, BODY); c.fillStyle = DK.ink; c.textAlign = 'left'; c.fillText(FUEL_NAME[k], M, y - 14);
+              if (leading) { const lw = c.measureText(FUEL_NAME[k]).width; setFont(c, 26, 800, BODY); const tw = c.measureText('IN THE LEAD').width + 28; c.fillStyle = col; c.beginPath(); c.roundRect(M + lw + 16, y - 50, tw, 40, 20); c.fill(); c.fillStyle = DK.bg0; c.fillText('IN THE LEAD', M + lw + 30, y - 21); }
+              setFont(c, 60, 800, DISPLAY); c.fillStyle = col; c.fillText(`${Math.round(vals[a])}%`, M + w + 26, y + 66); c.globalAlpha = 1;
+            });
+            slam(c, `${FUEL_NAME[s.race.win]} led for ${s.race.hours} of 24 hours`, M, 1790, 60, fuelDk(s.race.win), 21 * B, t, { weight: 800, glow: true });
+            flash(c, t, 3 * B);
+          }
+          endCard(c, t, 24 * B);
+          film(c, i);
+        },
+      },
+      /* the cleanest time to use power in the next day, on a 24-hour clock. No map; the one people can act on. */
+      clock: {
+        beats: 24,
+        cover: 14,
+        ok: (s) => !!s.clock && s.clock.best.v - s.clock.worst.v >= 8,
+        caption: (s) => `Best time to ${s.clock.task} in Britain over the next day: ${s.clock.best.from}–${s.clock.best.to} ${s.clock.best.when}, when about ${s.clock.best.v}% of the power is forecast to be renewable. Worst: around ${s.clock.worst.from}, at ${s.clock.worst.v}%. Your area can differ, so check yours.`,
+        frame(c, t, i, s, B) {
+          const k = s.clock, cx = W / 2, cy = 1050, R = 300, seg = Math.PI * 2 / 48, angOf = (slot) => (k.slots[slot].hour / 24) * Math.PI * 2 - Math.PI / 2;
+          storyFrame(c, {}, DK.go);
+          const sweep = clamp01((t - 3 * B) / (8 * B)), shown = Math.floor(sweep * k.slots.length);
+          c.save(); c.lineWidth = 64; c.lineCap = 'butt';
+          c.strokeStyle = DK.regionFill; c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.stroke();
+          k.slots.forEach((q, n) => {
+            if (n >= shown) return;
+            c.strokeStyle = `rgba(${DK.fillRgb},${(.1 + .9 * Math.pow((q.v - k.lo) / Math.max(1, k.hi - k.lo), 1.4)).toFixed(3)})`;  /* scaled to the day's own range, so the bright hours stand out */
+            c.beginPath(); c.arc(cx, cy, R, angOf(n), angOf(n) + seg * 1.02); c.stroke();
+          });
+          c.restore();
+          setFont(c, 34, 700, BODY); c.fillStyle = DK.muted; c.textAlign = 'center';
+          [['00:00', 0], ['06:00', 6], ['12:00', 12], ['18:00', 18]].forEach(([label, h]) => { const a = h / 24 * Math.PI * 2 - Math.PI / 2; c.fillText(label, cx + Math.cos(a) * (R + 92), cy + Math.sin(a) * (R + 92) + 12); });
+          const ring = (from, len, col, t0) => {
+            const e = easeOut((t - t0) / .5);
+            if (e <= 0) return;
+            c.save(); c.strokeStyle = col; c.lineWidth = 22; c.lineCap = 'round'; c.shadowColor = col; c.shadowBlur = DK.blur ? 30 : 0;
+            c.beginPath(); c.arc(cx, cy, R + 58, angOf(from), angOf(from) + seg * len * e); c.stroke(); c.restore();
+          };
+          if (t < 3 * B) {
+            slam(c, "When's the cleanest", M, 400, 86, DK.ink, .05, t);
+            slam(c, `time to ${k.task}?`, M, 500, 86, DK.go, B, t, { glow: true });
+          } else if (t < 11 * B) {
+            const q = k.slots[Math.min(k.slots.length - 1, shown)];
+            slam(c, 'The next 24 hours', M, 420, 64, DK.ink, 3 * B, t);
+            slam(c, 'brighter = more renewable', M, 500, 44, DK.muted, 3 * B + .2, t, { weight: 600, fam: BODY });
+            setFont(c, 96, 800, DISPLAY); c.fillStyle = DK.ink; c.textAlign = 'center'; c.fillText(q.time, cx, cy + 34);
+          } else {
+            ring(k.best.slot, 4, DK.go, 11 * B);
+            slam(c, `${k.best.from}–${k.best.to}`, M - 4, 430, 130, DK.go, 11 * B, t, { glow: true });
+            slam(c, `${k.best.short}: ${k.best.v}% renewable`, M, 520, 52, DK.ink, 11 * B + .2, t);
+            setFont(c, 150, 800, DISPLAY); c.fillStyle = DK.go; c.textAlign = 'center'; c.globalAlpha = easeOut((t - 11 * B) / .4); c.fillText(`${k.best.v}%`, cx, cy + 52); c.globalAlpha = 1;
+            if (t >= 16 * B) { ring(k.worst.slot, 4, DK.stop, 16 * B); slam(c, `Avoid ${k.worst.from}: only ${k.worst.v}%`, M, 1560, 60, DK.stop, 16 * B, t); }
+            flash(c, t, 11 * B);
+          }
+          whenStamp(c, s, t);
+          endCard(c, t, 20 * B);
+          film(c, i);
+        },
+      },
     };
+    const dayNames = (ms) => { const f = (o) => new Intl.DateTimeFormat('en-GB', { timeZone: TZ, ...o }).format(new Date(ms)); return { weekday: f({ weekday: 'long' }), date: f({ weekday: 'long', day: 'numeric', month: 'long' }).replace(',', ''), short: f({ weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '').toUpperCase() }; };
     function reel(format, beat, style) {
       if (dataAge() > 6 * HOUR) return null;
       const probe = document.createElement('canvas').getContext('2d');
@@ -2409,21 +2572,62 @@
       const byV = regs.slice().sort((a, b) => b.v - a.v), top = byV[0], low = byV[byV.length - 1];
       const fuel = (gb.wind || 0) >= 12 ? 'wind' : (gb.solar || 0) >= 12 ? 'solar' : 'gas';
       const dayRows = SNAPSHOT.mix[18].slice(0, 48).filter(Boolean);
+      /* 100 homes: whole homes per fuel (largest remainders, so they add up to 100), small fuels grouped as everything else */
+      const homesOf = (mix) => {
+        const rows = fuelRows(mix).filter(([k]) => k !== 'other'), main = rows.slice(0, 5), rest = (mix.other || 0) + rows.slice(5).reduce((a, [, v]) => a + v, 0);
+        const parts = rest >= 1 ? [...main, ['other', rest]] : main;
+        const total = parts.reduce((a, [, v]) => a + v, 0) || 1, raw = parts.map(([k, v]) => [k, v * 100 / total]);
+        const out = raw.map(([k, v]) => [k, Math.floor(v)]);
+        raw.map(([, v], x) => [v - Math.floor(v), x]).sort((a, b) => b[0] - a[0]).slice(0, 100 - out.reduce((a, [, v]) => a + v, 0)).forEach(([, x]) => out[x][1]++);
+        const groups = out.filter(([, n]) => n > 0);
+        return { groups, renew: groups.filter(([k]) => CARD_RENEW.includes(k)).reduce((a, [, n]) => a + n, 0) };
+      };
+      /* the race: the six fuels with the most power over the day, and who led for longest */
+      const raceOf = (rows) => {
+        /* every fuel that reaches 1% at any point of the day gets a bar (December solar is small but it's there), ordered by its day's average */
+        const avg = SNAPSHOT.fuels.map((k, x) => [k, rows.reduce((a, r) => a + r[x], 0) / (rows.length || 1), Math.max(0, ...rows.map((r) => r[x]))]).filter(([k, , top]) => top >= 1 && (k !== 'other' || top >= 3)).sort((a, b) => b[1] - a[1]);
+        const fuels = avg.slice(0, 8).map(([k]) => k), led = {};
+        rows.forEach((r) => { const best = fuels.reduce((b, k) => r[SNAPSHOT.fuels.indexOf(k)] > r[SNAPSHOT.fuels.indexOf(b)] ? k : b, fuels[0]); led[best] = (led[best] || 0) + 1; });
+        const order = Object.entries(led).sort((a, b) => b[1] - a[1]), hrs = (v) => `${v / 2 * 48 / (rows.length || 48)}`.replace(/\.(\d)\d*/, '.$1').replace('.0', '');
+        return { fuels, win: order[0] && order[0][0], hours: order[0] ? hrs(order[0][1]) : '0', lead2: order[1] && order[1][0], hours2: order[1] ? `${hrs(order[1][1])} hour${order[1][1] === 2 ? '' : 's'}` : '' };
+      };
+      /* the clock: renewable share for each half hour of the next 24, the best and worst two hours */
+      const clockOf = () => {
+        const now = Math.max(0, slotNow() + 1), slots = [];
+        for (let x = now; x < now + 48 && x < SNAPSHOT.mix[18].length; x++) {
+          const row = SNAPSHOT.mix[18][x];
+          if (!row) break;
+          const ms = Date.parse(SNAPSHOT.start) + x * SLOT, time = clock.format(new Date(ms));
+          slots.push({ ms, time, hour: Number(time.slice(0, 2)) + Number(time.slice(3)) / 60, v: renewOfMix(Object.fromEntries(row.map((p, y) => [SNAPSHOT.fuels[y], p]))) });
+        }
+        if (slots.length < 24) return null;
+        const win = (n) => slots.slice(n, n + 4).reduce((a, q) => a + q.v, 0) / 4;
+        let best = 0, worst = 0;
+        for (let n = 1; n + 4 <= slots.length; n++) { if (win(n) > win(best)) best = n; if (win(n) < win(worst)) worst = n; }
+        const today = dayKey.format(new Date()), dayWord = (ms) => dayKey.format(new Date(ms)) === today ? 'today' : dayNames(ms).weekday;
+        const at = (n) => ({ slot: n, from: slots[n].time, to: clock.format(new Date(slots[n].ms + 4 * SLOT)), v: Math.round(win(n)), when: dayWord(slots[n].ms) });
+        const tasks = ['run the washing', 'charge the car', 'run the dishwasher', 'use the tumble dryer'];
+        const b = at(best);
+        const full = dayNames(slots[best].ms).date;
+        return { slots, lo: Math.min(...slots.map((q) => q.v)), hi: Math.max(...slots.map((q) => q.v)), best: { ...b, when: b.when === 'today' ? `today, ${full}` : `on ${full}`, short: b.when === 'today' ? 'Today' : b.when }, worst: at(worst), task: tasks[Math.floor(Date.now() / 86400000) % tasks.length] };
+      };
       let peak = { v: -1 };
       const peakOf = (kinds) => { let best = { v: -1 }; dayRows.forEach((row, x) => SNAPSHOT.fuels.forEach((k, y) => { if (kinds.includes(k) && row[y] > best.v) best = { v: row[y], k, x }; })); return best; };
       peak = peakOf(['wind', 'solar']);
       if (peak.v < 15) peak = peakOf(['wind', 'solar', 'nuclear', 'gas']);  // a renewable high is the better story when there's a decent one
       const s = {
+        when: (() => { const n = dayNames(Date.now()), time = clock.format(new Date()); return { time, date: n.date, stamp: `${n.short} · ${time}` }; })(),
         regs: regs.sort((a, b) => a.cy - b.cy), top, low, mainly: mainFuels(low.mix).map((x) => x.fuel).join(' and ') || 'gas',
         guess: { fuel, word: FUEL_WORD[fuel] || fuel, v: Math.round(gb[fuel] || 0), year: year && year[fuel] != null ? Math.round(year[fuel]) : null },
-        day: { rows: dayRows, now: slotNow(), peak: Math.round(peak.v), peakFuel: peak.k, peakName: FUEL_NAME[peak.k] || peak.k, peakSlot: peak.x, peakAt: clock.format(new Date(Date.parse(SNAPSHOT.start) + peak.x * SLOT)) },
+        homes: homesOf(gb), race: raceOf(dayRows), clock: clockOf(),
+        day: { ...dayNames(Date.parse(SNAPSHOT.start) + 12 * HOUR), highs: SNAPSHOT.fuels.map((k, y) => { let x = 0; dayRows.forEach((r, z) => { if (r[y] > dayRows[x][y]) x = z; }); return { k, x, v: dayRows.length ? dayRows[x][y] : 0, at: clock.format(new Date(Date.parse(SNAPSHOT.start) + x * SLOT)) }; }).filter((h) => h.v >= 1 && h.k !== 'other').sort((a, b) => b.v - a.v).slice(0, 8).sort((a, b) => a.x - b.x || b.v - a.v), rows: dayRows, now: slotNow(), peak: Math.round(peak.v), peakFuel: peak.k, peakName: FUEL_NAME[peak.k] || peak.k, peakSlot: peak.x, peakAt: clock.format(new Date(Date.parse(SNAPSHOT.start) + peak.x * SLOT)) },
       };
       const F = FORMATS[format];
       if (!F || !F.ok(s)) return null;
       s.format = format; s.beat = beat || .5; s.style = STYLES[style] ? style : 'dark';
       reelSpec = s;
       const seconds = F.beats * s.beat;
-      return { format, seconds, fps: 30, frames: Math.round(seconds * 30), thumb: Math.round((format === 'guess' ? 13 : format === 'day' ? 12 : 13) * s.beat * 1000), caption: F.caption(s), top: top.name, low: low.name };
+      return { format, seconds, fps: 30, frames: Math.round(seconds * 30), thumb: Math.round(F.cover * s.beat * 1000) /* the cover: a moment when the big number has finished counting up and every label is in */, caption: F.caption(s), top: top.name, low: low.name };
     }
     function reelFrame(i) {
       const s = reelSpec, cv = document.createElement('canvas');

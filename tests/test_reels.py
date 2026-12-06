@@ -1,0 +1,320 @@
+"""Reel tests: every format in every look draws from a page built offline, the video comes out right, the made-up soundtrack
+keeps a beat the cuts can follow, and posting after approval copes with Instagram saying no.
+
+Run: python -m unittest discover -s tests -v
+Needs playwright (with Chromium), imageio-ffmpeg, numpy and pillow. Set WME_CHROMIUM to a Chromium binary if Playwright's
+own isn't installed. Nothing here touches the network, Instagram, Telegram or the relay.
+"""
+import base64, io, os, pathlib, re, sys, tempfile, unittest
+from unittest import mock
+
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(ROOT / 'social'))
+os.environ.setdefault('SOCIAL_KEY', 'test-key')
+os.environ.pop('DRY_RUN', None)
+for k in ('REEL_FORMAT', 'REEL_STYLE'):
+    os.environ.pop(k, None)
+
+import reel_fixture
+import agent
+import soundtrack
+from PIL import Image
+from playwright.sync_api import sync_playwright
+
+IMAGE_ID = re.compile(r'^[a-z0-9-]{4,40}$')  # the relay's rule for stored names (worker.js)
+TMP = pathlib.Path(tempfile.mkdtemp(prefix='wme-reel-'))
+PAGE = None
+
+
+def setUpModule():
+    global PAGE
+    PAGE = reel_fixture.build_page(TMP / 'site')
+
+
+class Browser:
+    """One offline page per test class: only the page itself and data: URLs load, so Google Fonts and the relay can't be reached."""
+    @classmethod
+    def open(cls, url):
+        cls.pw = sync_playwright().start()
+        cls.browser = cls.pw.chromium.launch(executable_path=os.environ.get('WME_CHROMIUM') or None)
+        ctx = cls.browser.new_context(viewport={'width': 1080, 'height': 1400})
+        ctx.route('**/*', lambda r: r.continue_() if r.request.url.startswith(('file:', 'data:')) else r.abort())
+        cls.page = ctx.new_page()
+        cls.errors = []
+        cls.page.on('pageerror', lambda e: cls.errors.append(str(e)))
+        cls.page.goto(url, wait_until='load')
+        cls.page.wait_for_function('window.WMESocial && document.fonts.status === "loaded"', timeout=60000)
+        return agent.use_local_fonts(cls.page)
+
+    @classmethod
+    def close(cls):
+        cls.browser.close()
+        cls.pw.stop()
+
+    def frame(self, i):
+        data = self.page.evaluate('i => WMESocial.reelFrame(i)', i)
+        return Image.open(io.BytesIO(base64.b64decode(data.split(',', 1)[1]))).convert('RGB')
+
+
+def mean(im):
+    small = im.resize((54, 96))
+    px = list(small.get_flattened_data() if hasattr(small, 'get_flattened_data') else small.getdata())
+    return tuple(sum(p[c] for p in px) / len(px) for c in range(3))
+
+
+def pixels(im):
+    im = im.resize((108, 192))
+    return list(im.get_flattened_data() if hasattr(im, 'get_flattened_data') else im.getdata())
+
+
+def differs(a, b, by=4.0):
+    return max(abs(x - y) for x, y in zip(mean(a), mean(b))) > by or sum(1 for p, q in zip(pixels(a), pixels(b)) if max(abs(x - y) for x, y in zip(p, q)) > 40) > 200
+
+
+class FormatsAndLooks(Browser, unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.fonts = cls.open(PAGE)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.close()
+
+    def test_house_fonts_load_without_google(self):
+        self.assertTrue(self.fonts)
+
+    def test_every_format_in_every_look(self):
+        firsts = {}
+        for fmt in agent.REEL_FORMATS:
+            for style in agent.REEL_STYLES:
+                with self.subTest(fmt=fmt, style=style):
+                    info = self.page.evaluate('([f, b, s]) => WMESocial.reel(f, b, s)', [fmt, .5, style])
+                    self.assertIsNotNone(info, 'the fixture day has a story for every format')
+                    self.assertEqual(info['format'], fmt)
+                    self.assertEqual(info['frames'], round(info['seconds'] * 30))
+                    self.assertTrue(10 <= info['seconds'] <= 15, info['seconds'])  # at 120 bpm; slower tracks stretch it up to about 18 s  # short enough to rewatch, long enough to land
+                    self.assertTrue(0 < info['thumb'] < info['seconds'] * 1000)
+                    a, b, c = self.frame(15), self.frame(info['frames'] // 2), self.frame(info['frames'] - 5)
+                    self.assertEqual(a.size, (1080, 1920))
+                    self.assertTrue(differs(a, b) and differs(b, c), 'frames should change as the Reel plays')
+                    firsts[fmt, style] = b
+        for fmt in agent.REEL_FORMATS:
+            self.assertTrue(differs(firsts[fmt, 'dark'], firsts[fmt, 'light'], 12), f'{fmt}: light should look different from dark')
+        self.assertEqual(self.errors, [])
+
+    def test_captions_never_name_the_sources(self):
+        signoff = self.page.evaluate('WMESocial.signoff')
+        for fmt in agent.REEL_FORMATS:
+            info = self.page.evaluate('([f, b, s]) => WMESocial.reel(f, b, s)', [fmt, .5, 'dark'])
+            caption = agent.no_sources(info['caption'] + signoff)
+            self.assertNotRegex(caption, r'(?i)NESO|Elexon|Carbon Intensity|free data|public data|open data')
+            self.assertIn('wheresmyenergyfrom.co.uk', caption)
+            self.assertRegex(caption, r'(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day \d{1,2} [A-Z][a-z]+', 'every Reel says which day its figures are from')
+
+    def test_cover_shows_the_finished_number(self):
+        """The cover (thumb) must not catch the guess reveal half-way through counting up."""
+        info = self.page.evaluate('([f, b, s]) => WMESocial.reel(f, b, s)', ['guess', .5, 'dark'])
+        cover = self.frame(round(info['thumb'] / 1000 * 30))
+        later = self.frame(round(info['thumb'] / 1000 * 30) + 6)
+        self.assertFalse(differs(cover, later, 3), 'the reveal should be settled by the cover frame')
+
+
+class NoStoryDays(unittest.TestCase):
+    def reel(self, tweak, fmt):
+        url = reel_fixture.build_page(TMP / f'site-{fmt}-{tweak.__name__}', tweak)
+        Browser.open(url)
+        try:
+            return Browser.page.evaluate('([f, b, s]) => WMESocial.reel(f, b, s)', [fmt, .5, 'dark'])
+        finally:
+            Browser.close()
+
+    def test_two_britains_needs_a_real_gap(self):
+        def same_everywhere(s):
+            for i in range(1, 15):
+                s['mix'][i] = [list(r) for r in s['mix'][18]]
+        self.assertIsNone(self.reel(same_everywhere, 'two'))
+
+    def test_stale_data_makes_no_reel(self):
+        def old(s):
+            s['taken'] = '2020-01-01T00:00:00Z'
+        self.assertIsNone(self.reel(old, 'guess'))
+
+    def test_guess_falls_back_to_gas_on_a_still_dark_day(self):
+        def still(s):
+            s['mix'][18] = [[70, 4, 14, 8, 4, 0, 0, 0, 0] for _ in s['mix'][18]]
+        info = self.reel(still, 'guess')
+        self.assertIsNotNone(info)
+        self.assertIn('gas', info['caption'])
+
+
+class Plan(unittest.TestCase):
+    def test_every_format_meets_every_look(self):
+        seen = set()
+        for n in range(len(agent.REEL_FORMATS) * 3):
+            order, style = agent.reel_plan([{'type': 'reel|x'}] * n)
+            seen.add((order[0], style))
+            self.assertEqual(sorted(order), sorted(agent.REEL_FORMATS), 'every format stays as a fallback')
+        self.assertEqual(len(seen), len(agent.REEL_FORMATS) * 3)
+
+    def test_daily_reels_for_two_weeks_then_tuesday_and_friday(self):
+        import datetime as dt
+        self.assertTrue(all(agent.reel_evening(dt.date(2026, 12, d)) for d in range(7, 21)))
+        self.assertEqual([d for d in range(21, 28) if agent.reel_evening(dt.date(2026, 12, d))], [22, 25])  # Tue 22, Fri 25
+
+    def test_test_inputs_pick_format_and_look(self):
+        with mock.patch.dict(os.environ, {'REEL_FORMAT': 'day', 'REEL_STYLE': 'sunrise'}):
+            self.assertEqual(agent.reel_plan([]), (['day'], 'sunrise'))
+
+
+class Soundtrack(unittest.TestCase):
+    def test_made_tracks_keep_a_beat_the_cuts_can_follow(self):
+        import imageio_ffmpeg
+        ff = imageio_ffmpeg.get_ffmpeg_exe()
+        for n in range(2 * len(soundtrack.STYLES)):  # every style, twice
+            with self.subTest(n=n):
+                path = TMP / f'track{n}.wav'
+                bpm = soundtrack.write(path, n)
+                beat, _ = agent.beat_of(path, ff)
+                self.assertAlmostEqual(60 / beat, bpm, delta=1.5)  # 1.5 bpm drifts under 0.2 s over a whole Reel
+
+    def test_styles_really_differ(self):
+        spectra = []
+        for n in range(len(soundtrack.STYLES)):
+            x, _ = soundtrack.make(n, 6)
+            spec = abs(__import__('numpy').fft.rfft(x[:, 0]))
+            spectra.append(spec / spec.sum())
+        for a in range(len(spectra)):
+            for b in range(a + 1, len(spectra)):
+                self.assertGreater(abs(spectra[a][:len(spectra[b])] - spectra[b][:len(spectra[a])]).sum(), .3, f'styles {a} and {b} sound too alike')
+
+    def test_tracks_vary_and_stay_in_range(self):
+        a, bpm_a = soundtrack.make(0, 4)
+        b, bpm_b = soundtrack.make(1, 4)
+        self.assertNotEqual(bpm_a, bpm_b)
+        self.assertLessEqual(abs(a).max(), 1.0)
+        self.assertGreater(abs(a).mean(), .02, 'not silent')
+
+
+class WholeReel(unittest.TestCase):
+    """The full pipeline the agent runs: page, every frame, music, MP4."""
+    def test_make_reel_gives_an_instagram_ready_video(self):
+        import imageio_ffmpeg, subprocess
+        with mock.patch.dict(os.environ, {'REEL_FORMAT': 'two', 'REEL_STYLE': 'sunrise'}), mock.patch.object(agent, 'MUSIC', TMP / 'no-music'):
+            video, caption, info = agent.make_reel([], url=PAGE)
+        path = TMP / 'reel.mp4'
+        path.write_bytes(video)
+        ff = imageio_ffmpeg.get_ffmpeg_exe()
+        secs, sound = agent.video_facts(ff, path)
+        self.assertAlmostEqual(secs, info['seconds'], delta=.2)
+        self.assertTrue(sound)
+        self.assertLessEqual(len(video), agent.REEL_MAX_BYTES)
+        err = subprocess.run([ff, '-hide_banner', '-i', str(path)], capture_output=True, text=True).stderr
+        self.assertRegex(err, r'Video: h264 .*yuv420p.*1080x1920')
+        self.assertRegex(err, r'30 fps')
+        self.assertRegex(err, r'Audio: aac')
+        self.assertTrue(info['track'].endswith('.wav'), 'with no chosen music, a made-up track plays')
+        self.assertNotIn('NESO', caption)
+        (TMP / 'reel.txt').write_text(caption)
+
+    def test_encode_refuses_a_too_short_video(self):
+        import imageio_ffmpeg
+        work = TMP / 'short'
+        work.mkdir(exist_ok=True)
+        Image.new('RGB', (1080, 1920), (10, 30, 20)).save(work / 'f0000.jpg')
+        with self.assertRaises(RuntimeError):
+            agent.encode_reel(work, 1 / 30, imageio_ffmpeg.get_ffmpeg_exe())
+
+
+class Approval(unittest.TestCase):
+    """What happens after the owner taps Post it."""
+    def setUp(self):
+        self.calls = []
+        self.relay = mock.patch.object(agent, 'relay', side_effect=lambda op, **b: self.calls.append((op, b)) or {'caption': 'Line one\nmore', 'thumb': 8000, 'format': 'guess'})
+        self.soft = mock.patch.object(agent, 'relay_soft', side_effect=lambda op, **b: self.calls.append((op, b)))
+        self.sleep = mock.patch.object(agent.time, 'sleep')
+        for p in (self.relay, self.soft, self.sleep):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_posts_the_approved_video_and_logs_it(self):
+        replies = iter([(200, {'id': 'box1'}), (200, {'status_code': 'IN_PROGRESS'}), (200, {'status_code': 'FINISHED'}), (200, {'id': 'media9'})])
+        sent = []
+        with mock.patch.object(agent, 'graph', side_effect=lambda path, method='GET', **p: sent.append((path, method, p)) or next(replies)):
+            self.assertTrue(agent.post_approved_reel('2026-12-08-pm-reel-201530'))
+        create = sent[0][2]
+        self.assertEqual(create['media_type'], 'REELS')
+        self.assertEqual(create['video_url'], f'{agent.RELAY}/social/vid/2026-12-08-pm-reel-201530.mp4')
+        self.assertEqual(create['thumb_offset'], '8000')
+        ops = [c[0] for c in self.calls]
+        self.assertEqual(ops, ['reel_get', 'log', 'telegram'])
+        self.assertTrue(self.calls[1][1]['type'].startswith('reel|guess'))
+        self.assertEqual(self.calls[1][1]['day'], '2026-12-08')
+
+    def test_instagram_saying_no_frees_the_button_and_does_not_fail_the_run(self):
+        with mock.patch.object(agent, 'graph', return_value=(400, {'error': {'message': 'bad video'}})):
+            self.assertFalse(agent.post_approved_reel('2026-12-08-pm-reel-201530'))
+        ops = [c[0] for c in self.calls]
+        self.assertEqual(ops, ['reel_get', 'reel_retry', 'telegram'])
+        self.assertNotIn('log', ops)
+        self.assertLess(len(self.calls[-1][1]['text']), 90, 'Telegram lines stay one short line')
+
+    def test_processing_error_also_frees_the_button(self):
+        replies = iter([(200, {'id': 'box1'}), (200, {'status_code': 'ERROR'})])
+        with mock.patch.object(agent, 'graph', side_effect=lambda *a, **k: next(replies)):
+            self.assertFalse(agent.post_approved_reel('2026-12-08-pm-reel-201530'))
+        self.assertIn('reel_retry', [c[0] for c in self.calls])
+
+
+class SendForApproval(unittest.TestCase):
+    def test_each_attempt_gets_its_own_video_name(self):
+        """A retry reusing a name would serve the earlier video's leftover pieces after the new ones."""
+        names = []
+        made = (b'x' * 4_000_000, 'caption', {'format': 'two', 'style': 'dark', 'seconds': 13, 'track': 't', 'bpm': 120, 'thumb': 8000})
+        with mock.patch.object(agent, 'make_reel', return_value=made), mock.patch.object(agent, 'DRY', False), mock.patch.object(agent, 'REEL_APPROVAL', True), \
+                mock.patch.object(agent, 'http', side_effect=lambda url, *a, **k: names.append(url) or (200, {})), \
+                mock.patch.object(agent, 'relay', side_effect=lambda op, **b: names.append(b['name'])), \
+                mock.patch.object(agent.time, 'gmtime', side_effect=[agent.time.gmtime(1796760901), agent.time.gmtime(1796762709)]):
+            self.assertTrue(agent.reel_post('2026-12-08', 'pm'))
+            self.assertTrue(agent.reel_post('2026-12-08', 'pm'))
+        reel_names = [n for n in names if not n.startswith('http')]
+        self.assertEqual(len(set(reel_names)), 2)
+        for n in reel_names:
+            for stored in (n, f'{n}-v00', f'{n}-meta', f'{n}-done'):
+                self.assertRegex(stored, IMAGE_ID)
+        pieces = [u for u in names if u.startswith('http')]
+        self.assertEqual(len(pieces), 6, 'each attempt sends 4 MB in three pieces under 1.8 MB')
+        self.assertEqual(len({u.split('id=')[1] for u in pieces}), 6, 'no piece name is reused')
+
+
+class PostStraightAway(unittest.TestCase):
+    """With REEL_APPROVAL off, the Reel goes to Instagram in the same run and is logged, so the slot counts as posted."""
+    made = (b'x' * 1_000_000, 'Line one\nmore', {'format': 'race', 'style': 'dark', 'seconds': 14, 'track': 't', 'bpm': 120, 'thumb': 11000})
+
+    def run_post(self, graph_replies):
+        calls, replies = [], iter(graph_replies)
+        with mock.patch.object(agent, 'make_reel', return_value=self.made), mock.patch.object(agent, 'DRY', False), mock.patch.object(agent, 'REEL_APPROVAL', False), \
+                mock.patch.object(agent, 'http', return_value=(200, {})), mock.patch.object(agent.time, 'sleep'), \
+                mock.patch.object(agent, 'relay', side_effect=lambda op, **b: calls.append(op)), \
+                mock.patch.object(agent, 'relay_soft', side_effect=lambda op, **b: calls.append((op, b))), \
+                mock.patch.object(agent, 'graph', side_effect=lambda *a, **k: next(replies)):
+            return agent.reel_post('2026-12-08', 'pm'), calls
+
+    def test_posts_and_logs_without_waiting(self):
+        ok, calls = self.run_post([(200, {'id': 'box'}), (200, {'status_code': 'FINISHED'}), (200, {'id': 'media1'})])
+        self.assertTrue(ok)
+        self.assertNotIn('reel_ready', calls)
+        logged = [c[1] for c in calls if isinstance(c, tuple) and c[0] == 'log']
+        self.assertEqual(len(logged), 1)
+        self.assertEqual(logged[0]['type'], 'reel|race|subj:regions')
+        self.assertTrue(any(isinstance(c, tuple) and c[0] == 'telegram' and c[1]['text'].startswith('Reel posted') for c in calls))
+
+    def test_instagram_saying_no_falls_back_to_a_picture_post(self):
+        ok, calls = self.run_post([(400, {'error': {'message': 'bad'}})])
+        self.assertFalse(ok, 'False makes main() post a normal picture post instead')
+        self.assertFalse(any(isinstance(c, tuple) and c[0] == 'log' for c in calls))
+
+
+if __name__ == '__main__':
+    unittest.main()

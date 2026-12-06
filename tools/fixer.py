@@ -142,8 +142,6 @@ if history is not None:
     for slot, (hour, closes) in SLOTS.items():
         if slot == 'noon' and uk.date() > THREE_A_DAY_UNTIL:
             continue
-        if slot == 'pm' and uk.weekday() in (1, 4):
-            continue  # Reel evenings: the Reel waits for the owner's approval on Telegram, so no stand-in post
         due = uk.replace(hour=hour, minute=15, second=0, microsecond=0)
         if uk < due + dt.timedelta(minutes=60) or slot in done:
             continue

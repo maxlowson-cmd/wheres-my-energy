@@ -1,5 +1,5 @@
 """Make test Reels on GitHub without posting, download them, and save a contact sheet of frames for each.
-Usage: python tools/reel_test.py <commit> [format[:style] ...]   (formats: two guess day; styles: dark light sunrise)
+Usage: python tools/reel_test.py <commit> [format[:style] ...]   (formats: two homes guess race day clock; styles: dark light sunrise)
 Saves tools/preview/reel_<format>.mp4 and tools/preview/reel_<format>_frames.png. Prints statuses only."""
 import io, json, pathlib, subprocess, sys, time, urllib.error, urllib.request, zipfile
 HERE = pathlib.Path(__file__).resolve().parent
