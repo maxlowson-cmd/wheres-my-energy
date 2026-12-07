@@ -194,11 +194,11 @@ class NoStoryDays(unittest.TestCase):
 class Plan(unittest.TestCase):
     def test_every_format_meets_every_look(self):
         seen = set()
-        for n in range(len(agent.REEL_FORMATS) * 3):
+        for n in range(len(agent.REEL_FORMATS) * len(agent.REEL_STYLES)):
             order, style = agent.reel_plan([{'type': 'reel|x'}] * n)
             seen.add((order[0], style))
             self.assertEqual(sorted(order), sorted(agent.REEL_FORMATS), 'every format stays as a fallback')
-        self.assertEqual(len(seen), len(agent.REEL_FORMATS) * 3)
+        self.assertEqual(len(seen), len(agent.REEL_FORMATS) * len(agent.REEL_STYLES))
 
     def test_daily_reels_for_two_weeks_then_tuesday_and_friday(self):
         import datetime as dt
@@ -259,6 +259,27 @@ class WholeReel(unittest.TestCase):
         self.assertTrue(info['track'].endswith('.wav'), 'with no chosen music, a made-up track plays')
         self.assertNotIn('NESO', caption)
         (TMP / 'reel.txt').write_text(caption)
+
+    def test_voiced_reel_slows_down_so_every_line_fits(self):
+        """A teaching Reel with a voiceover: the scenes stretch until each line ends before the next starts."""
+        import imageio_ffmpeg, subprocess, voice
+        ff = imageio_ffmpeg.get_ffmpeg_exe()
+        said = []
+        def fake_say(text, out):  # a 3.2-second tone stands in for the voice (no network in tests)
+            subprocess.run([ff, '-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=220:duration=3.2', '-ar', '44100', '-ac', '1', str(out)], check=True)
+            said.append(text)
+            return 3.2
+        with mock.patch.dict(os.environ, {'REEL_FORMAT': 'then', 'REEL_STYLE': 'paper'}), mock.patch.object(agent, 'MUSIC', TMP / 'no-music'), mock.patch.object(voice, 'say', fake_say):
+            video, caption, info = agent.make_reel([], url=PAGE)
+        self.assertEqual(len(said), 6)
+        self.assertIn('1882', said[0])
+        self.assertTrue(info['beat'] * 4 >= 3.2 + .35, 'each four-beat scene is long enough for its line')
+        self.assertGreater(info['seconds'], 15, 'voiced Reels run longer')
+        path = TMP / 'voiced.mp4'
+        path.write_bytes(video)
+        secs, sound = agent.video_facts(ff, path)
+        self.assertAlmostEqual(secs, info['seconds'], delta=.2)
+        self.assertTrue(sound)
 
     def test_encode_refuses_a_too_short_video(self):
         import imageio_ffmpeg

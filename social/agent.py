@@ -564,8 +564,8 @@ def reel_evening(day):
     return day.weekday() in REEL_DAYS or day <= REEL_DAILY_UNTIL
 
 
-REEL_FORMATS = ('two', 'homes', 'journey', 'price', 'guess', 'race', 'fight', 'then', 'day', 'cuppa', 'world', 'clock')  # map and no-map formats alternate, so the feed doesn't look the same twice
-REEL_STYLES = ('dark', 'light', 'sunrise')  # the same looks as the site's share pictures; they take turns too
+REEL_FORMATS = ('two', 'homes', 'journey', 'price', 'guess', 'race', 'fight', 'then', 'day', 'cuppa', 'world', 'clock', 'months', 'trend')  # map and no-map formats alternate, so the feed doesn't look the same twice
+REEL_STYLES = ('dark', 'light', 'sunrise', 'midnight', 'paper')  # the share pictures' three looks plus two Reel-only ones (neon navy, newspaper); they take turns too
 MUSIC = pathlib.Path(__file__).resolve().parent / 'music'  # royalty-free tracks the owner chose (Pixabay licence: social use, no credit needed)
 
 
@@ -604,13 +604,13 @@ def pick_track(history):
 
 def reel_plan(history):
     """Which formats to try, in order, and which look. Formats take turns; looks take turns out of step with them, so over
-    36 Reels every format appears in every look. REEL_FORMAT and REEL_STYLE (tests) pick one."""
+    formats x looks Reels every format appears in every look. REEL_FORMAT and REEL_STYLE (tests) pick one."""
     used = sum(1 for r in history if str(r.get('type', '')).startswith('reel'))
     k = len(REEL_FORMATS)
     order = list(REEL_FORMATS[used % k:] + REEL_FORMATS[:used % k])
     if os.environ.get('REEL_FORMAT') in REEL_FORMATS:
         order = [os.environ['REEL_FORMAT']]
-    style = os.environ.get('REEL_STYLE') if os.environ.get('REEL_STYLE') in REEL_STYLES else REEL_STYLES[(used // k + used) % 3]
+    style = os.environ.get('REEL_STYLE') if os.environ.get('REEL_STYLE') in REEL_STYLES else REEL_STYLES[(used if math.gcd(k, len(REEL_STYLES)) == 1 else used // k + used) % len(REEL_STYLES)]
     return order, style
 
 
@@ -657,8 +657,34 @@ def open_site(p, url=None):
     return browser, page
 
 
+VOICE = os.environ.get('REEL_VOICE', '1') == '1'  # the teaching Reels get a voiceover (social/voice.py)
+VOICE_MAX_SECONDS = 45
+
+
+def plan_voice(info, beat, work):
+    """Voice each of the Reel's lines. Returns the beat, slowed (by whole beats where it can, so the cuts stay on the music)
+    until every line finishes before the next scene, and the voice clips as (start beat, wav). No voice: (beat, [])."""
+    lines = info.get('voice') or []
+    if not VOICE or not lines:
+        return beat, []
+    import voice
+    cues, out, need = [a for a, _ in lines] + [info['voiceEnd']], [], beat
+    for n, (at, text) in enumerate(lines):
+        path = work / f'voice{n}.wav'
+        secs = voice.say(text, path)
+        if secs is None:
+            return beat, []
+        need = max(need, (secs + .35) / max(cues[n + 1] - at, .5))
+        out.append((at, path))
+    if need > beat:
+        k = math.ceil(need / beat)
+        beat = beat * k if k <= 3 else need
+    return min(beat, VOICE_MAX_SECONDS / info['beats']), out
+
+
 def render_reel(page, order, beat, style, work):
-    """Draw the first format with a story today into work/f0000.jpg ... Returns its info (with the caption's sign-off) or None."""
+    """Draw the first format with a story today into work/f0000.jpg ... Returns its info (with the caption's sign-off) or None.
+    A voiced format is drawn at the slower beat its voiceover needs; info['voices'] holds (start seconds, wav) for each line."""
     info = None
     for fmt in order:
         info = page.evaluate('([f, b, s]) => WMESocial.reel(f, b, s)', [fmt, beat, style])
@@ -666,6 +692,11 @@ def render_reel(page, order, beat, style, work):
             break
     if not info:
         return None
+    slow, clips = plan_voice(info, beat, work)
+    if clips and abs(slow - beat) > 1e-6:
+        info = page.evaluate('([f, b, s]) => WMESocial.reel(f, b, s)', [info['format'], slow, style]) or info
+    info['voices'] = [(at * slow, path) for at, path in clips] if clips else []
+    info['beat'] = slow if clips else beat
     for i in range(info['frames']):
         (work / f'f{i:04d}.jpg').write_bytes(base64.b64decode(page.evaluate('i => WMESocial.reelFrame(i)', i).split(',', 1)[1]))
     info['signoff'] = page.evaluate('WMESocial.signoff')
@@ -684,9 +715,10 @@ def video_facts(ff, path):
     return secs, 'Audio:' in err
 
 
-def encode_reel(work, secs, ff, track=None, first=0.0):
-    """Join work/f%04d.jpg (30 fps) into an Instagram-ready MP4 with the track (or silence). Lowers the bitrate if the file
-    comes out too big, and checks the length and sound before handing it on. Returns the video bytes."""
+def encode_reel(work, secs, ff, track=None, first=0.0, voices=()):
+    """Join work/f%04d.jpg (30 fps) into an Instagram-ready MP4 with the track (or silence), and any voice clips laid over it
+    at their start times with the music turned down underneath. Lowers the bitrate if the file comes out too big, and checks
+    the length and sound before handing it on. Returns the video bytes."""
     import subprocess
     video = work / 'reel.mp4'
     if track:
@@ -694,6 +726,12 @@ def encode_reel(work, secs, ff, track=None, first=0.0):
         fade = ['-af', f'afade=t=in:st=0:d=0.08,afade=t=out:st={max(0, secs - 1.4):.2f}:d=1.4']
     else:
         audio, fade = ['-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo'], []
+    if voices:
+        for _, path in voices:
+            audio += ['-i', str(path)]
+        music = f"[1:a]volume={.28 if track else 1},afade=t=in:st=0:d=0.08,afade=t=out:st={max(0, secs - 1.4):.2f}:d=1.4[m]"
+        lays = ''.join(f"[{n + 2}:a]aresample=44100,pan=stereo|c0=c0|c1=c0,volume=1.6,adelay={int(at * 1000)}|{int(at * 1000)},apad[v{n}];" for n, (at, _) in enumerate(voices))
+        fade = ['-filter_complex', f"{music};{lays}[m]{''.join(f'[v{n}]' for n in range(len(voices)))}amix=inputs={len(voices) + 1}:duration=first,volume={len(voices) + 1}[a]", '-map', '0:v', '-map', '[a]']
     for rate in ('5M', '3M', '2M'):
         subprocess.run([ff, '-y', '-loglevel', 'error', '-framerate', '30', '-i', str(work / 'f%04d.jpg'), *audio, '-t', f'{secs:.3f}', *fade,
                         '-c:v', 'libx264', '-preset', 'medium', '-crf', '23', '-maxrate', rate, '-bufsize', f'{int(rate[0]) * 2}M', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-r', '30',
@@ -726,7 +764,7 @@ def make_reel(history=(), url=None):
         import soundtrack
         pick = int(time.time() // 60)  # a different style, key, tempo and tune for (almost) every Reel
         track = work / f'made-{soundtrack.STYLES[pick % len(soundtrack.STYLES)]}-{pick % 997}.wav'
-        beat = 60 / soundtrack.write(track, pick)
+        beat = 60 / soundtrack.write(track, pick, seconds=VOICE_MAX_SECONDS + 5)  # long enough for a slowed, voiced Reel
     order, style = reel_plan(history)
     with sync_playwright() as p:
         browser, page = open_site(p, url)
@@ -736,7 +774,7 @@ def make_reel(history=(), url=None):
             browser.close()
     if not info:
         return None
-    video = encode_reel(work, info['seconds'], ff, track, first)
+    video = encode_reel(work, info['seconds'], ff, track, first, info.pop('voices', ()))
     info['track'] = track.name
     info['style'] = style
     info['bpm'] = round(60 / beat)

@@ -41,6 +41,10 @@ Keys never live in this repo. Every tool reads them through `tools/keys.py` (a G
 
 `python -m unittest discover -s tests -v` builds the page offline from made-up data and checks every Reel format in every look, the finished video, the soundtrack's beat and what happens after Post it. GitHub runs them on every pull request (`tests.yml`).
 
+## Reel voiceovers
+
+The teaching Reels (journey, price, coal, cuppa, the year in lines, seven years) have a voiceover written in each format's `voice` lines in `template.html`. `social/voice.py` reads them with ElevenLabs when the `ELEVENLABS_API_KEY` secret is set (voice: `ELEVENLABS_VOICE`, default George), and with the free Piper voice otherwise. The Reel slows down until every line finishes before the next scene, and the music drops under the voice. `REEL_VOICE=0` turns voiceovers off.
+
 ## Reel music
 
 MP3s saved in `social/music` take turns as Reel soundtracks, cut to their beat. Until there are some, `social/soundtrack.py` makes an original backing track for each Reel (a different key and tempo each time), so no Reel goes out silent.

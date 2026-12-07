@@ -48,6 +48,7 @@ def snapshot(now=None, slots=96):
     prices = [{'t': (start - dt.timedelta(days=1) + k * SLOT).strftime('%Y-%m-%dT%H:%M:00Z'), 'p': round((70 + 30 * math.sin(k / 8)) if k < 48 else 150 - 1.6 * mix[18][k - 48][1], 2)} for k in range(96)]
     return {'taken': now.strftime('%Y-%m-%dT%H:%M:00Z'), 'start': start.strftime('%Y-%m-%dT%H:%MZ'), 'regions': regions, 'mix': mix, 'fuels': FUELS,
             'topImport': 'France', 'prices': prices, 'year': json.loads((ROOT / 'year.json').read_text(encoding='utf8')),
+            'annual': {y: v['mix'] for y, v in json.loads((ROOT / 'social' / 'annual_mix.json').read_text(encoding='utf8'))['years'].items()},
             'world': json.loads((ROOT / 'social' / 'world.json').read_text(encoding='utf8'))}
 
 
