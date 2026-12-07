@@ -2319,7 +2319,7 @@
       rows.forEach(([k, v]) => { const ww = (w - 4 * (rows.length - 1)) * v / total * p; if (ww <= 0) return; c.fillStyle = fuelDk(k); c.beginPath(); c.roundRect(at, y, Math.max(ww, 2), h, 12); c.fill(); at += ww + 4; });
     }
     /* when the figures are from, small at the top of every scene: an approved Reel can go out hours later, and people watch it days after that */
-    function whenStamp(c, s, t) { if (t < .15) return; setFont(c, 30, 700, BODY); c.fillStyle = DK.muted; c.textAlign = 'left'; if ('letterSpacing' in c) c.letterSpacing = '4px'; c.fillText(s.when.stamp, M, 200); if ('letterSpacing' in c) c.letterSpacing = '0px'; }
+    function whenStamp(c, s, t, wholeDay) { if (t < .15) return; setFont(c, 30, 700, BODY); c.fillStyle = DK.muted; c.textAlign = 'left'; if ('letterSpacing' in c) c.letterSpacing = '4px'; c.fillText(wholeDay ? s.when.day : s.when.stamp, M, 200); if ('letterSpacing' in c) c.letterSpacing = '0px'; }
     /* the sun (or moon) crossing the top of the frame as the race's clock runs */
     function skyArc(c, hour, t) {
       const day = hour >= 7 && hour < 17, p = day ? (hour - 7) / 10 : ((hour + 7) % 24) / 14;  /* winter-ish daylight, 07:00 to 17:00 */
@@ -2347,7 +2347,7 @@
         beats: 26,
         cover: 16,
         ok: (s) => s.top.v - s.low.v >= 15,
-        caption: (s) => `Same moment, very different power. At ${s.when.time} on ${s.when.date}, ${s.top.name} is ${s.top.v}% renewable, while ${s.low.name} is running mainly on ${s.mainly}. Where's yours from?`,
+        caption: (s) => `Same day, very different power. Across ${s.when.date}, midnight to midnight, ${s.top.name} averaged ${s.top.v}% renewable, while ${s.low.name} ran mainly on ${s.mainly}. Where's yours from?`,
         frame(c, t, i, s, B) {
           storyFrame(c, {}, DK.go);
           if (t < 6 * B) {
@@ -2356,14 +2356,14 @@
             shade(c, 0, 900, .85);
             slam(c, r.name.toUpperCase(), M, 360, 44, DK.ink, t0 + .05, t, { weight: 700, fam: BODY, spacing: '4px' });
             slam(c, `${counting(r.v, t, t0 + .05, .55)}%`, M - 10, 650, 300, col, t0, t, { glow: true });
-            slam(c, first ? 'renewable, right now.' : 'renewable. Same moment.', M, 750, 58, DK.ink, t0 + .3, t);
+            slam(c, first ? `renewable on ${s.when.weekday}.` : 'renewable. Same day.', M, 750, 58, DK.ink, t0 + .3, t);
             flash(c, t, t0);
           } else if (t < 12 * B) {
             const p = easeInOut((t - 6 * B) / (5 * B));
             gridScene(c, t, { x: lerp(s.low.at[0], geoCentre[0], p), y: lerp(s.low.at[1], geoCentre[1], p), h: lerp(3200, 1500, p) }, { sy: lerp(H * .62, H * .6, p) });
             shade(c, 0, 760, .85);
             slam(c, 'Same grid.', M, 380, 100, DK.ink, 6 * B + .05, t);
-            slam(c, 'Same moment.', M, 495, 100, DK.ink, 8 * B, t);
+            slam(c, 'Same day.', M, 495, 100, DK.ink, 8 * B, t);
             slam(c, 'Different power.', M, 610, 90, DK.go, 10 * B, t, { glow: true });
             flash(c, t, 6 * B);
           } else if (t < 17 * B) {
@@ -2380,7 +2380,7 @@
             });
             flash(c, t, 17 * B);
           }
-          whenStamp(c, s, t);
+          whenStamp(c, s, t, true);
           endCard(c, t, 21 * B);
           film(c, i);
         },
@@ -2389,7 +2389,7 @@
         beats: 24,
         cover: 16,
         ok: (s) => s.guess.v >= 5,
-        caption: (s) => `Quick one: how much of Britain's electricity is coming from ${s.guess.word} at ${s.when.time} on ${s.when.date}? Have a guess before the reveal, then see where yours comes from.`,
+        caption: (s) => `Quick one: how much of Britain's electricity came from ${s.guess.word} across ${s.when.date}, midnight to midnight? Have a guess before the reveal, then see where yours comes from.`,
         frame(c, t, i, s, B) {
           const g = s.guess, col = fuelDk(g.fuel);
           storyFrame(c, {}, col);
@@ -2398,8 +2398,8 @@
             shade(c, 0, 900, .9);
             slam(c, 'GUESS', M, 330, 40, col, .05, t, { weight: 700, fam: BODY, spacing: '6px' });
             slam(c, "How much of Britain's", M, 450, 78, DK.ink, .3, t);
-            slam(c, 'power is coming from', M, 545, 78, DK.ink, B + .1, t);
-            slam(c, `${g.word} right now?`, M, 650, 96, col, 2 * B + .1, t, { glow: true });
+            slam(c, 'power came from', M, 545, 78, DK.ink, B + .1, t);
+            slam(c, `${g.word} today?`, M, 650, 96, col, 2 * B + .1, t, { glow: true });
           } else if (t < 12 * B) {
             shade(c, 0, H, .55);
             const n = 3 - Math.floor((t - 6 * B) / (2 * B)), t0 = 6 * B + (3 - n) * 2 * B, p = clamp01((t - t0) / (2 * B));
@@ -2411,12 +2411,12 @@
           } else {
             shade(c, 0, 1100, .9);
             slam(c, `${counting(g.v, t, 12 * B, .9)}%`, M - 10, 640, 330, col, 12 * B, t, { glow: true });
-            slam(c, "of Britain's power is", M, 740, 56, DK.ink, 12 * B + .3, t);
-            slam(c, `${g.word}, right now.`, M, 812, 56, DK.ink, 12 * B + .5, t);
+            slam(c, "of Britain's power came from", M, 740, 56, DK.ink, 12 * B + .3, t);
+            slam(c, `${g.word} on ${s.when.weekday}.`, M, 812, 56, DK.ink, 12 * B + .5, t);
             if (g.year != null) slam(c, `12-month average: ${g.year}%`, M, 930, 44, DK.muted, 15 * B, t, { weight: 600, fam: BODY });
             flash(c, t, 12 * B);
           }
-          whenStamp(c, s, t);
+          whenStamp(c, s, t, true);
           endCard(c, t, 18 * B);
           film(c, i);
         },
@@ -2461,7 +2461,7 @@
         beats: 24,
         cover: 18,
         ok: (s) => s.homes.groups.length >= 3,
-        caption: (s) => `If Britain were 100 homes at ${s.when.time} on ${s.when.date}: ${s.homes.groups.map(([k, n]) => `${n} on ${HOME_WORD(k)}`).join(', ').replace(/, ([^,]*)$/, ' and $1')}. That's ${s.homes.renew} of the 100 running on renewables${s.homes.yearRenew != null ? `, against ${s.homes.yearRenew} on average over the last 12 months` : ''}. Where's yours from?`,
+        caption: (s) => `If Britain were 100 homes, here's how they were powered across ${s.when.date}, midnight to midnight: ${s.homes.groups.map(([k, n]) => `${n} on ${HOME_WORD(k)}`).join(', ').replace(/, ([^,]*)$/, ' and $1')}. That's ${s.homes.renew} of the 100 on renewables${s.homes.yearRenew != null ? `, against ${s.homes.yearRenew} on average over the last 12 months` : ''}. Where's yours from?`,
         frame(c, t, i, s, B) {
           const g = s.homes.groups, step = 12 * B / g.length, start = 4 * B, cell = 92, gx = (W - cell * 10) / 2, gy = 760;
           storyFrame(c, {}, DK.go);
@@ -2478,7 +2478,7 @@
           if (t < start) {
             slam(c, 'If Britain were', M, 380, 84, DK.ink, .05, t);
             slam(c, '100 homes', M, 500, 120, DK.go, B, t, { glow: true });
-            slam(c, 'right now...', M, 590, 56, DK.muted, 2 * B, t, { weight: 600, fam: BODY });
+            slam(c, `on ${s.when.weekday}...`, M, 590, 56, DK.muted, 2 * B, t, { weight: 600, fam: BODY });
           } else if (t < 16 * B) {
             const gi = Math.min(g.length - 1, Math.floor((t - start) / step)), [k, count] = g[gi], t0 = start + gi * step;
             slam(c, `${counting(count, t, t0, Math.min(.6, step * .6))}`, M - 6, 540, 230, fuelDk(k), t0, t, { glow: true });
@@ -2486,11 +2486,11 @@
             flash(c, t, t0);
           } else {
             slam(c, `${counting(s.homes.renew, t, 16 * B, .6)} of 100`, M - 6, 540, 200, DK.go, 16 * B, t, { glow: true });
-            slam(c, 'on renewables, right now.', M, 640, 64, DK.ink, 16 * B + .15, t);
+            slam(c, `on renewables on ${s.when.weekday}.`, M, 640, 64, DK.ink, 16 * B + .15, t);
             if (s.homes.yearRenew != null) slam(c, `The 12-month average is ${s.homes.yearRenew}.`, M, 720, 46, DK.muted, 17.5 * B, t, { weight: 600, fam: BODY });  /* the takeaway: is today a good day or a bad one? */
             flash(c, t, 16 * B);
           }
-          whenStamp(c, s, t);
+          whenStamp(c, s, t, true);
           endCard(c, t, 20 * B);
           film(c, i);
         },
@@ -2595,14 +2595,16 @@
     const dayNames = (ms) => { const f = (o) => new Intl.DateTimeFormat('en-GB', { timeZone: TZ, ...o }).format(new Date(ms)); return { weekday: f({ weekday: 'long' }), date: f({ weekday: 'long', day: 'numeric', month: 'long' }).replace(',', ''), short: f({ weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '').toUpperCase() }; };
     function reel(format, beat, style) {
       if (dataAge() > 6 * HOUR) return null;
+      /* the whole day, midnight to midnight, not this moment: Reels go out in the evening, when there's no sun and the most gas, so a "right now" figure would show the dirtiest hour every time */
+      const dayOf = (id) => { const rows = (SNAPSHOT.mix[id] || []).slice(0, 48).filter(Boolean); return rows.length < 40 ? null : Object.fromEntries(SNAPSHOT.fuels.map((k, x) => [k, rows.reduce((a, r) => a + r[x], 0) / rows.length])); };
       const probe = document.createElement('canvas').getContext('2d');
       const regs = [...document.querySelectorAll('.regions .reg')].map((el) => {
-        const id = Number(el.dataset.id), mix = nowOf(id), path = new Path2D(el.getAttribute('d'));
+        const id = Number(el.dataset.id), mix = dayOf(id), path = new Path2D(el.getAttribute('d'));
         let sx = 0, sy = 0, n = 0;
         for (let x = 0; x < 364; x += 3) for (let y = 0; y < 560; y += 3) if (probe.isPointInPath(path, x, y)) { sx += x; sy += y; n++; }
         return { id, name: NAMES[id], path, mix, v: mix ? renewOfMix(mix) : null, cx: n ? sx / n : 182, cy: n ? sy / n : 280, at: placeOf(id) };
       }).filter((r) => r.v != null);
-      const gb = nowOf(18), year = yearOf(18);
+      const gb = dayOf(18), year = yearOf(18);
       if (regs.length < 10 || !gb) return null;
       const byV = regs.slice().sort((a, b) => b.v - a.v), top = byV[0], low = byV[byV.length - 1];
       const fuel = (gb.wind || 0) >= 12 ? 'wind' : (gb.solar || 0) >= 12 ? 'solar' : 'gas';
@@ -2655,7 +2657,7 @@
       peak = peakOf(['wind', 'solar']);
       if (peak.v < 15) peak = peakOf(['wind', 'solar', 'nuclear', 'gas']);  // a renewable high is the better story when there's a decent one
       const s = {
-        when: (() => { const n = dayNames(Date.now()), time = clock.format(new Date()); return { time, date: n.date, stamp: `${n.short} · ${time}` }; })(),
+        when: (() => { const n = dayNames(Date.now()), time = clock.format(new Date()); return { time, date: n.date, weekday: n.weekday, stamp: `${n.short} · ${time}`, day: `${n.short} · MIDNIGHT TO MIDNIGHT` }; })(),
         regs: regs.sort((a, b) => a.cy - b.cy), top, low, mainly: mainFuels(low.mix).map((x) => x.fuel).join(' and ') || 'gas',
         guess: { fuel, word: FUEL_WORD[fuel] || fuel, v: Math.round(gb[fuel] || 0), year: year && year[fuel] != null ? Math.round(year[fuel]) : null },
         homes: homesOf(gb), race: raceOf(dayRows), clock: clockOf(),

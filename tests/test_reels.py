@@ -5,7 +5,7 @@ Run: python -m unittest discover -s tests -v
 Needs playwright (with Chromium), imageio-ffmpeg, numpy and pillow. Set WME_CHROMIUM to a Chromium binary if Playwright's
 own isn't installed. Nothing here touches the network, Instagram, Telegram or the relay.
 """
-import base64, io, os, pathlib, re, sys, tempfile, unittest
+import base64, datetime as dt, io, os, pathlib, re, sys, tempfile, unittest
 from unittest import mock
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -147,6 +147,20 @@ class NoStoryDays(unittest.TestCase):
         info = self.reel(still, 'guess')
         self.assertIsNotNone(info)
         self.assertIn('gas', info['caption'])
+
+
+    def test_reels_show_the_whole_day_not_the_evening(self):
+        """Reels go out at 8pm, when there's no sun and the most gas. A gas-heavy last half hour must not set the figures."""
+        def gassy_evening(s):
+            start = dt.datetime.strptime(s['start'], '%Y-%m-%dT%H:%MZ').replace(tzinfo=dt.timezone.utc)
+            now = int((dt.datetime.now(dt.timezone.utc) - start).total_seconds() // 1800)
+            for i in s['mix']:
+                s['mix'][i] = [[90, 4, 4, 2, 0, 0, 0, 0, 0] if x == now else [10, 60, 15, 5, 5, 5, 0, 0, 0] for x in range(len(s['mix'][i]))]
+        info = self.reel(gassy_evening, 'homes')
+        self.assertIsNotNone(info)
+        self.assertRegex(info['caption'], r"That's (6\d|7\d) of the 100 on renewables")
+        self.assertIn('midnight to midnight', info['caption'])
+        self.assertNotIn('right now', info['caption'])
 
 
 class Plan(unittest.TestCase):
