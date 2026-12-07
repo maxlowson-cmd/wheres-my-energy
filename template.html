@@ -102,6 +102,8 @@
   .places { display: flex; flex-direction: column; gap: .6rem; }
   .place { display: flex; flex-direction: column; gap: .15rem; text-align: left; font: inherit; color: var(--ink); background: var(--bg, transparent); border: 1px solid var(--line); border-radius: 12px; padding: .8rem 1rem; cursor: pointer; }
   .place b { font-size: 1.1rem; }
+  .hookbtn { border: 2px solid var(--go); background: color-mix(in srgb, var(--go) 10%, transparent); }
+  .hookbtn .go { color: var(--go); font-weight: 700; }
   .place span { color: var(--muted); }
   .place:hover, .place:focus-visible { border-color: var(--go); }
   .welcome { display: flex; flex-direction: column; gap: .6rem; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 1rem 1.1rem; margin: 0 0 1.2rem; }
@@ -428,6 +430,10 @@
             <h2>We couldn't place that postcode on the map.</h2>
             <p class="lead">Check the postcode and try again.</p>
           </div>
+        </section>
+        <section class="block" id="hookBlock" hidden>
+          <p class="eyebrow">Your cleanest time</p>
+          <button class="place hookbtn" id="hookGo" type="button"><b id="hookHead"></b><span class="go" id="hookSub"></span></button>
         </section>
       </article>
 
@@ -1337,6 +1343,7 @@
     const flat = w.dish && w.avoid && w.avoid.avg - w.dish.avg < Math.max(5, w.avoid.avg * 0.05);
     drawMix(f, w.skip);
     if (w.dish) drawDay(f, w, flat);
+    drawHook(where, w, flat);
     region.mine = f.id; region.focus = f.id; drawRegions();
     lastF = f; renderMember();
     $('stamp').textContent = `Forecast updated ${whenText(f.updated)}.`;
@@ -1350,6 +1357,31 @@
     setReminder(f, where, outward);
     if (!example && !exploring) rememberArea(f, where, outward);
   }
+  /* the end of the first slide: tells you there's a better time coming, but the when is on the Best times slide, one tap away.
+     The answer stays first (search engines and people both want it); this gives a reason to keep going. */
+  function drawHook(where, w, flat) {
+    const d = w.dish;
+    $('hookBlock').hidden = !d;
+    if (!d) return;
+    const cut = Math.round((1 - d.avg / d.nowAvg) * 100), { diff } = dayWord(d.from), hour = Number(hourOf.format(new Date(d.from)));
+    const when = diff === 0 ? (hour >= 18 ? 'Tonight' : 'Later today') : hour < 6 ? 'Overnight' : 'Tomorrow';
+    if (flat || cut < 5) {
+      $('hookHead').textContent = `Power in ${where} stays about as clean all day.`;
+      $('hookSub').textContent = 'See the next 24 hours \u2192';
+    } else if (d.isNow) {
+      $('hookHead').textContent = `Right now is the cleanest it gets in ${where} for the next day.`;
+      $('hookSub').textContent = 'See when to avoid \u2192';
+    } else {
+      $('hookHead').textContent = `${when}, power in ${where} gets ${cut}% cleaner than now.`;
+      $('hookSub').textContent = 'See exactly when \u2192';
+    }
+  }
+  $('hookGo').addEventListener('click', () => {
+    countEvent('step', 'tap-cleanest-time');
+    const i = cards.findIndex((c) => c.dataset.name === 'Best times');
+    if (i >= 0) go(i);
+  });
+
   /* where next: a nearby big city on a different part of the grid, and the place most unlike yours right now. Keeps people
      looking around, and every tap is a fresh reason to share. */
   const CITIES = [['Glasgow', 'G1'], ['Edinburgh', 'EH1'], ['Aberdeen', 'AB10'], ['Inverness', 'IV1'], ['Newcastle', 'NE1'], ['Carlisle', 'CA1'],
