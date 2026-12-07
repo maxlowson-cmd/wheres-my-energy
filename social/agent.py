@@ -564,7 +564,7 @@ def reel_evening(day):
     return day.weekday() in REEL_DAYS or day <= REEL_DAILY_UNTIL
 
 
-REEL_FORMATS = ('two', 'homes', 'guess', 'race', 'day', 'clock')  # map and no-map formats alternate, so the feed doesn't look the same twice
+REEL_FORMATS = ('two', 'homes', 'journey', 'price', 'guess', 'race', 'fight', 'then', 'day', 'cuppa', 'world', 'clock')  # map and no-map formats alternate, so the feed doesn't look the same twice
 REEL_STYLES = ('dark', 'light', 'sunrise')  # the same looks as the site's share pictures; they take turns too
 MUSIC = pathlib.Path(__file__).resolve().parent / 'music'  # royalty-free tracks the owner chose (Pixabay licence: social use, no credit needed)
 
@@ -604,7 +604,7 @@ def pick_track(history):
 
 def reel_plan(history):
     """Which formats to try, in order, and which look. Formats take turns; looks take turns out of step with them, so over
-    18 Reels every format appears in every look. REEL_FORMAT and REEL_STYLE (tests) pick one."""
+    36 Reels every format appears in every look. REEL_FORMAT and REEL_STYLE (tests) pick one."""
     used = sum(1 for r in history if str(r.get('type', '')).startswith('reel'))
     k = len(REEL_FORMATS)
     order = list(REEL_FORMATS[used % k:] + REEL_FORMATS[:used % k])
