@@ -2340,6 +2340,8 @@
       c.beginPath(); c.roundRect(-sz * .36, -sz * .06, sz * .72, sz * .5, sz * .05); c.fill();
       c.restore();
     }
+    /* the biggest size from the list that fits on one line */
+    const fit1 = (c, text, width, sizes, weight = 800, fam = DISPLAY) => sizes.find((z) => { setFont(c, z, weight, fam); return c.measureText(text).width <= width; }) || sizes[sizes.length - 1];
     const HOME_WORD = (k) => k === 'other' ? 'everything else' : FUEL_WORD[k] || k;
     /* the formats; each returns its length in beats */
     const FORMATS = {
@@ -2591,9 +2593,297 @@
           film(c, i);
         },
       },
+      /* how energy gets to a city: along the real pipes and power lines, one step at a time. Gas starts under the sea; wind at the farm */
+      journey: {
+        beats: 30,
+        cover: 6,
+        ok: (s) => !!s.journey,
+        caption: (s) => { const j = s.journey; return j.fuel === 'gas' ? `How gas reached ${j.city}'s plugs on ${s.when.date}. ${j.start}, ${j.miles[0]} miles of pipe to ${j.term}, ${j.miles[1]} miles through the gas network to ${j.st.short}, burned to make electricity, then ${j.miles[2]} miles along the power lines at up to 400,000 volts, and down to 230 volts at the plug. Gas made ${j.share}% of the area's power that day. Where's yours from?` : `How wind power reached ${j.city}'s plugs on ${s.when.date}. Made at ${j.st.short}, sent ${j.miles[0]} miles along the power lines at up to 400,000 volts, then stepped down to 230 volts at the plug. Wind made ${j.share}% of the area's power that day. Where's yours from?`; },
+        frame(c, t, i, s, B) {
+          const j = s.journey, col = fuelDk(j.fuel), gas = j.fuel === 'gas';
+          /* the stops: each leg's travel time, and the words for the stop it arrives at */
+          const plan = gas ? [
+            { leg: 0, from: 3, to: 9, n: 1, head: j.start, sub: `${j.miles[0]} miles of pipe to ${j.term}` },
+            { leg: 1, from: 9, to: 15, n: 2, head: `Ashore at ${j.term}`, sub: `${j.miles[1]} miles through the gas network` },
+            { leg: 1, from: 15, to: 18, n: 3, head: `Burned at ${j.st.short}`, sub: 'Only about half its energy becomes electricity', hold: true },
+            { leg: 2, from: 18, to: 24, n: 4, head: 'Onto the grid', sub: `Up to 400,000 volts, ${j.miles[2]} miles to ${j.city}`, colour: DK.go },
+            { leg: 2, from: 24, to: 27, n: 5, head: 'Down to 230 volts', sub: 'Substations step it down for your street', hold: true, colour: DK.go },
+          ] : [
+            { leg: 0, from: 3, to: 8, n: 1, head: `Made at ${j.st.short}`, sub: 'Turbines turn the wind into electricity', hold: true },
+            { leg: 0, from: 8, to: 20, n: 2, head: 'Onto the grid', sub: `Up to 400,000 volts, ${j.miles[0]} miles to ${j.city}` },
+            { leg: 0, from: 20, to: 24, n: 3, head: 'Down to 230 volts', sub: 'Substations step it down for your street', hold: true, colour: DK.go },
+          ];
+          const end = gas ? 27 : 24, all = j.legs.flat();
+          const xs = all.map((q) => q[0]), ys = all.map((q) => q[1]), span = Math.max(80, Math.max(...xs) - Math.min(...xs), (Math.max(...ys) - Math.min(...ys)) * .62);
+          const wide = { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, h: Math.max(1300, Math.min(6000, 820 * 770 / (GEO.all.k * span))) };
+          const along = (pts, p) => {
+            const cum = [0]; for (let x = 1; x < pts.length; x++) cum.push(cum[x - 1] + distKm(pts[x - 1], pts[x]));
+            const d = cum[cum.length - 1] * clamp01(p); let x = 1; while (x < cum.length - 1 && cum[x] < d) x++;
+            const f = (d - cum[x - 1]) / ((cum[x] - cum[x - 1]) || 1);
+            return { at: [lerp(pts[x - 1][0], pts[x][0], f), lerp(pts[x - 1][1], pts[x][1], f)], done: [...pts.slice(0, x), [lerp(pts[x - 1][0], pts[x][0], f), lerp(pts[x - 1][1], pts[x][1], f)]] };
+          };
+          const step = plan.find((q) => t >= q.from * B && t < q.to * B), p = step ? (step.hold ? 1 : easeInOut((t - step.from * B) / ((step.to - step.from) * B))) : t < 3 * B ? 0 : 1;
+          const leg = step ? step.leg : t < 3 * B ? 0 : j.legs.length - 1, head = along(j.legs[leg], step && !step.hold ? p : t < 3 * B ? 0 : 1);
+          /* the camera: the whole trip at the start and the end, close behind the moving dot in between */
+          const zoom = t < 3 * B ? 0 : t < end * B ? clamp01((t - 3 * B) / (1.2 * B)) * (1 - clamp01((t - (end - 1.2) * B) / (1.2 * B))) : 0, near = Math.max(2400, wide.h * 1.6);
+          const cam = { x: lerp(wide.x, head.at[0], easeInOut(zoom)), y: lerp(wide.y, head.at[1], easeInOut(zoom)), h: lerp(wide.h, near, easeInOut(zoom)) };
+          storyFrame(c, {}, col);
+          const P = gridScene(c, t, cam, { sy: H * .64, flow: DK.go, density: .35 });
+          j.legs.forEach((pts, n) => {
+            const lc = gas && n < 2 ? col : DK.go;
+            c.save(); c.globalAlpha = .28; glowLine(c, pts.map(P), lc, 5, gas && n === 0); c.restore();
+            const shown = n < leg ? pts : n === leg ? head.done : null;
+            if (shown && shown.length > 1) glowLine(c, shown.map(P), lc, 10, gas && n === 0);
+          });
+          const stops = [j.legs[0][0], ...j.legs.map((pts) => pts[pts.length - 1])];
+          stops.forEach((q, n) => { const [x, y] = P(q); if (x > -40 && x < W + 40 && y > 300 && y < H) glowDot(c, x, y, n === stops.length - 1 ? 16 : 13, n === stops.length - 1 ? DK.ink : gas && n < 2 ? col : DK.go); });
+          { const [x, y] = P(stops[stops.length - 1]); if (y > 300 && y < H - 60) { setFont(c, 34, 700, BODY); c.fillStyle = DK.ink; c.fillText(j.city, Math.min(x + 26, W - 30 - c.measureText(j.city).width), y + 12); } }
+          if (t >= 3 * B && t < end * B) { const [x, y] = P(head.at), pulse = .5 + .5 * Math.sin(t * 9); glowDot(c, x, y, 20 + 8 * pulse, step && step.colour ? step.colour : col); }
+          shade(c, 0, 820, .92);
+          if (t < 3 * B) {
+            slam(c, `${j.share}%`, M - 8, 560, 250, col, .05, t, { glow: true });
+            slam(c, `of ${j.city}'s power came from ${FUEL_WORD[j.fuel] || j.fuel}.`, M, 650, fit1(c, `of ${j.city}'s power came from ${FUEL_WORD[j.fuel] || j.fuel}.`, W - 2 * M, [50, 44, 40, 36]), DK.ink, .35, t);
+            slam(c, 'Here’s how it got there.', M, 720, 50, DK.muted, B + .2, t, { weight: 600, fam: BODY });
+          } else if (step) {
+            const t0 = step.from * B, sc = step.colour || col;
+            c.save(); c.globalAlpha = easeOut((t - t0) / .25); c.fillStyle = sc; c.beginPath(); c.arc(M + 44, 404, 44, 0, 7); c.fill(); c.restore();
+            slam(c, String(step.n), M + 44, 426, 60, DK.bg0, t0, t, { align: 'center' });
+            const size = fit1(c, step.head, W - 2 * M - 120, [80, 72, 64, 56, 50, 44]);
+            slam(c, step.head, M + 116, 432, size, DK.ink, t0 + .08, t);
+            slam(c, step.sub, M, 540, fit1(c, step.sub, W - 2 * M, [46, 42, 38, 34], 700, BODY), sc, t0 + .3, t, { weight: 700, fam: BODY });
+            flash(c, t, t0);
+          }
+          whenStamp(c, s, t, true);
+          endCard(c, t, end * B + .1);
+          film(c, i);
+        },
+      },
+      /* wind against the price: as the wind drops, gas plants fill the gap and the price goes up */
+      price: {
+        beats: 26,
+        cover: 14,
+        ok: (s) => !!s.price && s.price.calm.p - s.price.windy.p >= 8 && s.price.windy.wind - s.price.calm.wind >= 6,
+        caption: (s) => `Wind against the price of power, ${s.when.date}. In the windiest hours (wind about ${s.price.windy.wind}% of the mix) wholesale power cost about ${s.price.windy.pence}p a unit. In the calmest (${s.price.calm.wind}%) it was ${s.price.calm.pence}p. When the wind drops, gas plants fill the gap, and gas is expensive. Where's yours from?`,
+        frame(c, t, i, s, B) {
+          const k = s.price, wcol = fuelDk('wind'), pcol = DK.stop;
+          storyFrame(c, {}, wcol);
+          if (t < 4 * B) {
+            slam(c, 'Does wind make', M, 760, 104, DK.ink, .05, t);
+            slam(c, 'power cheaper?', M, 890, 124, wcol, B, t, { glow: true });
+            slam(c, `${s.when.weekday}, hour by hour.`, M, 1000, 54, DK.muted, 2 * B, t, { weight: 600, fam: BODY });
+          } else if (t < 13 * B) {
+            const p = easeInOut((t - 4 * B) / (7 * B)), x0 = M, x1 = W - M, top = 620, bot = 1480, n = k.rows.length, shown = Math.max(2, Math.round(p * n));
+            const wmax = Math.max(...k.rows.map((r) => r.wind), 10), pmin = Math.min(...k.rows.map((r) => r.p)), pmax = Math.max(...k.rows.map((r) => r.p), pmin + 1);
+            const X = (x) => x0 + (x1 - x0) * x / (n - 1), YW = (v) => bot - (bot - top) * v / wmax * .9, YP = (v) => bot - (bot - top) * (.08 + .84 * (v - pmin) / (pmax - pmin));
+            c.save(); c.fillStyle = wcol + '55'; c.beginPath(); c.moveTo(X(0), bot); k.rows.slice(0, shown).forEach((r, x) => c.lineTo(X(x), YW(r.wind))); c.lineTo(X(shown - 1), bot); c.closePath(); c.fill(); c.restore();
+            glowLine(c, k.rows.slice(0, shown).map((r, x) => [X(x), YW(r.wind)]), wcol, 6);
+            glowLine(c, k.rows.slice(0, shown).map((r, x) => [X(x), YP(r.p)]), pcol, 8);
+            const last = k.rows[shown - 1];
+            glowDot(c, X(shown - 1), YP(last.p), 14, pcol);
+            setFont(c, 30, 600, BODY); c.fillStyle = DK.muted; ['00:00', clock.format(new Date(Date.parse(SNAPSHOT.start) + last.x * SLOT))].forEach((txt, q) => { c.textAlign = q ? 'right' : 'left'; c.fillText(txt, q ? Math.max(X(shown - 1), x0 + 200) : x0, bot + 50); }); c.textAlign = 'left';
+            slam(c, 'Wind, share of the power', M, 400, 56, wcol, 4 * B, t);
+            slam(c, `Price: ${(last.p / 10).toFixed(1)}p a unit`, M, 490, 64, pcol, 5 * B, t, { glow: true });
+          } else if (t < 20 * B) {
+            [[k.windy, 'Windiest hours', wcol, 640, 13], [k.calm, 'Calmest hours', pcol, 1240, 15]].forEach(([q, label, col2, y, b0]) => {
+              const t0 = b0 * B;
+              slam(c, label.toUpperCase(), M, y - 170, 36, col2, t0, t, { weight: 700, fam: BODY, spacing: '4px' });
+              slam(c, `${(counting(Math.round(q.p), t, t0, .6) / 10).toFixed(1)}p`, M - 8, y + 80, 260, col2, t0 + .05, t, { glow: true });
+              slam(c, `a unit, with wind at ${q.wind}%`, M, y + 170, 54, DK.ink, t0 + .3, t);
+              flash(c, t, t0);
+            });
+          } else {
+            slam(c, 'When the wind drops,', M, 700, 84, DK.ink, 20 * B, t);
+            slam(c, 'gas fills the gap.', M, 810, 84, DK.ink, 20 * B + .4, t);
+            slam(c, 'And gas is the', M, 1000, 84, DK.ink, 21 * B, t);
+            slam(c, 'expensive bit.', M, 1120, 100, pcol, 21 * B + .3, t, { glow: true });
+            flash(c, t, 20 * B);
+          }
+          whenStamp(c, s, t);
+          endCard(c, t, 23 * B);
+          film(c, i);
+        },
+      },
+      /* 142 years of coal power, then none */
+      then: {
+        beats: 26,
+        cover: 18,
+        ok: (s) => s.then.wind != null,
+        caption: (s) => `142 years of coal power in Britain. The world's first coal power station opened at Holborn Viaduct in London in 1882. In 1990 coal still made 65% of our electricity, and nearly 40% in 2012. The last one, Ratcliffe-on-Soar, shut on 30 September 2024. On ${s.when.date}: coal 0%, wind ${s.then.wind}%. Where's yours from?`,
+        frame(c, t, i, s, B) {
+          const coal = fuelDk('coal'), wcol = fuelDk('wind');
+          storyFrame(c, {}, t < 18 * B ? coal : wcol);
+          const steps = [[0, '1882', 'The world’s first coal power station opens. In London.', null], [4, '1990', 'Coal makes 65% of Britain’s electricity.', 65], [8, '2012', 'Still nearly 40%.', 40], [12, '2024', 'The last one, Ratcliffe-on-Soar, shuts.', 0]];
+          const cur = steps.filter(([b]) => t >= b * B).pop();
+          if (t < 16 * B) {
+            const [b0, year, words, v] = cur, t0 = b0 * B;
+            slam(c, year, M - 8, 820, 340, b0 === 12 ? DK.go : coal, t0, t, { glow: true });
+            c.globalAlpha = easeOut((t - t0 - .2) / .3); textLines(c, words, M, 960, W - 2 * M, 72, 800, DISPLAY, DK.ink, 1.12, 3); c.globalAlpha = 1;
+            /* the coal bar */
+            const prev = steps[Math.max(0, steps.indexOf(cur) - 1)][3], to = v == null ? 0 : v, from = prev == null ? to : prev, now = lerp(from, to, easeInOut((t - t0) / (1.2 * B)));
+            const y = 1360, w = W - 2 * M;
+            c.fillStyle = DK.track; c.beginPath(); c.roundRect(M, y, w, 130, 26); c.fill();
+            if (now > .3) { c.save(); c.fillStyle = coal; if (DK.blur) { c.shadowColor = coal; c.shadowBlur = 24; } c.beginPath(); c.roundRect(M, y, w * now / 100, 130, 26); c.fill(); c.restore(); }
+            setFont(c, 52, 700, BODY); c.fillStyle = DK.ink; c.fillText(v == null ? 'Coal’s share of our electricity' : `Coal: ${Math.round(now)}% of our electricity`, M, y + 210);
+            flash(c, t, t0);
+          } else if (t < 20 * B) {
+            slam(c, 'Today', M, 640, 90, DK.muted, 16 * B, t, { weight: 600, fam: BODY });
+            slam(c, '0%', M - 8, 1000, 380, coal, 16 * B + .1, t);
+            slam(c, 'coal.', M, 1130, 96, DK.ink, 16.5 * B, t);
+            flash(c, t, 16 * B);
+          } else {
+            slam(c, `${counting(s.then.wind, t, 20 * B, .8)}%`, M - 8, 1000, 380, wcol, 20 * B, t, { glow: true });
+            slam(c, `wind, on ${s.when.weekday}.`, M, 1130, 96, DK.ink, 20 * B + .3, t);
+            flash(c, t, 20 * B);
+          }
+          whenStamp(c, s, t, true);
+          endCard(c, t, 23 * B);
+          film(c, i);
+        },
+      },
+      /* Britain against another country, round by round */
+      world: {
+        beats: 26,
+        cover: 18,
+        ok: (s) => !!s.world,
+        caption: (s) => { const w = s.world, nm = { wind: 'wind', solar: 'solar', nuclear: 'nuclear', water: 'hydro and other renewables', fossil: 'fossil fuels' }; return `Britain vs ${w.name}, electricity in ${w.year}. ${w.name}'s biggest source was ${nm[w.themBig[0]]} at ${Math.round(w.themBig[1])}%; Britain's was ${nm[w.ukBig[0]]} at ${Math.round(w.ukBig[1])}%. Low-carbon power: Britain ${w.ukClean}%, ${w.name} ${w.themClean}%. Posted ${s.when.date}. Which country next?`; },
+        frame(c, t, i, s, B) {
+          const w = s.world, rows = [['wind', 'Wind'], ['solar', 'Solar'], ['nuclear', 'Nuclear'], ['water', 'Hydro & other'], ['fossil', 'Fossil fuels']];
+          const colOf = { wind: fuelDk('wind'), solar: fuelDk('solar'), nuclear: fuelDk('nuclear'), water: fuelDk('hydro'), fossil: fuelDk('gas') };
+          storyFrame(c, {}, DK.go);
+          if (t < 4 * B) {
+            slam(c, 'BRITAIN', M, 720, 160, DK.ink, .05, t);
+            slam(c, 'vs', M, 870, 90, DK.muted, .6, t, { weight: 600, fam: BODY });
+            const size = fit1(c, w.name.toUpperCase(), W - 2 * M, [160, 140, 120, 104, 90]);
+            slam(c, w.name.toUpperCase(), M, 1060, size, DK.go, B + .2, t, { glow: true });
+            slam(c, `Where their electricity came from in ${w.year}`, M, 1180, 46, DK.muted, 2 * B, t, { weight: 600, fam: BODY });
+          } else if (t < 19 * B) {
+            setFont(c, 56, 800, DISPLAY); c.fillStyle = DK.ink; c.fillText('Britain', M, 400); c.textAlign = 'right'; c.fillStyle = DK.go; c.fillText(w.name, W - M, 400); c.textAlign = 'left';
+            rows.forEach(([key, label], n) => {
+              const t0 = (4 + n * 2.6) * B, y = 560 + n * 236, p = easeOut((t - t0) / (1.2 * B)), half = (W - 2 * M) / 2 - 20, max = Math.max(w.uk[key], w.them[key], 1);
+              if (p <= 0) return;
+              slam(c, label.toUpperCase(), W / 2, y - 26, 34, colOf[key], t0, t, { align: 'center', weight: 700, fam: BODY, spacing: '4px' });
+              c.save(); c.fillStyle = colOf[key]; if (DK.blur) { c.shadowColor = colOf[key]; c.shadowBlur = 18; }
+              const bw = half - 150, a = bw * Math.min(1, w.uk[key] / 70) * p, b = bw * Math.min(1, w.them[key] / 70) * p;
+              c.beginPath(); c.roundRect(W / 2 - 20 - a, y, Math.max(a, 4), 96, 18); c.fill(); c.beginPath(); c.roundRect(W / 2 + 20, y, Math.max(b, 4), 96, 18); c.fill(); c.restore();
+              const better = max < 2 || Math.abs(w.uk[key] - w.them[key]) < 1 ? null : (key === 'fossil') === (w.uk[key] < w.them[key]) ? 0 : 1;
+              setFont(c, 68, 800, DISPLAY);
+              c.fillStyle = p >= 1 && better === 0 ? DK.go : DK.ink; c.fillText(`${Math.round(w.uk[key] * p)}%`, M, y + 74); c.textAlign = 'right'; c.fillStyle = p >= 1 && better === 1 ? DK.go : DK.ink; c.fillText(`${Math.round(w.them[key] * p)}%`, W - M, y + 74); c.textAlign = 'left';
+              flash(c, t, t0);
+            });
+          } else {
+            const ahead = w.ukClean > w.themClean;
+            slam(c, 'Low-carbon power', M, 680, 70, DK.muted, 19 * B, t, { weight: 600, fam: BODY });
+            slam(c, `Britain ${w.ukClean}%`, M, 860, 140, ahead ? DK.go : DK.ink, 19 * B + .1, t, { glow: ahead });
+            const size = fit1(c, `${w.name} ${w.themClean}%`, W - 2 * M, [140, 120, 104, 90, 78]);
+            slam(c, `${w.name} ${w.themClean}%`, M, 1040, size, ahead ? DK.ink : DK.go, 19.6 * B, t, { glow: !ahead });
+            slam(c, 'Which country next?', M, 1220, 60, DK.muted, 20.5 * B, t, { weight: 600, fam: BODY });
+            flash(c, t, 19 * B);
+          }
+          endCard(c, t, 23 * B);
+          film(c, i);
+        },
+      },
+      /* the same kettle at the day's cleanest and dirtiest half hours */
+      cuppa: {
+        beats: 24,
+        cover: 14,
+        ok: (s) => !!s.cuppa && s.cuppa.times >= 1.3 && s.cuppa.hi.grams - s.cuppa.lo.grams >= 4,
+        caption: (s) => `What your cuppa ran on, ${s.when.date}. Boiling a litre of water takes about 0.1 kWh. At ${s.cuppa.lo.at}, the cleanest half hour of the day, that was about ${s.cuppa.lo.grams}g of CO₂ on Britain's grid. At ${s.cuppa.hi.at} it was about ${s.cuppa.hi.grams}g, ${s.cuppa.times} times as much. Same kettle, different power. Where's yours from?`,
+        frame(c, t, i, s, B) {
+          const k = s.cuppa, kettle = (x, y, sz, col, steam) => {
+            c.save(); c.translate(x, y); c.fillStyle = col; if (DK.blur) { c.shadowColor = col; c.shadowBlur = 24; }
+            c.beginPath(); c.moveTo(-sz * .42, sz * .45); c.lineTo(-sz * .34, -sz * .25); c.quadraticCurveTo(0, -sz * .42, sz * .34, -sz * .25); c.lineTo(sz * .42, sz * .45); c.closePath(); c.fill();
+            c.beginPath(); c.roundRect(-sz * .12, -sz * .45, sz * .24, sz * .1, sz * .04); c.fill();
+            c.lineWidth = sz * .07; c.strokeStyle = col; c.beginPath(); c.moveTo(sz * .36, -sz * .12); c.quadraticCurveTo(sz * .68, -sz * .02, sz * .4, sz * .3); c.stroke();
+            c.beginPath(); c.moveTo(-sz * .36, -sz * .05); c.lineTo(-sz * .62, -sz * .28); c.stroke();
+            c.restore();
+            for (let n = 0; n < 3; n++) { const ph = (t * .9 + n / 3) % 1; c.save(); c.globalAlpha = (1 - ph) * .6 * steam; c.strokeStyle = DK.ink; c.lineWidth = 8; c.lineCap = 'round'; c.beginPath(); const sx = x - sz * .62 + (n - 1) * 30, sy = y - sz * .32 - ph * 200; c.moveTo(sx, sy); c.bezierCurveTo(sx + 30, sy - 40, sx - 30, sy - 80, sx, sy - 120); c.stroke(); c.restore(); }
+          };
+          storyFrame(c, {}, t < 9 * B ? DK.go : DK.stop);
+          if (t < 4 * B) {
+            kettle(W / 2, 1300, 560, DK.ink, easeOut(t / B));
+            slam(c, 'What did your', M, 460, 96, DK.ink, .05, t);
+            slam(c, 'cuppa run on?', M, 570, 110, DK.go, B, t, { glow: true });
+            slam(c, `${s.when.weekday}, the same kettle twice.`, M, 670, 48, DK.muted, 2 * B, t, { weight: 600, fam: BODY });
+          } else if (t < 16 * B) {
+            [[k.lo, DK.go, 4, 'Cleanest'], [k.hi, DK.stop, 9, 'Dirtiest']].forEach(([q, col, b0, word], n) => {
+              const t0 = b0 * B;
+              if (t < t0) return;
+              if (n === 0 && t >= 9 * B) return;
+              kettle(W / 2, 1360, 520, col, 1);
+              slam(c, `${word.toUpperCase()} HALF HOUR`, M, 380, 36, col, t0, t, { weight: 700, fam: BODY, spacing: '4px' });
+              slam(c, q.at, M - 6, 600, 220, DK.ink, t0 + .05, t);
+              slam(c, `${counting(q.grams, t, t0 + .3, .6)}g of CO₂`, M, 740, 96, col, t0 + .3, t, { glow: true });
+              slam(c, 'to boil a litre', M, 820, 48, DK.muted, t0 + .5, t, { weight: 600, fam: BODY });
+              flash(c, t, t0);
+            });
+          } else {
+            slam(c, 'Same kettle.', M, 460, 100, DK.ink, 16 * B, t);
+            slam(c, `${String(k.times).replace(/\.0$/, '')}\u00d7 the carbon`, M, 590, 110, DK.stop, 16.5 * B, t, { glow: true });
+            slam(c, `at ${k.hi.at}.`, M, 690, 80, DK.ink, 17 * B, t);
+            /* the two kettles, sized by their carbon */
+            const g = easeOut((t - 16.5 * B) / (1.5 * B)), big = 420, small = big * Math.sqrt(k.lo.grams / Math.max(k.hi.grams, 1));
+            kettle(W * .3, 1260 + (big - small) * .45, small * (.6 + .4 * g), DK.go, 1); kettle(W * .7, 1260, big * (.6 + .4 * g), DK.stop, 1);
+            setFont(c, 48, 800, DISPLAY); c.textAlign = 'center'; c.fillStyle = DK.go; c.fillText(`${k.lo.at} \u00b7 ${k.lo.grams}g`, W * .3, 1560); c.fillStyle = DK.stop; c.fillText(`${k.hi.at} \u00b7 ${k.hi.grams}g`, W * .7, 1560); c.textAlign = 'left';
+            slam(c, 'It matters more for big jobs: the washing and the car.', M, 800, 40, DK.muted, 18 * B, t, { weight: 600, fam: BODY });
+            flash(c, t, 16 * B);
+          }
+          whenStamp(c, s, t, true);
+          endCard(c, t, 21 * B);
+          film(c, i);
+        },
+      },
+      /* fight night: two regions, three rounds, midnight to midnight */
+      fight: {
+        beats: 28,
+        cover: 22,
+        ok: (s) => !!s.fight && !!s.fight.winner,
+        caption: (s) => { const f = s.fight, r = f.rounds; return `Fight night, ${s.when.date}: ${f.a.name} vs ${f.b.name}. Round 1, renewables: ${r[0].a}% vs ${r[0].b}%. Round 2, cleanest half hour: ${r[1].a}g vs ${r[1].b}g of CO₂ per unit. Round 3, wind: ${r[2].a}% vs ${r[2].b}%. ${f.winner.name} wins ${Math.max(...f.score)}-${Math.min(...f.score)}. Which two should fight next? Tell us in the comments.`; },
+        frame(c, t, i, s, B) {
+          const f = s.fight, ca = fuelDk('wind'), cb = fuelDk('gas'), cols = [ca, cb];
+          storyFrame(c, {}, DK.stop);
+          if (t < 5 * B) {
+            const shake = t < 1.2 * B ? Math.sin(t * 60) * 6 * (1 - t / (1.2 * B)) : 0;
+            c.save(); c.translate(shake, 0);
+            slam(c, 'FIGHT NIGHT', W / 2, 560, 150, DK.stop, .05, t, { align: 'center', glow: true });
+            c.restore();
+            const sa = fit1(c, f.a.name, W - 2 * M, [120, 104, 90, 78, 66, 56]), sb = fit1(c, f.b.name, W - 2 * M, [120, 104, 90, 78, 66, 56]);
+            slam(c, f.a.name, W / 2, 880, sa, ca, B, t, { align: 'center', glow: true });
+            slam(c, 'vs', W / 2, 1030, 90, DK.ink, 1.8 * B, t, { align: 'center' });
+            slam(c, f.b.name, W / 2, 1200, sb, cb, 2.4 * B, t, { align: 'center', glow: true });
+            slam(c, `${s.when.weekday}, three rounds`, W / 2, 1340, 50, DK.muted, 3.2 * B, t, { align: 'center', weight: 600, fam: BODY });
+            flash(c, t, 0); flash(c, t, B);
+          } else if (t < 20 * B) {
+            const n = Math.min(2, Math.floor((t - 5 * B) / (5 * B))), r = f.rounds[n], t0 = (5 + n * 5) * B;
+            slam(c, `ROUND ${n + 1}`, W / 2, 380, 110, DK.ink, t0, t, { align: 'center' });
+            slam(c, r.title, W / 2, 470, 60, DK.muted, t0 + .2, t, { align: 'center', weight: 700, fam: BODY });
+            [[f.a, r.a, 0], [f.b, r.b, 1]].forEach(([q, v, side]) => {
+              const y = side ? 1080 : 720, won = r.win === side && t >= t0 + 2.6 * B, col = cols[side];
+              slam(c, q.name, M + 30, y - 120, fit1(c, q.name, W - 2 * M - 60, [56, 50, 44, 38]), col, t0 + .4 + side * .2, t);
+              slam(c, `${counting(v, t, t0 + .7 + side * .2, .9)}${r.unit}`, M + 30, y + 90, 190, won ? col : DK.ink, t0 + .6 + side * .2, t, { glow: won });
+              if (won) { c.save(); c.strokeStyle = col; c.lineWidth = 8; c.shadowColor = col; c.shadowBlur = DK.blur ? 24 : 0; c.beginPath(); c.roundRect(M, y - 200, W - 2 * M, 340, 36); c.stroke(); c.restore(); slam(c, 'WINS', W - M - 40, y + 60, 60, col, t0 + 2.6 * B, t, { align: 'right' }); }
+            });
+            slam(c, r.note, W / 2, 1310, 40, DK.muted, t0 + B, t, { align: 'center', weight: 600, fam: BODY });
+            const tally = [0, 1].map((side) => f.rounds.slice(0, n + (t >= t0 + 2.6 * B ? 1 : 0)).filter((q) => q.win === side).length);
+            setFont(c, 90, 800, DISPLAY); c.textAlign = 'center'; c.fillStyle = ca; c.fillText(String(tally[0]), W * .35, 1500); c.fillStyle = DK.muted; c.fillText('-', W / 2, 1500); c.fillStyle = cb; c.fillText(String(tally[1]), W * .65, 1500); c.textAlign = 'left';
+            flash(c, t, t0); flash(c, t, t0 + 2.6 * B);
+          } else {
+            const wc = f.winner === f.a ? ca : cb, size = fit1(c, f.winner.name, W - 2 * M, [140, 120, 104, 90, 78, 66, 56]);
+            slam(c, 'AND THE WINNER IS', W / 2, 640, 54, DK.muted, 20 * B, t, { align: 'center', weight: 700, fam: BODY, spacing: '4px' });
+            slam(c, f.winner.name, W / 2, 840, size, wc, 20.6 * B, t, { align: 'center', glow: true });
+            slam(c, `${Math.max(...f.score)}-${Math.min(...f.score)}`, W / 2, 1060, 180, DK.ink, 21 * B, t, { align: 'center' });
+            slam(c, 'Who should fight next?', W / 2, 1260, 64, DK.ink, 22 * B, t, { align: 'center' });
+            slam(c, 'Tell us in the comments.', W / 2, 1340, 50, DK.muted, 22.4 * B, t, { align: 'center', weight: 600, fam: BODY });
+            flash(c, t, 20.6 * B);
+          }
+          whenStamp(c, s, t, true);
+          endCard(c, t, 25 * B);
+          film(c, i);
+        },
+      },
     };
     const dayNames = (ms) => { const f = (o) => new Intl.DateTimeFormat('en-GB', { timeZone: TZ, ...o }).format(new Date(ms)); return { weekday: f({ weekday: 'long' }), date: f({ weekday: 'long', day: 'numeric', month: 'long' }).replace(',', ''), short: f({ weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '').toUpperCase() }; };
-    function reel(format, beat, style) {
+    async function reel(format, beat, style) {
       if (dataAge() > 6 * HOUR) return null;
       /* the whole day, midnight to midnight, not this moment: Reels go out in the evening, when there's no sun and the most gas, so a "right now" figure would show the dirtiest hour every time */
       const dayOf = (id) => { const rows = (SNAPSHOT.mix[id] || []).slice(0, 48).filter(Boolean); return rows.length < 40 ? null : Object.fromEntries(SNAPSHOT.fuels.map((k, x) => [k, rows.reduce((a, r) => a + r[x], 0) / rows.length])); };
@@ -2652,6 +2942,78 @@
         const full = dayNames(slots[best].ms).date;
         return { slots, lo: Math.min(...slots.map((q) => q.v)), hi: Math.max(...slots.map((q) => q.v)), best: { ...b, when: b.when === 'today' ? `today, ${full}` : `on ${full}`, short: b.when === 'today' ? 'Today' : b.when }, worst: at(worst), task: tasks[Math.floor(Date.now() / 86400000) % tasks.length], same: same[Math.floor(Date.now() / 86400000) % tasks.length], cut: winC(best) != null && winC(worst) ? Math.round(100 * (1 - winC(best) / winC(worst))) : null };
       };
+      /* the journey: how one fuel gets to a city's plugs, step by step along the real pipes and power lines */
+      const journeyOf = async () => {
+        const day = Math.floor(Date.now() / 86400000);
+        for (let n = 0; n < CITIES.length; n++) {
+          const [city, code] = CITIES[(day * 7 + n) % CITIES.length], p = locate(code), mix = p && dayOf(regionFor(code));
+          if (!mix) continue;
+          const model = modelFor(p, mix);
+          for (const f of day % 2 ? ['wind', 'gas'] : ['gas', 'wind']) {
+            const st = model.rows.find((q) => q.f === f);
+            if (!st || (mix[f] || 0) < 8) continue;
+            const power = model.route(st), miles = (pts) => Math.max(1, Math.round(pts.reduce((a, q, x) => a + (x ? distKm(pts[x - 1], q) : 0), 0) * .621));
+            if (f === 'wind') return { fuel: f, city, st, share: Math.round(mix[f]), legs: [power], miles: [miles(power)] };
+            const o = gasOrigin(p);
+            if (!o || !o.sources.length) continue;
+            const src = o.sources[0], term = o.terminals.find((x) => x.name === src.via[0]), from = term && term.from && term.from[src.key];
+            if (!from) continue;
+            let sea = [from.xy, term.xy], land = [term.xy, st.xy];
+            try { const legs = await gasLegs(src.key, term, from, st); if (legs) { sea = legs[0].pts; land = legs[1].pts; } } catch (e) { /* no pipe routes: straight lines between the stops */ }
+            return { fuel: f, city, st, share: Math.round(mix[f]), src: src.key, term: term.name, start: gasStart(src.key)[0], legs: [sea, land, power], miles: [sea, land, power].map(miles) };
+          }
+        }
+        return null;
+      };
+      /* wind against the wholesale price, half hour by half hour so far today */
+      const priceOf = () => {
+        const start = Date.parse(SNAPSHOT.start), byT = new Map(SNAPSHOT.prices.map((x) => [Date.parse(x.t), x.p])), wx = SNAPSHOT.fuels.indexOf('wind'), rows = [];
+        SNAPSHOT.mix[18].slice(0, Math.min(48, slotNow() + 1)).forEach((r, x) => { const p = byT.get(start + x * SLOT); if (r && p != null) rows.push({ x, wind: r[wx], p }); });
+        if (rows.length < 16) return null;
+        const sorted = rows.slice().sort((a, b) => b.wind - a.wind), q = Math.max(3, Math.floor(rows.length / 4)), avg = (a, k) => a.reduce((t, r) => t + r[k], 0) / a.length;
+        const side = (a) => ({ wind: Math.round(avg(a, 'wind')), p: avg(a, 'p'), pence: (avg(a, 'p') / 10).toFixed(1) });
+        return { rows, windy: side(sorted.slice(0, q)), calm: side(sorted.slice(-q)), hours: Math.round(rows.length / 2) };
+      };
+      /* grams of CO2 per kWh across Britain for a half hour: the average of the regions */
+      const gco2 = (x) => { const v = Object.values(SNAPSHOT.regions).map((r) => r[x]).filter((q) => q != null); return v.length ? v.reduce((a, q) => a + q, 0) / v.length : null; };
+      /* one kettle (a litre boiled is about 0.1 kWh) at the day's cleanest and dirtiest half hours */
+      const cuppaOf = () => {
+        const v = [];
+        for (let x = 0; x < 48; x++) { const g = gco2(x); if (g != null) v.push({ x, g }); }
+        if (v.length < 40) return null;
+        const at = (q) => ({ ...q, at: clock.format(new Date(Date.parse(SNAPSHOT.start) + q.x * SLOT)), grams: Math.round(q.g * .1) });
+        const lo = at(v.reduce((a, b) => (b.g < a.g ? b : a))), hi = at(v.reduce((a, b) => (b.g > a.g ? b : a)));
+        return { lo, hi, times: Math.round(hi.g / Math.max(lo.g, 1) * 10) / 10, v };
+      };
+      /* Britain against one other country over the last full year; a different country each day */
+      const RIVALS = ['France', 'Norway', 'Denmark', 'Poland', 'Germany', 'Ireland', 'Spain', 'United States', 'Sweden', 'Netherlands', 'Italy', 'Portugal', 'China', 'India', 'Australia', 'Japan', 'Canada', 'Brazil'];
+      const worldOf = () => {
+        const W2 = SNAPSHOT.world, uk = W2 && W2.countries['United Kingdom'];
+        if (!uk) return null;
+        const name = RIVALS[Math.floor(Date.now() / 86400000) % RIVALS.length], them = W2.countries[name];
+        if (!them) return null;
+        const parts = (c) => ({ wind: c.wind || 0, solar: c.solar || 0, nuclear: c.nuclear || 0, water: Math.max(0, (c.renewables || 0) - (c.wind || 0) - (c.solar || 0)), fossil: c.fossil || 0 });
+        const big = (c) => Object.entries(parts(c)).sort((a, b) => b[1] - a[1])[0];
+        return { name, year: W2.year, uk: parts(uk), them: parts(them), ukBig: big(uk), themBig: big(them), ukClean: Math.round(uk.low_carbon || 0), themClean: Math.round(them.low_carbon || 0) };
+      };
+      /* two regions, three rounds, a different pair each day */
+      const BOUTS = [[13, 1], [3, 4], [7, 6], [5, 3], [8, 9], [11, 12], [10, 14], [2, 4], [13, 7], [1, 2], [14, 11], [9, 5]];
+      const fightOf = () => {
+        const pair = BOUTS[Math.floor(Date.now() / 86400000) % BOUTS.length].map((id) => {
+          const mix = dayOf(id), g = (SNAPSHOT.regions[id] || []).slice(0, 48).filter((q) => q != null);
+          if (!mix || g.length < 40) return null;
+          const lo = Math.min(...g), x = g.indexOf(lo);
+          return { id, name: NAMES[id], renew: renewOfMix(mix), wind: Math.round(mix.wind || 0), clean: Math.round(lo), cleanAt: clock.format(new Date(Date.parse(SNAPSHOT.start) + x * SLOT)) };
+        });
+        if (pair.some((q) => !q)) return null;
+        const [a, b] = pair, rounds = [
+          { title: 'Renewables', note: 'share of the day', a: a.renew, b: b.renew, unit: '%', win: a.renew === b.renew ? null : a.renew > b.renew ? 0 : 1 },
+          { title: 'Cleanest half hour', note: 'grams of CO₂ per unit', a: a.clean, b: b.clean, unit: 'g', win: a.clean === b.clean ? null : a.clean < b.clean ? 0 : 1 },
+          { title: 'Wind power', note: 'share of the day', a: a.wind, b: b.wind, unit: '%', win: a.wind === b.wind ? null : a.wind > b.wind ? 0 : 1 },
+        ];
+        const score = [0, 1].map((n) => rounds.filter((r) => r.win === n).length);
+        return { a, b, rounds, score, winner: score[0] === score[1] ? null : score[0] > score[1] ? a : b };
+      };
       let peak = { v: -1 };
       const peakOf = (kinds) => { let best = { v: -1 }; dayRows.forEach((row, x) => SNAPSHOT.fuels.forEach((k, y) => { if (kinds.includes(k) && row[y] > best.v) best = { v: row[y], k, x }; })); return best; };
       peak = peakOf(['wind', 'solar']);
@@ -2660,7 +3022,7 @@
         when: (() => { const n = dayNames(Date.now()), time = clock.format(new Date()); return { time, date: n.date, weekday: n.weekday, stamp: `${n.short} · ${time}`, day: `${n.short} · MIDNIGHT TO MIDNIGHT` }; })(),
         regs: regs.sort((a, b) => a.cy - b.cy), top, low, mainly: mainFuels(low.mix).map((x) => x.fuel).join(' and ') || 'gas',
         guess: { fuel, word: FUEL_WORD[fuel] || fuel, v: Math.round(gb[fuel] || 0), year: year && year[fuel] != null ? Math.round(year[fuel]) : null },
-        homes: homesOf(gb), race: raceOf(dayRows), clock: clockOf(),
+        homes: homesOf(gb), race: raceOf(dayRows), clock: clockOf(), journey: format === 'journey' ? await journeyOf() : null, price: priceOf(), cuppa: cuppaOf(), world: worldOf(), fight: fightOf(), then: { wind: gb.wind == null ? null : Math.round(gb.wind) },
         day: { ...dayNames(Date.parse(SNAPSHOT.start) + 12 * HOUR), highs: SNAPSHOT.fuels.map((k, y) => { let x = 0; dayRows.forEach((r, z) => { if (r[y] > dayRows[x][y]) x = z; }); return { k, x, v: dayRows.length ? dayRows[x][y] : 0, at: clock.format(new Date(Date.parse(SNAPSHOT.start) + x * SLOT)) }; }).filter((h) => h.v >= 1 && h.k !== 'other').sort((a, b) => b.v - a.v).slice(0, 8).sort((a, b) => a.x - b.x || b.v - a.v), rows: dayRows, now: slotNow(), peak: Math.round(peak.v), peakFuel: peak.k, peakName: FUEL_NAME[peak.k] || peak.k, peakSlot: peak.x, peakAt: clock.format(new Date(Date.parse(SNAPSHOT.start) + peak.x * SLOT)) },
       };
       const F = FORMATS[format];

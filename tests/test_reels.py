@@ -149,6 +149,34 @@ class NoStoryDays(unittest.TestCase):
         self.assertIn('gas', info['caption'])
 
 
+    def test_price_reel_only_when_wind_really_was_cheaper(self):
+        """The price Reel teaches that wind brings the price down; on a day it didn't, there's no Reel rather than a wrong lesson."""
+        def windy_and_dear(s):
+            start = len(s['prices']) - 48
+            for k in range(48):
+                s['prices'][start + k]['p'] = round(40 + 1.6 * s['mix'][18][k][1], 2)
+        self.assertIsNone(self.reel(windy_and_dear, 'price'))
+
+    def test_no_fight_when_nobody_wins(self):
+        def same_everywhere(s):
+            for i in range(1, 15):
+                s['mix'][i] = [list(r) for r in s['mix'][18]]
+                s['regions'][i] = list(s['regions'][1])
+        self.assertIsNone(self.reel(same_everywhere, 'fight'))
+
+    def test_no_cuppa_on_a_flat_day(self):
+        def flat(s):
+            for i in range(1, 15):
+                s['regions'][i] = [150] * len(s['regions'][i])
+        self.assertIsNone(self.reel(flat, 'cuppa'))
+
+    def test_journey_follows_the_steps(self):
+        info = self.reel(lambda s: None, 'journey')
+        self.assertIsNotNone(info)
+        self.assertRegex(info['caption'], r"reached \w[\w ]*'s plugs")
+        self.assertIn('230 volts', info['caption'])
+        self.assertNotIn('right now', info['caption'])
+
     def test_reels_show_the_whole_day_not_the_evening(self):
         """Reels go out at 8pm, when there's no sun and the most gas. A gas-heavy last half hour must not set the figures."""
         def gassy_evening(s):
