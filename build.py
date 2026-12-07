@@ -90,8 +90,8 @@ page = assemble.page(snapshot, m, lookup, (HERE / 'member.json').read_text(encod
 
 # the public website: a complete document (index.html above is the same page without its <head>)
 TITLE = "Where's My Energy From?"
-DESCRIPTION = "Type your postcode to see what's powering your area right now, where your gas came from, and the cleanest time to run the washing. Free, across Great Britain."
-SEARCH_TITLE = "Where's My Energy From? What's powering your postcode right now"  # the line a search result shows; shares keep the plain name
+DESCRIPTION = "Type your postcode to see what's powering your area right now, where your gas came from and the cleanest time to run the washing. Free across Britain."  # under 155 characters so it isn't cut off
+SEARCH_TITLE = "Where's My Energy From? What powers your postcode"  # the line a search result shows, kept under 60 characters so Google doesn't cut it off; shares keep the plain name
 SITE = 'https://wheresmyenergyfrom.co.uk/'
 # the icon as real files, linked from every page: search engines only show an icon they can download
 ICONS = '<link rel="manifest" href="/manifest.webmanifest">\n<meta name="theme-color" content="#0a1b17">\n<link rel="icon" href="/favicon.ico" sizes="48x48">\n<link rel="icon" href="/favicon.svg" type="image/svg+xml">\n<link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">\n<link rel="apple-touch-icon" href="/apple-touch-icon.png">'
