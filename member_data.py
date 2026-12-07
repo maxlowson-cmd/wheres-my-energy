@@ -6,7 +6,7 @@ GSP = {1: 'P', 2: 'N', 3: 'G', 4: 'F', 5: 'M', 6: 'D', 7: 'K', 8: 'E', 9: 'B', 1
 PRODUCT = 'AGILE-24-10-01'
 UTC = dt.timezone.utc
 HALF = dt.timedelta(minutes=30)
-LIVE = 'https://wheresmyenergyfrom.co.uk/member.json'
+LIVE = 'https://www.wheresmyenergyfrom.co.uk/member.json'
 
 
 def last_sunday(year, month):

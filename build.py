@@ -90,9 +90,9 @@ page = assemble.page(snapshot, m, lookup, (HERE / 'member.json').read_text(encod
 
 # the public website: a complete document (index.html above is the same page without its <head>)
 TITLE = "Where's My Energy From?"
-DESCRIPTION = "Type your postcode to see what's powering your area right now, where your gas came from, and the cleanest time to run the washing. Free, across Great Britain."
-SEARCH_TITLE = "Where's My Energy From? What's powering your postcode right now"  # the line a search result shows; shares keep the plain name
-SITE = 'https://wheresmyenergyfrom.co.uk/'
+DESCRIPTION = "Type your postcode to see what's powering your area right now, where your gas came from and the cleanest time to run the washing. Free across Britain."  # under 155 characters so it isn't cut off
+SEARCH_TITLE = "Where's My Energy From? What powers your postcode"  # the line a search result shows, kept under 60 characters so Google doesn't cut it off; shares keep the plain name
+SITE = 'https://www.wheresmyenergyfrom.co.uk/'
 # the icon as real files, linked from every page: search engines only show an icon they can download
 ICONS = '<link rel="manifest" href="/manifest.webmanifest">\n<meta name="theme-color" content="#0a1b17">\n<link rel="icon" href="/favicon.ico" sizes="48x48">\n<link rel="icon" href="/favicon.svg" type="image/svg+xml">\n<link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">\n<link rel="apple-touch-icon" href="/apple-touch-icon.png">'
 # tells search engines the site's name (shown above the result instead of the bare address), its logo and its Instagram
@@ -119,10 +119,10 @@ document = f"""<!doctype html>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="{TITLE}">
 <meta property="og:locale" content="en_GB">
-<meta property="og:url" content="https://wheresmyenergyfrom.co.uk/">
-<link rel="canonical" href="https://wheresmyenergyfrom.co.uk/">
+<meta property="og:url" content="https://www.wheresmyenergyfrom.co.uk/">
+<link rel="canonical" href="https://www.wheresmyenergyfrom.co.uk/">
 <meta name="theme-color" content="#06704b">
-<meta property="og:image" content="https://wheresmyenergyfrom.co.uk/share.png">
+<meta property="og:image" content="https://www.wheresmyenergyfrom.co.uk/share.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -157,9 +157,9 @@ import places
 AREA_PAGES = places.build(snapshot, m['geo'], lookup, HERE / 'site', ICONS, json.loads((HERE / 'social' / 'facts.json').read_text(encoding='utf8')))
 # let search engines find every page
 PAGES = ['', 'method.html', 'privacy.html', 'credits.html'] + AREA_PAGES
-(HERE / 'site' / 'robots.txt').write_text('User-agent: *\nAllow: /\n\nSitemap: https://wheresmyenergyfrom.co.uk/sitemap.xml\n', encoding='utf8')
+(HERE / 'site' / 'robots.txt').write_text('User-agent: *\nAllow: /\n\nSitemap: https://www.wheresmyenergyfrom.co.uk/sitemap.xml\n', encoding='utf8')
 (HERE / 'site' / 'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-    + ''.join(f'  <url><loc>https://wheresmyenergyfrom.co.uk/{p}</loc><lastmod>{snapshot["taken"][:10]}</lastmod></url>\n' for p in PAGES) + '</urlset>\n', encoding='utf8')
+    + ''.join(f'  <url><loc>https://www.wheresmyenergyfrom.co.uk/{p}</loc><lastmod>{snapshot["taken"][:10]}</lastmod></url>\n' for p in PAGES) + '</urlset>\n', encoding='utf8')
 credit_rows = '\n'.join(f'''  <li><strong>{esc_html(p['place'])}</strong>: <a href="{esc_html(p['source'])}">{esc_html(p['title'])}</a> by {esc_html(p['artist'])}, <a href="{esc_html(p['license_url'] or p['source'])}">{esc_html(p['license'])}</a></li>''' for p in sorted(json.loads((HERE / 'social' / 'photos.json').read_text(encoding='utf8')), key=lambda p: p['place']))
 credits_page = (HERE / 'pages' / 'method.html').read_text(encoding='utf8')
 credits_page = credits_page[:credits_page.index('<main>')] + f'''<main>
