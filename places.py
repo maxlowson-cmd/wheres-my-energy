@@ -3,7 +3,7 @@ the answer without running the app. Rebuilt with the site every 30 minutes. Call
 import collections, csv, datetime as dt, heapq, html, json, math, pathlib, re, zoneinfo
 
 HERE = pathlib.Path(__file__).resolve().parent
-SITE = 'https://wheresmyenergyfrom.co.uk/'
+SITE = 'https://www.wheresmyenergyfrom.co.uk/'
 LONDON = zoneinfo.ZoneInfo('Europe/London')
 SLOT = 30 * 60
 

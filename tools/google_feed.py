@@ -8,7 +8,7 @@ import keys
 
 SITE = 'sc-domain:wheresmyenergyfrom.co.uk'
 API = 'https://www.googleapis.com/webmasters/v3/sites/' + urllib.parse.quote(SITE, safe='')
-HOME = 'https://wheresmyenergyfrom.co.uk/'
+HOME = 'https://www.wheresmyenergyfrom.co.uk/'
 
 
 def token():
@@ -26,7 +26,7 @@ def call(auth, url, body=None):
 
 
 def page_name(url):
-    path = url.replace(HOME, '/').split('?')[0]
+    path = url.replace(HOME, '/').replace(HOME.replace('www.', ''), '/').split('?')[0]
     found = re.match(r'/area/([a-z0-9-]+)/$', path)
     return {'/': 'Home page', '/area/': 'All areas', '/method.html': 'How it works'}.get(path) or (found[1].replace('-', ' ').title() + ' area page' if found else path)
 

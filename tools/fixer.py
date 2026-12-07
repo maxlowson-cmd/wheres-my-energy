@@ -28,7 +28,7 @@ else:
         IG_TOKEN = max(re.findall(r'(?:EA|IG)[A-Za-z0-9_-]{80,}', (KEYS / 'Meta-Token.txt').read_text(encoding='utf8')), key=len)
     except Exception:
         IG_TOKEN = ''
-SITE = 'https://wheresmyenergyfrom.co.uk/'
+SITE = 'https://www.wheresmyenergyfrom.co.uk/'
 REPO = 'https://api.github.com/repos/maxlowson-cmd/wheres-my-energy'
 RELAY = 'https://wheres-my-energy-relay.wheresmyenergy.workers.dev'
 LONDON = zoneinfo.ZoneInfo('Europe/London')

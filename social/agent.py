@@ -10,7 +10,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import extras
 from playwright.sync_api import sync_playwright
 
-SITE = 'https://wheresmyenergyfrom.co.uk/'
+SITE = 'https://www.wheresmyenergyfrom.co.uk/'
 RELAY = 'https://wheres-my-energy-relay.wheresmyenergy.workers.dev'
 GRAPH = 'https://graph.facebook.com/v25.0'
 IG = '17841480414221894'

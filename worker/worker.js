@@ -353,7 +353,7 @@ async function siteHealth(env) {
 
 /* email alerts: one message each morning. Nothing is sent until the address owner confirms, and every email can unsubscribe, which deletes the row. */
 const EMAIL = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/;
-const SITE_URL = 'https://wheresmyenergyfrom.co.uk';
+const SITE_URL = 'https://www.wheresmyenergyfrom.co.uk';
 const RELAY_URL = 'https://wheres-my-energy-relay.wheresmyenergy.workers.dev';
 const ALERT_CRON = '30 6,7 * * *'; // Cloudflare's clock is UTC, so this covers 07:30 UK time in winter and summer
 const SOCIAL_CRON = '15 7,8,11,12,19,20 * * *'; // covers each posting time in UK winter and summer; socialDue picks the real ones
@@ -523,7 +523,7 @@ function ics(url) {
   if (!DISTRICT.test(d) || !Number.isFinite(s) || !Number.isFinite(e) || e <= s || e - s > 12 * 3600000 || s < now - 86400000 || s > now + 3 * 86400000) return new Response('Bad link', { status: 400 });
   const name = (url.searchParams.get('n') || d).replace(/[^\w '&-]/g, '').slice(0, 30).trim() || d;
   const z = (t) => new Date(t).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
-  const link = `https://wheresmyenergyfrom.co.uk/?pc=${d}`;
+  const link = `https://www.wheresmyenergyfrom.co.uk/?pc=${d}`;
   const body = ['BEGIN:VCALENDAR', 'VERSION:2.0', "PRODID:-//Where's My Energy From//EN", 'METHOD:PUBLISH', 'BEGIN:VEVENT', `UID:${z(s)}-${d}@wheresmyenergyfrom.co.uk`, `DTSTAMP:${z(now)}`,
     `DTSTART:${z(s)}`, `DTEND:${z(e)}`, `SUMMARY:Greenest time for power in ${name}`, `DESCRIPTION:Good time to run the washing or charge up. See the latest: ${link}`, `URL:${link}`,
     'BEGIN:VALARM', 'TRIGGER:-PT10M', 'ACTION:DISPLAY', `DESCRIPTION:Greenest time for power in ${name} starts soon`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
