@@ -43,10 +43,34 @@ async function readJson(request) {
   try { const v = JSON.parse(text); return v && typeof v === 'object' ? v : null; } catch (e) { return null; }
 }
 
+/* the owner's own test searches, kept out of every search count. The list lives in the private data repo and arrives with
+   each dashboard fetch (?skip=), so no postcode is written in this public code. Only the district ever leaves a visitor's
+   device, so a full test postcode can't be told apart from a neighbour's: its district is dropped up to the day the list
+   first named it, and after that the owner's own devices stay out with ?notme on the site. A district on its own (LL28
+   style) is always dropped. */
+const CLEAN = (a, b) => `district NOT IN (SELECT value FROM json_each(?${a})) AND NOT EXISTS (SELECT 1 FROM json_each(?${b}) j WHERE j.key = counts.district AND counts.day <= j.value)`;
+async function testList(env, skip) {
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)').run();
+  const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'test_postcodes'").first();
+  const old = row ? JSON.parse(row.value) : { always: [], past: {} };
+  if (skip === null || skip === undefined) return old;
+  const list = { always: [], past: {} };
+  for (const raw of String(skip).split(/[,;\n]+/)) {
+    const pc = raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (DISTRICT.test(pc)) { if (!list.always.includes(pc)) list.always.push(pc); continue; }
+    const d = pc.slice(0, -3);
+    if (pc.length >= 5 && DISTRICT.test(d) && /^\d[A-Z]{2}$/.test(pc.slice(-3))) list.past[d] = old.past[d] || today();
+  }
+  if (JSON.stringify(list) !== JSON.stringify(old)) await env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('test_postcodes', ?1)").bind(JSON.stringify(list)).run();
+  return list;
+}
+const testArgs = (t) => [JSON.stringify(t.always), JSON.stringify(t.past)];
+
 async function count(request, env, headers) {
   const body = await readJson(request);
   const d = body && typeof body.d === 'string' ? body.d.toUpperCase() : '';
   if (!DISTRICT.test(d)) return reply(400, headers, { error: 'bad district' });
+  if ((await testList(env)).always.includes(d)) return reply(204, headers);
   await env.DB.prepare('INSERT INTO counts (day, district, n) VALUES (?1, ?2, 1) ON CONFLICT (day, district) DO UPDATE SET n = n + 1').bind(today(), d).run();
   return reply(204, headers);
 }
@@ -68,7 +92,7 @@ async function stats(url, env) {
   if (!env.STATS_KEY || url.searchParams.get('key') !== env.STATS_KEY) return new Response('Not found', { status: 404 });
   const days = Math.min(365, Math.max(1, Number(url.searchParams.get('days')) || 30));
   const since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
-  const { results } = await env.DB.prepare('SELECT district, SUM(n) AS n FROM counts WHERE day >= ?1 GROUP BY district ORDER BY n DESC').bind(since).all();
+  const { results } = await env.DB.prepare(`SELECT district, SUM(n) AS n FROM counts WHERE day >= ?1 AND ${CLEAN(2, 3)} GROUP BY district ORDER BY n DESC`).bind(since, ...testArgs(await testList(env))).all();
   return new Response(JSON.stringify({ since, total: results.reduce((a, r) => a + r.n, 0), districts: results }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 }
 
@@ -108,15 +132,15 @@ const postGroup = (kind) => { const lead = String(kind).split('|')[0]; return le
 async function dashboard(url, env) {
   if (!env.STATS_KEY || url.searchParams.get('key') !== env.STATS_KEY) return new Response('Not found', { status: 404 });
   const iso = (back) => new Date(Date.now() - back * 86400000).toISOString().slice(0, 10);
-  const since = iso(59), month = iso(29), ig = await igNumbers(env);
+  const since = iso(59), month = iso(29), ig = await igNumbers(env), tests = testArgs(await testList(env, url.searchParams.get('skip')));
   const keep = (name, n) => env.DB.prepare("INSERT INTO hits (day, name, detail, n) VALUES (?1, ?2, 'instagram', ?3) ON CONFLICT (day, name, detail) DO UPDATE SET n = ?3").bind(today(), name, n).run();
   if (ig) await keep('followers', ig.followers);
   if (ig && ig.following !== null) await keep('following', ig.following); // how many accounts we follow: if it stays flat, new followers are people we don't follow
   const all = (sql, ...args) => env.DB.prepare(sql).bind(...args).all().then((r) => r.results);
   const [hits, searches, areas, alerts, posts] = await Promise.all([
     all('SELECT day, name, detail, n FROM hits WHERE day >= ?1', since),
-    all('SELECT day, SUM(n) AS n FROM counts WHERE day >= ?1 GROUP BY day', since),
-    all('SELECT district, SUM(n) AS n FROM counts WHERE day >= ?1 GROUP BY district ORDER BY n DESC LIMIT 12', month),
+    all(`SELECT day, SUM(n) AS n FROM counts WHERE day >= ?1 AND ${CLEAN(2, 3)} GROUP BY day`, since, ...tests),
+    all(`SELECT district, SUM(n) AS n FROM counts WHERE day >= ?1 AND ${CLEAN(2, 3)} GROUP BY district ORDER BY n DESC LIMIT 12`, month, ...tests),
     all('SELECT COUNT(*) AS n FROM subscribers WHERE confirmed = 1'),
     all('SELECT media_id, day, type, caption, posted, stats FROM social_posts ORDER BY posted DESC LIMIT 60'),
   ]);
@@ -148,11 +172,11 @@ const signed = (n, word) => `${n > 0 ? '+' : ''}${n} ${word}${Math.abs(n) === 1 
 const tally = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 async function numbersUpdate(env, preview) {
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS report_state (id INTEGER PRIMARY KEY, data TEXT NOT NULL, taken INTEGER NOT NULL)').run();
-  const one = (sql) => env.DB.prepare(sql).first();
+  const one = (sql, ...args) => env.DB.prepare(sql).bind(...args).first(), tests = testArgs(await testList(env));
   const [ig, { results: hits }, lookups, signups, saved] = await Promise.all([
     igNumbers(env),
     env.DB.prepare("SELECT name, detail, SUM(n) AS n FROM hits WHERE name IN ('visit', 'share') GROUP BY name, detail").all(),
-    one('SELECT COALESCE(SUM(n), 0) AS n FROM counts'),
+    one(`SELECT COALESCE(SUM(n), 0) AS n FROM counts WHERE ${CLEAN(1, 2)}`, ...tests),
     one('SELECT COUNT(*) AS n FROM subscribers WHERE confirmed = 1'),
     one('SELECT data, taken FROM report_state WHERE id = 1'),
   ]);
@@ -172,7 +196,7 @@ async function numbersUpdate(env, preview) {
     comments += c - oldC;
     if (score > 0 && (!top || score > top.score)) top = { id, score, likes: l - oldL, comments: c - oldC };
   }
-  const followers = now.followers - before.followers, lookupsNew = now.lookups - before.lookups, signupsNew = now.signups - before.signups, sharesNew = now.shares - before.shares;
+  const followers = now.followers - before.followers, lookupsNew = Math.max(0, now.lookups - before.lookups), signupsNew = now.signups - before.signups, sharesNew = now.shares - before.shares;
   const came = Object.keys(now.visits).map((s) => [s, now.visits[s] - (before.visits[s] || 0)]).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]);
   const visits = came.reduce((a, x) => a + x[1], 0);
   if (ig && !followers && !likes && !comments && !visits && !lookupsNew && !signupsNew && !sharesNew) return '';

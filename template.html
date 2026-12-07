@@ -2774,8 +2774,9 @@
   setInterval(refreshIfOld, 5 * 60000);
   function setAddressBar(d) { try { history.replaceState(null, '', d ? `?pc=${d}` : location.pathname); } catch (e) {} }
   const COUNTING = location.hostname.replace(/^www\./, '') === 'wheresmyenergyfrom.co.uk' && !navigator.webdriver;
-  function countEvent(e, d) { if (API && COUNTING) fetch(`${API}/hit`, { method: 'POST', keepalive: true, body: JSON.stringify({ e, d }) }).catch(() => {}); }
-  function countDistrict(d) { if (API) fetch(`${API}/count`, { method: 'POST', keepalive: true, body: JSON.stringify({ d }) }).catch(() => {}); }
+  const notMe = () => { try { return new URLSearchParams(location.search).has('notme') ? new URLSearchParams(location.search).get('notme') !== '0' : localStorage.getItem('wme-notme') === '1'; } catch (e) { return false; } };  // the owner's own devices: set by hit.js from ?notme
+  function countEvent(e, d) { if (API && COUNTING && !notMe()) fetch(`${API}/hit`, { method: 'POST', keepalive: true, body: JSON.stringify({ e, d }) }).catch(() => {}); }
+  function countDistrict(d) { if (API && !notMe()) fetch(`${API}/count`, { method: 'POST', keepalive: true, body: JSON.stringify({ d }) }).catch(() => {}); }
 
   function openResults(render) {
     $('error').hidden = true;

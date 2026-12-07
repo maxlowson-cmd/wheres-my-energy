@@ -1,8 +1,14 @@
-/* Counts page opens and where visitors came from. Plain daily totals: no cookies, nothing stored on the device, nothing that identifies anyone. */
+/* Counts page opens and where visitors came from. Plain daily totals: no cookies, nothing that identifies anyone.
+   Opening any page with ?notme marks this device as the owner's, so it's never counted again (?notme=0 undoes it). That mark is the only thing stored. */
 (function () {
   var API = 'https://wheres-my-energy-relay.wheresmyenergy.workers.dev';
   var home = location.hostname.replace(/^www\./, '');
   if (home !== 'wheresmyenergyfrom.co.uk' || navigator.webdriver) return;
+  try {
+    var q = new URLSearchParams(location.search).get('notme');
+    if (q === '0') localStorage.removeItem('wme-notme'); else if (q !== null) localStorage.setItem('wme-notme', '1');
+    if (localStorage.getItem('wme-notme') === '1') return;
+  } catch (e) {}
   var nav = performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null;
   if (nav && nav.type === 'reload') return;
   var host = '';

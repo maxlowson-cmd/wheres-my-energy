@@ -3,7 +3,7 @@ SOCIAL_KEY) and are never printed. Runs each morning on GitHub Actions in the pr
 
 Usage: python dashboard_feed.py <output.json>
 """
-import json, pathlib, re, sys, urllib.request
+import json, pathlib, re, sys, urllib.parse, urllib.request
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import keys
@@ -11,7 +11,10 @@ import keys
 link = keys.get('STATS_URL')
 key = re.search(r'[?&]key=([^&\s]+)', link).group(1)
 base = link.split('/stats')[0]
-request = urllib.request.Request(f'{base}/dashboard?key={key}', headers={'User-Agent': 'wme-dashboard/1.0'})
+# the owner's own test postcodes, one per line, kept in the private data repo so they never appear in this public code
+tests = pathlib.Path('test_postcodes.txt')
+skip = ','.join(x.strip() for x in tests.read_text().splitlines() if x.strip() and not x.startswith('#')) if tests.exists() else ''
+request = urllib.request.Request(f'{base}/dashboard?key={key}' + (f'&skip={urllib.parse.quote(skip)}' if skip else ''), headers={'User-Agent': 'wme-dashboard/1.0'})
 import dash_ping
 try:
     rows = json.load(urllib.request.urlopen(request, timeout=60))
