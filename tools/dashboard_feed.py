@@ -32,16 +32,27 @@ except Exception as e:
 
 def without_bots(rows):
     """A bot that works through postcodes in order (30 Nov and 6 Dec 2026: 443 and 177 'searches' on days with almost no
-    visits) isn't people. Drop those days' search counts, and areas swept in a run (LL70, LL72... all with the same count)."""
+    visits) isn't people. Drop those days' search counts, and areas swept in a run (LL70, LL72... all with the same count).
+    Every searched district comes through now (for the map), so a run means 4+ districts in one area with the same count
+    and numbers no more than 2 apart, not just 4 with the same count: four people in B1, B14, B30 and B90 are real."""
     for r in rows:
         if r['table'] == 'daily' and (r['searches'] or 0) > 30 + 5 * max(r['views'] or 0, r['visits'] or 0):
             r['searches'] = None
-    areas = [r for r in rows if r['table'] == 'area']
     sweep = {}
-    for r in areas:
-        letters = re.match(r'[A-Z]+', r['district'])
-        sweep.setdefault((letters[0] if letters else '', r['searches']), []).append(r)
-    bots = {id(r) for group in sweep.values() if len(group) >= 4 for r in group}
+    for r in rows:
+        m = r['table'] == 'area' and re.match(r'([A-Z]+)(\d+)', r['district'])
+        if m:
+            sweep.setdefault((m[1], r['searches']), []).append((int(m[2]), r))
+    bots = set()
+    for group in sweep.values():
+        group.sort(key=lambda x: x[0])
+        run = group[:1]
+        for prev, cur in zip(group, group[1:]):
+            if cur[0] - prev[0] > 2:
+                bots |= {id(r) for _, r in run} if len(run) >= 4 else set()
+                run = []
+            run.append(cur)
+        bots |= {id(r) for _, r in run} if len(run) >= 4 else set()
     return [r for r in rows if id(r) not in bots]
 
 

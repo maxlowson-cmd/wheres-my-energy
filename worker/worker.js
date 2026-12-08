@@ -140,7 +140,7 @@ async function dashboard(url, env) {
   const [hits, searches, areas, alerts, posts] = await Promise.all([
     all('SELECT day, name, detail, n FROM hits WHERE day >= ?1', since),
     all(`SELECT day, SUM(n) AS n FROM counts WHERE day >= ?1 AND ${CLEAN(2, 3)} GROUP BY day`, since, ...tests),
-    all(`SELECT district, SUM(n) AS n FROM counts WHERE day >= ?1 AND ${CLEAN(2, 3)} GROUP BY district ORDER BY n DESC LIMIT 12`, month, ...tests),
+    all(`SELECT district, SUM(n) AS n FROM counts WHERE day >= ?1 AND ${CLEAN(2, 3)} GROUP BY district ORDER BY n DESC LIMIT 3000`, month, ...tests),
     all('SELECT COUNT(*) AS n FROM subscribers WHERE confirmed = 1'),
     all('SELECT media_id, day, type, caption, posted, stats FROM social_posts ORDER BY posted DESC LIMIT 60'),
   ]);
