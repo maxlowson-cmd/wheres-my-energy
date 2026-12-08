@@ -732,7 +732,7 @@ def encode_reel(work, secs, ff, track=None, first=0.0, voices=()):
         music = f"[1:a]volume={.28 if track else 1},afade=t=in:st=0:d=0.08,afade=t=out:st={max(0, secs - 1.4):.2f}:d=1.4[m]"
         lays = ''.join(f"[{n + 2}:a]aresample=44100,pan=stereo|c0=c0|c1=c0,volume=1.6,adelay={int(at * 1000)}|{int(at * 1000)},apad[v{n}];" for n, (at, _) in enumerate(voices))
         fade = ['-filter_complex', f"{music};{lays}[m]{''.join(f'[v{n}]' for n in range(len(voices)))}amix=inputs={len(voices) + 1}:duration=first,volume={len(voices) + 1}[a]", '-map', '0:v', '-map', '[a]']
-    fit = int(8 * REEL_MAX_BYTES * .9 / secs / 1000) - 170  # kbit/s of video that fits the size limit at this length (long, voiced Reels need it)
+    fit = min(5000, int(8 * REEL_MAX_BYTES * .9 / max(secs, 1) / 1000) - 170)  # kbit/s of video that fits the size limit at this length (long, voiced Reels need it)
     for rate in sorted({5000, 3000, 2000, fit, int(fit * .8)}, reverse=True):
         if rate < 600:
             continue
