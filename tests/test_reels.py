@@ -305,6 +305,22 @@ class WholeReel(unittest.TestCase):
         self.assertEqual(len({x['voice'][0][1] for x in seen}), 3)
         self.assertIn('kettle', seen[1]['voice'][0][1])
 
+    def test_every_format_is_voiced_with_hooks(self):
+        """Every Reel tries a spoken hook, so each night adds to what we know about which openings work."""
+        Browser.open(PAGE)
+        try:
+            for fmt in agent.REEL_FORMATS:
+                if not has_story(fmt):
+                    continue
+                hooks = {(i or {}).get('hook') for i in (Browser.page.evaluate('([f, b, s, h]) => WMESocial.reel(f, b, s, h)', [fmt, .5, 'dark', n]) for n in range(3))}
+                info = Browser.page.evaluate('([f, b, s, h]) => WMESocial.reel(f, b, s, h)', [fmt, .5, 'dark', 0])
+                if info is None:
+                    continue
+                self.assertTrue(info['voice'], f'{fmt} has a voice')
+                self.assertEqual(len(hooks), 3, f'{fmt} has three hooks: {hooks}')
+        finally:
+            Browser.close()
+
     def test_encode_refuses_a_too_short_video(self):
         import imageio_ffmpeg
         work = TMP / 'short'
