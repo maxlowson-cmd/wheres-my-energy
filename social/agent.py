@@ -662,41 +662,64 @@ VOICE_MAX_SECONDS = 45
 
 
 def plan_voice(info, beat, work):
-    """Voice each of the Reel's lines. Returns the beat, slowed (by half beats where it can, so the cuts stay on the music)
-    until every line finishes before the next scene, and the voice clips as (start beat, wav). No voice: (beat, [])."""
+    """Voice each of the Reel's lines and plan the Reel's clock around them. Only a scene whose line is longer than the scene
+    plays on longer (in half beats, so the cuts stay on the music); the rest keep their pace, so nothing drags.
+    Returns (knots, clips): knots are [video seconds, story seconds] pairs and clips are (video seconds, wav). No voice: (None, [])."""
     lines = info.get('voice') or []
     if not VOICE or not lines:
-        return beat, []
+        return None, []
     import voice
-    cues, out, need = [a for a, _ in lines] + [info['voiceEnd']], [], beat
+    cues, said = [a for a, _ in lines] + [info['voiceEnd']], []
     for n, (at, text) in enumerate(lines):
         path = work / f'voice{n}.wav'
         secs = voice.say(text, path)
         if secs is None:
-            return beat, []
-        need = max(need, (secs + .35) / max(cues[n + 1] - at, .5))
-        out.append((at, path))
-    if need > beat:
-        k = math.ceil(need / beat * 2) / 2  # in half beats: still on the music, without stretching a 1.3x need to 2x
-        beat = beat * k if k <= 3 else need
-    return min(beat, VOICE_MAX_SECONDS / info['beats']), out
+            return None, []
+        said.append((path, secs))
+    knots, out, clips, half = [[0.0, 0.0]], 0.0, [], beat / 2
+    for n, (path, secs) in enumerate(said):
+        start, story = cues[n] * beat, (cues[n + 1] - cues[n]) * beat
+        if start > knots[-1][1]:  # any silent opening keeps its pace
+            out += start - knots[-1][1]
+            knots.append([out, start])
+        clips.append((out, path))
+        need = math.ceil((secs + .35) / half - 1e-9) * half
+        if need > story + 1e-6:  # play the scene's opening at full speed so it lands crisply, then ease through the rest while the line finishes
+            quick = story * .6
+            knots.append([out + quick, start + quick])
+            out += need
+        else:
+            out += story
+        knots.append([out, start + story])
+    total = info['beats'] * beat
+    out += total - knots[-1][1]  # the end card at its own pace
+    knots.append([out, total])
+    if out > VOICE_MAX_SECONDS:  # squeeze evenly rather than cut
+        k = VOICE_MAX_SECONDS / out
+        knots = [[x * k, y] for x, y in knots]
+        clips = [(x * k, p) for x, p in clips]
+    return knots, clips
 
 
-def render_reel(page, order, beat, style, work):
+def render_reel(page, order, beat, style, work, history=()):
     """Draw the first format with a story today into work/f0000.jpg ... Returns its info (with the caption's sign-off) or None.
-    A voiced format is drawn at the slower beat its voiceover needs; info['voices'] holds (start seconds, wav) for each line."""
+    A voiced format gets longer scenes where its lines need them; info['voices'] holds (start seconds, wav) for each line."""
     info = None
     for fmt in order:
-        info = page.evaluate('([f, b, s]) => WMESocial.reel(f, b, s)', [fmt, beat, style])
+        tried = sum(1 for r in history if str(r.get('type', '')).startswith(f'reel|{fmt}|'))  # each format's hooks take turns
+        info = page.evaluate('([f, b, s, h]) => WMESocial.reel(f, b, s, h)', [fmt, beat, style, tried])
         if info:
             break
     if not info:
         return None
-    slow, clips = plan_voice(info, beat, work)
-    if clips and abs(slow - beat) > 1e-6:
-        info = page.evaluate('([f, b, s]) => WMESocial.reel(f, b, s)', [info['format'], slow, style]) or info
-    info['voices'] = [(at * slow, path) for at, path in clips] if clips else []
-    info['beat'] = slow if clips else beat
+    knots, clips = plan_voice(info, beat, work)
+    info['voices'], info['beat'] = clips, beat
+    info['voice_at'] = [round(at, 2) for at, _ in clips]
+    if knots:
+        info['frames'] = page.evaluate('k => WMESocial.reelWarp(k)', knots)
+        info['seconds'] = info['frames'] / 30
+        story = info['thumb'] / 1000  # the cover moment, moved to where it falls in the longer video
+        info['thumb'] = round(1000 * next((a[0] + (b[0] - a[0]) * (story - a[1]) / ((b[1] - a[1]) or 1) for a, b in zip(knots, knots[1:]) if a[1] <= story <= b[1]), story))
     for i in range(info['frames']):
         (work / f'f{i:04d}.jpg').write_bytes(base64.b64decode(page.evaluate('i => WMESocial.reelFrame(i)', i).split(',', 1)[1]))
     info['signoff'] = page.evaluate('WMESocial.signoff')
@@ -767,12 +790,12 @@ def make_reel(history=(), url=None):
         import soundtrack
         pick = int(time.time() // 60)  # a different style, key, tempo and tune for (almost) every Reel
         track = work / f'made-{soundtrack.STYLES[pick % len(soundtrack.STYLES)]}-{pick % 997}.wav'
-        beat = 60 / soundtrack.write(track, pick, seconds=VOICE_MAX_SECONDS + 5)  # long enough for a slowed, voiced Reel
+        beat = 60 / soundtrack.write(track, pick, seconds=VOICE_MAX_SECONDS + 5)  # long enough for a longer, voiced Reel
     order, style = reel_plan(history)
     with sync_playwright() as p:
         browser, page = open_site(p, url)
         try:
-            info = render_reel(page, order, beat, style, work)
+            info = render_reel(page, order, beat, style, work, history)
         finally:
             browser.close()
     if not info:
@@ -814,7 +837,7 @@ def reel_post(today, slot, history=()):
     if not made:
         return False
     video, caption, info = made
-    print('reel made', info['format'], info['style'], len(video), 'bytes,', info['seconds'], 's, track', info['track'], info['bpm'], 'bpm')
+    print('reel made', info['format'], info['style'], 'hook', info.get('hook'), len(video), 'bytes,', info['seconds'], 's, track', info['track'], info['bpm'], 'bpm')
     if DRY:
         OUT.mkdir(exist_ok=True)
         (OUT / 'reel.mp4').write_bytes(video)
@@ -843,7 +866,7 @@ def reel_post(today, slot, history=()):
         print('reel not posted:', str(e)[:300])
         relay_soft('telegram', text='Reel turned down by Instagram, posting a normal post.')
         return False
-    relay_soft('log', media_id=media, day=today, type=f"reel|{info['format']}|subj:regions", caption=caption, novelty=0.5)
+    relay_soft('log', media_id=media, day=today, type=f"reel|{info['format']}|subj:regions" + (f"|hook:{info['format']}-{info['hook']}" if info.get('hook') else ''), caption=caption, novelty=0.5)
     relay_soft('telegram', text=f"Reel posted ({info['format']}): {short(caption.split(chr(10))[0], 60)}")
     print('posted reel', media)
     return True

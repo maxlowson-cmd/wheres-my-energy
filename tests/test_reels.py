@@ -283,13 +283,27 @@ class WholeReel(unittest.TestCase):
             video, caption, info = agent.make_reel([], url=PAGE)
         self.assertEqual(len(said), 6)
         self.assertIn('1882', said[0])
-        self.assertTrue(info['beat'] * 4 >= 3.2 + .35, 'each four-beat scene is long enough for its line')
-        self.assertGreater(info['seconds'], 15, 'voiced Reels run longer')
+        gaps = [b - a for a, b in zip(info['voice_at'], info['voice_at'][1:])]
+        self.assertTrue(all(g >= 3.2 + .3 for g in gaps), f'each line ends before the next starts: {gaps}')
+        self.assertTrue(15 < info['seconds'] < 30, f"longer, but only where the lines need it: {info['seconds']}")
+        self.assertEqual(info['hook'], 'history', 'the first Reel of a format opens with its first hook')
         path = TMP / 'voiced.mp4'
         path.write_bytes(video)
         secs, sound = agent.video_facts(ff, path)
         self.assertAlmostEqual(secs, info['seconds'], delta=.2)
         self.assertTrue(sound)
+
+    def test_hooks_take_turns(self):
+        """Each voiced format has several opening lines; they rotate, so the numbers can show which one holds people."""
+        with mock.patch.dict(os.environ, {'REEL_FORMAT': 'journey'}):
+            Browser.open(PAGE)
+            try:
+                seen = [Browser.page.evaluate('([f, b, s, h]) => WMESocial.reel(f, b, s, h)', ['journey', .5, 'dark', n]) for n in range(3)]
+            finally:
+                Browser.close()
+        self.assertEqual(len({x['hook'] for x in seen}), 3)
+        self.assertEqual(len({x['voice'][0][1] for x in seen}), 3)
+        self.assertIn('kettle', seen[1]['voice'][0][1])
 
     def test_encode_refuses_a_too_short_video(self):
         import imageio_ffmpeg
