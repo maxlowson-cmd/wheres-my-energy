@@ -73,6 +73,13 @@ def differs(a, b, by=4.0):
     return max(abs(x - y) for x, y in zip(mean(a), mean(b))) > by or sum(1 for p, q in zip(pixels(a), pixels(b)) if max(abs(x - y) for x, y in zip(p, q)) > 40) > 200
 
 
+def has_story(fmt):
+    """Every format has a story on the fixture day, except that the price Reel needs eight hours of today's prices
+    (16 half hours), so before 8am it rightly makes nothing. Reels go out in the evening."""
+    import zoneinfo
+    return fmt != 'price' or dt.datetime.now(zoneinfo.ZoneInfo('Europe/London')).hour >= 8
+
+
 class FormatsAndLooks(Browser, unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -91,6 +98,9 @@ class FormatsAndLooks(Browser, unittest.TestCase):
             for style in agent.REEL_STYLES:
                 with self.subTest(fmt=fmt, style=style):
                     info = self.page.evaluate('([f, b, s]) => WMESocial.reel(f, b, s)', [fmt, .5, style])
+                    if not has_story(fmt):
+                        self.assertIsNone(info, 'the price Reel waits for eight hours of today')
+                        continue
                     self.assertIsNotNone(info, 'the fixture day has a story for every format')
                     self.assertEqual(info['format'], fmt)
                     self.assertEqual(info['frames'], round(info['seconds'] * 30))
@@ -100,13 +110,13 @@ class FormatsAndLooks(Browser, unittest.TestCase):
                     self.assertEqual(a.size, (1080, 1920))
                     self.assertTrue(differs(a, b) and differs(b, c), 'frames should change as the Reel plays')
                     firsts[fmt, style] = b
-        for fmt in agent.REEL_FORMATS:
+        for fmt in filter(has_story, agent.REEL_FORMATS):
             self.assertTrue(differs(firsts[fmt, 'dark'], firsts[fmt, 'light'], 12), f'{fmt}: light should look different from dark')
         self.assertEqual(self.errors, [])
 
     def test_captions_never_name_the_sources(self):
         signoff = self.page.evaluate('WMESocial.signoff')
-        for fmt in agent.REEL_FORMATS:
+        for fmt in filter(has_story, agent.REEL_FORMATS):
             info = self.page.evaluate('([f, b, s]) => WMESocial.reel(f, b, s)', [fmt, .5, 'dark'])
             caption = agent.no_sources(info['caption'] + signoff)
             self.assertNotRegex(caption, r'(?i)NESO|Elexon|Carbon Intensity|free data|public data|open data')
