@@ -557,13 +557,20 @@ def publish(image_url, caption=None, story=False, alt=None):
 
 REEL_DAYS = (1, 4)  # Tuesday and Friday: the evening post is a Reel
 REEL_APPROVAL = False  # Max (6 Dec 2026): post Reels straight away; True brings back the Telegram Post it step
-REEL_DAILY_UNTIL = dt.date(2026, 12, 20)  # Max's two-week test (from 6 Dec): every evening is a Reel, then compare follows with picture posts
+REEL_DAILY_UNTIL = dt.date(2026, 12, 22)  # Max's test: every evening is a Reel; from 9 Dec (his call, 8 Dec) a midday Reel too, so 2 Reels + 1 picture post a day
+REEL_NOON_FROM = dt.date(2026, 12, 9)
 
 
 def reel_evening(day):
     return day.weekday() in REEL_DAYS or day <= REEL_DAILY_UNTIL
 
 
+def reel_noon(day):
+    return REEL_NOON_FROM <= day <= REEL_DAILY_UNTIL
+
+
+# at midday the day is half forecast, so the midday Reel leads with formats that don't lean on today's whole day
+NOON_FORMATS = ('clock', 'then', 'world', 'months', 'trend', 'journey')
 REEL_FORMATS = ('two', 'homes', 'journey', 'price', 'guess', 'race', 'fight', 'then', 'day', 'cuppa', 'world', 'clock', 'months', 'trend')  # map and no-map formats alternate, so the feed doesn't look the same twice
 REEL_STYLES = ('dark', 'light', 'sunrise', 'midnight', 'paper')  # the share pictures' three looks plus two Reel-only ones (neon navy, newspaper); they take turns too
 MUSIC = pathlib.Path(__file__).resolve().parent / 'music'  # royalty-free tracks the owner chose (Pixabay licence: social use, no credit needed)
@@ -602,12 +609,14 @@ def pick_track(history):
     return tracks[used % len(tracks)]  # take turns, so the same track never plays twice in a row
 
 
-def reel_plan(history):
+def reel_plan(history, slot=None):
     """Which formats to try, in order, and which look. Formats take turns; looks take turns out of step with them, so over
     formats x looks Reels every format appears in every look. REEL_FORMAT and REEL_STYLE (tests) pick one."""
     used = sum(1 for r in history if str(r.get('type', '')).startswith('reel'))
     k = len(REEL_FORMATS)
     order = list(REEL_FORMATS[used % k:] + REEL_FORMATS[:used % k])
+    if slot == 'noon':
+        order = [f for f in order if f in NOON_FORMATS] + [f for f in order if f not in NOON_FORMATS]
     if os.environ.get('REEL_FORMAT') in REEL_FORMATS:
         order = [os.environ['REEL_FORMAT']]
     style = os.environ.get('REEL_STYLE') if os.environ.get('REEL_STYLE') in REEL_STYLES else REEL_STYLES[(used if math.gcd(k, len(REEL_STYLES)) == 1 else used // k + used) % len(REEL_STYLES)]
@@ -816,7 +825,7 @@ SEND = {
 }
 
 
-def make_reel(history=(), url=None):
+def make_reel(history=(), url=None, slot=None):
     """Draw the Reel in the site page frame by frame and join the frames into an MP4 with the chosen music, cut to its beat
     (a silent track when there's no music). Returns (video bytes, caption, info) or None when there isn't a story today."""
     import tempfile, imageio_ffmpeg
@@ -834,7 +843,7 @@ def make_reel(history=(), url=None):
         pick = int(time.time() // 60)  # a different style, key, tempo and tune for (almost) every Reel
         track = work / f'made-{soundtrack.STYLES[pick % len(soundtrack.STYLES)]}-{pick % 997}.wav'
         beat = 60 / soundtrack.write(track, pick, seconds=VOICE_MAX_SECONDS + 5)  # long enough for a longer, voiced Reel
-    order, style = reel_plan(history)
+    order, style = reel_plan(history, slot)
     with sync_playwright() as p:
         browser, page = open_site(p, url)
         try:
@@ -883,7 +892,7 @@ def publish_reel(video_url, caption, thumb):
 def reel_post(today, slot, history=()):
     """Make and post the Reel. True when it went out (or, in a test, was made); False means post a normal post instead."""
     try:
-        made = make_reel(history)
+        made = make_reel(history, slot=slot)
     except Exception as e:
         print('reel not made:', str(e)[:200])
         made = None
@@ -1090,7 +1099,8 @@ def main():
     uk_now = dt.datetime.now(ZoneInfo('Europe/London'))
     if not DRY and slot == 'am' and uk_now.date() == REEL_DAILY_UNTIL + dt.timedelta(days=1):
         relay_soft('telegram', text='Daily Reel test done. Compare Reel follows with picture posts, then ask Claude.')
-    if os.environ.get('REEL') == '1' or (slot == 'pm' and reel_evening(uk_now.date()) and os.environ.get('MOCK_ALBUM', '0') == '0'):
+    reel_slot = (slot == 'pm' and reel_evening(uk_now.date())) or (slot == 'noon' and reel_noon(uk_now.date()))
+    if os.environ.get('REEL') == '1' or (reel_slot and os.environ.get('MOCK_ALBUM', '0') == '0'):
         if reel_post(today, slot, history):
             return
     with sync_playwright() as p:

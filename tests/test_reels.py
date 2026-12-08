@@ -212,12 +212,27 @@ class Plan(unittest.TestCase):
 
     def test_daily_reels_for_two_weeks_then_tuesday_and_friday(self):
         import datetime as dt
-        self.assertTrue(all(agent.reel_evening(dt.date(2026, 12, d)) for d in range(7, 21)))
-        self.assertEqual([d for d in range(21, 28) if agent.reel_evening(dt.date(2026, 12, d))], [22, 25])  # Tue 22, Fri 25
+        self.assertTrue(all(agent.reel_evening(dt.date(2026, 12, d)) for d in range(7, 23)))  # extended to 22 Dec (Max, 8 Dec)
+        self.assertEqual([d for d in range(23, 30) if agent.reel_evening(dt.date(2026, 12, d))], [25, 29])  # Fri 25, Tue 29
 
     def test_test_inputs_pick_format_and_look(self):
         with mock.patch.dict(os.environ, {'REEL_FORMAT': 'day', 'REEL_STYLE': 'sunrise'}):
             self.assertEqual(agent.reel_plan([]), (['day'], 'sunrise'))
+
+
+class NoonReel(unittest.TestCase):
+    def test_midday_reel_leads_with_formats_that_dont_need_the_whole_day(self):
+        for used in range(len(agent.REEL_FORMATS)):
+            order, _ = agent.reel_plan([{'type': 'reel|x'}] * used, 'noon')
+            self.assertIn(order[0], agent.NOON_FORMATS)
+            self.assertEqual(sorted(order), sorted(agent.REEL_FORMATS), 'the rest still follow, in case none has a story')
+
+    def test_two_reels_a_day_for_two_weeks(self):
+        self.assertFalse(agent.reel_noon(dt.date(2026, 12, 8)))
+        self.assertTrue(agent.reel_noon(dt.date(2026, 12, 9)))
+        self.assertTrue(agent.reel_noon(dt.date(2026, 12, 22)))
+        self.assertFalse(agent.reel_noon(dt.date(2026, 12, 23)))
+        self.assertTrue(agent.reel_evening(dt.date(2026, 12, 22)))
 
 
 class Soundtrack(unittest.TestCase):
