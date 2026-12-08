@@ -860,8 +860,17 @@ def upload_video(name, data):
     return f'{RELAY}/social/vid/{name}.mp4'
 
 
+# Trial Reels go to people who don't follow us first; Instagram shares them with followers too if they do well (Max chose
+# this 8 Dec 2026: organic follows are the goal, so strangers are the audience that matters). False posts normally.
+REEL_TRIAL = True
+
+
 def publish_reel(video_url, caption, thumb):
-    s, d = graph(f'/{IG}/media', 'POST', media_type='REELS', video_url=video_url, caption=caption, share_to_feed='true', thumb_offset=str(thumb))
+    base = dict(media_type='REELS', video_url=video_url, caption=caption, share_to_feed='true', thumb_offset=str(thumb))
+    s, d = graph(f'/{IG}/media', 'POST', **base, **({'trial_params': json.dumps({'graduation_strategy': 'SS_PERFORMANCE'})} if REEL_TRIAL else {}))
+    if s >= 300 and REEL_TRIAL:  # an account Instagram won't run trials for still gets its Reel, posted normally
+        print('trial reel refused, posting normally:', str(d)[:200])
+        s, d = graph(f'/{IG}/media', 'POST', **base)
     if s >= 300:
         raise RuntimeError(f'reel container: {s} {d}')
     wait_ready(d['id'], tries=40)  # video takes Instagram longer than a picture

@@ -359,6 +359,7 @@ class Approval(unittest.TestCase):
             self.assertTrue(agent.post_approved_reel('2026-12-08-pm-reel-201530'))
         create = sent[0][2]
         self.assertEqual(create['media_type'], 'REELS')
+        self.assertEqual(agent.json.loads(create['trial_params']), {'graduation_strategy': 'SS_PERFORMANCE'}, 'non-followers first; shared with followers if it does well')
         self.assertEqual(create['video_url'], f'{agent.RELAY}/social/vid/2026-12-08-pm-reel-201530.mp4')
         self.assertEqual(create['thumb_offset'], '8000')
         ops = [c[0] for c in self.calls]
@@ -379,6 +380,15 @@ class Approval(unittest.TestCase):
         with mock.patch.object(agent, 'graph', side_effect=lambda *a, **k: next(replies)):
             self.assertFalse(agent.post_approved_reel('2026-12-08-pm-reel-201530'))
         self.assertIn('reel_retry', [c[0] for c in self.calls])
+
+
+    def test_an_account_without_trials_still_gets_its_reel(self):
+        replies = iter([(400, {'error': {'message': 'trial reels not available'}}), (200, {'id': 'box1'}), (200, {'status_code': 'FINISHED'}), (200, {'id': 'media9'})])
+        sent = []
+        with mock.patch.object(agent, 'graph', side_effect=lambda path, method='GET', **p: sent.append((path, method, p)) or next(replies)):
+            self.assertTrue(agent.post_approved_reel('2026-12-08-pm-reel-201530'))
+        self.assertIn('trial_params', sent[0][2])
+        self.assertNotIn('trial_params', sent[1][2])
 
 
 class SendForApproval(unittest.TestCase):
@@ -425,7 +435,7 @@ class PostStraightAway(unittest.TestCase):
         self.assertTrue(any(isinstance(c, tuple) and c[0] == 'telegram' and c[1]['text'].startswith('Reel posted') for c in calls))
 
     def test_instagram_saying_no_falls_back_to_a_picture_post(self):
-        ok, calls = self.run_post([(400, {'error': {'message': 'bad'}})])
+        ok, calls = self.run_post([(400, {'error': {'message': 'bad'}}), (400, {'error': {'message': 'bad'}})])
         self.assertFalse(ok, 'False makes main() post a normal picture post instead')
         self.assertFalse(any(isinstance(c, tuple) and c[0] == 'log' for c in calls))
 
