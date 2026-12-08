@@ -732,13 +732,16 @@ def encode_reel(work, secs, ff, track=None, first=0.0, voices=()):
         music = f"[1:a]volume={.28 if track else 1},afade=t=in:st=0:d=0.08,afade=t=out:st={max(0, secs - 1.4):.2f}:d=1.4[m]"
         lays = ''.join(f"[{n + 2}:a]aresample=44100,pan=stereo|c0=c0|c1=c0,volume=1.6,adelay={int(at * 1000)}|{int(at * 1000)},apad[v{n}];" for n, (at, _) in enumerate(voices))
         fade = ['-filter_complex', f"{music};{lays}[m]{''.join(f'[v{n}]' for n in range(len(voices)))}amix=inputs={len(voices) + 1}:duration=first,volume={len(voices) + 1}[a]", '-map', '0:v', '-map', '[a]']
-    for rate in ('5M', '3M', '2M'):
+    fit = int(8 * REEL_MAX_BYTES * .9 / secs / 1000) - 170  # kbit/s of video that fits the size limit at this length (long, voiced Reels need it)
+    for rate in sorted({5000, 3000, 2000, fit, int(fit * .8)}, reverse=True):
+        if rate < 600:
+            continue
         subprocess.run([ff, '-y', '-loglevel', 'error', '-framerate', '30', '-i', str(work / 'f%04d.jpg'), *audio, '-t', f'{secs:.3f}', *fade,
-                        '-c:v', 'libx264', '-preset', 'medium', '-crf', '23', '-maxrate', rate, '-bufsize', f'{int(rate[0]) * 2}M', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-r', '30',
+                        '-c:v', 'libx264', '-preset', 'medium', '-crf', '23', '-maxrate', f'{rate}k', '-bufsize', f'{rate * 2}k', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-r', '30',
                         '-c:a', 'aac', '-b:a', '160k', '-ar', '44100', '-movflags', '+faststart', str(video)], check=True)
         if video.stat().st_size <= REEL_MAX_BYTES:
             break
-        print('reel', video.stat().st_size, 'bytes at', rate, '- making it smaller')
+        print('reel', video.stat().st_size, 'bytes at', f'{rate}k', '- making it smaller')
     else:
         raise RuntimeError(f'reel too big: {video.stat().st_size} bytes')
     got, sound = video_facts(ff, video)
