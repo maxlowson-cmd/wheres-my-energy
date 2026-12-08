@@ -73,6 +73,7 @@ prices = [{'t': t, 'p': round(market.get(t, system[t]), 2)} for t in sorted(syst
 
 snapshot = {'taken': now.strftime('%Y-%m-%dT%H:%M:00Z'), 'start': rows[0]['from'], 'regions': regions, 'mix': mix, 'fuels': FUELS,
             'topImport': top_import, 'prices': prices, 'year': json.loads((HERE / 'year.json').read_text(encoding='utf8')),
+            'annual': {y: v['mix'] for y, v in json.loads((HERE / 'social' / 'annual_mix.json').read_text(encoding='utf8'))['years'].items()},  # Britain year by year, for the seven-years Reel
             'world': json.loads((HERE / 'social' / 'world.json').read_text(encoding='utf8'))}  # Britain and the world, refreshed by tools/fetch_world.py
 
 lookup = json.loads((HERE / 'lookup.json').read_text())

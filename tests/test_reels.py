@@ -73,6 +73,13 @@ def differs(a, b, by=4.0):
     return max(abs(x - y) for x, y in zip(mean(a), mean(b))) > by or sum(1 for p, q in zip(pixels(a), pixels(b)) if max(abs(x - y) for x, y in zip(p, q)) > 40) > 200
 
 
+def has_story(fmt):
+    """Every format has a story on the fixture day, except that the price Reel needs eight hours of today's prices
+    (16 half hours), so before 8am it rightly makes nothing. Reels go out in the evening."""
+    import zoneinfo
+    return fmt != 'price' or dt.datetime.now(zoneinfo.ZoneInfo('Europe/London')).hour >= 8
+
+
 class FormatsAndLooks(Browser, unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -91,6 +98,9 @@ class FormatsAndLooks(Browser, unittest.TestCase):
             for style in agent.REEL_STYLES:
                 with self.subTest(fmt=fmt, style=style):
                     info = self.page.evaluate('([f, b, s]) => WMESocial.reel(f, b, s)', [fmt, .5, style])
+                    if not has_story(fmt):
+                        self.assertIsNone(info, 'the price Reel waits for eight hours of today')
+                        continue
                     self.assertIsNotNone(info, 'the fixture day has a story for every format')
                     self.assertEqual(info['format'], fmt)
                     self.assertEqual(info['frames'], round(info['seconds'] * 30))
@@ -100,13 +110,13 @@ class FormatsAndLooks(Browser, unittest.TestCase):
                     self.assertEqual(a.size, (1080, 1920))
                     self.assertTrue(differs(a, b) and differs(b, c), 'frames should change as the Reel plays')
                     firsts[fmt, style] = b
-        for fmt in agent.REEL_FORMATS:
+        for fmt in filter(has_story, agent.REEL_FORMATS):
             self.assertTrue(differs(firsts[fmt, 'dark'], firsts[fmt, 'light'], 12), f'{fmt}: light should look different from dark')
         self.assertEqual(self.errors, [])
 
     def test_captions_never_name_the_sources(self):
         signoff = self.page.evaluate('WMESocial.signoff')
-        for fmt in agent.REEL_FORMATS:
+        for fmt in filter(has_story, agent.REEL_FORMATS):
             info = self.page.evaluate('([f, b, s]) => WMESocial.reel(f, b, s)', [fmt, .5, 'dark'])
             caption = agent.no_sources(info['caption'] + signoff)
             self.assertNotRegex(caption, r'(?i)NESO|Elexon|Carbon Intensity|free data|public data|open data')
@@ -194,11 +204,11 @@ class NoStoryDays(unittest.TestCase):
 class Plan(unittest.TestCase):
     def test_every_format_meets_every_look(self):
         seen = set()
-        for n in range(len(agent.REEL_FORMATS) * 3):
+        for n in range(len(agent.REEL_FORMATS) * len(agent.REEL_STYLES)):
             order, style = agent.reel_plan([{'type': 'reel|x'}] * n)
             seen.add((order[0], style))
             self.assertEqual(sorted(order), sorted(agent.REEL_FORMATS), 'every format stays as a fallback')
-        self.assertEqual(len(seen), len(agent.REEL_FORMATS) * 3)
+        self.assertEqual(len(seen), len(agent.REEL_FORMATS) * len(agent.REEL_STYLES))
 
     def test_daily_reels_for_two_weeks_then_tuesday_and_friday(self):
         import datetime as dt
@@ -259,6 +269,41 @@ class WholeReel(unittest.TestCase):
         self.assertTrue(info['track'].endswith('.wav'), 'with no chosen music, a made-up track plays')
         self.assertNotIn('NESO', caption)
         (TMP / 'reel.txt').write_text(caption)
+
+    def test_voiced_reel_slows_down_so_every_line_fits(self):
+        """A teaching Reel with a voiceover: the scenes stretch until each line ends before the next starts."""
+        import imageio_ffmpeg, subprocess, voice
+        ff = imageio_ffmpeg.get_ffmpeg_exe()
+        said = []
+        def fake_say(text, out):  # a 3.2-second tone stands in for the voice (no network in tests)
+            subprocess.run([ff, '-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=220:duration=3.2', '-ar', '44100', '-ac', '1', str(out)], check=True)
+            said.append(text)
+            return 3.2
+        with mock.patch.dict(os.environ, {'REEL_FORMAT': 'then', 'REEL_STYLE': 'paper'}), mock.patch.object(agent, 'MUSIC', TMP / 'no-music'), mock.patch.object(voice, 'say', fake_say):
+            video, caption, info = agent.make_reel([], url=PAGE)
+        self.assertEqual(len(said), 6)
+        self.assertIn('1882', said[0])
+        gaps = [b - a for a, b in zip(info['voice_at'], info['voice_at'][1:])]
+        self.assertTrue(all(g >= 3.2 + .3 for g in gaps), f'each line ends before the next starts: {gaps}')
+        self.assertTrue(15 < info['seconds'] < 30, f"longer, but only where the lines need it: {info['seconds']}")
+        self.assertEqual(info['hook'], 'history', 'the first Reel of a format opens with its first hook')
+        path = TMP / 'voiced.mp4'
+        path.write_bytes(video)
+        secs, sound = agent.video_facts(ff, path)
+        self.assertAlmostEqual(secs, info['seconds'], delta=.2)
+        self.assertTrue(sound)
+
+    def test_hooks_take_turns(self):
+        """Each voiced format has several opening lines; they rotate, so the numbers can show which one holds people."""
+        with mock.patch.dict(os.environ, {'REEL_FORMAT': 'journey'}):
+            Browser.open(PAGE)
+            try:
+                seen = [Browser.page.evaluate('([f, b, s, h]) => WMESocial.reel(f, b, s, h)', ['journey', .5, 'dark', n]) for n in range(3)]
+            finally:
+                Browser.close()
+        self.assertEqual(len({x['hook'] for x in seen}), 3)
+        self.assertEqual(len({x['voice'][0][1] for x in seen}), 3)
+        self.assertIn('kettle', seen[1]['voice'][0][1])
 
     def test_encode_refuses_a_too_short_video(self):
         import imageio_ffmpeg

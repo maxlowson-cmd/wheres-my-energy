@@ -32,11 +32,11 @@ with sync_playwright() as p:
                 ImageDraw.Draw(sheet).text(((k % 5) * 276 + 8, (k // 5) * 500 + 484), f'{min(i, n - 1) / 30:.1f}s', fill=(255, 255, 255))
             sheet.save(out / f'reel_{fmt}_{style}.png')
             print('sheet', fmt, style)
-            if style == agent.REEL_STYLES[agent.REEL_FORMATS.index(fmt) % 3]:
+            if style == agent.REEL_STYLES[agent.REEL_FORMATS.index(fmt) % len(agent.REEL_STYLES)]:
                 (out / f'reel_{fmt}_{style}.txt').write_text(agent.no_sources(info['caption'] + page.evaluate('WMESocial.signoff')), encoding='utf8')
     browser.close()
 for n, fmt in enumerate(agent.REEL_FORMATS):  # one finished video per format, each in a different look and with a different made-up track
-    os.environ['REEL_FORMAT'], os.environ['REEL_STYLE'] = fmt, agent.REEL_STYLES[n % 3]
+    os.environ['REEL_FORMAT'], os.environ['REEL_STYLE'] = fmt, agent.REEL_STYLES[n % len(agent.REEL_STYLES)]
     agent.MUSIC = pathlib.Path(tempfile.mkdtemp())
     video, caption, info = agent.make_reel([{'type': 'reel'}] * n, url=url)
     (out / f'reel_{fmt}_{info["style"]}.mp4').write_bytes(video)

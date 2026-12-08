@@ -564,8 +564,8 @@ def reel_evening(day):
     return day.weekday() in REEL_DAYS or day <= REEL_DAILY_UNTIL
 
 
-REEL_FORMATS = ('two', 'homes', 'journey', 'price', 'guess', 'race', 'fight', 'then', 'day', 'cuppa', 'world', 'clock')  # map and no-map formats alternate, so the feed doesn't look the same twice
-REEL_STYLES = ('dark', 'light', 'sunrise')  # the same looks as the site's share pictures; they take turns too
+REEL_FORMATS = ('two', 'homes', 'journey', 'price', 'guess', 'race', 'fight', 'then', 'day', 'cuppa', 'world', 'clock', 'months', 'trend')  # map and no-map formats alternate, so the feed doesn't look the same twice
+REEL_STYLES = ('dark', 'light', 'sunrise', 'midnight', 'paper')  # the share pictures' three looks plus two Reel-only ones (neon navy, newspaper); they take turns too
 MUSIC = pathlib.Path(__file__).resolve().parent / 'music'  # royalty-free tracks the owner chose (Pixabay licence: social use, no credit needed)
 
 
@@ -604,13 +604,13 @@ def pick_track(history):
 
 def reel_plan(history):
     """Which formats to try, in order, and which look. Formats take turns; looks take turns out of step with them, so over
-    36 Reels every format appears in every look. REEL_FORMAT and REEL_STYLE (tests) pick one."""
+    formats x looks Reels every format appears in every look. REEL_FORMAT and REEL_STYLE (tests) pick one."""
     used = sum(1 for r in history if str(r.get('type', '')).startswith('reel'))
     k = len(REEL_FORMATS)
     order = list(REEL_FORMATS[used % k:] + REEL_FORMATS[:used % k])
     if os.environ.get('REEL_FORMAT') in REEL_FORMATS:
         order = [os.environ['REEL_FORMAT']]
-    style = os.environ.get('REEL_STYLE') if os.environ.get('REEL_STYLE') in REEL_STYLES else REEL_STYLES[(used // k + used) % 3]
+    style = os.environ.get('REEL_STYLE') if os.environ.get('REEL_STYLE') in REEL_STYLES else REEL_STYLES[(used if math.gcd(k, len(REEL_STYLES)) == 1 else used // k + used) % len(REEL_STYLES)]
     return order, style
 
 
@@ -657,15 +657,69 @@ def open_site(p, url=None):
     return browser, page
 
 
-def render_reel(page, order, beat, style, work):
-    """Draw the first format with a story today into work/f0000.jpg ... Returns its info (with the caption's sign-off) or None."""
+VOICE = os.environ.get('REEL_VOICE', '1') == '1'  # the teaching Reels get a voiceover (social/voice.py)
+VOICE_MAX_SECONDS = 45
+
+
+def plan_voice(info, beat, work):
+    """Voice each of the Reel's lines and plan the Reel's clock around them. Only a scene whose line is longer than the scene
+    plays on longer (in half beats, so the cuts stay on the music); the rest keep their pace, so nothing drags.
+    Returns (knots, clips): knots are [video seconds, story seconds] pairs and clips are (video seconds, wav). No voice: (None, [])."""
+    lines = info.get('voice') or []
+    if not VOICE or not lines:
+        return None, []
+    import voice
+    cues, said = [a for a, _ in lines] + [info['voiceEnd']], []
+    for n, (at, text) in enumerate(lines):
+        path = work / f'voice{n}.wav'
+        secs = voice.say(text, path)
+        if secs is None:
+            return None, []
+        said.append((path, secs))
+    knots, out, clips, half = [[0.0, 0.0]], 0.0, [], beat / 2
+    for n, (path, secs) in enumerate(said):
+        start, story = cues[n] * beat, (cues[n + 1] - cues[n]) * beat
+        if start > knots[-1][1]:  # any silent opening keeps its pace
+            out += start - knots[-1][1]
+            knots.append([out, start])
+        clips.append((out, path))
+        need = math.ceil((secs + .35) / half - 1e-9) * half
+        if need > story + 1e-6:  # play the scene's opening at full speed so it lands crisply, then ease through the rest while the line finishes
+            quick = story * .6
+            knots.append([out + quick, start + quick])
+            out += need
+        else:
+            out += story
+        knots.append([out, start + story])
+    total = info['beats'] * beat
+    out += total - knots[-1][1]  # the end card at its own pace
+    knots.append([out, total])
+    if out > VOICE_MAX_SECONDS:  # squeeze evenly rather than cut
+        k = VOICE_MAX_SECONDS / out
+        knots = [[x * k, y] for x, y in knots]
+        clips = [(x * k, p) for x, p in clips]
+    return knots, clips
+
+
+def render_reel(page, order, beat, style, work, history=()):
+    """Draw the first format with a story today into work/f0000.jpg ... Returns its info (with the caption's sign-off) or None.
+    A voiced format gets longer scenes where its lines need them; info['voices'] holds (start seconds, wav) for each line."""
     info = None
     for fmt in order:
-        info = page.evaluate('([f, b, s]) => WMESocial.reel(f, b, s)', [fmt, beat, style])
+        tried = sum(1 for r in history if str(r.get('type', '')).startswith(f'reel|{fmt}|'))  # each format's hooks take turns
+        info = page.evaluate('([f, b, s, h]) => WMESocial.reel(f, b, s, h)', [fmt, beat, style, tried])
         if info:
             break
     if not info:
         return None
+    knots, clips = plan_voice(info, beat, work)
+    info['voices'], info['beat'] = clips, beat
+    info['voice_at'] = [round(at, 2) for at, _ in clips]
+    if knots:
+        info['frames'] = page.evaluate('k => WMESocial.reelWarp(k)', knots)
+        info['seconds'] = info['frames'] / 30
+        story = info['thumb'] / 1000  # the cover moment, moved to where it falls in the longer video
+        info['thumb'] = round(1000 * next((a[0] + (b[0] - a[0]) * (story - a[1]) / ((b[1] - a[1]) or 1) for a, b in zip(knots, knots[1:]) if a[1] <= story <= b[1]), story))
     for i in range(info['frames']):
         (work / f'f{i:04d}.jpg').write_bytes(base64.b64decode(page.evaluate('i => WMESocial.reelFrame(i)', i).split(',', 1)[1]))
     info['signoff'] = page.evaluate('WMESocial.signoff')
@@ -684,9 +738,10 @@ def video_facts(ff, path):
     return secs, 'Audio:' in err
 
 
-def encode_reel(work, secs, ff, track=None, first=0.0):
-    """Join work/f%04d.jpg (30 fps) into an Instagram-ready MP4 with the track (or silence). Lowers the bitrate if the file
-    comes out too big, and checks the length and sound before handing it on. Returns the video bytes."""
+def encode_reel(work, secs, ff, track=None, first=0.0, voices=()):
+    """Join work/f%04d.jpg (30 fps) into an Instagram-ready MP4 with the track (or silence), and any voice clips laid over it
+    at their start times with the music turned down underneath. Lowers the bitrate if the file comes out too big, and checks
+    the length and sound before handing it on. Returns the video bytes."""
     import subprocess
     video = work / 'reel.mp4'
     if track:
@@ -694,13 +749,22 @@ def encode_reel(work, secs, ff, track=None, first=0.0):
         fade = ['-af', f'afade=t=in:st=0:d=0.08,afade=t=out:st={max(0, secs - 1.4):.2f}:d=1.4']
     else:
         audio, fade = ['-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo'], []
-    for rate in ('5M', '3M', '2M'):
+    if voices:
+        for _, path in voices:
+            audio += ['-i', str(path)]
+        music = f"[1:a]volume={.28 if track else 1},afade=t=in:st=0:d=0.08,afade=t=out:st={max(0, secs - 1.4):.2f}:d=1.4[m]"
+        lays = ''.join(f"[{n + 2}:a]aresample=44100,pan=stereo|c0=c0|c1=c0,volume=1.6,adelay={int(at * 1000)}|{int(at * 1000)},apad[v{n}];" for n, (at, _) in enumerate(voices))
+        fade = ['-filter_complex', f"{music};{lays}[m]{''.join(f'[v{n}]' for n in range(len(voices)))}amix=inputs={len(voices) + 1}:duration=first,volume={len(voices) + 1}[a]", '-map', '0:v', '-map', '[a]']
+    fit = min(5000, int(8 * REEL_MAX_BYTES * .9 / max(secs, 1) / 1000) - 170)  # kbit/s of video that fits the size limit at this length (long, voiced Reels need it)
+    for rate in sorted({5000, 3000, 2000, fit, int(fit * .8)}, reverse=True):
+        if rate < 600:
+            continue
         subprocess.run([ff, '-y', '-loglevel', 'error', '-framerate', '30', '-i', str(work / 'f%04d.jpg'), *audio, '-t', f'{secs:.3f}', *fade,
-                        '-c:v', 'libx264', '-preset', 'medium', '-crf', '23', '-maxrate', rate, '-bufsize', f'{int(rate[0]) * 2}M', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-r', '30',
+                        '-c:v', 'libx264', '-preset', 'medium', '-crf', '23', '-maxrate', f'{rate}k', '-bufsize', f'{rate * 2}k', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-r', '30',
                         '-c:a', 'aac', '-b:a', '160k', '-ar', '44100', '-movflags', '+faststart', str(video)], check=True)
         if video.stat().st_size <= REEL_MAX_BYTES:
             break
-        print('reel', video.stat().st_size, 'bytes at', rate, '- making it smaller')
+        print('reel', video.stat().st_size, 'bytes at', f'{rate}k', '- making it smaller')
     else:
         raise RuntimeError(f'reel too big: {video.stat().st_size} bytes')
     got, sound = video_facts(ff, video)
@@ -726,17 +790,17 @@ def make_reel(history=(), url=None):
         import soundtrack
         pick = int(time.time() // 60)  # a different style, key, tempo and tune for (almost) every Reel
         track = work / f'made-{soundtrack.STYLES[pick % len(soundtrack.STYLES)]}-{pick % 997}.wav'
-        beat = 60 / soundtrack.write(track, pick)
+        beat = 60 / soundtrack.write(track, pick, seconds=VOICE_MAX_SECONDS + 5)  # long enough for a longer, voiced Reel
     order, style = reel_plan(history)
     with sync_playwright() as p:
         browser, page = open_site(p, url)
         try:
-            info = render_reel(page, order, beat, style, work)
+            info = render_reel(page, order, beat, style, work, history)
         finally:
             browser.close()
     if not info:
         return None
-    video = encode_reel(work, info['seconds'], ff, track, first)
+    video = encode_reel(work, info['seconds'], ff, track, first, info.pop('voices', ()))
     info['track'] = track.name
     info['style'] = style
     info['bpm'] = round(60 / beat)
@@ -773,7 +837,7 @@ def reel_post(today, slot, history=()):
     if not made:
         return False
     video, caption, info = made
-    print('reel made', info['format'], info['style'], len(video), 'bytes,', info['seconds'], 's, track', info['track'], info['bpm'], 'bpm')
+    print('reel made', info['format'], info['style'], 'hook', info.get('hook'), len(video), 'bytes,', info['seconds'], 's, track', info['track'], info['bpm'], 'bpm')
     if DRY:
         OUT.mkdir(exist_ok=True)
         (OUT / 'reel.mp4').write_bytes(video)
@@ -802,7 +866,7 @@ def reel_post(today, slot, history=()):
         print('reel not posted:', str(e)[:300])
         relay_soft('telegram', text='Reel turned down by Instagram, posting a normal post.')
         return False
-    relay_soft('log', media_id=media, day=today, type=f"reel|{info['format']}|subj:regions", caption=caption, novelty=0.5)
+    relay_soft('log', media_id=media, day=today, type=f"reel|{info['format']}|subj:regions" + (f"|hook:{info['format']}-{info['hook']}" if info.get('hook') else ''), caption=caption, novelty=0.5)
     relay_soft('telegram', text=f"Reel posted ({info['format']}): {short(caption.split(chr(10))[0], 60)}")
     print('posted reel', media)
     return True
