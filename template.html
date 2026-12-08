@@ -2483,7 +2483,7 @@
         cover: 12,
         end: () => 22,
         hooks: [
-          { id: 'lapse', say: (s) => `${s.day.weekday}'s power, midnight to midnight, in a few seconds.` },
+          { id: 'lapse', say: (s) => `What really powered Britain on ${s.day.weekday}? Watch the whole day in seconds.` },
           { id: 'never', say: () => 'Britain\'s electricity never stands still. Watch a whole day in seconds.' },
           { id: 'peak', say: (s) => `At one point today, ${s.day.peakName.toLowerCase()} made ${s.day.peak} percent of Britain's power. Watch for it.` },
         ],
@@ -3094,7 +3094,15 @@
       },
     };
     const dayNames = (ms) => { const f = (o) => new Intl.DateTimeFormat('en-GB', { timeZone: TZ, ...o }).format(new Date(ms)); return { weekday: f({ weekday: 'long' }), date: f({ weekday: 'long', day: 'numeric', month: 'long' }).replace(',', ''), short: f({ weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '').toUpperCase() }; };
-    async function reel(format, beat, style, hookN) {
+    /* every hook is one of three styles: a question to the viewer, a bold claim, or everyday life. Styles take turns across
+       all Reels, so even a dozen posts can show which style holds people best */
+    const HOOK_STYLE = {
+      question: ['price-ask', 'cuppa-ask', 'months-guess', 'trend-race', 'two-guesswhich', 'guess-ask', 'guess-comment', 'day-lapse', 'homes-homes', 'homes-guess', 'race-race', 'race-bets', 'clock-ask', 'world-vs', 'world-guess', 'fight-fight', 'fight-yours'],
+      bold: ['journey-miles', 'journey-nobody', 'price-myth', 'then-history', 'then-gone', 'cuppa-twocups', 'months-year', 'months-seasons', 'trend-gas', 'trend-flip', 'two-different', 'guess-bet', 'day-never', 'day-peak', 'race-pick', 'clock-wrongtime', 'fight-rounds'],
+      everyday: ['journey-kettle', 'journey-sea', 'price-bill', 'then-grandparents', 'cuppa-timing', 'two-postcode', 'homes-street', 'clock-free', 'world-abroad'],
+    };
+    const HOOK_STYLES = Object.keys(HOOK_STYLE), styleOf = (f, id) => HOOK_STYLES.find((k) => HOOK_STYLE[k].includes(`${f}-${id}`)) || 'bold';
+    async function reel(format, beat, style, hookN, styleN) {
       if (dataAge() > 6 * HOUR) return null;
       /* the whole day, midnight to midnight, not this moment: Reels go out in the evening, when there's no sun and the most gas, so a "right now" figure would show the dirtiest hour every time */
       const dayOf = (id) => { const rows = (SNAPSHOT.mix[id] || []).slice(0, 48).filter(Boolean); return rows.length < 40 ? null : Object.fromEntries(SNAPSHOT.fuels.map((k, x) => [k, rows.reduce((a, r) => a + r[x], 0) / rows.length])); };
@@ -3260,10 +3268,12 @@
       s.format = format; s.beat = beat || .5; s.style = REEL_LOOKS[style] ? style : 'dark';
       /* hooks take turns, so over a few weeks each format tries each opening line and the numbers show which one holds people */
       const hooks = F.hooks ? F.hooks.filter((h) => !h.ok || h.ok(s)) : [];
-      s.hook = hooks.length ? hooks[(hookN || 0) % hooks.length] : null;
+      const want = HOOK_STYLES[(styleN || 0) % HOOK_STYLES.length], inStyle = hooks.filter((h) => styleOf(format, h.id) === want);
+      s.hook = inStyle.length ? inStyle[(hookN || 0) % inStyle.length] : hooks.length ? hooks[(hookN || 0) % hooks.length] : null;
       reelSpec = s;
       const seconds = F.beats * s.beat;
-      return { format, seconds, fps: 30, frames: Math.round(seconds * 30), thumb: Math.round(F.cover * s.beat * 1000) /* the cover: a moment when the big number has finished counting up and every label is in */, caption: F.caption(s), top: top.name, low: low.name, voice: F.voice ? hooked(F.voice(s), s) : null, hook: s.hook ? s.hook.id : null, voiceEnd: F.end ? F.end(s) : F.beats - 3, beats: F.beats };
+      s.frames = Math.round(seconds * 30);
+      return { format, seconds, fps: 30, frames: Math.round(seconds * 30), thumb: Math.round(F.cover * s.beat * 1000) /* the cover: a moment when the big number has finished counting up and every label is in */, caption: F.caption(s), top: top.name, low: low.name, voice: F.voice ? hooked(F.voice(s), s) : null, hook: s.hook ? s.hook.id : null, hookStyle: s.hook ? styleOf(format, s.hook.id) : null, voiceEnd: F.end ? F.end(s) : F.beats - 3, beats: F.beats };
     }
     /* a voiced Reel's clock: [[video seconds, story seconds], ...] knots. A scene with a long line plays on longer, the rest keep their pace */
     function storyAt(x) {
@@ -3273,15 +3283,42 @@
       const [a, b] = [k[n - 1], k[n]];
       return a[1] + (b[1] - a[1]) * Math.max(0, Math.min(1, (x - a[0]) / ((b[0] - a[0]) || 1)));
     }
-    function reelWarp(knots) { reelSpec.warp = knots; return Math.round(knots[knots.length - 1][0] * 30); }
+    function reelWarp(knots) { reelSpec.warp = knots; reelSpec.frames = Math.round(knots[knots.length - 1][0] * 30); reelSpec.first = null; return reelSpec.frames; }
+    function reelCaptions(caps) { reelSpec.captions = caps; }
+    /* the spoken words, two or three at a time, low on the screen: most people scroll with the sound off */
+    function drawCaption(c, x, s) {
+      const cap = (s.captions || []).find(([a, b]) => x >= a && x < b);
+      if (!cap) return;
+      const [a, , text] = cap, pop = easeOut(Math.min(1, (x - a) / .12)), size = fit1(c, text, W - 2 * M - 60, [76, 68, 60, 52, 46]), y = 1470;
+      c.save();
+      c.translate(W / 2, y); c.scale(.9 + .1 * pop, .9 + .1 * pop); c.globalAlpha = Math.min(1, pop * 1.5);
+      setFont(c, size, 800, DISPLAY);
+      const w = c.measureText(text).width;
+      c.fillStyle = 'rgba(8, 12, 20, .72)';
+      c.beginPath(); c.roundRect(-w / 2 - 30, -size * .95, w + 60, size * 1.35, 22); c.fill();
+      c.textAlign = 'center'; c.fillStyle = /\d/.test(text) ? DK.go : '#ffffff';
+      c.fillText(text, 0, 0);
+      c.restore();
+    }
+    function drawReel(c, i, x) {
+      const s = reelSpec;
+      Object.assign(DK, REEL_LOOKS[s.style]);
+      try { FORMATS[s.format].frame(c, storyAt(x), i, s, s.beat); drawCaption(c, x, s); } finally { Object.assign(DK, DARK); }
+    }
     function reelFrame(i) {
       const s = reelSpec, cv = document.createElement('canvas');
       cv.width = W; cv.height = H;
-      Object.assign(DK, REEL_LOOKS[s.style]);
-      try { FORMATS[s.format].frame(cv.getContext('2d'), storyAt(i / 30), i, s, s.beat); } finally { Object.assign(DK, DARK); }
+      const c = cv.getContext('2d');
+      drawReel(c, i, i / 30);
+      /* the loop: the last third of a second fades into the opening frame, so a replay feels like one continuous video */
+      const left = (s.frames || 0) - 1 - i;
+      if (s.frames && left < 10) {
+        if (!s.first) { s.first = document.createElement('canvas'); s.first.width = W; s.first.height = H; drawReel(s.first.getContext('2d'), 0, 0); }
+        c.globalAlpha = easeInOut(1 - left / 10); c.drawImage(s.first, 0, 0); c.globalAlpha = 1;
+      }
       return cv.toDataURL('image/jpeg', .9);
     }
-    return { addExtras, candidates, image, facts, reel, reelFrame, reelWarp, spec: (id) => cache.get(id), signoff: '\n\nSee where your power comes from: wheresmyenergyfrom.co.uk (link in bio)\n\nEstimates from the NESO Carbon Intensity forecast.\n\n#energy #renewables #uk #electricity #climate' };
+    return { addExtras, candidates, image, facts, reel, reelFrame, reelWarp, reelCaptions, spec: (id) => cache.get(id), signoff: '\n\nSee where your power comes from: wheresmyenergyfrom.co.uk (link in bio)\n\nEstimates from the NESO Carbon Intensity forecast.\n\n#energy #renewables #uk #electricity #climate' };
   })();
 
   function currentShare() {

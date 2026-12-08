@@ -287,11 +287,22 @@ class WholeReel(unittest.TestCase):
         self.assertTrue(all(g >= 3.2 + .3 for g in gaps), f'each line ends before the next starts: {gaps}')
         self.assertTrue(15 < info['seconds'] < 30, f"longer, but only where the lines need it: {info['seconds']}")
         self.assertEqual(info['hook'], 'history', 'the first Reel of a format opens with its first hook')
+        self.assertIn('Send this to', caption, 'every Reel asks to be shared')
         path = TMP / 'voiced.mp4'
         path.write_bytes(video)
         secs, sound = agent.video_facts(ff, path)
         self.assertAlmostEqual(secs, info['seconds'], delta=.2)
         self.assertTrue(sound)
+
+    def test_captions_follow_the_voice(self):
+        """The voice as short captions: up to three words, a break after punctuation, each held until the next."""
+        import voice
+        words = voice.guess_words('Every time you boil the kettle, this happens first.', 3.0)
+        caps = agent.caption_chunks(words)
+        self.assertEqual([c[2] for c in caps], ['Every time you', 'boil the kettle,', 'this happens first.'])
+        self.assertTrue(all(a[1] == b[0] for a, b in zip(caps, caps[1:])))
+        self.assertAlmostEqual(caps[-1][1], 3.3, places=5)
+        self.assertEqual(voice.words_from(list('Hi you'), [0, .1, .2, .3, .4, .5], [.1, .2, .3, .4, .5, .6]), [[0, .2, 'Hi'], [.3, .6, 'you']])
 
     def test_hooks_take_turns(self):
         """Each voiced format has several opening lines; they rotate, so the numbers can show which one holds people."""
@@ -312,12 +323,12 @@ class WholeReel(unittest.TestCase):
             for fmt in agent.REEL_FORMATS:
                 if not has_story(fmt):
                     continue
-                hooks = {(i or {}).get('hook') for i in (Browser.page.evaluate('([f, b, s, h]) => WMESocial.reel(f, b, s, h)', [fmt, .5, 'dark', n]) for n in range(3))}
+                hooks = {(i or {}).get('hook') for i in (Browser.page.evaluate('([f, b, s, h, k]) => WMESocial.reel(f, b, s, h, k)', [fmt, .5, 'dark', n, n]) for n in range(3))}
                 info = Browser.page.evaluate('([f, b, s, h]) => WMESocial.reel(f, b, s, h)', [fmt, .5, 'dark', 0])
                 if info is None:
                     continue
                 self.assertTrue(info['voice'], f'{fmt} has a voice')
-                self.assertEqual(len(hooks), 3, f'{fmt} has three hooks: {hooks}')
+                self.assertGreaterEqual(len(hooks), 2, f'{fmt} rotates its hooks: {hooks}')
         finally:
             Browser.close()
 

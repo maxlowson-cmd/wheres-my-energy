@@ -667,22 +667,24 @@ def plan_voice(info, beat, work):
     Returns (knots, clips): knots are [video seconds, story seconds] pairs and clips are (video seconds, wav). No voice: (None, [])."""
     lines = info.get('voice') or []
     if not VOICE or not lines:
-        return None, []
+        return None, [], []
     import voice
     cues, said = [a for a, _ in lines] + [info['voiceEnd']], []
     for n, (at, text) in enumerate(lines):
         path = work / f'voice{n}.wav'
         secs = voice.say(text, path)
         if secs is None:
-            return None, []
-        said.append((path, secs))
+            return None, [], []
+        said.append((path, secs, text))
     knots, out, clips, half = [[0.0, 0.0]], 0.0, [], beat / 2
-    for n, (path, secs) in enumerate(said):
+    caps = []
+    for n, (path, secs, text) in enumerate(said):
         start, story = cues[n] * beat, (cues[n + 1] - cues[n]) * beat
         if start > knots[-1][1]:  # any silent opening keeps its pace
             out += start - knots[-1][1]
             knots.append([out, start])
         clips.append((out, path))
+        caps += [[out + a, out + b, words] for a, b, words in caption_chunks(voice.words(text, path, secs))]
         need = math.ceil((secs + .35) / half - 1e-9) * half
         if need > story + 1e-6:  # play the scene's opening at full speed so it lands crisply, then ease through the rest while the line finishes
             quick = story * .6
@@ -698,7 +700,27 @@ def plan_voice(info, beat, work):
         k = VOICE_MAX_SECONDS / out
         knots = [[x * k, y] for x, y in knots]
         clips = [(x * k, p) for x, p in clips]
-    return knots, clips
+        caps = [[a * k, b * k, w] for a, b, w in caps]
+    return knots, clips, caps
+
+
+def caption_chunks(words, most=3, chars=16):
+    """Group spoken words into short on-screen captions: up to three words, breaking after punctuation, each held until the
+    next starts (or a moment after its last word). Returns [[start, end, text], ...] in seconds from the line's start."""
+    out, cur = [], []
+    for w in words:
+        cur.append(w)
+        text = ' '.join(x[2] for x in cur)
+        if len(cur) >= most or len(text) >= chars or w[2][-1:] in '.,?!:;':
+            out.append([cur[0][0], cur[-1][1], text])
+            cur = []
+    if cur:
+        out.append([cur[0][0], cur[-1][1], ' '.join(x[2] for x in cur)])
+    for a, b in zip(out, out[1:]):
+        a[1] = b[0]
+    if out:
+        out[-1][1] += .3
+    return out
 
 
 def render_reel(page, order, beat, style, work, history=()):
@@ -707,16 +729,18 @@ def render_reel(page, order, beat, style, work, history=()):
     info = None
     for fmt in order:
         tried = sum(1 for r in history if str(r.get('type', '')).startswith(f'reel|{fmt}|'))  # each format's hooks take turns
-        info = page.evaluate('([f, b, s, h]) => WMESocial.reel(f, b, s, h)', [fmt, beat, style, tried])
+        reels = sum(1 for r in history if str(r.get('type', '')).startswith('reel'))  # and hook styles take turns across all Reels
+        info = page.evaluate('([f, b, s, h, k]) => WMESocial.reel(f, b, s, h, k)', [fmt, beat, style, tried, reels])
         if info:
             break
     if not info:
         return None
-    knots, clips = plan_voice(info, beat, work)
+    knots, clips, caps = plan_voice(info, beat, work)
     info['voices'], info['beat'] = clips, beat
     info['voice_at'] = [round(at, 2) for at, _ in clips]
     if knots:
         info['frames'] = page.evaluate('k => WMESocial.reelWarp(k)', knots)
+        page.evaluate('c => WMESocial.reelCaptions(c)', caps)  # most people watch with the sound off: the voice as words on screen
         info['seconds'] = info['frames'] / 30
         story = info['thumb'] / 1000  # the cover moment, moved to where it falls in the longer video
         info['thumb'] = round(1000 * next((a[0] + (b[0] - a[0]) * (story - a[1]) / ((b[1] - a[1]) or 1) for a, b in zip(knots, knots[1:]) if a[1] <= story <= b[1]), story))
@@ -773,6 +797,25 @@ def encode_reel(work, secs, ff, track=None, first=0.0, voices=()):
     return video.read_bytes()
 
 
+# sends (shares by message) are what carries a Reel to people who don't follow us, so every caption asks for one
+SEND = {
+    'two': 'Send this to a mate in the other half of the country.',
+    'guess': 'Send this to someone and see who guessed closer.',
+    'day': 'Send this to someone who thinks the grid never changes.',
+    'homes': 'Send this to whoever pays the energy bill in your house.',
+    'race': 'Send this to someone and make them pick a winner first.',
+    'clock': 'Send this to whoever runs the washing machine in your house.',
+    'journey': 'Send this to someone who thinks power just comes out of the wall.',
+    'price': 'Send this to someone who says wind makes bills dearer.',
+    'then': 'Send this to someone who remembers coal fires.',
+    'world': 'Send this to a friend who lives abroad.',
+    'cuppa': 'Send this to the tea maker in your life.',
+    'fight': 'Send this to someone from the losing side.',
+    'months': "Send this to someone who thinks solar doesn't work in Britain.",
+    'trend': 'Send this to someone who thinks nothing ever changes.',
+}
+
+
 def make_reel(history=(), url=None):
     """Draw the Reel in the site page frame by frame and join the frames into an MP4 with the chosen music, cut to its beat
     (a silent track when there's no music). Returns (video bytes, caption, info) or None when there isn't a story today."""
@@ -804,7 +847,8 @@ def make_reel(history=(), url=None):
     info['track'] = track.name
     info['style'] = style
     info['bpm'] = round(60 / beat)
-    return video, no_sources(info['caption'] + info.pop('signoff')), info
+    send = SEND.get(info['format'])
+    return video, no_sources(info['caption'] + (f'\n\n{send}' if send else '') + info.pop('signoff')), info
 
 
 def upload_video(name, data):
@@ -866,7 +910,7 @@ def reel_post(today, slot, history=()):
         print('reel not posted:', str(e)[:300])
         relay_soft('telegram', text='Reel turned down by Instagram, posting a normal post.')
         return False
-    relay_soft('log', media_id=media, day=today, type=f"reel|{info['format']}|subj:regions" + (f"|hook:{info['format']}-{info['hook']}" if info.get('hook') else ''), caption=caption, novelty=0.5)
+    relay_soft('log', media_id=media, day=today, type=f"reel|{info['format']}|subj:regions" + (f"|hook:{info['format']}-{info['hook']}|hookstyle:{info.get('hookStyle')}" if info.get('hook') else ''), caption=caption, novelty=0.5)
     relay_soft('telegram', text=f"Reel posted ({info['format']}): {short(caption.split(chr(10))[0], 60)}")
     print('posted reel', media)
     return True
