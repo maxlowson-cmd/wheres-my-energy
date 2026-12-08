@@ -662,7 +662,7 @@ VOICE_MAX_SECONDS = 45
 
 
 def plan_voice(info, beat, work):
-    """Voice each of the Reel's lines. Returns the beat, slowed (by whole beats where it can, so the cuts stay on the music)
+    """Voice each of the Reel's lines. Returns the beat, slowed (by half beats where it can, so the cuts stay on the music)
     until every line finishes before the next scene, and the voice clips as (start beat, wav). No voice: (beat, [])."""
     lines = info.get('voice') or []
     if not VOICE or not lines:
@@ -677,7 +677,7 @@ def plan_voice(info, beat, work):
         need = max(need, (secs + .35) / max(cues[n + 1] - at, .5))
         out.append((at, path))
     if need > beat:
-        k = math.ceil(need / beat)
+        k = math.ceil(need / beat * 2) / 2  # in half beats: still on the music, without stretching a 1.3x need to 2x
         beat = beat * k if k <= 3 else need
     return min(beat, VOICE_MAX_SECONDS / info['beats']), out
 
