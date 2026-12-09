@@ -571,7 +571,7 @@ def reel_noon(day):
 
 # at midday the day is half forecast, so the midday Reel leads with formats that don't lean on today's whole day
 NOON_FORMATS = ('clock', 'then', 'world', 'months', 'trend', 'journey')
-REEL_FORMATS = ('two', 'homes', 'journey', 'price', 'guess', 'race', 'fight', 'then', 'day', 'cuppa', 'world', 'clock', 'months', 'trend')  # map and no-map formats alternate, so the feed doesn't look the same twice
+REEL_FORMATS = ('two', 'homes', 'journey', 'price', 'guess', 'race', 'fight', 'then', 'day', 'cuppa', 'world', 'clock', 'months', 'trend', 'mystery')  # map and no-map formats alternate, so the feed doesn't look the same twice
 REEL_STYLES = ('dark', 'light', 'sunrise', 'midnight', 'paper')  # the share pictures' three looks plus two Reel-only ones (neon navy, newspaper); they take turns too
 MUSIC = pathlib.Path(__file__).resolve().parent / 'music'  # royalty-free tracks the owner chose (Pixabay licence: social use, no credit needed)
 
@@ -693,7 +693,7 @@ def plan_voice(info, beat, work):
             out += start - knots[-1][1]
             knots.append([out, start])
         clips.append((out, path))
-        caps += [[out + a, out + b, words] for a, b, words in caption_chunks(voice.words(text, path, secs))]
+        caps += [[out + a, out + b, words, [[out + x, out + y, w] for x, y, w in ws]] for a, b, words, ws in caption_chunks(voice.words(text, path, secs))]
         need = math.ceil((secs + .35) / half - 1e-9) * half
         if need > story + 1e-6:  # play the scene's opening at full speed so it lands crisply, then ease through the rest while the line finishes
             quick = story * .6
@@ -709,22 +709,23 @@ def plan_voice(info, beat, work):
         k = VOICE_MAX_SECONDS / out
         knots = [[x * k, y] for x, y in knots]
         clips = [(x * k, p) for x, p in clips]
-        caps = [[a * k, b * k, w] for a, b, w in caps]
+        caps = [[a * k, b * k, w, [[x * k, y * k, v] for x, y, v in ws]] for a, b, w, ws in caps]
     return knots, clips, caps
 
 
 def caption_chunks(words, most=3, chars=16):
     """Group spoken words into short on-screen captions: up to three words, breaking after punctuation, each held until the
-    next starts (or a moment after its last word). Returns [[start, end, text], ...] in seconds from the line's start."""
+    next starts (or a moment after its last word). Returns [[start, end, text, words], ...] in seconds from the line's start,
+    with each word's own [start, end, word] so the one being spoken can light up."""
     out, cur = [], []
     for w in words:
         cur.append(w)
         text = ' '.join(x[2] for x in cur)
         if len(cur) >= most or len(text) >= chars or w[2][-1:] in '.,?!:;':
-            out.append([cur[0][0], cur[-1][1], text])
+            out.append([cur[0][0], cur[-1][1], text, [list(x) for x in cur]])
             cur = []
     if cur:
-        out.append([cur[0][0], cur[-1][1], ' '.join(x[2] for x in cur)])
+        out.append([cur[0][0], cur[-1][1], ' '.join(x[2] for x in cur), [list(x) for x in cur]])
     for a, b in zip(out, out[1:]):
         a[1] = b[0]
     if out:
@@ -753,7 +754,7 @@ def render_reel(page, order, beat, style, work, history=()):
         info['fx'] = soundtrack.effects(work / 'fx.wav', info['seconds'] if not knots else knots[-1][0], starts[1:-1], starts[-1] if len(starts) > 1 else None)
     if knots:
         info['frames'] = page.evaluate('k => WMESocial.reelWarp(k)', knots)
-        page.evaluate('c => WMESocial.reelCaptions(c)', caps)  # most people watch with the sound off: the voice as words on screen
+        page.evaluate('([c, k]) => WMESocial.reelCaptions(c, k)', [caps, [at for at, _ in clips]])  # most people watch with the sound off: the voice as words on screen
         info['seconds'] = info['frames'] / 30
         story = info['thumb'] / 1000  # the cover moment, moved to where it falls in the longer video
         info['thumb'] = round(1000 * next((a[0] + (b[0] - a[0]) * (story - a[1]) / ((b[1] - a[1]) or 1) for a, b in zip(knots, knots[1:]) if a[1] <= story <= b[1]), story))
@@ -831,6 +832,7 @@ SEND = {
     'fight': 'Send this to someone from the losing side.',
     'months': "Send this to someone who thinks solar doesn't work in Britain.",
     'trend': 'Send this to someone who thinks nothing ever changes.',
+    'mystery': 'Send this to the detective in your life.',
 }
 
 

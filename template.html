@@ -2954,6 +2954,57 @@
           film(c, i);
         },
       },
+      /* a whodunnit: what made Britain's power dirtier between the cleanest and dirtiest half hour of the day. Three suspects, then the culprit */
+      mystery: {
+        beats: 25,
+        cover: 17,
+        end: () => 22,
+        ok: (s) => !!s.mystery,
+        hooks: [
+          { id: 'who', say: (s) => `At ${spoken(s.mystery.hi.at)}, Britain's power was ${s.mystery.times} times dirtier than at ${spoken(s.mystery.lo.at)}. Who did it?` },
+          { id: 'crime', say: (s) => `Something made Britain's power ${s.mystery.times} times dirtier today. We know who did it.` },
+          { id: 'kettle', say: (s) => `Boil the kettle at ${spoken(s.mystery.hi.at)}, and it's ${s.mystery.times} times dirtier than at ${spoken(s.mystery.lo.at)}. Who's to blame?` },
+        ],
+        voice: (s) => { const m = s.mystery, line = (q) => (q.to === q.from ? (q.k === 'solar' && !q.to ? 'It was dark all along. Not guilty.' : `Steady at ${q.to} percent. Not guilty.`) : `${q.from} percent, down to ${q.to}.`.replace('down', q.to > q.from ? 'up' : 'down')); return [[0, `At ${spoken(m.hi.at)}, Britain's power was ${m.times} times dirtier than at ${spoken(m.lo.at)}. Who did it?`], ...m.suspects.map((q, n) => [4 + n * 4, `Suspect ${['one', 'two', 'three'][n]}: ${q.who}. ${line(q)}`]), [16, `The real culprit? Gas. It jumped from ${m.gas.from} to ${m.gas.to} percent, to fill the gap.`]]; },
+        caption: (s) => { const m = s.mystery; return `Who made Britain's power dirtier on ${s.when.date}? At ${m.hi.at} it was ${m.times}x dirtier than at ${m.lo.at} (${Math.round(m.hi.g)}g vs ${Math.round(m.lo.g)}g of CO₂ per unit). ${m.suspects.map((q) => `${q.who[0].toUpperCase()}${q.who.slice(1)}: ${q.from}% to ${q.to}%`).join('. ')}. The culprit: gas, from ${m.gas.from}% to ${m.gas.to}%. Where's yours from?`; },
+        frame(c, t, i, s, B) {
+          const m = s.mystery;
+          storyFrame(c, {}, DK.stop);
+          c.save(); c.translate(0, 230); /* sit the story in the middle of the screen, clear of the captions */
+          if (t < 4 * B) {
+            slam(c, 'WHO DID IT?', W / 2, 560, 140, DK.stop, .05, t, { align: 'center', glow: true });
+            slam(c, `${m.times}×`, W / 2, 900, 300, DK.ink, .5 * B, t, { align: 'center', glow: true });
+            slam(c, 'dirtier power', W / 2, 1010, 70, DK.ink, B, t, { align: 'center' });
+            slam(c, `at ${m.hi.at} than at ${m.lo.at}`, W / 2, 1100, 54, DK.muted, 1.6 * B, t, { align: 'center', weight: 600, fam: BODY });
+            flash(c, t, 0);
+          } else if (t < 16 * B) {
+            const n = Math.min(2, Math.floor((t - 4 * B) / (4 * B))), q = m.suspects[n], t0 = (4 + n * 4) * B, col = fuelDk(q.k);
+            slam(c, `SUSPECT ${n + 1}`, W / 2, 420, 64, DK.muted, t0, t, { align: 'center', weight: 700, fam: BODY, spacing: '6px' });
+            c.save(); c.globalAlpha = easeOut((t - t0) / .3); c.fillStyle = col; c.beginPath(); c.arc(W / 2, 640, 120, 0, 7); c.fill(); c.restore();
+            slam(c, String(n + 1), W / 2, 680, 120, DK.bg0, t0 + .1, t, { align: 'center' });
+            slam(c, q.who.toUpperCase(), W / 2, 920, fit1(c, q.who.toUpperCase(), W - 2 * M, [130, 110, 96, 84]), col, t0 + .2, t, { align: 'center', glow: true });
+            slam(c, `${q.from}%  →  ${counting(q.to, t, t0 + B, .8)}%`, W / 2, 1090, 96, DK.ink, t0 + .8 * B, t, { align: 'center' });
+            slam(c, q.to < q.from ? 'went missing' : q.to > q.from ? 'stepped up' : 'held steady', W / 2, 1180, 50, DK.muted, t0 + 1.8 * B, t, { align: 'center', weight: 600, fam: BODY });
+            m.suspects.forEach((p2, k) => { const on = k <= n; c.save(); c.globalAlpha = on ? 1 : .25; c.fillStyle = fuelDk(p2.k); c.beginPath(); c.arc(W / 2 + (k - 1.5) * 150, 1380, 34, 0, 7); c.fill(); c.restore(); });
+            c.save(); c.globalAlpha = t >= 12 * B ? 1 : .25; c.strokeStyle = DK.stop; c.lineWidth = 5; c.beginPath(); c.arc(W / 2 + 1.5 * 150, 1380, 34, 0, 7); c.stroke(); c.restore();
+            setFont(c, 40, 800, DISPLAY); c.textAlign = 'center'; c.fillStyle = DK.stop; c.fillText('?', W / 2 + 1.5 * 150, 1394); c.textAlign = 'left';
+            flash(c, t, t0);
+          } else {
+            const t0 = 16 * B, col = fuelDk('gas');
+            slam(c, 'THE CULPRIT', W / 2, 420, 64, DK.muted, t0, t, { align: 'center', weight: 700, fam: BODY, spacing: '6px' });
+            slam(c, 'GAS', W / 2, 760, 260, col, t0 + .2, t, { align: 'center', glow: true });
+            slam(c, `${m.gas.from}%  →  ${counting(m.gas.to, t, t0 + B, .8)}%`, W / 2, 940, 110, DK.ink, t0 + .8 * B, t, { align: 'center' });
+            slam(c, 'It filled the gap. And gas burns dirty.', W / 2, 1040, 48, DK.muted, t0 + 1.6 * B, t, { align: 'center', weight: 600, fam: BODY });
+            const st = easeOut((t - t0 - 2.4 * B) / .25);
+            if (st > 0) { c.save(); c.translate(W / 2, 1260); c.rotate(-.18); c.scale(2.2 - 1.2 * st, 2.2 - 1.2 * st); c.globalAlpha = st; c.strokeStyle = DK.stop; c.lineWidth = 10; c.strokeRect(-230, -80, 460, 140); setFont(c, 110, 800, DISPLAY); c.fillStyle = DK.stop; c.textAlign = 'center'; c.fillText('GUILTY', 0, 32); c.restore(); }
+            flash(c, t, t0); flash(c, t, t0 + 2.4 * B);
+          }
+          c.restore();
+          whenStamp(c, s, t, true);
+          endCard(c, t, 22 * B);
+          film(c, i);
+        },
+      },
       /* fight night: two regions, three rounds, midnight to midnight */
       fight: {
         beats: 28,
@@ -3097,9 +3148,9 @@
     /* every hook is one of three styles: a question to the viewer, a bold claim, or everyday life. Styles take turns across
        all Reels, so even a dozen posts can show which style holds people best */
     const HOOK_STYLE = {
-      question: ['price-ask', 'cuppa-ask', 'months-guess', 'trend-race', 'two-guesswhich', 'guess-ask', 'guess-comment', 'day-lapse', 'homes-homes', 'homes-guess', 'race-race', 'race-bets', 'clock-ask', 'world-vs', 'world-guess', 'fight-fight', 'fight-yours'],
-      bold: ['journey-miles', 'journey-nobody', 'price-myth', 'then-history', 'then-gone', 'cuppa-twocups', 'months-year', 'months-seasons', 'trend-gas', 'trend-flip', 'two-different', 'guess-bet', 'day-never', 'day-peak', 'race-pick', 'clock-wrongtime', 'fight-rounds'],
-      everyday: ['journey-kettle', 'journey-sea', 'price-bill', 'then-grandparents', 'cuppa-timing', 'two-postcode', 'homes-street', 'clock-free', 'world-abroad'],
+      question: ['mystery-who', 'price-ask', 'cuppa-ask', 'months-guess', 'trend-race', 'two-guesswhich', 'guess-ask', 'guess-comment', 'day-lapse', 'homes-homes', 'homes-guess', 'race-race', 'race-bets', 'clock-ask', 'world-vs', 'world-guess', 'fight-fight', 'fight-yours'],
+      bold: ['mystery-crime', 'journey-miles', 'journey-nobody', 'price-myth', 'then-history', 'then-gone', 'cuppa-twocups', 'months-year', 'months-seasons', 'trend-gas', 'trend-flip', 'two-different', 'guess-bet', 'day-never', 'day-peak', 'race-pick', 'clock-wrongtime', 'fight-rounds'],
+      everyday: ['mystery-kettle', 'journey-kettle', 'journey-sea', 'price-bill', 'then-grandparents', 'cuppa-timing', 'two-postcode', 'homes-street', 'clock-free', 'world-abroad'],
     };
     const HOOK_STYLES = Object.keys(HOOK_STYLE), styleOf = (f, id) => HOOK_STYLES.find((k) => HOOK_STYLE[k].includes(`${f}-${id}`)) || 'bold';
     async function reel(format, beat, style, hookN, styleN) {
@@ -3217,6 +3268,18 @@
       };
       /* two regions, three rounds, a different pair each day */
       const BOUTS = [[13, 1], [3, 4], [7, 6], [5, 3], [8, 9], [11, 12], [10, 14], [2, 4], [13, 7], [1, 2], [14, 11], [9, 5]];
+      /* the whodunnit: the cleanest and dirtiest half hours (from the cuppa sums), and what changed between them */
+      const mysteryOf = () => {
+        const cu = cuppaOf();
+        if (!cu || cu.times < 1.5) return null;
+        const row = (x) => { const r = (SNAPSHOT.mix[18] || [])[x]; return r ? Object.fromEntries(SNAPSHOT.fuels.map((k, y) => [k, Math.round(r[y] || 0)])) : null; };
+        const a = row(cu.lo.x), b = row(cu.hi.x);
+        if (!a || !b || (b.gas || 0) - (a.gas || 0) < 5) return null;
+        const WHO = { solar: 'the sun', wind: 'the wind', imports: 'imports', nuclear: 'nuclear', hydro: 'hydro', biomass: 'biomass' };
+        const suspects = Object.keys(WHO).filter((k) => k in a).map((k) => ({ k, who: WHO[k], from: a[k], to: b[k] })).sort((p, q) => (q.from - q.to) - (p.from - p.to)).slice(0, 3);
+        if (suspects.length < 3) return null;
+        return { lo: cu.lo, hi: cu.hi, times: cu.times, suspects, gas: { from: a.gas, to: b.gas } };
+      };
       const fightOf = () => {
         const pair = BOUTS[Math.floor(Date.now() / 86400000) % BOUTS.length].map((id) => {
           const mix = dayOf(id), g = (SNAPSHOT.regions[id] || []).slice(0, 48).filter((q) => q != null);
@@ -3260,7 +3323,7 @@
         when: (() => { const n = dayNames(Date.now()), time = clock.format(new Date()); return { time, date: n.date, weekday: n.weekday, stamp: `${n.short} · ${time}`, day: `${n.short} · MIDNIGHT TO MIDNIGHT` }; })(),
         regs: regs.sort((a, b) => a.cy - b.cy), top, low, mainly: mainFuels(low.mix).map((x) => x.fuel).join(' and ') || 'gas',
         guess: { fuel, word: FUEL_WORD[fuel] || fuel, v: Math.round(gb[fuel] || 0), year: year && year[fuel] != null ? Math.round(year[fuel]) : null },
-        homes: homesOf(gb), race: raceOf(dayRows), clock: clockOf(), journey: format === 'journey' ? await journeyOf() : null, price: priceOf(), cuppa: cuppaOf(), world: worldOf(), fight: fightOf(), then: { wind: gb.wind == null ? null : Math.round(gb.wind) }, months: monthsOf(), trend: trendOf(),
+        homes: homesOf(gb), race: raceOf(dayRows), clock: clockOf(), journey: format === 'journey' ? await journeyOf() : null, price: priceOf(), cuppa: cuppaOf(), world: worldOf(), fight: fightOf(), mystery: mysteryOf(), then: { wind: gb.wind == null ? null : Math.round(gb.wind) }, months: monthsOf(), trend: trendOf(),
         day: { ...dayNames(Date.parse(SNAPSHOT.start) + 12 * HOUR), highs: SNAPSHOT.fuels.map((k, y) => { let x = 0; dayRows.forEach((r, z) => { if (r[y] > dayRows[x][y]) x = z; }); return { k, x, v: dayRows.length ? dayRows[x][y] : 0, at: clock.format(new Date(Date.parse(SNAPSHOT.start) + x * SLOT)) }; }).filter((h) => h.v >= 1 && h.k !== 'other').sort((a, b) => b.v - a.v).slice(0, 8).sort((a, b) => a.x - b.x || b.v - a.v), rows: dayRows, now: slotNow(), peak: Math.round(peak.v), peakFuel: peak.k, peakName: FUEL_NAME[peak.k] || peak.k, peakSlot: peak.x, peakAt: clock.format(new Date(Date.parse(SNAPSHOT.start) + peak.x * SLOT)) },
       };
       const F = FORMATS[format];
@@ -3284,26 +3347,39 @@
       return a[1] + (b[1] - a[1]) * Math.max(0, Math.min(1, (x - a[0]) / ((b[0] - a[0]) || 1)));
     }
     function reelWarp(knots) { reelSpec.warp = knots; reelSpec.frames = Math.round(knots[knots.length - 1][0] * 30); reelSpec.first = null; return reelSpec.frames; }
-    function reelCaptions(caps) { reelSpec.captions = caps; }
+    function reelCaptions(caps, cuts) { reelSpec.captions = caps; reelSpec.cuts = cuts || []; }
     /* the spoken words, two or three at a time, low on the screen: most people scroll with the sound off */
     function drawCaption(c, x, s) {
       const cap = (s.captions || []).find(([a, b]) => x >= a && x < b);
       if (!cap) return;
-      const [a, , text] = cap, pop = easeOut(Math.min(1, (x - a) / .12)), size = fit1(c, text, W - 2 * M - 60, [76, 68, 60, 52, 46]), y = 1470;
+      const [a, , text, words] = cap, pop = easeOut(Math.min(1, (x - a) / .12)), size = fit1(c, text, W - 2 * M - 20, [62, 56, 50, 44, 40]), y = 285; /* a band of its own between the date line and every scene's headline, so it never covers the picture */
       c.save();
       c.translate(W / 2, y); c.scale(.9 + .1 * pop, .9 + .1 * pop); c.globalAlpha = Math.min(1, pop * 1.5);
       setFont(c, size, 800, DISPLAY);
-      const w = c.measureText(text).width;
-      c.fillStyle = 'rgba(8, 12, 20, .72)';
-      c.beginPath(); c.roundRect(-w / 2 - 30, -size * .95, w + 60, size * 1.35, 22); c.fill();
-      c.textAlign = 'center'; c.fillStyle = /\d/.test(text) ? DK.go : '#ffffff';
-      c.fillText(text, 0, 0);
+      const gap = c.measureText(' ').width, ws = (words && words.length ? words : [[a, 1e9, text]]).map((q) => ({ q, w: c.measureText(q[2]).width })), w = ws.reduce((m, o) => m + o.w, 0) + gap * (ws.length - 1);
+      c.shadowColor = 'rgba(0, 0, 0, .55)'; c.shadowBlur = 14;
+      /* the word being spoken lights up, karaoke style, so the eye follows the voice */
+      let left = -w / 2;
+      ws.forEach(({ q, w: ww }, n) => {
+        const now = x >= q[0] && (x < q[1] || n === ws.length - 1 || x < ws[n + 1].q[0]), said = x >= q[0];
+        if (now) { c.fillStyle = DK.go; c.beginPath(); c.roundRect(left - 6, -size * .82, ww + 12, size * 1.08, 10); c.fill(); }
+        c.fillStyle = now ? DK.bg0 : said ? '#ffffff' : 'rgba(255, 255, 255, .55)';
+        c.textAlign = 'left'; c.fillText(q[2], left, 0);
+        left += ww + gap;
+      });
       c.restore();
     }
     function drawReel(c, i, x) {
       const s = reelSpec;
       Object.assign(DK, REEL_LOOKS[s.style]);
-      try { FORMATS[s.format].frame(c, storyAt(x), i, s, s.beat); drawCaption(c, x, s); } finally { Object.assign(DK, DARK); }
+      /* the camera never sits still: each spoken scene pushes in slowly, then cuts back wide on the next line */
+      const cuts = s.cuts || [], k = cuts.filter((q) => q <= x).length, from = k ? cuts[k - 1] : 0, to = k < cuts.length ? cuts[k] : from + 4, push = 1 + .045 * easeInOut((x - from) / Math.max(.5, to - from));
+      try {
+        if (cuts.length && x < (s.captions || []).reduce((m, q) => Math.max(m, q[1]), 0)) { c.save(); c.translate(W / 2, H * .45); c.scale(push, push); c.translate(-W / 2, -H * .45); }
+        FORMATS[s.format].frame(c, storyAt(x), i, s, s.beat);
+        c.restore();
+        drawCaption(c, x, s);
+      } finally { Object.assign(DK, DARK); }
     }
     function reelFrame(i) {
       const s = reelSpec, cv = document.createElement('canvas');
