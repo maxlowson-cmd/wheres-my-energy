@@ -10,7 +10,7 @@ PIPER_URL = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/c
 CACHE = pathlib.Path(os.environ.get('WME_VOICE_CACHE') or pathlib.Path.home() / '.cache' / 'wme-voice')
 
 
-SPEED = 1.1  # short-form explainers talk briskly; a slow voice is a reason to scroll on
+SPEED = 1.12  # short-form explainers talk briskly; a slow voice is a reason to scroll on
 
 
 def eleven(text, out):
@@ -19,7 +19,7 @@ def eleven(text, out):
     if not key:
         return False
     req = urllib.request.Request(f'https://api.elevenlabs.io/v1/text-to-speech/{ELEVEN_VOICE}/with-timestamps?output_format=mp3_44100_128', method='POST',
-                                 data=json.dumps({'text': text, 'model_id': ELEVEN_MODEL, 'voice_settings': {'stability': .45, 'similarity_boost': .8, 'style': .25, 'speed': SPEED}}).encode(),
+                                 data=json.dumps({'text': text, 'model_id': ELEVEN_MODEL, 'voice_settings': {'stability': .3, 'similarity_boost': .8, 'style': .55, 'speed': SPEED}}).encode(),
                                  headers={'xi-api-key': key, 'Content-Type': 'application/json', 'Accept': 'application/json'})
     with urllib.request.urlopen(req, timeout=60) as r:
         got = json.loads(r.read())

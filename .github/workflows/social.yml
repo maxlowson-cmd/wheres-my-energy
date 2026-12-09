@@ -30,6 +30,9 @@ on:
       publish_reel:
         description: 'Post a Reel the owner approved on Telegram (its name)'
         default: ''
+      reel_voice:
+        description: 'In a test, which ElevenLabs voice id reads the Reel (blank: the usual one)'
+        default: ''
 
 permissions:
   contents: read
@@ -61,6 +64,7 @@ jobs:
           SOCIAL_KEY: ${{ secrets.SOCIAL_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}  # the Reel voiceover; without it a free voice reads them
+          ELEVENLABS_VOICE: ${{ inputs.reel_voice }}
           MOCK_ALBUM: ${{ inputs.mock_album }}
           DRY_RUN: ${{ inputs.dry_run }}
           EXTRA_POST: ${{ inputs.extra_post }}
