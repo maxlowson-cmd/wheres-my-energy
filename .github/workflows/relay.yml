@@ -7,10 +7,10 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'check or deploy'
+        description: 'check, deploy, or test-alert'
         default: 'check'
         type: choice
-        options: [check, deploy]
+        options: [check, deploy, test-alert]
       instagram:
         description: 'Also copy the INSTAGRAM_TOKEN secret to the relay (deploy only)'
         default: false
@@ -28,8 +28,15 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - run: python tools/deploy_relay.py $ARGS
+      - if: inputs.mode != 'test-alert'
+        run: python tools/deploy_relay.py $ARGS
         env:
           ARGS: ${{ inputs.mode == 'check' && '--check' || (inputs.instagram && '--instagram' || '') }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           INSTAGRAM_TOKEN: ${{ secrets.INSTAGRAM_TOKEN }}
+      - if: inputs.mode == 'test-alert'  # one "Test:" Telegram through the relay, to prove alerts also reach Claude's record
+        run: |
+          curl -sf -o /dev/null -X POST "https://wheres-my-energy-relay.wheresmyenergy.workers.dev/social" \
+            -H "X-Key: $SOCIAL_KEY" -H "Content-Type: text/plain" -d '{"op":"telegram","text":"Test: alert loop to Claude. Ignore."}'
+        env:
+          SOCIAL_KEY: ${{ secrets.SOCIAL_KEY }}
