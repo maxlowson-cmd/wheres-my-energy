@@ -344,7 +344,7 @@ EDITOR_SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': ['
 def unclear_lines(client, plan, album, raised):
     """A fresh read of the finished wording. Returns the lines that need rewriting."""
     post = {'shape': plan['shape'], 'caption': plan['caption'], 'slides': ([plan['hook']] if album else []) + [s['text'] for s in plan['slides']] + ([plan['closing']] if album else []), **({'already_raised': raised} if raised else {})}
-    response = client.beta.messages.create(model='claude-opus-5-5', max_tokens=4000, system=EDITOR, messages=[{'role': 'user', 'content': json.dumps(post, ensure_ascii=False)}], betas=['server-side-fallback-2026-07-01'], fallbacks='default', output_config={'effort': 'medium', 'format': {'type': 'json_schema', 'schema': EDITOR_SCHEMA}})
+    response = client.beta.messages.create(model='claude-opus-5-5', max_tokens=4000, system=[{'type': 'text', 'text': EDITOR}], messages=[{'role': 'user', 'content': json.dumps(post, ensure_ascii=False)}], betas=['server-side-fallback-2026-07-01'], fallbacks='default', output_config={'effort': 'medium', 'format': {'type': 'json_schema', 'schema': EDITOR_SCHEMA}})
     if response.stop_reason in ('refusal', 'max_tokens'):
         return ['the editor could not read this post']
     return [f'unclear: {x}' for x in json.loads(next(b.text for b in response.content if b.type == 'text'))['unclear']]
@@ -372,7 +372,7 @@ def write_plan(lead, ideas, sheet, angle, album, recent, today):
     messages = [{'role': 'user', 'content': json.dumps(brief, ensure_ascii=False)}]
     raised = []
     for attempt in range(4):
-        response = client.beta.messages.create(model='claude-opus-5-5', max_tokens=16000, system=VOICE, messages=messages, betas=['server-side-fallback-2026-07-01'], fallbacks='default', output_config={'effort': 'medium', 'format': {'type': 'json_schema', 'schema': PLAN_SCHEMA}})
+        response = client.beta.messages.create(model='claude-opus-5-5', max_tokens=16000, system=[{'type': 'text', 'text': VOICE}], messages=messages, betas=['server-side-fallback-2026-07-01'], fallbacks='default', output_config={'effort': 'medium', 'format': {'type': 'json_schema', 'schema': PLAN_SCHEMA}})
         if response.stop_reason in ('refusal', 'max_tokens'):
             print('no usable wording:', response.stop_reason)
             return None
@@ -1009,7 +1009,7 @@ def work_out_why(row, history):
              'kept_posts_nearby': [{'posted': dt.datetime.fromtimestamp(r['posted'] / 1000, dt.timezone.utc).strftime('%a %d %b %H:%M'), 'type': r['type'], 'caption': (r.get('caption') or '')[:900]} for r in sorted(history, key=lambda r: r['posted']) if near(r) and not (r.get('stats') or {}).get('archived')],
              'other_archived_posts': [{'type': r['type'], 'opening': (r.get('caption') or '')[:300], 'we_concluded': r['stats'].get('why', '')} for r in history if r is not row and (r.get('stats') or {}).get('archived')],
              'lessons_already_learned': [x['lesson'] for x in LESSONS]}
-    response = anthropic.Anthropic().beta.messages.create(model='claude-opus-5-5', max_tokens=8000, system=ARCHIVIST, messages=[{'role': 'user', 'content': json.dumps(brief, ensure_ascii=False)}],
+    response = anthropic.Anthropic().beta.messages.create(model='claude-opus-5-5', max_tokens=8000, system=[{'type': 'text', 'text': ARCHIVIST}], messages=[{'role': 'user', 'content': json.dumps(brief, ensure_ascii=False)}],
                                                           betas=['server-side-fallback-2026-07-01'], fallbacks='default', output_config={'effort': 'high', 'format': {'type': 'json_schema', 'schema': ARCHIVE_SCHEMA}})
     if response.stop_reason in ('refusal', 'max_tokens'):
         return None
