@@ -2718,18 +2718,21 @@
           /* the camera: the whole trip at the start and the end, close behind the moving dot in between */
           const zs = gas ? 3 : 8 /* wind waits wide at the farm, so you see where it is */, zoom = t < zs * B ? 0 : t < end * B ? clamp01((t - zs * B) / (1.2 * B)) * (1 - clamp01((t - (end - 1.2) * B) / (1.2 * B))) : 0, near = Math.max(2000, wide.h * 1.3); /* close enough to follow the dot, wide enough to keep the coast in view */
           const cam = { x: lerp(wide.x, head.at[0], easeInOut(zoom)), y: lerp(wide.y, head.at[1], easeInOut(zoom)), h: lerp(wide.h, near, easeInOut(zoom)) };
-          storyFrame(c, {}, col);
-          const P = gridScene(c, t, cam, { sy: H * .64, flow: DK.go, density: .35 });
-          j.legs.forEach((pts, n) => {
-            const lc = gas && n < 2 ? col : DK.go;
-            c.save(); c.globalAlpha = .28; glowLine(c, pts.map(P), lc, 5, gas && n === 0); c.restore();
-            const shown = n < leg ? pts : n === leg ? head.done : null;
-            if (shown && shown.length > 1) glowLine(c, shown.map(P), lc, 10, gas && n === 0);
-          });
-          const stops = [j.legs[0][0], ...j.legs.map((pts) => pts[pts.length - 1])];
-          stops.forEach((q, n) => { const [x, y] = P(q); if (x > -40 && x < W + 40 && y > 300 && y < H) glowDot(c, x, y, n === stops.length - 1 ? 16 : 13, n === stops.length - 1 ? DK.ink : gas && n < 2 ? col : DK.go); });
-          { const [x, y] = P(stops[stops.length - 1]); if (y > 300 && y < H - 60) { setFont(c, 34, 700, BODY); c.fillStyle = DK.ink; c.fillText(j.city, Math.min(x + 26, W - 30 - c.measureText(j.city).width), y + 12); } }
-          if (t >= 3 * B && t < end * B) { const [x, y] = P(head.at), pulse = .5 + .5 * Math.sin(t * 9); glowDot(c, x, y, 20 + 8 * pulse, step && step.colour ? step.colour : col); }
+          /* a 3D fly-through along the real route when the Reel renderer has loaded the 3D world; the flat map otherwise */
+          if (!(window.Reel3D && Reel3D.journey(c, s, t, B, DK))) {
+            storyFrame(c, {}, col);
+            const P = gridScene(c, t, cam, { sy: H * .64, flow: DK.go, density: .35 });
+            j.legs.forEach((pts, n) => {
+              const lc = gas && n < 2 ? col : DK.go;
+              c.save(); c.globalAlpha = .28; glowLine(c, pts.map(P), lc, 5, gas && n === 0); c.restore();
+              const shown = n < leg ? pts : n === leg ? head.done : null;
+              if (shown && shown.length > 1) glowLine(c, shown.map(P), lc, 10 + 10 * (1 - zoom), gas && n === 0); /* thicker when zoomed out, so the line still reads on a phone */
+            });
+            const stops = [j.legs[0][0], ...j.legs.map((pts) => pts[pts.length - 1])];
+            stops.forEach((q, n) => { const [x, y] = P(q); if (x > -40 && x < W + 40 && y > 300 && y < H) glowDot(c, x, y, n === stops.length - 1 ? 16 : 13, n === stops.length - 1 ? DK.ink : gas && n < 2 ? col : DK.go); });
+            { const [x, y] = P(stops[stops.length - 1]); if (y > 300 && y < H - 60) { setFont(c, 34, 700, BODY); c.fillStyle = DK.ink; c.fillText(j.city, Math.min(x + 26, W - 30 - c.measureText(j.city).width), y + 12); } }
+            if (t >= 3 * B && t < end * B) { const [x, y] = P(head.at), pulse = .5 + .5 * Math.sin(t * 9); glowDot(c, x, y, 20 + 8 * pulse, step && step.colour ? step.colour : col); }
+          }
           shade(c, 0, 820, .92);
           if (t < 3 * B) {
             /* the hook works for anyone, wherever they live: the distance, not the place */

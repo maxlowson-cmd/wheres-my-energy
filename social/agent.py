@@ -737,6 +737,11 @@ def render_reel(page, order, beat, style, work, history=()):
     """Draw the first format with a story today into work/f0000.jpg ... Returns its info (with the caption's sign-off) or None.
     A voiced format gets longer scenes where its lines need them; info['voices'] holds (start seconds, wav) for each line."""
     info = None
+    for js in ('vendor/three.js', 'reel3d.js'):  # the 3D world for fly-through Reels; formats fall back to flat drawings without it
+        try:
+            page.add_script_tag(path=str(pathlib.Path(__file__).resolve().parent / js))
+        except Exception as e:
+            print('3D not loaded:', str(e)[:120])
     for fmt in order:
         tried = sum(1 for r in history if str(r.get('type', '')).startswith(f'reel|{fmt}|'))  # each format's hooks take turns
         reels = sum(1 for r in history if str(r.get('type', '')).startswith('reel'))  # and hook styles take turns across all Reels
