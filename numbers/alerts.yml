@@ -1,0 +1,24 @@
+# Lives in the PRIVATE repo maxlowson-cmd/wheres-my-energy-data as .github/workflows/alerts.yml (a copy is kept in the
+# public repo under numbers/ so all the code is in one place).
+#
+# Each problem alert the relay sends to Telegram also starts one run of this workflow, named after the alert. It does
+# nothing else: the run list is the record that Claude's hourly check reads, so Claude learns of every alert and can try
+# a fix. Being in the private repo keeps alert text out of public view.
+name: Alerts for Claude
+run-name: ${{ inputs.text }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      text:
+        description: 'The alert as sent to Telegram'
+        required: true
+
+permissions: {}
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: echo "Alert recorded for Claude's hourly check."

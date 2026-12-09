@@ -15,6 +15,8 @@ No secret value is ever stored in this repo; this page only names them.
 | Relay deploy, or a check of what's live | GitHub Actions (`relay.yml`, run by hand) | `tools/deploy_relay.py` |
 | Numbers dashboard figures, each morning | GitHub Actions in the **private** repo `wheres-my-energy-data` | `numbers/numbers.yml` (copy), `tools/dashboard_feed.py`, `tools/google_feed.py` |
 | Numbers dashboard update | claude.ai scheduled task "Refresh WME numbers dashboard" | reads `numbers.json` from the private repo |
+| Auto-fix loop: every problem alert the relay Telegrams also starts a run of `alerts.yml` in the **private** repo, named after the alert | Cloudflare relay + GitHub Actions in `wheres-my-energy-data` | `alert()` in `worker/worker.js`, `numbers/alerts.yml` (copy) |
+| Auto-fix check, hourly: reads those alerts and any failed runs in both repos, re-runs or fixes them | claude.ai scheduled task "Auto-fix WME failures" | opens a PR for code fixes |
 
 The dashboard figures go to a private repo because this repo is public: anything a workflow here saves can be read by anyone.
 
