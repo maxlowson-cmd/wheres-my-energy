@@ -2460,6 +2460,17 @@
       c.restore(); c.textAlign = 'center';
       o.labels.forEach((l, x) => { setFont(c, 30, 700, BODY); c.fillStyle = x <= at + .01 ? DK.ink : DK.muted; c.fillText(l, X(x), bot + 54); });
       c.textAlign = 'left';
+      /* an average line for reference: a single line's own average, or the focused line's; o.avg overrides it */
+      const own = o.series.length === 1 ? o.series[0] : o.focus ? o.series.find(([k]) => k === o.focus) : null;
+      const avg = o.avg !== undefined ? o.avg : own ? { v: own[1].reduce((a, v) => a + v, 0) / own[1].length, k: own[0] } : null;
+      if (avg && avg.v > 0 && avg.v < max) {
+        const ay = Y(avg.v), acol = avg.k ? fuelDk(avg.k) : DK.ink, txt = `${avg.label || 'Average'} ${avg.text || `${Math.round(avg.v)}%`}`;
+        c.save(); c.globalAlpha = .85 * clamp01(o.draw * 4); c.setLineDash([6, 14]); c.lineCap = 'round'; c.strokeStyle = acol; c.lineWidth = 4;
+        c.beginPath(); c.moveTo(x0, ay); c.lineTo(x1, ay); c.stroke(); c.setLineDash([]);
+        setFont(c, 28, 800, BODY); const tw = c.measureText(txt).width;
+        c.fillStyle = DK.bg0; c.beginPath(); c.roundRect(x0 + 4, ay - 52, tw + 28, 42, 21); c.fill();
+        c.fillStyle = acol; c.fillText(txt, x0 + 18, ay - 22); c.restore();
+      }
       const tags = [];
       o.series.forEach(([k, vals]) => {
         const col = fuelDk(k), dim = o.focus && o.focus !== k, pts = [];
@@ -2891,6 +2902,9 @@
             const X = (x) => x0 + (x1 - x0) * x / (n - 1), YW = (v) => bot - (bot - top) * v / wmax * .9, YP = (v) => bot - (bot - top) * (.08 + .84 * (v - pmin) / (pmax - pmin));
             c.save(); c.fillStyle = wcol + '55'; c.beginPath(); c.moveTo(X(0), bot); k.rows.slice(0, shown).forEach((r, x) => c.lineTo(X(x), YW(r.wind))); c.lineTo(X(shown - 1), bot); c.closePath(); c.fill(); c.restore();
             glowLine(c, k.rows.slice(0, shown).map((r, x) => [X(x), YW(r.wind)]), wcol, 6);
+            { const pav = k.rows.reduce((a, r) => a + r.p, 0) / n, ay = YP(pav), txt = `Average ${(pav / 10).toFixed(1)}p`; /* the day's average price, for reference */
+              c.save(); c.globalAlpha = .85; c.setLineDash([6, 14]); c.lineCap = 'round'; c.strokeStyle = pcol; c.lineWidth = 4; c.beginPath(); c.moveTo(x0, ay); c.lineTo(x1, ay); c.stroke(); c.setLineDash([]);
+              setFont(c, 28, 800, BODY); const tw = c.measureText(txt).width; c.fillStyle = DK.bg0; c.beginPath(); c.roundRect(x1 - tw - 32, ay - 52, tw + 28, 42, 21); c.fill(); c.fillStyle = pcol; c.fillText(txt, x1 - tw - 18, ay - 22); c.restore(); }
             glowLine(c, k.rows.slice(0, shown).map((r, x) => [X(x), YP(r.p)]), pcol, 8);
             const last = k.rows[shown - 1];
             glowDot(c, X(shown - 1), YP(last.p), 14, pcol);
@@ -3271,7 +3285,7 @@
             const labels = n.hourly.map((_, x) => (x % 12 === 0 ? newsTime(x) : '')), max = Math.min(100, Math.ceil(Math.max(...n.hourly) / 10) * 10 + 10);
             const [a, b] = n.lo < n.hi ? [n.lo, n.hi] : [n.hi, n.lo], key = t < 15 * B ? a : b, N = n.hourly.length;
             const draw = t < 15 * B ? easeInOut((t - 9 * B) / (4 * B)) * a / (N - 1) : a / (N - 1) + easeInOut((t - 15 * B) / (2.5 * B)) * (1 - a / (N - 1));
-            lineChart(c, t, { x0: M + 10, x1: W - M - 150, top: 820, bot: 1500, n: N, labels, series: [[n.fuel, n.hourly]], draw, max, thick: 9 });
+            lineChart(c, t, { x0: M + 10, x1: W - M - 150, top: 820, bot: 1500, n: N, labels, series: [[n.fuel, n.hourly]], draw, max, thick: 9, avg: { v: n.avg, k: n.fuel, label: 'Yearly average' } });
             const head = `${key === n.lo ? 'Low' : 'High'}: ${newsPct(n.hourly[key])}% at ${newsTime(key)}`, t0 = t < 15 * B ? 9 * B : 15 * B;
             slam(c, head, M, 560, fit1(c, head, W - 2 * M, [88, 76, 66, 58]), col, t0, t, { glow: true });
             slam(c, `${F} through ${newsDay(n.date)}, half hour by half hour.`, M, 650, fit1(c, `${F} through ${newsDay(n.date)}, half hour by half hour.`, W - 2 * M, [44, 40, 36, 32], 700, BODY), DK.ink, t0 + .3, t, { weight: 700, fam: BODY });
@@ -3280,7 +3294,7 @@
             const N = n.year.length, max = Math.min(100, Math.ceil(Math.max(...n.year) / 10) * 10 + 10), sinceAt = n.since ? N - 1 - Math.round((Date.parse(n.date) - Date.parse(n.since)) / 864e5) : -1;
             const labels = n.year.map((_, x) => { const d = new Date(Date.parse(n.date) - (N - 1 - x) * 864e5); return d.getUTCDate() === 1 && x < N - 20 ? d.toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' }) : ''; });
             const draw = easeInOut((t - 9 * B) / (3.5 * B));
-            lineChart(c, t, { x0: M + 10, x1: W - M - 150, top: 820, bot: 1500, n: N, labels, series: [[n.fuel, n.year]], draw, max, thick: 3 });
+            lineChart(c, t, { x0: M + 10, x1: W - M - 150, top: 820, bot: 1500, n: N, labels, series: [[n.fuel, n.year]], draw, max, thick: 3, avg: { v: n.avg, k: n.fuel } });
             const X = (x) => M + 10 + (W - 2 * M - 160) * x / (N - 1), Y = (v) => 1500 - 680 * v / max;
             if (draw >= 1) {
               const a = easeOut((t - 12.5 * B) / .4), pulse = .5 + .5 * Math.sin(t * 7);
@@ -3296,7 +3310,7 @@
           } else if (t < 19 * B) {
             const H48 = n.hourly.length, labels = n.hourly.map((_, x) => (x % 12 === 0 ? newsTime(x) : ''));
             const max = Math.min(100, Math.ceil(Math.max(...n.hourly) / 10) * 10 + 10), key = n.kind === 'low' ? n.lo : n.hi;
-            lineChart(c, t, { x0: M + 10, x1: W - M - 150, top: 820, bot: 1500, n: H48, labels, series: [[n.fuel, n.hourly]], draw: easeInOut((t - 15 * B) / (2.4 * B)), max, thick: 9 });
+            lineChart(c, t, { x0: M + 10, x1: W - M - 150, top: 820, bot: 1500, n: H48, labels, series: [[n.fuel, n.hourly]], draw: easeInOut((t - 15 * B) / (2.4 * B)), max, thick: 9, avg: { v: n.avg, k: n.fuel, label: 'Yearly average' } });
             const head = n.kind === 'low' ? `Lowest: ${newsPct(n.hourly[key])}% at ${newsTime(key)}` : `Peak: ${newsPct(n.hourly[key])}% at ${newsTime(key)}`;
             slam(c, head, M, 560, fit1(c, head, W - 2 * M, [88, 76, 66, 58]), col, 15 * B, t, { glow: true });
             slam(c, `${F} through ${newsDay(n.date)}, half hour by half hour.`, M, 650, fit1(c, `${F} through ${newsDay(n.date)}, half hour by half hour.`, W - 2 * M, [44, 40, 36, 32], 700, BODY), DK.ink, 15 * B + .3, t, { weight: 700, fam: BODY });
