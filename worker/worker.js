@@ -25,6 +25,24 @@ async function telegram(env, text) {
   return r.ok;
 }
 
+/* a problem alert: Telegram it, and leave Claude a copy so the hourly Claude check can try a fix. The copy is a run of
+   alerts.yml in the PRIVATE repo, named after the alert, so the text never shows anywhere public. Contact-form messages and
+   the numbers report are not alerts and never go this way. A failed copy changes nothing else. */
+const ALERT_REPO = 'maxlowson-cmd/wheres-my-energy-data';
+async function alert(env, text) {
+  const sent = await telegram(env, text);
+  if (env.GITHUB_TOKEN) {
+    try {
+      await fetch(`https://api.github.com/repos/${env.ALERT_REPO || ALERT_REPO}/actions/workflows/alerts.yml/dispatches`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${env.GITHUB_TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'wheres-my-energy-relay', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ref: 'main', inputs: { text: text.replace(/\s+/g, ' ').slice(0, 300) } }),
+      });
+    } catch (e) { /* the Telegram already went; Claude's hourly check also reads GitHub's own failures */ }
+  }
+  return sent;
+}
+
 async function sha(text) {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
@@ -314,7 +332,7 @@ async function socialOp(request, env) {
   }
   if (b.op === 'log') { await env.DB.prepare('INSERT OR REPLACE INTO social_posts (media_id, day, type, caption, novelty, posted) VALUES (?1, ?2, ?3, ?4, ?5, ?6)').bind(String(b.media_id), String(b.day), String(b.type), String(b.caption).slice(0, 2200), Number(b.novelty) || 0, Date.now()).run(); return ok(); }
   if (b.op === 'stats') { await env.DB.prepare('UPDATE social_posts SET stats = ?2 WHERE media_id = ?1').bind(String(b.media_id), JSON.stringify(b.stats)).run(); return ok(); }
-  if (b.op === 'telegram') { await telegram(env, String(b.text)); return ok(); }
+  if (b.op === 'telegram') { await alert(env, String(b.text)); return ok(); }
   if (b.op === 'reel_ready') return (await reelReady(env, b)) ? ok() : new Response('not sent', { status: 502 });
   if (b.op === 'reel_retry') { if (IMAGE_ID.test(String(b.name || ''))) await env.DB.prepare('DELETE FROM social_images WHERE id = ?1').bind(`${b.name}-done`).run(); return ok(); }  // Instagram turned it down: Post it works again
   if (b.op === 'reel_get') { const meta = IMAGE_ID.test(String(b.name || '')) ? await reelMeta(env, b.name) : null; return meta ? ok(meta) : new Response('not found', { status: 404 }); }
@@ -330,7 +348,7 @@ async function rebuild(env, file = env.GH_WORKFLOW || 'build.yml', inputs) {
     headers: { Authorization: `Bearer ${env.GITHUB_TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'wheres-my-energy-relay', 'Content-Type': 'application/json' },
     body: JSON.stringify({ ref: env.GH_REF || 'main', ...(inputs ? { inputs } : {}) }),
   });
-  if (!r.ok && await underLimit(env, 'rebuild-alert', 6 * 3600000, 1)) await telegram(env, 'Site rebuild could not start.');
+  if (!r.ok && await underLimit(env, 'rebuild-alert', 6 * 3600000, 1)) await alert(env, 'Site rebuild could not start.');
   return r.ok;
 }
 
@@ -363,14 +381,14 @@ async function siteHealth(env) {
   const row = await env.DB.prepare('SELECT stale_since, alerted FROM site_health WHERE id = 1').first();
   if (taken && Date.now() - taken <= SITE_STALE) {
     if (row) await env.DB.prepare('DELETE FROM site_health WHERE id = 1').run();
-    if (row?.alerted) await telegram(env, 'Fixed: site updating again.');
+    if (row?.alerted) await alert(env, 'Fixed: site updating again.');
     return;
   }
   const since = row?.stale_since || Date.now();
   let alerted = row?.alerted || null;
   if (!alerted || Date.now() - alerted >= SITE_REMIND) {
     const text = (alerted ? 'Site still not updating' : 'Site stopped updating') + (taken ? ` since ${ukTime(taken)}.` : '.') + ' Retrying.';
-    if (await telegram(env, text)) alerted = Date.now();
+    if (await alert(env, text)) alerted = Date.now();
   }
   await env.DB.prepare('INSERT OR REPLACE INTO site_health (id, stale_since, alerted) VALUES (1, ?1, ?2)').bind(since, alerted).run();
 }
@@ -434,7 +452,7 @@ async function alertSignup(request, env, headers) {
   if (email.length > 200 || !EMAIL.test(email) || !DISTRICT.test(district)) return reply(400, headers, { error: 'bad details' });
   const signed = await env.DB.prepare('SELECT COUNT(*) AS n FROM subscribers WHERE confirmed = 1').first();
   if (signed && signed.n >= DAILY_CAP) {  // the free email plan can't send more each morning: say so instead of signing people up for nothing
-    if (await underLimit(env, 'alerts-full', 86400000, 1)) await telegram(env, `Email alerts full (${signed.n}). Ask Claude.`);
+    if (await underLimit(env, 'alerts-full', 86400000, 1)) await alert(env, `Email alerts full (${signed.n}). Ask Claude.`);
     return reply(409, headers, { error: 'full' });
   }
   const who = await sha(`${request.headers.get('CF-Connecting-IP') || ''}|${env.STATS_KEY}`);
@@ -530,14 +548,14 @@ async function morningEmails(env) {
   if (results.length > DAILY_CAP) problems.push(`${results.length - DAILY_CAP} alert emails skipped: over the daily limit.`);
   const from = new Date(Math.floor(Date.now() / SLOT) * SLOT).toISOString().slice(0, 16) + 'Z';
   const r = await fetch(`https://api.carbonintensity.org.uk/regional/intensity/${from}/fw24h`, { headers: { Accept: 'application/json' } });
-  if (!r.ok) return telegram(env, 'Morning emails not sent.');
+  if (!r.ok) return alert(env, 'Morning emails not sent.');
   const regions = {}, feed = (await r.json()).data, firstSlot = feed[0];
   feed.forEach((slot) => slot.regions.forEach((x) => {
     (regions[x.regionid] = regions[x.regionid] || { name: x.shortname, rows: [] }).rows.push({ t: Date.parse(slot.from), g: x.intensity.forecast });
   }));
   const mails = results.slice(0, DAILY_CAP).filter((s) => regions[s.region] && regions[s.region].rows.length >= 12).map((s) => morningMail(s, regions[s.region], now, todaysFact(s, firstSlot, regions)));
   if (mails.length && !await sendEmails(env, mails)) problems.push('Morning emails refused by the email service.');
-  if (problems.length) await telegram(env, problems.join('\n'));
+  if (problems.length) await alert(env, problems.join('\n'));
 }
 
 /* a calendar entry for the greenest time, as a real file: iPhone Safari ignores the page's own data: links, but opens this
@@ -581,12 +599,12 @@ export default {
     if (event.cron === SOCIAL_CRON) {
       if (socialDue(new Date())) {
         ctx.waitUntil(rebuild(env, 'social.yml', { dry_run: '0' }));
-        ctx.waitUntil(numbersUpdate(env).catch((e) => telegram(env, 'Numbers update failed.')));
+        ctx.waitUntil(numbersUpdate(env).catch((e) => alert(env, 'Numbers update failed.')));
       }
       return;
     }
     if (event.cron === ALERT_CRON) return ctx.waitUntil(morningEmails(env));
     ctx.waitUntil(rebuild(env));
-    ctx.waitUntil(siteHealth(env).catch((e) => telegram(env, 'Site health check failed.')));
+    ctx.waitUntil(siteHealth(env).catch((e) => alert(env, 'Site health check failed.')));
   },
 };
