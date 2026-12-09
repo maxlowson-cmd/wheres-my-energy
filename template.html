@@ -2446,7 +2446,9 @@
     const newsDay = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).replace(',', '');
     const newsSince = (iso) => { const d = new Date(`${iso}T12:00:00Z`), days = (Date.now() - d) / 864e5; return d.toLocaleDateString('en-GB', days > 300 ? { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' } : { day: 'numeric', month: 'long', timeZone: 'UTC' }); };
     const newsWhen = (n) => (n.since ? `since ${newsSince(n.since)}` : n.days >= 360 ? 'in a whole year' : `in ${n.days} days`);
-    const tripMiles = (j) => j.miles.reduce((a, b) => a + b, 0); /* the whole trip, from the farm or gas field to the city */
+    const tripMiles = (j) => j.miles.reduce((a, b, k) => a + (k === 0 && j.src === 'lng' ? 0 : b), 0); /* the whole trip by pipe and cable, from the farm or gas field to the city (tanker gas: from the terminal, as the sea crossing isn't a pipe) */
+    const tripWords = (j) => `${tripMiles(j)} miles${j.src === 'lng' ? ', after crossing an ocean,' : ''}`;
+    const seaLeg = (j) => (j.src === 'lng' ? `shipped across the ocean as a liquid, to ${j.term}` : `${j.miles[0]} miles of pipe to ${j.term}`);
     const farm = (name) => String(name).replace(/\s+(Offshore\s+)?Wind Farm$/i, ' wind farm'); /* "Race Bank Offshore Wind Farm" is too long for a headline */
     const drawnAt = (x, n) => { let lo = 0, hi = 1; for (let k = 0; k < 30; k++) { const mid = (lo + hi) / 2; if (easeInOut(mid) * (n - 1) < x) lo = mid; else hi = mid; } return 3 + 13 * hi; };
     const HOME_WORD = (k) => k === 'other' ? 'everything else' : FUEL_WORD[k] || k;
@@ -2780,21 +2782,21 @@
       journey: {
         beats: 30,
         hooks: [
-          { id: 'miles', say: (s) => `This power travelled ${tripMiles(s.journey)} miles to reach a plug in ${s.journey.city}. Here's how.`, big: (s) => `${tripMiles(s.journey)} miles`, line: (s) => `That's how far ${s.journey.city}'s ${FUEL_WORD[s.journey.fuel] || s.journey.fuel} power travelled today.` },
+          { id: 'miles', say: (s) => `This power travelled ${tripWords(s.journey)} to reach a plug in ${s.journey.city}. Here's how.`, big: (s) => `${tripMiles(s.journey)} miles`, line: (s) => `That's how far ${s.journey.city}'s ${FUEL_WORD[s.journey.fuel] || s.journey.fuel} power travelled today.` },
           { id: 'kettle', say: (s) => `Every time someone in ${s.journey.city} boils the kettle, this happens first.`, big: () => 'Boil the kettle', line: (s) => `in ${s.journey.city}, and this happens first. ${tripMiles(s.journey)} miles of it.` },
           { id: 'nobody', say: (s) => `Nobody tells you where your electricity actually comes from. So here's ${s.journey.city}'s.`, big: () => 'Nobody tells you', line: () => 'where your electricity actually comes from.' },
           { id: 'sea', ok: (s) => s.journey.fuel === 'gas' || /offshore/i.test(s.journey.st.short + ' ' + (s.journey.st.name || '')), say: (s) => s.journey.fuel === 'gas' ? 'The power in your plug started under the sea. Watch how it gets to you.' : 'The power in your plug was blowing over the sea this morning. Watch how it gets to you.', big: () => 'From the sea', line: (s) => `to a plug in ${s.journey.city}. ${tripMiles(s.journey)} miles.` },
         ],
         cover: 6,
         end: (s) => (s.journey.fuel === 'gas' ? 27 : 24),
-        voice: (s) => { const j = s.journey; return j.fuel === 'gas' ? [[0, `This power travelled ${tripMiles(j)} miles to reach a plug in ${j.city}. Here's how.`], [3, `It ${j.start[0].toLowerCase()}${j.start.slice(1)}, then travels ${j.miles[0]} miles by pipe to ${j.term}.`], [9, `Then ${j.miles[1]} more miles underground, to ${j.st.short}.`], [15, 'Where it\'s burned. And here\'s the catch: about half its energy is lost as heat.'], [18, `What's left races down the pylons at up to four hundred thousand volts. ${j.miles[2]} miles, in a split second.`], [24, 'And right before your plug, it\'s stepped down to two hundred and thirty volts.']] : [[0, `This power travelled ${tripMiles(j)} miles to reach a plug in ${j.city}. Here's how.`], [3, `It starts at ${farm(j.st.short)}, where turbines taller than Big Ben catch the wind.`], [8, `Then it races down the pylons at up to four hundred thousand volts. ${j.miles[0]} miles, in a split second.`], [20, 'And right before your plug, it\'s stepped down to two hundred and thirty volts. Every time you flick a switch.']]; },
+        voice: (s) => { const j = s.journey; return j.fuel === 'gas' ? [[0, `This power travelled ${tripWords(j)} to reach a plug in ${j.city}. Here's how.`], [3, `${j.srcShare ? `On average, about ${j.srcShare} percent of ${j.city}'s gas` : 'It'} ${j.start[0].toLowerCase()}${j.start.slice(1)}${j.src === 'lng' ? `, chilled to a liquid and shipped across the ocean to ${j.term}.` : `, then travelled ${j.miles[0]} miles by pipe to ${j.term}.`}`], [9, `Then ${j.miles[1]} more miles underground, to ${j.st.short}.`], [15, 'Where it\'s burned. And here\'s the catch: about half its energy is lost as heat.'], [18, `What's left races down the pylons at up to four hundred thousand volts. ${j.miles[2]} miles, in a split second.`], [24, 'And right before your plug, it\'s stepped down to two hundred and thirty volts.']] : [[0, `This power travelled ${tripMiles(j)} miles to reach a plug in ${j.city}. Here's how.`], [3, `It starts at ${farm(j.st.short)}, where turbines taller than Big Ben catch the wind.`], [8, `Then it races down the pylons at up to four hundred thousand volts. ${j.miles[0]} miles, in a split second.`], [20, 'And right before your plug, it\'s stepped down to two hundred and thirty volts. Every time you flick a switch.']]; },
         ok: (s) => !!s.journey,
-        caption: (s) => { const j = s.journey; return j.fuel === 'gas' ? `How gas reached ${j.city}'s plugs on ${s.when.date}. ${j.start}, ${j.miles[0]} miles of pipe to ${j.term}, ${j.miles[1]} miles through the gas network to ${j.st.short}, burned to make electricity, then ${j.miles[2]} miles along the power lines at up to 400,000 volts, and down to 230 volts at the plug. Gas made ${j.share}% of the area's power that day. Where's yours from?` : `How wind power reached ${j.city}'s plugs on ${s.when.date}. Made at ${j.st.short}, sent ${j.miles[0]} miles along the power lines at up to 400,000 volts, then stepped down to 230 volts at the plug. Wind made ${j.share}% of the area's power that day. Where's yours from?`; },
+        caption: (s) => { const j = s.journey; return j.fuel === 'gas' ? `How gas reached ${j.city}'s plugs on ${s.when.date}. ${j.start}, ${seaLeg(j)}, ${j.miles[1]} miles through the gas network to ${j.st.short}, burned to make electricity, then ${j.miles[2]} miles along the power lines at up to 400,000 volts, and down to 230 volts at the plug. Gas made ${j.share}% of the area's power that day. Where's yours from?` : `How wind power reached ${j.city}'s plugs on ${s.when.date}. Made at ${j.st.short}, sent ${j.miles[0]} miles along the power lines at up to 400,000 volts, then stepped down to 230 volts at the plug. Wind made ${j.share}% of the area's power that day. Where's yours from?`; },
         frame(c, t, i, s, B) {
           const j = s.journey, col = fuelDk(j.fuel), gas = j.fuel === 'gas';
           /* the stops: each leg's travel time, and the words for the stop it arrives at */
           const plan = gas ? [
-            { leg: 0, from: 3, to: 9, n: 1, head: j.start, sub: `${j.miles[0]} miles of pipe to ${j.term}`, photo: photoOf(j.src === 'lng' ? 'tanker' : 'platform'), photoAt: [.02, .6] },
+            { leg: 0, from: 3, to: 9, n: 1, head: j.start, sub: `${j.srcShare ? `On average ${j.srcShare}% of ${j.city}'s gas. ` : ''}${seaLeg(j).replace(/^./, (x) => x.toUpperCase())}`, photo: photoOf(j.src === 'lng' ? 'tanker' : 'platform'), photoAt: [.02, .6] },
             { leg: 1, from: 9, to: 15, n: 2, head: `Ashore at ${j.term}`, sub: `${j.miles[1]} miles through the gas network`, photo: photoOf(`term:${j.term}`, 'terminal'), photoAt: [.02, .6] },
             { leg: 1, from: 15, to: 18, n: 3, head: `Burned at ${j.st.short}`, sub: 'Only about half its energy becomes electricity', hold: true, photo: photoOf(`st:${j.st.short}`, `st:${j.st.name}`, 'gas-station'), photoAt: [.08, .97] },
             { leg: 2, from: 18, to: 24, n: 4, head: 'Onto the grid', sub: `Up to 400,000 volts, ${j.miles[2]} miles to ${j.city}`, colour: DK.go, photo: photoOf('pylons'), photoAt: [.35, .97] },
@@ -2847,7 +2849,8 @@
             const hk = s.hook || { big: () => `${tripMiles(j)} miles`, line: () => `That's how far ${j.city}'s ${FUEL_WORD[j.fuel] || j.fuel} power travelled today.` }, big = hk.big(s), line = hk.line(s);
             slam(c, big, M - 8, 560, fit1(c, big, W - 2 * M, [220, 200, 180, 160, 140, 120, 104]), col, .05, t, { glow: true });
             slam(c, line, M, 650, fit1(c, line, W - 2 * M, [50, 44, 40, 36]), DK.ink, .35, t);
-            slam(c, `If you live in ${j.city}, here’s your power’s journey.`, M, 720, fit1(c, `If you live in ${j.city}, here’s your power’s journey.`, W - 2 * M, [50, 44, 40, 36], 600, BODY), DK.muted, B + .2, t, { weight: 600, fam: BODY }); /* say whose trip it is from the start */
+            const who = `If you live in ${j.city}, ${FUEL_WORD[j.fuel] || j.fuel} made ${j.share}% of your power today, on average. Here’s its journey.`;
+            slam(c, who, M, 720, fit1(c, who, W - 2 * M, [50, 44, 40, 36], 600, BODY), DK.muted, B + .2, t, { weight: 600, fam: BODY }); /* say whose trip it is from the start */
           } else if (step) {
             const t0 = step.from * B, sc = step.colour || col;
             c.save(); c.globalAlpha = easeOut((t - t0) / .25); c.fillStyle = sc; c.beginPath(); c.arc(M + 44, 404, 44, 0, 7); c.fill(); c.restore();
@@ -3446,7 +3449,7 @@
             if (!from) continue;
             let sea = [from.xy, term.xy], land = [term.xy, st.xy];
             try { const legs = await gasLegs(src.key, term, from, st); if (legs) { sea = legs[0].pts; land = legs[1].pts; } } catch (e) { /* no pipe routes: straight lines between the stops */ }
-            return { fuel: f, city, st, share: Math.round(mix[f]), src: src.key, term: term.name, start: gasStart(src.key)[0], legs: [sea, land, power], miles: [sea, land, power].map(miles) };
+            return { fuel: f, city, st, share: Math.round(mix[f]), src: src.key, srcShare: Math.round(src.share * 100), term: term.name, start: gasStart(src.key)[0], legs: [sea, land, power], miles: [sea, land, power].map(miles) };
           }
         }
         return null;
