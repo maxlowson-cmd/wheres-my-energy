@@ -2284,6 +2284,7 @@
       journey: 'How far did you think it came?', price: 'Should Britain build more wind?', then: 'Do you remember a coal power station near you?',
       world: 'Which country should we copy?', cuppa: 'How many cups have you had today?', fight: 'Who wins tomorrow?',
       months: 'Did you expect that from British solar?', trend: 'Should we stop burning gas for power?', mystery: 'Did you guess it?',
+      news: (s) => ({ wind: 'Should Britain build more wind?', gas: 'Should we stop burning gas for power?', solar: 'Would you put panels on your roof?', imports: 'Should Britain rely on other countries for power?', nuclear: 'Should Britain build more nuclear?' }[s.news && s.news.fuel] || 'Did that surprise you?'),
     };
     function endCard(c, t, t0) {
       const e = easeOut((t - t0) / .45);
@@ -2294,7 +2295,7 @@
       c.save(); c.globalAlpha = e; c.strokeStyle = DK.go; c.lineWidth = 6; c.shadowColor = DK.go; c.shadowBlur = DK.blur ? 30 : 0;
       c.beginPath(); c.arc(W / 2, 700, 54 + 10 * p, 0, Math.PI * 2); c.stroke();
       glowDot(c, W / 2, 700, 18 + 4 * p, DK.go); c.restore();
-      const ask = reelSpec && ASK[reelSpec.format];
+      const ask = reelSpec && (typeof ASK[reelSpec.format] === 'function' ? ASK[reelSpec.format](reelSpec) : ASK[reelSpec.format]);
       if (ask) { /* the question first, big; the site underneath */
         const lay = (size) => { setFont(c, size, 800, DISPLAY); return wrapText(c, ask, W - 2 * M); };
         let size = 84, lines = lay(size); if (lines.length > 2) { size = 64; lines = lay(size); }
@@ -2415,7 +2416,9 @@
       c.restore();
     }
     /* a real photo on a card, slowly pushing in, with its photographer's credit (the licence asks for it) */
-    const photoOf = (...keys) => { const lib = window.REEL_PHOTOS || {}; for (const k of keys) if (k && lib[k]) return lib[k]; return null; };
+    const TYPICAL = { platform: 'A North Sea gas platform', tanker: 'A gas tanker terminal', terminal: 'A gas terminal', 'gas-station': 'A gas power station like it', pylons: 'Typical 400,000-volt pylons', substation: 'A typical substation', 'wind-offshore': 'An offshore wind farm like it', 'wind-onshore': 'A wind farm like it' };
+    /* the first key with a photo; a stand-in photo (a kind, not the place itself) says so on the card, so nobody thinks it's the real site */
+    const photoOf = (...keys) => { const lib = window.REEL_PHOTOS || {}; for (const k of keys) if (k && lib[k]) return { ...lib[k], typical: TYPICAL[k] || null }; return null; };
     function photoCard(c, ph, t, t0, t1, from, colour) {
       if (!ph) return;
       const m = REEL_IMG.img(`${ASSETS}/photo/${ph.file}`);
@@ -2434,8 +2437,15 @@
         const g = c.createLinearGradient(0, h - 90, 0, h); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.6)'); c.fillStyle = g; c.fillRect(0, h - 90, w, 90);
         setFont(c, 22, 600, BODY); c.fillStyle = 'rgba(255,255,255,.85)'; c.fillText(ph.credit, 22, h - 18, w - 44);
       }
+      if (ph.typical) { setFont(c, 30, 800, BODY); const tw = c.measureText(ph.typical).width + 32; c.fillStyle = 'rgba(0,0,0,.6)'; c.beginPath(); c.roundRect(18, 18, tw, 50, 25); c.fill(); c.fillStyle = '#fff'; c.fillText(ph.typical, 34, 54);
+      }
       c.restore();
     }
+    const newsPct = (v) => Math.round(v); /* whole percents read best out loud and on a phone */
+    const newsTime = (i) => { const h = Math.floor(i / 2), m = i % 2 ? '30' : '00'; return h === 0 && m === '00' ? 'midnight' : `${((h + 11) % 12) + 1}${m === '30' ? ':30' : ''}${h < 12 ? 'am' : 'pm'}`; };
+    const newsDay = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).replace(',', '');
+    const newsSince = (iso) => { const d = new Date(`${iso}T12:00:00Z`), days = (Date.now() - d) / 864e5; return d.toLocaleDateString('en-GB', days > 300 ? { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' } : { day: 'numeric', month: 'long', timeZone: 'UTC' }); };
+    const newsWhen = (n) => (n.since ? `since ${newsSince(n.since)}` : n.days >= 360 ? 'in a whole year' : `in ${n.days} days`);
     const tripMiles = (j) => j.miles.reduce((a, b) => a + b, 0); /* the whole trip, from the farm or gas field to the city */
     const farm = (name) => String(name).replace(/\s+(Offshore\s+)?Wind Farm$/i, ' wind farm'); /* "Race Bank Offshore Wind Farm" is too long for a headline */
     const drawnAt = (x, n) => { let lo = 0, hi = 1; for (let k = 0; k < 30; k++) { const mid = (lo + hi) / 2; if (easeInOut(mid) * (n - 1) < x) lo = mid; else hi = mid; } return 3 + 13 * hi; };
@@ -2771,7 +2781,7 @@
         beats: 30,
         hooks: [
           { id: 'miles', say: (s) => `This power travelled ${tripMiles(s.journey)} miles to reach a plug in ${s.journey.city}. Here's how.`, big: (s) => `${tripMiles(s.journey)} miles`, line: (s) => `That's how far ${s.journey.city}'s ${FUEL_WORD[s.journey.fuel] || s.journey.fuel} power travelled today.` },
-          { id: 'kettle', say: (s) => `Every time you boil the kettle, this happens first.`, big: () => 'Boil the kettle', line: (s) => `and this happens first. ${tripMiles(s.journey)} miles of it.` },
+          { id: 'kettle', say: (s) => `Every time someone in ${s.journey.city} boils the kettle, this happens first.`, big: () => 'Boil the kettle', line: (s) => `in ${s.journey.city}, and this happens first. ${tripMiles(s.journey)} miles of it.` },
           { id: 'nobody', say: (s) => `Nobody tells you where your electricity actually comes from. So here's ${s.journey.city}'s.`, big: () => 'Nobody tells you', line: () => 'where your electricity actually comes from.' },
           { id: 'sea', ok: (s) => s.journey.fuel === 'gas' || /offshore/i.test(s.journey.st.short + ' ' + (s.journey.st.name || '')), say: (s) => s.journey.fuel === 'gas' ? 'The power in your plug started under the sea. Watch how it gets to you.' : 'The power in your plug was blowing over the sea this morning. Watch how it gets to you.', big: () => 'From the sea', line: (s) => `to a plug in ${s.journey.city}. ${tripMiles(s.journey)} miles.` },
         ],
@@ -2837,7 +2847,7 @@
             const hk = s.hook || { big: () => `${tripMiles(j)} miles`, line: () => `That's how far ${j.city}'s ${FUEL_WORD[j.fuel] || j.fuel} power travelled today.` }, big = hk.big(s), line = hk.line(s);
             slam(c, big, M - 8, 560, fit1(c, big, W - 2 * M, [220, 200, 180, 160, 140, 120, 104]), col, .05, t, { glow: true });
             slam(c, line, M, 650, fit1(c, line, W - 2 * M, [50, 44, 40, 36]), DK.ink, .35, t);
-            slam(c, 'Here’s the journey to your plug.', M, 720, 50, DK.muted, B + .2, t, { weight: 600, fam: BODY });
+            slam(c, `If you live in ${j.city}, here’s your power’s journey.`, M, 720, fit1(c, `If you live in ${j.city}, here’s your power’s journey.`, W - 2 * M, [50, 44, 40, 36], 600, BODY), DK.muted, B + .2, t, { weight: 600, fam: BODY }); /* say whose trip it is from the start */
           } else if (step) {
             const t0 = step.from * B, sc = step.colour || col;
             c.save(); c.globalAlpha = easeOut((t - t0) / .25); c.fillStyle = sc; c.beginPath(); c.arc(M + 44, 404, 44, 0, 7); c.fill(); c.restore();
@@ -3203,6 +3213,111 @@
         },
       },
       /* seven years of Britain's power: the year wind overtook gas */
+      /* yesterday's news: the most surprising thing Britain's power did yesterday against the last year, told like a
+         news story: one big number a scene, the map, the year, the day hour by hour, and a question to end on */
+      news: {
+        beats: 25,
+        cover: 6,
+        end: () => 22,
+        hooks: [
+          { id: 'days', ok: (s) => s.news.kind !== 'swing', say: (s) => `Yesterday, Britain's power did something it hadn't done in ${s.news.days > 360 ? 'a year' : `${s.news.days} days`}.`, big: (s) => (s.news.days > 360 ? '1 year' : `${s.news.days} days`), line: () => 'since Britain last did this. Yesterday it did.' },
+          { id: 'guess', say: (s) => `Guess how much of Britain's power came from ${FUEL_WORD[s.news.fuel]} yesterday.`, big: () => 'Guess.', line: (s) => `How much of Britain's power was ${FUEL_WORD[s.news.fuel]} yesterday?` },
+          { id: 'number', say: (s) => `${newsPct(s.news.v)} percent. That's Britain's power from ${FUEL_WORD[s.news.fuel]}, yesterday.`, big: (s) => `${newsPct(s.news.v)}%`, line: (s) => `of Britain's power was ${FUEL_WORD[s.news.fuel]} yesterday.` },
+        ],
+        voice: (s) => {
+          const n = s.news, F = FUEL_NAME[n.fuel], at = (i) => newsTime(i);
+          const fact = n.kind === 'swing' ? `${F} swung from ${newsPct(n.hourly[n.lo])} to ${newsPct(n.hourly[n.hi])} percent in a single day.` : `${F} made ${newsPct(n.v)} percent of Britain's power yesterday.`;
+          if (n.kind === 'swing') { /* the day itself is the story: its low and its high, in the order they happened */
+            const [a, b] = n.lo < n.hi ? [n.lo, n.hi] : [n.hi, n.lo], say = (k) => (k === n.lo ? `At ${at(k)} it was just ${newsPct(n.hourly[k])} percent.` : `At ${at(k)} it hit ${newsPct(n.hourly[k])} percent.`);
+            const rival2 = n.rivalV > n.rivalAvg ? `When the wind drops, gas fills the gap. It made ${newsPct(n.rivalV)} percent yesterday.` : `And gas made just ${newsPct(n.rivalV)} percent.`;
+            return [[0, s.hook ? s.hook.say(s) : fact], [3, fact], [9, say(a)], [15, say(b)], [19, rival2]];
+          }
+          const year = n.kind === 'swing' ? `On a normal day it's about ${newsPct(n.avg)} percent.` : `That's the ${n.kind === 'high' ? 'most' : 'least'} ${newsWhen(n)}. Normally it's about ${newsPct(n.avg)}.`;
+          const day = n.kind === 'low' ? `At its lowest, at ${at(n.lo)}, it was just ${newsPct(n.hourly[n.lo])} percent.` : `At its peak, at ${at(n.hi)}, it hit ${newsPct(n.hourly[n.hi])} percent.`;
+          const rival = n.rivalV < n.rivalAvg ? `Meanwhile ${FUEL_WORD[n.rival]} fell to ${newsPct(n.rivalV)} percent. Normally it's ${newsPct(n.rivalAvg)}.` : `And ${FUEL_WORD[n.rival]} filled in, at ${newsPct(n.rivalV)} percent.`;
+          return [[0, s.hook ? s.hook.say(s) : fact], [3, fact], [9, year], [15, day], [19, rival]];
+        },
+        ok: (s) => !!s.news && Array.isArray(s.news.year) && s.news.year.length > 60,
+        caption: (s) => { const n = s.news, F = FUEL_NAME[n.fuel]; return `${F} made ${newsPct(n.v)}% of Britain's electricity on ${newsDay(n.date)}${n.kind === 'swing' ? `, swinging from ${newsPct(n.hourly[n.lo])}% to ${newsPct(n.hourly[n.hi])}% within the day` : `, the ${n.kind === 'high' ? 'most' : 'least'} ${newsWhen(n)}`}. A normal day is about ${newsPct(n.avg)}%. ${FUEL_NAME[n.rival]} made ${newsPct(n.rivalV)}%.`; },
+        frame(c, t, i, s, B) {
+          const n = s.news, col = fuelDk(n.fuel), F = FUEL_NAME[n.fuel];
+          storyFrame(c, {}, col);
+          const mapAt = (t0, y0, k) => { /* Britain's regions, each lit by how much of its power was this fuel yesterday */
+            const x0 = (W - 364 * k) / 2, top = Math.max(...Object.values(n.regions), 1);
+            c.save(); c.translate(x0, y0); c.scale(k, k);
+            s.regs.forEach((r, q) => { const a = easeOut((t - t0 - q * .05) / .3), v = n.regions[r.id] || 0; c.fillStyle = DK.regionFill; c.fill(r.path); if (a > 0) { c.save(); c.globalAlpha = a * (.15 + .85 * v / top); c.fillStyle = col; c.fill(r.path); c.restore(); } c.strokeStyle = DK.bg0; c.lineWidth = 1.2; c.stroke(r.path); });
+            c.restore();
+            return (r) => [x0 + r.cx * k, y0 + r.cy * k];
+          };
+          if (t < 3 * B) {
+            mapAt(.2, 720, 2.1);
+            shade(c, 0, 1000, .9);
+            const hk = s.hook || { big: () => `${newsPct(n.v)}%`, line: () => `of Britain's power was ${FUEL_WORD[n.fuel]} yesterday.` }, big = hk.big(s), line = hk.line(s);
+            slam(c, big, M - 8, 560, fit1(c, big, W - 2 * M, [240, 220, 200, 180, 160]), col, .05, t, { glow: true });
+            slam(c, line, M, 650, fit1(c, line, W - 2 * M, [50, 44, 40, 36]), DK.ink, .35, t);
+          } else if (t < 9 * B) {
+            const P = mapAt(3 * B, 760, 2.0);
+            slam(c, `${newsPct(n.v)}%`, M - 8, 560, 220, col, 3 * B, t, { glow: true });
+            const sub = n.kind === 'swing' ? `${F}: ${newsPct(n.hourly[n.lo])}% to ${newsPct(n.hourly[n.hi])}% in a day` : `of Britain's power was ${FUEL_WORD[n.fuel]}`;
+            slam(c, sub, M, 650, fit1(c, sub, W - 2 * M, [54, 48, 42, 38]), DK.ink, 3 * B + .3, t);
+            slam(c, newsDay(n.date).toUpperCase(), M, 720, 34, DK.muted, 3 * B + .5, t, { weight: 800, fam: BODY, spacing: '4px' });
+            const best = s.regs.reduce((a, r) => ((n.regions[r.id] || 0) > (n.regions[a.id] || 0) ? r : a), s.regs[0]);
+            if (t > 5 * B) { const [x, y] = P(best), txt = `${best.name}: ${newsPct(n.regions[best.id])}%`; setFont(c, 40, 800, DISPLAY); const w = c.measureText(txt).width + 36, bx = Math.max(M, Math.min(W - M - w, x - w / 2)); c.save(); c.globalAlpha = easeOut((t - 5 * B) / .3); c.fillStyle = col; c.beginPath(); c.roundRect(bx, y - 44, w, 60, 30); c.fill(); c.fillStyle = DK.bg0; c.fillText(txt, bx + 18, y - 2); c.restore(); }
+            flash(c, t, 3 * B);
+          } else if (n.kind === 'swing' && t < 19 * B) {
+            const labels = n.hourly.map((_, x) => (x % 12 === 0 ? newsTime(x) : '')), max = Math.min(100, Math.ceil(Math.max(...n.hourly) / 10) * 10 + 10);
+            const [a, b] = n.lo < n.hi ? [n.lo, n.hi] : [n.hi, n.lo], key = t < 15 * B ? a : b, N = n.hourly.length;
+            const draw = t < 15 * B ? easeInOut((t - 9 * B) / (4 * B)) * a / (N - 1) : a / (N - 1) + easeInOut((t - 15 * B) / (2.5 * B)) * (1 - a / (N - 1));
+            lineChart(c, t, { x0: M + 10, x1: W - M - 150, top: 820, bot: 1500, n: N, labels, series: [[n.fuel, n.hourly]], draw, max, thick: 9 });
+            const head = `${key === n.lo ? 'Low' : 'High'}: ${newsPct(n.hourly[key])}% at ${newsTime(key)}`, t0 = t < 15 * B ? 9 * B : 15 * B;
+            slam(c, head, M, 560, fit1(c, head, W - 2 * M, [88, 76, 66, 58]), col, t0, t, { glow: true });
+            slam(c, `${F} through ${newsDay(n.date)}, half hour by half hour.`, M, 650, fit1(c, `${F} through ${newsDay(n.date)}, half hour by half hour.`, W - 2 * M, [44, 40, 36, 32], 700, BODY), DK.ink, t0 + .3, t, { weight: 700, fam: BODY });
+            flash(c, t, t0);
+          } else if (t < 15 * B) {
+            const N = n.year.length, max = Math.min(100, Math.ceil(Math.max(...n.year) / 10) * 10 + 10), sinceAt = n.since ? N - 1 - Math.round((Date.parse(n.date) - Date.parse(n.since)) / 864e5) : -1;
+            const labels = n.year.map((_, x) => { const d = new Date(Date.parse(n.date) - (N - 1 - x) * 864e5); return d.getUTCDate() === 1 && x < N - 20 ? d.toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' }) : ''; });
+            const draw = easeInOut((t - 9 * B) / (3.5 * B));
+            lineChart(c, t, { x0: M + 10, x1: W - M - 150, top: 820, bot: 1500, n: N, labels, series: [[n.fuel, n.year]], draw, max, thick: 3 });
+            const X = (x) => M + 10 + (W - 2 * M - 160) * x / (N - 1), Y = (v) => 1500 - 680 * v / max;
+            if (draw >= 1) {
+              const a = easeOut((t - 12.5 * B) / .4), pulse = .5 + .5 * Math.sin(t * 7);
+              c.save(); c.globalAlpha = a; c.setLineDash([14, 12]); c.strokeStyle = col; c.lineWidth = 3; c.beginPath(); c.moveTo(X(Math.max(0, sinceAt)), Y(n.v)); c.lineTo(X(N - 1), Y(n.v)); c.stroke(); c.setLineDash([]);
+              c.strokeStyle = DK.ink; c.lineWidth = 5; c.beginPath(); c.arc(X(N - 1), Y(n.v), 26 + 8 * pulse, 0, 7); c.stroke();
+              if (sinceAt >= 0) { c.beginPath(); c.arc(X(sinceAt), Y(n.year[sinceAt]), 18, 0, 7); c.stroke(); }
+              c.restore();
+            }
+            const head = n.kind === 'swing' ? `A normal day: ${newsPct(n.avg)}%` : `The ${n.kind === 'high' ? 'most' : 'least'} ${newsWhen(n)}`;
+            slam(c, head, M, 560, fit1(c, head, W - 2 * M, [88, 76, 66, 58, 50]), col, 9 * B, t, { glow: true });
+            slam(c, `${F}, every day for a year. Normal: about ${newsPct(n.avg)}%.`, M, 650, fit1(c, `${F}, every day for a year. Normal: about ${newsPct(n.avg)}%.`, W - 2 * M, [44, 40, 36, 32], 700, BODY), DK.ink, 9 * B + .3, t, { weight: 700, fam: BODY });
+            flash(c, t, 9 * B);
+          } else if (t < 19 * B) {
+            const H48 = n.hourly.length, labels = n.hourly.map((_, x) => (x % 12 === 0 ? newsTime(x) : ''));
+            const max = Math.min(100, Math.ceil(Math.max(...n.hourly) / 10) * 10 + 10), key = n.kind === 'low' ? n.lo : n.hi;
+            lineChart(c, t, { x0: M + 10, x1: W - M - 150, top: 820, bot: 1500, n: H48, labels, series: [[n.fuel, n.hourly]], draw: easeInOut((t - 15 * B) / (2.4 * B)), max, thick: 9 });
+            const head = n.kind === 'low' ? `Lowest: ${newsPct(n.hourly[key])}% at ${newsTime(key)}` : `Peak: ${newsPct(n.hourly[key])}% at ${newsTime(key)}`;
+            slam(c, head, M, 560, fit1(c, head, W - 2 * M, [88, 76, 66, 58]), col, 15 * B, t, { glow: true });
+            slam(c, `${F} through ${newsDay(n.date)}, half hour by half hour.`, M, 650, fit1(c, `${F} through ${newsDay(n.date)}, half hour by half hour.`, W - 2 * M, [44, 40, 36, 32], 700, BODY), DK.ink, 15 * B + .3, t, { weight: 700, fam: BODY });
+            flash(c, t, 15 * B);
+          } else {
+            const rc = fuelDk(n.rival), rows = [[F, n.v, n.avg, col], [FUEL_NAME[n.rival], n.rivalV, n.rivalAvg, rc]], max = Math.max(n.v, n.avg, n.rivalV, n.rivalAvg, 1);
+            slam(c, 'Yesterday vs a normal day', M, 560, fit1(c, 'Yesterday vs a normal day', W - 2 * M, [80, 70, 60]), DK.ink, 19 * B, t);
+            rows.forEach(([name, v, avg, rcol], q) => {
+              const y = 760 + q * 360, a = easeOut((t - 19 * B - .2 - q * .25) / .5);
+              setFont(c, 54, 800, DISPLAY); c.fillStyle = rcol; c.fillText(name, M, y);
+              [[v, 'Yesterday', rcol], [avg, 'Normal', DK.muted]].forEach(([val, lab, bc], z) => {
+                const by = y + 40 + z * 110, w = (W - 2 * M - 220) * val / max * a;
+                c.fillStyle = DK.track; c.beginPath(); c.roundRect(M, by, W - 2 * M - 220, 74, 18); c.fill();
+                c.save(); c.fillStyle = bc; if (!z) { c.shadowColor = bc; c.shadowBlur = DK.blur ? 22 : 0; } c.beginPath(); c.roundRect(M, by, Math.max(w, 6), 74, 18); c.fill(); c.restore();
+                setFont(c, 30, 700, BODY); c.fillStyle = DK.bg0; c.fillText(lab, M + 18, by + 48);
+                setFont(c, 46, 800, DISPLAY); c.fillStyle = z ? DK.muted : DK.ink; c.fillText(`${newsPct(val * a)}%`, W - M - 190, by + 54);
+              });
+            });
+            flash(c, t, 19 * B);
+          }
+          endCard(c, t, 22 * B);
+          film(c, i);
+        },
+      },
       trend: {
         beats: 26,
         cover: 17,
@@ -3249,8 +3364,8 @@
     /* every hook is one of three styles: a question to the viewer, a bold claim, or everyday life. Styles take turns across
        all Reels, so even a dozen posts can show which style holds people best */
     const HOOK_STYLE = {
-      question: ['mystery-who', 'price-ask', 'cuppa-ask', 'months-guess', 'trend-race', 'two-guesswhich', 'guess-ask', 'guess-comment', 'day-lapse', 'homes-homes', 'homes-guess', 'race-race', 'race-bets', 'clock-ask', 'world-vs', 'world-guess', 'fight-fight', 'fight-yours'],
-      bold: ['mystery-crime', 'journey-miles', 'journey-nobody', 'price-myth', 'then-history', 'then-gone', 'cuppa-twocups', 'months-year', 'months-seasons', 'trend-gas', 'trend-flip', 'two-different', 'guess-bet', 'day-never', 'day-peak', 'race-pick', 'clock-wrongtime', 'fight-rounds'],
+      question: ['news-guess', 'mystery-who', 'price-ask', 'cuppa-ask', 'months-guess', 'trend-race', 'two-guesswhich', 'guess-ask', 'guess-comment', 'day-lapse', 'homes-homes', 'homes-guess', 'race-race', 'race-bets', 'clock-ask', 'world-vs', 'world-guess', 'fight-fight', 'fight-yours'],
+      bold: ['news-days', 'news-number', 'mystery-crime', 'journey-miles', 'journey-nobody', 'price-myth', 'then-history', 'then-gone', 'cuppa-twocups', 'months-year', 'months-seasons', 'trend-gas', 'trend-flip', 'two-different', 'guess-bet', 'day-never', 'day-peak', 'race-pick', 'clock-wrongtime', 'fight-rounds'],
       everyday: ['mystery-kettle', 'journey-kettle', 'journey-sea', 'price-bill', 'then-grandparents', 'cuppa-timing', 'two-postcode', 'homes-street', 'clock-free', 'world-abroad'],
     };
     const HOOK_STYLES = Object.keys(HOOK_STYLE), styleOf = (f, id) => HOOK_STYLES.find((k) => HOOK_STYLE[k].includes(`${f}-${id}`)) || 'bold';
@@ -3424,7 +3539,7 @@
         when: (() => { const n = dayNames(Date.now()), time = clock.format(new Date()); return { time, date: n.date, weekday: n.weekday, stamp: `${n.short} · ${time}`, day: `${n.short} · MIDNIGHT TO MIDNIGHT` }; })(),
         regs: regs.sort((a, b) => a.cy - b.cy), top, low, mainly: mainFuels(low.mix).map((x) => x.fuel).join(' and ') || 'gas',
         guess: { fuel, word: FUEL_WORD[fuel] || fuel, v: Math.round(gb[fuel] || 0), year: year && year[fuel] != null ? Math.round(year[fuel]) : null },
-        homes: homesOf(gb), race: raceOf(dayRows), clock: clockOf(), journey: format === 'journey' ? await journeyOf() : null, price: priceOf(), cuppa: cuppaOf(), world: worldOf(), fight: fightOf(), mystery: mysteryOf(), then: { wind: gb.wind == null ? null : Math.round(gb.wind) }, months: monthsOf(), trend: trendOf(),
+        homes: homesOf(gb), race: raceOf(dayRows), clock: clockOf(), journey: format === 'journey' ? await journeyOf() : null, news: window.REEL_NEWS || null, price: priceOf(), cuppa: cuppaOf(), world: worldOf(), fight: fightOf(), mystery: mysteryOf(), then: { wind: gb.wind == null ? null : Math.round(gb.wind) }, months: monthsOf(), trend: trendOf(),
         day: { ...dayNames(Date.parse(SNAPSHOT.start) + 12 * HOUR), highs: SNAPSHOT.fuels.map((k, y) => { let x = 0; dayRows.forEach((r, z) => { if (r[y] > dayRows[x][y]) x = z; }); return { k, x, v: dayRows.length ? dayRows[x][y] : 0, at: clock.format(new Date(Date.parse(SNAPSHOT.start) + x * SLOT)) }; }).filter((h) => h.v >= 1 && h.k !== 'other').sort((a, b) => b.v - a.v).slice(0, 8).sort((a, b) => a.x - b.x || b.v - a.v), rows: dayRows, now: slotNow(), peak: Math.round(peak.v), peakFuel: peak.k, peakName: FUEL_NAME[peak.k] || peak.k, peakSlot: peak.x, peakAt: clock.format(new Date(Date.parse(SNAPSHOT.start) + peak.x * SLOT)) },
       };
       const F = FORMATS[format];
@@ -3437,7 +3552,7 @@
       reelSpec = s;
       const seconds = F.beats * s.beat;
       s.frames = Math.round(seconds * 30);
-      return { format, ask: ASK[format] || '', seconds, fps: 30, frames: Math.round(seconds * 30), thumb: Math.round(F.cover * s.beat * 1000) /* the cover: a moment when the big number has finished counting up and every label is in */, caption: F.caption(s), top: top.name, low: low.name, voice: F.voice ? hooked(F.voice(s), s) : null, hook: s.hook ? s.hook.id : null, hookStyle: s.hook ? styleOf(format, s.hook.id) : null, voiceEnd: F.end ? F.end(s) : F.beats - 3, beats: F.beats };
+      return { format, ask: (typeof ASK[format] === 'function' ? ASK[format](s) : ASK[format]) || '', seconds, fps: 30, frames: Math.round(seconds * 30), thumb: Math.round(F.cover * s.beat * 1000) /* the cover: a moment when the big number has finished counting up and every label is in */, caption: F.caption(s), top: top.name, low: low.name, voice: F.voice ? hooked(F.voice(s), s) : null, hook: s.hook ? s.hook.id : null, hookStyle: s.hook ? styleOf(format, s.hook.id) : null, voiceEnd: F.end ? F.end(s) : F.beats - 3, beats: F.beats };
     }
     /* a voiced Reel's clock: [[video seconds, story seconds], ...] knots. A scene with a long line plays on longer, the rest keep their pace */
     function storyAt(x) {

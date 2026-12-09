@@ -570,8 +570,8 @@ def reel_noon(day):
 
 
 # at midday the day is half forecast, so the midday Reel leads with formats that don't lean on today's whole day
-NOON_FORMATS = ('clock', 'then', 'world', 'months', 'trend', 'journey')
-REEL_FORMATS = ('two', 'homes', 'journey', 'price', 'guess', 'race', 'fight', 'then', 'day', 'cuppa', 'world', 'clock', 'months', 'trend', 'mystery')  # map and no-map formats alternate, so the feed doesn't look the same twice
+NOON_FORMATS = ('news', 'clock', 'then', 'world', 'months', 'trend', 'journey')
+REEL_FORMATS = ('news', 'two', 'homes', 'journey', 'price', 'guess', 'race', 'fight', 'then', 'day', 'cuppa', 'world', 'clock', 'months', 'trend', 'mystery')  # map and no-map formats alternate, so the feed doesn't look the same twice
 REEL_STYLES = ('dark', 'light', 'sunrise', 'midnight', 'paper')  # the share pictures' three looks plus two Reel-only ones (neon navy, newspaper); they take turns too
 MUSIC = pathlib.Path(__file__).resolve().parent / 'music'  # royalty-free tracks the owner chose (Pixabay licence: social use, no credit needed)
 
@@ -617,6 +617,7 @@ def reel_plan(history, slot=None):
     order = list(REEL_FORMATS[used % k:] + REEL_FORMATS[:used % k])
     if slot == 'noon':
         order = [f for f in order if f in NOON_FORMATS] + [f for f in order if f not in NOON_FORMATS]
+        order = ['news'] + [f for f in order if f != 'news']  # the lunchtime Reel is yesterday's news, whenever there's a story
     if os.environ.get('REEL_FORMAT') in REEL_FORMATS:
         order = [os.environ['REEL_FORMAT']]
     style = os.environ.get('REEL_STYLE') if os.environ.get('REEL_STYLE') in REEL_STYLES else REEL_STYLES[(used if math.gcd(k, len(REEL_STYLES)) == 1 else used // k + used) % len(REEL_STYLES)]
@@ -795,6 +796,11 @@ def render_reel(page, order, beat, style, work, history=()):
     info = None
     page.route(f'{ASSETS}/**', reel_asset)  # real map tiles and photos for the Reel, served from here so the canvas can be saved
     page.evaluate('p => { window.REEL_PHOTOS = p; }', reel_photos())
+    if 'news' in order[:3]:  # yesterday's story needs a year of history, fetched now (about half a minute)
+        import news
+        story = news.today()
+        if story:
+            page.evaluate('n => { window.REEL_NEWS = n; }', story)
     for fmt in order:
         tried = sum(1 for r in history if str(r.get('type', '')).startswith(f'reel|{fmt}|'))  # each format's hooks take turns
         reels = sum(1 for r in history if str(r.get('type', '')).startswith('reel'))  # and hook styles take turns across all Reels
@@ -891,6 +897,7 @@ SEND = {
     'months': "Send this to someone who thinks solar doesn't work in Britain.",
     'trend': 'Send this to someone who thinks nothing ever changes.',
     'mystery': 'Send this to the detective in your life.',
+    'news': 'Send this to someone who still thinks Britain runs on coal.',
 }
 
 
