@@ -2277,6 +2277,14 @@
     }
     const counting = (v, t, t0, dur = .7) => Math.round(v * easeOut((t - t0) / dur));
     function shade(c, top, bottom, a) { const g = c.createLinearGradient(0, top, 0, bottom); g.addColorStop(0, `rgba(${DK.shadeRgb},${a})`); g.addColorStop(1, `rgba(${DK.shadeRgb},0)`); c.fillStyle = g; c.fillRect(0, top, W, bottom - top); }
+    /* every Reel ends on a question anyone can answer in a word or two: comments are what Instagram reads as people caring */
+    const ASK = {
+      two: 'Which half are you in?', guess: 'What did you guess? Be honest.', day: 'Would you move your washing for this?',
+      homes: 'Is your area better or worse?', race: 'Who did you pick?', clock: 'Would you wait a few hours for this?',
+      journey: 'How far did you think it came?', price: 'Should Britain build more wind?', then: 'Do you remember a coal power station near you?',
+      world: 'Which country should we copy?', cuppa: 'How many cups have you had today?', fight: 'Who wins tomorrow?',
+      months: 'Did you expect that from British solar?', trend: 'Should we stop burning gas for power?', mystery: 'Did you guess it?',
+    };
     function endCard(c, t, t0) {
       const e = easeOut((t - t0) / .45);
       if (e <= 0) return;
@@ -2286,9 +2294,19 @@
       c.save(); c.globalAlpha = e; c.strokeStyle = DK.go; c.lineWidth = 6; c.shadowColor = DK.go; c.shadowBlur = DK.blur ? 30 : 0;
       c.beginPath(); c.arc(W / 2, 700, 54 + 10 * p, 0, Math.PI * 2); c.stroke();
       glowDot(c, W / 2, 700, 18 + 4 * p, DK.go); c.restore();
-      slam(c, "Where's yours from?", W / 2, 900, 96, DK.ink, t0 + .1, t, { align: 'center' });
-      slam(c, 'Type your postcode at', W / 2, 1000, 40, DK.muted, t0 + .45, t, { align: 'center', weight: 600, fam: BODY });
-      slam(c, 'wheresmyenergyfrom.co.uk', W / 2, 1082, 60, DK.go, t0 + .65, t, { align: 'center', glow: true });
+      const ask = reelSpec && ASK[reelSpec.format];
+      if (ask) { /* the question first, big; the site underneath */
+        const lay = (size) => { setFont(c, size, 800, DISPLAY); return wrapText(c, ask, W - 2 * M); };
+        let size = 84, lines = lay(size); if (lines.length > 2) { size = 64; lines = lay(size); }
+        const below = 880 + (lines.length - 1) * size * 1.12;
+        lines.forEach((ln, n) => slam(c, ln, W / 2, 880 + n * size * 1.12, size, DK.ink, t0 + .1, t, { align: 'center' }));
+        slam(c, 'Tell me in the comments', W / 2, below + 90, 44, DK.go, t0 + .4, t, { align: 'center', weight: 700, fam: BODY });
+        slam(c, 'See yours at wheresmyenergyfrom.co.uk', W / 2, below + 200, 38, DK.muted, t0 + .65, t, { align: 'center', weight: 600, fam: BODY });
+      } else {
+        slam(c, "Where's yours from?", W / 2, 900, 96, DK.ink, t0 + .1, t, { align: 'center' });
+        slam(c, 'Type your postcode at', W / 2, 1000, 40, DK.muted, t0 + .45, t, { align: 'center', weight: 600, fam: BODY });
+        slam(c, 'wheresmyenergyfrom.co.uk', W / 2, 1082, 60, DK.go, t0 + .65, t, { align: 'center', glow: true });
+      }
     }
     function regionsScene(c, t, t0, s) {
       const k = 2.08, x0 = (W - 364 * k) / 2 - 40, y0 = 600, at = (r) => [x0 + r.cx * k, y0 + r.cy * k];
@@ -3419,7 +3437,7 @@
       reelSpec = s;
       const seconds = F.beats * s.beat;
       s.frames = Math.round(seconds * 30);
-      return { format, seconds, fps: 30, frames: Math.round(seconds * 30), thumb: Math.round(F.cover * s.beat * 1000) /* the cover: a moment when the big number has finished counting up and every label is in */, caption: F.caption(s), top: top.name, low: low.name, voice: F.voice ? hooked(F.voice(s), s) : null, hook: s.hook ? s.hook.id : null, hookStyle: s.hook ? styleOf(format, s.hook.id) : null, voiceEnd: F.end ? F.end(s) : F.beats - 3, beats: F.beats };
+      return { format, ask: ASK[format] || '', seconds, fps: 30, frames: Math.round(seconds * 30), thumb: Math.round(F.cover * s.beat * 1000) /* the cover: a moment when the big number has finished counting up and every label is in */, caption: F.caption(s), top: top.name, low: low.name, voice: F.voice ? hooked(F.voice(s), s) : null, hook: s.hook ? s.hook.id : null, hookStyle: s.hook ? styleOf(format, s.hook.id) : null, voiceEnd: F.end ? F.end(s) : F.beats - 3, beats: F.beats };
     }
     /* a voiced Reel's clock: [[video seconds, story seconds], ...] knots. A scene with a long line plays on longer, the rest keep their pace */
     function storyAt(x) {

@@ -734,19 +734,36 @@ def caption_chunks(words, most=3, chars=16):
 
 
 ASSETS = 'https://reel-assets.invalid'
-PHOTOS = pathlib.Path(__file__).resolve().parent / 'photos'
+PHOTO_DIR = pathlib.Path(__file__).resolve().parent / 'photos'
 TILES = pathlib.Path(os.environ.get('RUNNER_TEMP') or '/tmp') / 'wme-tiles'
 TILE_URL = 'https://tile.openstreetmap.org/{}/{}/{}.png'
 
 
-def reel_photos():
-    """The photo library (social/photos/photos.json): key -> file, credit. Keys are st:<station>, term:<terminal> or a kind
-    such as pylons or substation. Only photos whose licence lets us use them with a credit are in it."""
+REEL_KINDS = {'pylons': ('pylons', lambda p: 'substation' not in p['place'].lower()), 'substation': ('pylons', lambda p: 'substation' in p['place'].lower()),
+              'gas-station': ('gas', None), 'tanker': ('gas_import', lambda p: 'jetty' in p['place'].lower()), 'term:Milford Haven': ('gas_import', lambda p: 'south hook' in p['place'].lower()),
+              'wind-offshore': ('offshore', None), 'wind-onshore': ('onshore', None)}
+
+
+def reel_photos(day=None):
+    """Photos for the journey Reel: key -> file (under social/photos), credit. Kinds (pylons, substation, gas-station ...)
+    come from the picture posts' library, taking turns by day; st:<station> and term:<terminal> from social/photos/reel
+    (fetched by photos.yml). Every one is free to use with its photographer credited."""
+    day = int(time.time() // 86400) if day is None else day
+    out = {}
+    for p in PHOTOS:  # a station the picture library has a photo of
+        if p['tag'] == 'gas':
+            out.setdefault(f"st:{p['place'].split(',')[0]}", p)
+    for key, (tag, want) in REEL_KINDS.items():
+        pool = [p for p in PHOTOS if p['tag'] == tag and (want is None or want(p))]
+        if pool:
+            out[key] = pool[day % len(pool)]
+    out = {k: {'file': p['file'], 'credit': f"Photo: {p['artist'][:40]}, {p['license']}"} for k, p in out.items()}
     try:
-        lib = json.loads((PHOTOS / 'photos.json').read_text(encoding='utf-8'))
+        lib = json.loads((PHOTO_DIR / 'reel' / 'reel.json').read_text(encoding='utf-8'))
     except (OSError, ValueError):
-        return {}
-    return {k: {'file': v['file'], 'credit': v.get('credit', ''), 'pan': v.get('pan')} for k, v in lib.items() if (PHOTOS / v['file']).exists()}
+        lib = {}
+    out.update({k: {'file': f"reel/{v['file']}", 'credit': v.get('credit', '')} for k, v in lib.items() if k.startswith(('st:', 'term:')) or k not in out})
+    return {k: v for k, v in out.items() if (PHOTO_DIR / v['file']).exists()}
 
 
 def reel_asset(route):
@@ -754,7 +771,10 @@ def reel_asset(route):
     path, body, kind = urllib.parse.urlparse(route.request.url).path, b'', 'image/png'
     try:
         if path.startswith('/photo/'):
-            body, kind = (PHOTOS / pathlib.Path(path).name).read_bytes(), 'image/jpeg'
+            f = (PHOTO_DIR / urllib.parse.unquote(path[7:])).resolve()
+            if PHOTO_DIR.resolve() not in f.parents:
+                raise ValueError('outside the photo folder')
+            body, kind = f.read_bytes(), 'image/jpeg'
         elif path.startswith('/tile/'):
             z, x, y = (int(n) for n in path[6:].removesuffix('.png').split('/'))
             f = TILES / f'{z}-{x}-{y}.png'
@@ -906,7 +926,8 @@ def make_reel(history=(), url=None, slot=None):
     info['style'] = style
     info['bpm'] = round(60 / beat)
     send = SEND.get(info['format'])
-    return video, no_sources(info['caption'] + (f'\n\n{send}' if send else '') + info.pop('signoff')), info
+    ask = info.get('ask')  # the same question as the end card: comments tell Instagram people care
+    return video, no_sources(info['caption'] + (f'\n\n{ask} Tell me in the comments.' if ask else '') + (f'\n\n{send}' if send else '') + info.pop('signoff')), info
 
 
 def upload_video(name, data):

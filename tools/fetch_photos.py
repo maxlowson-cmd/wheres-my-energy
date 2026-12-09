@@ -1,28 +1,24 @@
-"""Fetch free-licence photos of the places the journey Reel visits, from Wikimedia Commons, into social/photos/.
-Runs on GitHub (photos.yml): the Claude sandbox can't reach Commons. Keeps social/photos/photos.json as
+"""Fetch free-licence photos of the places the journey Reel visits, from Wikimedia Commons, into social/photos/reel/.
+Runs on GitHub (photos.yml): the Claude sandbox can't reach Commons. Keeps social/photos/reel/reel.json as
 key -> {file, credit, licence, page}. Keys: st:<station short name>, term:<gas terminal>, or a kind (pylons, substation ...).
 Only photos we may use with a credit are kept (public domain, CC0, CC BY, CC BY-SA); nothing non-commercial or no-derivatives.
-Usage: python tools/fetch_photos.py [--redo key ...]   Files listed in social/photos/blocked.txt are never used."""
+Usage: python tools/fetch_photos.py [--redo key ...]   Files listed in social/photos/reel/blocked.txt are never used.
+Kinds the picture-post library already covers (pylons, gas, offshore, onshore, LNG) come from there, not from here."""
 import html, io, json, pathlib, re, sys, time, urllib.parse, urllib.request
 from PIL import Image
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-OUT = ROOT / 'social' / 'photos'
+OUT = ROOT / 'social' / 'photos' / 'reel'  # the picture posts' own library (social/photos.json) lives one level up
 SITE = 'https://www.wheresmyenergyfrom.co.uk/'
 API = 'https://commons.wikimedia.org/w/api.php'
 UA = {'User-Agent': 'wheresmyenergy-reels/1.0 (https://www.wheresmyenergyfrom.co.uk; photo library for our own videos)'}
 KINDS = {
-    'tanker': 'LNG carrier ship at sea',
     'platform': 'North Sea gas production platform',
     'terminal': 'gas terminal United Kingdom',
-    'gas-station': 'combined cycle gas power station England',
-    'pylons': 'electricity pylons 400 kV England',
-    'substation': 'electricity substation England transformers',
-    'wind-offshore': 'offshore wind farm turbines United Kingdom',
-    'wind-onshore': 'wind farm turbines hills Scotland',
+    'substation': '400kV substation National Grid England',
 }
 TERMINALS = {'St Fergus': 'St Fergus gas terminal', 'Easington': 'Easington gas terminal', 'Bacton': 'Bacton gas terminal',
-             'Teesside': 'Teesside gas terminal Seal Sands', 'Milford Haven': 'South Hook LNG terminal Milford Haven', 'Isle of Grain': 'Grain LNG terminal'}
+             'Teesside': 'Teesside gas terminal Seal Sands', 'Isle of Grain': 'Grain LNG terminal'}
 FREE = re.compile(r'^(cc0|public domain|pd\b|cc[ -]by(-sa)?( \d(\.\d)?)?$|cc[ -]by(-sa)? \d(\.\d)?( [a-z]+)?$)', re.I)
 
 
@@ -83,7 +79,7 @@ def stations():
 
 def main(redo):
     OUT.mkdir(parents=True, exist_ok=True)
-    lib_file = OUT / 'photos.json'
+    lib_file = OUT / 'reel.json'
     lib = json.loads(lib_file.read_text(encoding='utf-8')) if lib_file.exists() else {}
     blocked = set((OUT / 'blocked.txt').read_text(encoding='utf-8').splitlines()) if (OUT / 'blocked.txt').exists() else set()
     jobs = [(k, q, None) for k, q in KINDS.items()]
