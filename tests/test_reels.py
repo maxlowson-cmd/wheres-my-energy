@@ -212,12 +212,27 @@ class Plan(unittest.TestCase):
 
     def test_daily_reels_for_two_weeks_then_tuesday_and_friday(self):
         import datetime as dt
-        self.assertTrue(all(agent.reel_evening(dt.date(2026, 12, d)) for d in range(7, 21)))
-        self.assertEqual([d for d in range(21, 28) if agent.reel_evening(dt.date(2026, 12, d))], [22, 25])  # Tue 22, Fri 25
+        self.assertTrue(all(agent.reel_evening(dt.date(2026, 12, d)) for d in range(7, 23)))  # extended to 22 Dec (Max, 8 Dec)
+        self.assertEqual([d for d in range(23, 30) if agent.reel_evening(dt.date(2026, 12, d))], [25, 29])  # Fri 25, Tue 29
 
     def test_test_inputs_pick_format_and_look(self):
         with mock.patch.dict(os.environ, {'REEL_FORMAT': 'day', 'REEL_STYLE': 'sunrise'}):
             self.assertEqual(agent.reel_plan([]), (['day'], 'sunrise'))
+
+
+class NoonReel(unittest.TestCase):
+    def test_midday_reel_leads_with_formats_that_dont_need_the_whole_day(self):
+        for used in range(len(agent.REEL_FORMATS)):
+            order, _ = agent.reel_plan([{'type': 'reel|x'}] * used, 'noon')
+            self.assertIn(order[0], agent.NOON_FORMATS)
+            self.assertEqual(sorted(order), sorted(agent.REEL_FORMATS), 'the rest still follow, in case none has a story')
+
+    def test_two_reels_a_day_for_two_weeks(self):
+        self.assertFalse(agent.reel_noon(dt.date(2026, 12, 8)))
+        self.assertTrue(agent.reel_noon(dt.date(2026, 12, 9)))
+        self.assertTrue(agent.reel_noon(dt.date(2026, 12, 22)))
+        self.assertFalse(agent.reel_noon(dt.date(2026, 12, 23)))
+        self.assertTrue(agent.reel_evening(dt.date(2026, 12, 22)))
 
 
 class Soundtrack(unittest.TestCase):
@@ -287,11 +302,22 @@ class WholeReel(unittest.TestCase):
         self.assertTrue(all(g >= 3.2 + .3 for g in gaps), f'each line ends before the next starts: {gaps}')
         self.assertTrue(15 < info['seconds'] < 30, f"longer, but only where the lines need it: {info['seconds']}")
         self.assertEqual(info['hook'], 'history', 'the first Reel of a format opens with its first hook')
+        self.assertIn('Send this to', caption, 'every Reel asks to be shared')
         path = TMP / 'voiced.mp4'
         path.write_bytes(video)
         secs, sound = agent.video_facts(ff, path)
         self.assertAlmostEqual(secs, info['seconds'], delta=.2)
         self.assertTrue(sound)
+
+    def test_captions_follow_the_voice(self):
+        """The voice as short captions: up to three words, a break after punctuation, each held until the next."""
+        import voice
+        words = voice.guess_words('Every time you boil the kettle, this happens first.', 3.0)
+        caps = agent.caption_chunks(words)
+        self.assertEqual([c[2] for c in caps], ['Every time you', 'boil the kettle,', 'this happens first.'])
+        self.assertTrue(all(a[1] == b[0] for a, b in zip(caps, caps[1:])))
+        self.assertAlmostEqual(caps[-1][1], 3.3, places=5)
+        self.assertEqual(voice.words_from(list('Hi you'), [0, .1, .2, .3, .4, .5], [.1, .2, .3, .4, .5, .6]), [[0, .2, 'Hi'], [.3, .6, 'you']])
 
     def test_hooks_take_turns(self):
         """Each voiced format has several opening lines; they rotate, so the numbers can show which one holds people."""
@@ -304,6 +330,22 @@ class WholeReel(unittest.TestCase):
         self.assertEqual(len({x['hook'] for x in seen}), 3)
         self.assertEqual(len({x['voice'][0][1] for x in seen}), 3)
         self.assertIn('kettle', seen[1]['voice'][0][1])
+
+    def test_every_format_is_voiced_with_hooks(self):
+        """Every Reel tries a spoken hook, so each night adds to what we know about which openings work."""
+        Browser.open(PAGE)
+        try:
+            for fmt in agent.REEL_FORMATS:
+                if not has_story(fmt):
+                    continue
+                hooks = {(i or {}).get('hook') for i in (Browser.page.evaluate('([f, b, s, h, k]) => WMESocial.reel(f, b, s, h, k)', [fmt, .5, 'dark', n, n]) for n in range(3))}
+                info = Browser.page.evaluate('([f, b, s, h]) => WMESocial.reel(f, b, s, h)', [fmt, .5, 'dark', 0])
+                if info is None:
+                    continue
+                self.assertTrue(info['voice'], f'{fmt} has a voice')
+                self.assertGreaterEqual(len(hooks), 2, f'{fmt} rotates its hooks: {hooks}')
+        finally:
+            Browser.close()
 
     def test_encode_refuses_a_too_short_video(self):
         import imageio_ffmpeg
@@ -332,6 +374,7 @@ class Approval(unittest.TestCase):
             self.assertTrue(agent.post_approved_reel('2026-12-08-pm-reel-201530'))
         create = sent[0][2]
         self.assertEqual(create['media_type'], 'REELS')
+        self.assertEqual(agent.json.loads(create['trial_params']), {'graduation_strategy': 'SS_PERFORMANCE'}, 'non-followers first; shared with followers if it does well')
         self.assertEqual(create['video_url'], f'{agent.RELAY}/social/vid/2026-12-08-pm-reel-201530.mp4')
         self.assertEqual(create['thumb_offset'], '8000')
         ops = [c[0] for c in self.calls]
@@ -352,6 +395,15 @@ class Approval(unittest.TestCase):
         with mock.patch.object(agent, 'graph', side_effect=lambda *a, **k: next(replies)):
             self.assertFalse(agent.post_approved_reel('2026-12-08-pm-reel-201530'))
         self.assertIn('reel_retry', [c[0] for c in self.calls])
+
+
+    def test_an_account_without_trials_still_gets_its_reel(self):
+        replies = iter([(400, {'error': {'message': 'trial reels not available'}}), (200, {'id': 'box1'}), (200, {'status_code': 'FINISHED'}), (200, {'id': 'media9'})])
+        sent = []
+        with mock.patch.object(agent, 'graph', side_effect=lambda path, method='GET', **p: sent.append((path, method, p)) or next(replies)):
+            self.assertTrue(agent.post_approved_reel('2026-12-08-pm-reel-201530'))
+        self.assertIn('trial_params', sent[0][2])
+        self.assertNotIn('trial_params', sent[1][2])
 
 
 class SendForApproval(unittest.TestCase):
@@ -398,7 +450,7 @@ class PostStraightAway(unittest.TestCase):
         self.assertTrue(any(isinstance(c, tuple) and c[0] == 'telegram' and c[1]['text'].startswith('Reel posted') for c in calls))
 
     def test_instagram_saying_no_falls_back_to_a_picture_post(self):
-        ok, calls = self.run_post([(400, {'error': {'message': 'bad'}})])
+        ok, calls = self.run_post([(400, {'error': {'message': 'bad'}}), (400, {'error': {'message': 'bad'}})])
         self.assertFalse(ok, 'False makes main() post a normal picture post instead')
         self.assertFalse(any(isinstance(c, tuple) and c[0] == 'log' for c in calls))
 

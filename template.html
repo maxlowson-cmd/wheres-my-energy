@@ -2389,6 +2389,13 @@
       two: {
         beats: 26,
         cover: 16,
+        end: () => 21,
+        hooks: [
+          { id: 'different', say: () => 'Two parts of Britain. Same day. Completely different power.' },
+          { id: 'guesswhich', say: () => 'Two parts of Britain, same day. One ran on far cleaner power. Guess which.' },
+          { id: 'postcode', say: () => 'Your postcode decides what powers your kettle. Look at this.' },
+        ],
+        voice: (s) => [[0, 'Two parts of Britain. Same day. Completely different power.'], [6, 'Same grid. Same day.'], [12, `${s.top.name}: ${s.top.v} percent renewable. ${s.low.name}: ${s.low.v}.`], [17, `${s.low.name} ran mainly on ${s.mainly}.`]],
         ok: (s) => s.top.v - s.low.v >= 15,
         caption: (s) => `Same day, very different power. Across ${s.when.date}, midnight to midnight, ${s.top.name} averaged ${s.top.v}% renewable, while ${s.low.name} ran mainly on ${s.mainly}. Where's yours from?`,
         frame(c, t, i, s, B) {
@@ -2431,6 +2438,13 @@
       guess: {
         beats: 24,
         cover: 16,
+        end: () => 18,
+        hooks: [
+          { id: 'ask', say: (s) => `How much of Britain's power came from ${s.guess.word} today? Have a guess.` },
+          { id: 'bet', say: (s) => `Bet you can't guess this. How much of Britain's power came from ${s.guess.word} today?` },
+          { id: 'comment', say: (s) => `Put your guess in the comments. How much of Britain's power came from ${s.guess.word} today?` },
+        ],
+        voice: (s) => [[0, `How much of Britain's power came from ${s.guess.word} today? Have a guess.`], [6, 'Lock it in.'], [12, `${s.guess.v} percent.`], ...(s.guess.year != null ? [[15, `The twelve-month average is ${s.guess.year}.`]] : [])],
         ok: (s) => s.guess.v >= 5,
         caption: (s) => `Quick one: how much of Britain's electricity came from ${s.guess.word} across ${s.when.date}, midnight to midnight? Have a guess before the reveal, then see where yours comes from.`,
         frame(c, t, i, s, B) {
@@ -2467,6 +2481,13 @@
       day: {
         beats: 26,
         cover: 12,
+        end: () => 22,
+        hooks: [
+          { id: 'lapse', say: (s) => `What really powered Britain on ${s.day.weekday}? Watch the whole day in seconds.` },
+          { id: 'never', say: () => 'Britain\'s electricity never stands still. Watch a whole day in seconds.' },
+          { id: 'peak', say: (s) => `At one point today, ${s.day.peakName.toLowerCase()} made ${s.day.peak} percent of Britain's power. Watch for it.` },
+        ],
+        voice: (s) => [[0, `${s.day.weekday}'s power, midnight to midnight.`], [3, 'Here it is, half hour by half hour.'], [12, `${s.day.peakName} peaked at ${s.day.peak} percent, at ${spoken(s.day.peakAt)}.`]],
         ok: (s) => s.day.rows.length >= 40,
         caption: (s) => `Britain's electricity on ${s.day.date}, midnight to midnight in a few seconds. ${s.day.peakName} peaked at ${s.day.peak}% at ${s.day.peakAt}. Where's yours from?`,
         frame(c, t, i, s, B) {
@@ -2503,6 +2524,13 @@
       homes: {
         beats: 24,
         cover: 18,
+        end: () => 20,
+        hooks: [
+          { id: 'homes', say: () => 'If Britain were a hundred homes, what would power yours?' },
+          { id: 'guess', say: () => 'Out of a hundred homes, how many ran on renewables today? Guess first.' },
+          { id: 'street', say: () => 'Picture Britain as one street of a hundred houses. Here\'s what powered each one today.' },
+        ],
+        voice: (s) => { const g = s.homes.groups.slice(0, 3).map(([k, n]) => `${n} on ${HOME_WORD(k)}`); return [[0, 'If Britain were a hundred homes, what would power yours?'], [4, `${g.join('. ')}.`], [16, `${s.homes.renew} of the hundred on renewables.${s.homes.yearRenew != null ? ` The usual is ${s.homes.yearRenew}.` : ''}`]]; },
         ok: (s) => s.homes.groups.length >= 3,
         caption: (s) => `If Britain were 100 homes, here's how they were powered across ${s.when.date}, midnight to midnight: ${s.homes.groups.map(([k, n]) => `${n} on ${HOME_WORD(k)}`).join(', ').replace(/, ([^,]*)$/, ' and $1')}. That's ${s.homes.renew} of the 100 on renewables${s.homes.yearRenew != null ? `, against ${s.homes.yearRenew} on average over the last 12 months` : ''}. Where's yours from?`,
         frame(c, t, i, s, B) {
@@ -2542,6 +2570,13 @@
       race: {
         beats: 28,
         cover: 22,
+        end: () => 24,
+        hooks: [
+          { id: 'race', say: (s) => `${s.day.weekday}'s power race. Which fuel wins the day?` },
+          { id: 'bets', say: () => 'Place your bets. Which fuel powered Britain most today?' },
+          { id: 'pick', say: () => 'Wind, gas, nuclear, solar. Only one wins today. Pick yours now.' },
+        ],
+        voice: (s) => [[0, `${s.day.weekday}'s power race. Which fuel wins the day?`], [3, 'Every source, half hour by half hour.'], [21, `${FUEL_NAME[s.race.win]} led for ${String(s.race.hours).replace(/\.5$/, ' and a half')} of the twenty-four hours.`]],
         ok: (s) => s.day.rows.length >= 40 && s.race.fuels.length >= 4,
         caption: (s) => `Britain's power race on ${s.day.date}, midnight to midnight: ${FUEL_NAME[s.race.win]} led for ${s.race.hours} of the 24 hours${s.race.lead2 ? `, with ${FUEL_WORD[s.race.lead2]} in front for ${s.race.hours2}` : ''}.${s.race.swing && s.race.swing[1] - s.race.swing[0] >= 8 ? ` Wind alone swung from ${s.race.swing[0]}% to ${s.race.swing[1]}% of the mix.` : ''} Who wins tomorrow?`,
         frame(c, t, i, s, B) {
@@ -2590,6 +2625,13 @@
       clock: {
         beats: 24,
         cover: 14,
+        end: () => 20,
+        hooks: [
+          { id: 'ask', say: (s) => `When's the cleanest time to ${s.clock.task}?` },
+          { id: 'free', say: (s) => `A free way to cut your carbon: just ${s.clock.task} at the right time.` },
+          { id: 'wrongtime', say: (s) => `You might ${s.clock.task} at the worst possible time. Here's when not to.` },
+        ],
+        voice: (s) => { const k = s.clock; return [[0, `When's the cleanest time to ${k.task}?`], [3, 'Here\'s the next day. Brighter means more renewable.'], [11, `Best: ${spoken(k.best.from)} to ${spoken(k.best.to)}.`], [16, `Avoid ${spoken(k.worst.from)}.${k.cut >= 5 ? ` About ${k.cut} percent less carbon, just by waiting.` : ''}`]]; },
         ok: (s) => !!s.clock && s.clock.best.v - s.clock.worst.v >= 8,
         caption: (s) => `Best time to ${s.clock.task} in Britain over the next day: ${s.clock.best.from}–${s.clock.best.to} ${s.clock.best.when}, when about ${s.clock.best.v}% of the power is forecast to be renewable. Worst: around ${s.clock.worst.from}, at ${s.clock.worst.v}%.${s.clock.cut >= 5 ? ` ${s.clock.same} at the best time: about ${s.clock.cut}% less carbon.` : ''} Your area can differ, so check yours.`,
         frame(c, t, i, s, B) {
@@ -2809,6 +2851,13 @@
       world: {
         beats: 26,
         cover: 18,
+        end: () => 23,
+        hooks: [
+          { id: 'vs', say: (s) => `Britain versus ${s.world.name}. Whose power is cleaner?` },
+          { id: 'guess', say: (s) => `Is ${s.world.name}'s electricity cleaner than Britain's? Guess before the end.` },
+          { id: 'abroad', say: (s) => `What powers a kettle in ${s.world.name}? And how does Britain compare?` },
+        ],
+        voice: (s) => { const w = s.world, nm = { wind: 'wind', solar: 'solar', nuclear: 'nuclear', water: 'hydro', fossil: 'fossil fuels' }; return [[0, `Britain versus ${w.name}. Whose power is cleaner?`], [4, `${w.name}'s biggest source was ${nm[w.themBig[0]]}, at ${Math.round(w.themBig[1])} percent. Britain's was ${nm[w.ukBig[0]]}, at ${Math.round(w.ukBig[1])}.`], [19, `Low-carbon power: Britain ${w.ukClean} percent. ${w.name}, ${w.themClean}.`]]; },
         ok: (s) => !!s.world,
         caption: (s) => { const w = s.world, nm = { wind: 'wind', solar: 'solar', nuclear: 'nuclear', water: 'hydro and other renewables', fossil: 'fossil fuels' }; return `Britain vs ${w.name}, electricity in ${w.year}. ${w.name}'s biggest source was ${nm[w.themBig[0]]} at ${Math.round(w.themBig[1])}%; Britain's was ${nm[w.ukBig[0]]} at ${Math.round(w.ukBig[1])}%. Low-carbon power: Britain ${w.ukClean}%, ${w.name} ${w.themClean}%. Posted ${s.when.date}. Which country next?`; },
         frame(c, t, i, s, B) {
@@ -2909,6 +2958,13 @@
       fight: {
         beats: 28,
         cover: 22,
+        end: () => 25,
+        hooks: [
+          { id: 'fight', say: (s) => `Fight night. ${s.fight.a.name} versus ${s.fight.b.name}. Who ran on cleaner power?` },
+          { id: 'rounds', say: (s) => `Two regions. Three rounds. One winner. ${s.fight.a.name} versus ${s.fight.b.name}.` },
+          { id: 'yours', say: (s) => `${s.fight.a.name} or ${s.fight.b.name}? Pick a side before round one.` },
+        ],
+        voice: (s) => { const f = s.fight, r = f.rounds, nm = (x) => (x == null ? 'A draw.' : `${[f.a, f.b][x].name} wins it.`); return [[0, `Fight night. ${f.a.name} versus ${f.b.name}.`], [5, 'Round one. Renewables.'], [7.6, nm(r[0].win)], [10, 'Round two. The cleanest half hour.'], [12.6, nm(r[1].win)], [15, 'Round three. Wind.'], [17.6, nm(r[2].win)] /* the winner is said as the box lights up, not before */, [20, `And the winner is ${f.winner.name}.`]]; },
         ok: (s) => !!s.fight && !!s.fight.winner,
         caption: (s) => { const f = s.fight, r = f.rounds; return `Fight night, ${s.when.date}: ${f.a.name} vs ${f.b.name}. Round 1, renewables: ${r[0].a}% vs ${r[0].b}%. Round 2, cleanest half hour: ${r[1].a}g vs ${r[1].b}g of CO₂ per unit. Round 3, wind: ${r[2].a}% vs ${r[2].b}%. ${f.winner.name} wins ${Math.max(...f.score)}-${Math.min(...f.score)}. Which two should fight next? Tell us in the comments.`; },
         frame(c, t, i, s, B) {
@@ -3038,7 +3094,15 @@
       },
     };
     const dayNames = (ms) => { const f = (o) => new Intl.DateTimeFormat('en-GB', { timeZone: TZ, ...o }).format(new Date(ms)); return { weekday: f({ weekday: 'long' }), date: f({ weekday: 'long', day: 'numeric', month: 'long' }).replace(',', ''), short: f({ weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '').toUpperCase() }; };
-    async function reel(format, beat, style, hookN) {
+    /* every hook is one of three styles: a question to the viewer, a bold claim, or everyday life. Styles take turns across
+       all Reels, so even a dozen posts can show which style holds people best */
+    const HOOK_STYLE = {
+      question: ['price-ask', 'cuppa-ask', 'months-guess', 'trend-race', 'two-guesswhich', 'guess-ask', 'guess-comment', 'day-lapse', 'homes-homes', 'homes-guess', 'race-race', 'race-bets', 'clock-ask', 'world-vs', 'world-guess', 'fight-fight', 'fight-yours'],
+      bold: ['journey-miles', 'journey-nobody', 'price-myth', 'then-history', 'then-gone', 'cuppa-twocups', 'months-year', 'months-seasons', 'trend-gas', 'trend-flip', 'two-different', 'guess-bet', 'day-never', 'day-peak', 'race-pick', 'clock-wrongtime', 'fight-rounds'],
+      everyday: ['journey-kettle', 'journey-sea', 'price-bill', 'then-grandparents', 'cuppa-timing', 'two-postcode', 'homes-street', 'clock-free', 'world-abroad'],
+    };
+    const HOOK_STYLES = Object.keys(HOOK_STYLE), styleOf = (f, id) => HOOK_STYLES.find((k) => HOOK_STYLE[k].includes(`${f}-${id}`)) || 'bold';
+    async function reel(format, beat, style, hookN, styleN) {
       if (dataAge() > 6 * HOUR) return null;
       /* the whole day, midnight to midnight, not this moment: Reels go out in the evening, when there's no sun and the most gas, so a "right now" figure would show the dirtiest hour every time */
       const dayOf = (id) => { const rows = (SNAPSHOT.mix[id] || []).slice(0, 48).filter(Boolean); return rows.length < 40 ? null : Object.fromEntries(SNAPSHOT.fuels.map((k, x) => [k, rows.reduce((a, r) => a + r[x], 0) / rows.length])); };
@@ -3204,10 +3268,12 @@
       s.format = format; s.beat = beat || .5; s.style = REEL_LOOKS[style] ? style : 'dark';
       /* hooks take turns, so over a few weeks each format tries each opening line and the numbers show which one holds people */
       const hooks = F.hooks ? F.hooks.filter((h) => !h.ok || h.ok(s)) : [];
-      s.hook = hooks.length ? hooks[(hookN || 0) % hooks.length] : null;
+      const want = HOOK_STYLES[(styleN || 0) % HOOK_STYLES.length], inStyle = hooks.filter((h) => styleOf(format, h.id) === want);
+      s.hook = inStyle.length ? inStyle[(hookN || 0) % inStyle.length] : hooks.length ? hooks[(hookN || 0) % hooks.length] : null;
       reelSpec = s;
       const seconds = F.beats * s.beat;
-      return { format, seconds, fps: 30, frames: Math.round(seconds * 30), thumb: Math.round(F.cover * s.beat * 1000) /* the cover: a moment when the big number has finished counting up and every label is in */, caption: F.caption(s), top: top.name, low: low.name, voice: F.voice ? hooked(F.voice(s), s) : null, hook: s.hook ? s.hook.id : null, voiceEnd: F.end ? F.end(s) : F.beats - 3, beats: F.beats };
+      s.frames = Math.round(seconds * 30);
+      return { format, seconds, fps: 30, frames: Math.round(seconds * 30), thumb: Math.round(F.cover * s.beat * 1000) /* the cover: a moment when the big number has finished counting up and every label is in */, caption: F.caption(s), top: top.name, low: low.name, voice: F.voice ? hooked(F.voice(s), s) : null, hook: s.hook ? s.hook.id : null, hookStyle: s.hook ? styleOf(format, s.hook.id) : null, voiceEnd: F.end ? F.end(s) : F.beats - 3, beats: F.beats };
     }
     /* a voiced Reel's clock: [[video seconds, story seconds], ...] knots. A scene with a long line plays on longer, the rest keep their pace */
     function storyAt(x) {
@@ -3217,15 +3283,42 @@
       const [a, b] = [k[n - 1], k[n]];
       return a[1] + (b[1] - a[1]) * Math.max(0, Math.min(1, (x - a[0]) / ((b[0] - a[0]) || 1)));
     }
-    function reelWarp(knots) { reelSpec.warp = knots; return Math.round(knots[knots.length - 1][0] * 30); }
+    function reelWarp(knots) { reelSpec.warp = knots; reelSpec.frames = Math.round(knots[knots.length - 1][0] * 30); reelSpec.first = null; return reelSpec.frames; }
+    function reelCaptions(caps) { reelSpec.captions = caps; }
+    /* the spoken words, two or three at a time, low on the screen: most people scroll with the sound off */
+    function drawCaption(c, x, s) {
+      const cap = (s.captions || []).find(([a, b]) => x >= a && x < b);
+      if (!cap) return;
+      const [a, , text] = cap, pop = easeOut(Math.min(1, (x - a) / .12)), size = fit1(c, text, W - 2 * M - 60, [76, 68, 60, 52, 46]), y = 1470;
+      c.save();
+      c.translate(W / 2, y); c.scale(.9 + .1 * pop, .9 + .1 * pop); c.globalAlpha = Math.min(1, pop * 1.5);
+      setFont(c, size, 800, DISPLAY);
+      const w = c.measureText(text).width;
+      c.fillStyle = 'rgba(8, 12, 20, .72)';
+      c.beginPath(); c.roundRect(-w / 2 - 30, -size * .95, w + 60, size * 1.35, 22); c.fill();
+      c.textAlign = 'center'; c.fillStyle = /\d/.test(text) ? DK.go : '#ffffff';
+      c.fillText(text, 0, 0);
+      c.restore();
+    }
+    function drawReel(c, i, x) {
+      const s = reelSpec;
+      Object.assign(DK, REEL_LOOKS[s.style]);
+      try { FORMATS[s.format].frame(c, storyAt(x), i, s, s.beat); drawCaption(c, x, s); } finally { Object.assign(DK, DARK); }
+    }
     function reelFrame(i) {
       const s = reelSpec, cv = document.createElement('canvas');
       cv.width = W; cv.height = H;
-      Object.assign(DK, REEL_LOOKS[s.style]);
-      try { FORMATS[s.format].frame(cv.getContext('2d'), storyAt(i / 30), i, s, s.beat); } finally { Object.assign(DK, DARK); }
+      const c = cv.getContext('2d');
+      drawReel(c, i, i / 30);
+      /* the loop: the last third of a second fades into the opening frame, so a replay feels like one continuous video */
+      const left = (s.frames || 0) - 1 - i;
+      if (s.frames && left < 10) {
+        if (!s.first) { s.first = document.createElement('canvas'); s.first.width = W; s.first.height = H; drawReel(s.first.getContext('2d'), 0, 0); }
+        c.globalAlpha = easeInOut(1 - left / 10); c.drawImage(s.first, 0, 0); c.globalAlpha = 1;
+      }
       return cv.toDataURL('image/jpeg', .9);
     }
-    return { addExtras, candidates, image, facts, reel, reelFrame, reelWarp, spec: (id) => cache.get(id), signoff: '\n\nSee where your power comes from: wheresmyenergyfrom.co.uk (link in bio)\n\nEstimates from the NESO Carbon Intensity forecast.\n\n#energy #renewables #uk #electricity #climate' };
+    return { addExtras, candidates, image, facts, reel, reelFrame, reelWarp, reelCaptions, spec: (id) => cache.get(id), signoff: '\n\nSee where your power comes from: wheresmyenergyfrom.co.uk (link in bio)\n\nEstimates from the NESO Carbon Intensity forecast.\n\n#energy #renewables #uk #electricity #climate' };
   })();
 
   function currentShare() {
