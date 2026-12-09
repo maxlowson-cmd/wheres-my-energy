@@ -2346,6 +2346,78 @@
     const spoken = (hm) => { const [h, m] = hm.split(':').map(Number); if (h === 0 && m === 0) return 'midnight'; if (h === 12 && m === 0) return 'midday'; return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h < 12 ? 'am' : 'pm'}`; };
     /* the beat at which the self-drawing chart reaches a point x of n (it draws from beat 3 to 16, eased) */
     const hooked = (lines, s) => (s.hook && lines.length ? [[lines[0][0], s.hook.say(s)], ...lines.slice(1)] : lines); /* the hook replaces the opening line */
+    /* real maps and photos for Reels. Pictures come from https://reel-assets.invalid/..., which the Reel renderer answers
+       itself (map tiles fetched and kept on the runner, photos from social/photos), so the canvas stays exportable.
+       Anything not loaded yet is skipped; reelFrame waits for it and draws the frame again. */
+    const REEL_IMG = (() => {
+      const got = new Map(), wait = new Set();
+      const img = (url) => {
+        let m = got.get(url);
+        if (!m) {
+          m = new Image(); m.crossOrigin = 'anonymous';
+          const p = new Promise((done) => { m.onload = m.onerror = () => { wait.delete(p); done(); }; });
+          wait.add(p); m.src = url; got.set(url, m);
+        }
+        return m.complete && m.naturalWidth ? m : null;
+      };
+      return { img, busy: () => wait.size > 0, ready: () => Promise.all([...wait]) };
+    })();
+    const ASSETS = 'https://reel-assets.invalid';
+    /* map km (as in GEO) to Web Mercator world units 0..1 */
+    const toWorld = (xy) => {
+      const lat = xy[1] / 110.57 + 54, lon = xy[0] / (111.32 * Math.cos(54 * Math.PI / 180)) - 2, r = lat * Math.PI / 180;
+      return [(lon + 180) / 360, (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2];
+    };
+    /* a view is { x, y } in world units and z, a fractional map zoom; cy is where its centre sits on screen */
+    const mapPt = (v, cy) => (xy) => { const [wx, wy] = toWorld(xy), k = 256 * Math.pow(2, v.z); return [(wx - v.x) * k + W / 2, (wy - v.y) * k + cy]; };
+    const fitView = (pts, w, h, extra) => {
+      const ws = pts.map(toWorld), xs = ws.map((q) => q[0]), ys = ws.map((q) => q[1]);
+      const dx = Math.max(...xs) - Math.min(...xs) || 1e-4, dy = Math.max(...ys) - Math.min(...ys) || 1e-4;
+      return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, z: Math.min(12, Math.log2(Math.min(w / (dx * 256), h / (dy * 256)))) + (extra || 0) };
+    };
+    const mixView = (a, b, f) => ({ x: lerp(a.x, b.x, f), y: lerp(a.y, b.y, f), z: lerp(a.z, b.z, f) });
+    /* real streets and coast under the story: two zoom levels cross-fade so labels never pop */
+    function mapTiles(c, v, cy) {
+      const light = /^#[c-f]/i.test(DK.bg0);
+      c.save(); c.fillStyle = DK.bg0; c.fillRect(0, 0, W, H);
+      const z0 = Math.max(3, Math.min(15, Math.floor(v.z))), frac = clamp01(v.z - z0);
+      [[z0, 1], [Math.min(15, z0 + 1), easeInOut(clamp01((frac - .35) / .5))]].forEach(([z, alpha]) => {
+        if (alpha <= 0) return;
+        const n = Math.pow(2, z), size = 256 * Math.pow(2, v.z - z), ox = W / 2 - v.x * n * size, oy = cy - v.y * n * size;
+        c.globalAlpha = alpha;
+        for (let tx = Math.floor(-ox / size); tx * size + ox < W; tx++) for (let ty = Math.floor(-oy / size); ty * size + oy < H; ty++) {
+          if (ty < 0 || ty >= n) continue;
+          const m = REEL_IMG.img(`${ASSETS}/tile/${z}/${((tx % n) + n) % n}/${ty}.png`);
+          if (m) c.drawImage(m, Math.floor(tx * size + ox), Math.floor(ty * size + oy), Math.ceil(size) + 1, Math.ceil(size) + 1);
+        }
+      });
+      /* toned to the Reel's look with plain fills (canvas filters are far too slow for 900 frames) */
+      c.globalAlpha = 1; c.globalCompositeOperation = 'saturation'; c.fillStyle = `rgba(128,128,128,${light ? .25 : .45})`; c.fillRect(0, 0, W, H);
+      c.globalCompositeOperation = 'source-over'; c.fillStyle = light ? 'rgba(255,250,240,.12)' : `rgba(${DK.shadeRgb},.5)`; c.fillRect(0, 0, W, H);
+      c.restore();
+    }
+    /* a real photo on a card, slowly pushing in, with its photographer's credit (the licence asks for it) */
+    const photoOf = (...keys) => { const lib = window.REEL_PHOTOS || {}; for (const k of keys) if (k && lib[k]) return lib[k]; return null; };
+    function photoCard(c, ph, t, t0, t1, from, colour) {
+      if (!ph) return;
+      const m = REEL_IMG.img(`${ASSETS}/photo/${ph.file}`);
+      if (!m) return;
+      const inF = easeOut(clamp01((t - t0) / .35)), outF = clamp01((t1 - t) / .3), a = Math.min(inF, outF);
+      if (a <= 0) return;
+      const w = 960, h = 660, x = (W - w) / 2, y = 1150, sc = .55 + .45 * inF;
+      const cx = from ? lerp(from[0], x + w / 2, inF) : x + w / 2, cy = from ? lerp(from[1], y + h / 2, inF) : y + h / 2;
+      c.save(); c.globalAlpha = a; c.translate(cx, cy); c.scale(sc, sc); c.translate(-w / 2, -h / 2);
+      c.shadowColor = 'rgba(0,0,0,.55)'; c.shadowBlur = 40; c.fillStyle = colour; c.beginPath(); c.roundRect(-6, -6, w + 12, h + 12, 30); c.fill(); c.shadowBlur = 0;
+      c.beginPath(); c.roundRect(0, 0, w, h, 26); c.clip();
+      const life = clamp01((t - t0) / Math.max(.5, t1 - t0)), zoom = 1.04 + .12 * life, ratio = Math.max(w / m.naturalWidth, h / m.naturalHeight) * zoom;
+      const iw = m.naturalWidth * ratio, ih = m.naturalHeight * ratio, pan = (ph.pan == null ? .5 : ph.pan);
+      c.drawImage(m, (w - iw) * lerp(pan, 1 - pan, life), (h - ih) / 2, iw, ih);
+      if (ph.credit) {
+        const g = c.createLinearGradient(0, h - 90, 0, h); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.6)'); c.fillStyle = g; c.fillRect(0, h - 90, w, 90);
+        setFont(c, 22, 600, BODY); c.fillStyle = 'rgba(255,255,255,.85)'; c.fillText(ph.credit, 22, h - 18, w - 44);
+      }
+      c.restore();
+    }
     const tripMiles = (j) => j.miles.reduce((a, b) => a + b, 0); /* the whole trip, from the farm or gas field to the city */
     const farm = (name) => String(name).replace(/\s+(Offshore\s+)?Wind Farm$/i, ' wind farm'); /* "Race Bank Offshore Wind Farm" is too long for a headline */
     const drawnAt = (x, n) => { let lo = 0, hi = 1; for (let k = 0; k < 30; k++) { const mid = (lo + hi) / 2; if (easeInOut(mid) * (n - 1) < x) lo = mid; else hi = mid; } return 3 + 13 * hi; };
@@ -2694,19 +2766,17 @@
           const j = s.journey, col = fuelDk(j.fuel), gas = j.fuel === 'gas';
           /* the stops: each leg's travel time, and the words for the stop it arrives at */
           const plan = gas ? [
-            { leg: 0, from: 3, to: 9, n: 1, head: j.start, sub: `${j.miles[0]} miles of pipe to ${j.term}` },
-            { leg: 1, from: 9, to: 15, n: 2, head: `Ashore at ${j.term}`, sub: `${j.miles[1]} miles through the gas network` },
-            { leg: 1, from: 15, to: 18, n: 3, head: `Burned at ${j.st.short}`, sub: 'Only about half its energy becomes electricity', hold: true },
-            { leg: 2, from: 18, to: 24, n: 4, head: 'Onto the grid', sub: `Up to 400,000 volts, ${j.miles[2]} miles to ${j.city}`, colour: DK.go },
-            { leg: 2, from: 24, to: 27, n: 5, head: 'Down to 230 volts', sub: 'Substations step it down for your street', hold: true, colour: DK.go },
+            { leg: 0, from: 3, to: 9, n: 1, head: j.start, sub: `${j.miles[0]} miles of pipe to ${j.term}`, photo: photoOf(j.src === 'lng' ? 'tanker' : 'platform'), photoAt: [.02, .6] },
+            { leg: 1, from: 9, to: 15, n: 2, head: `Ashore at ${j.term}`, sub: `${j.miles[1]} miles through the gas network`, photo: photoOf(`term:${j.term}`, 'terminal'), photoAt: [.02, .6] },
+            { leg: 1, from: 15, to: 18, n: 3, head: `Burned at ${j.st.short}`, sub: 'Only about half its energy becomes electricity', hold: true, photo: photoOf(`st:${j.st.short}`, `st:${j.st.name}`, 'gas-station'), photoAt: [.08, .97] },
+            { leg: 2, from: 18, to: 24, n: 4, head: 'Onto the grid', sub: `Up to 400,000 volts, ${j.miles[2]} miles to ${j.city}`, colour: DK.go, photo: photoOf('pylons'), photoAt: [.35, .97] },
+            { leg: 2, from: 24, to: 27, n: 5, head: 'Down to 230 volts', sub: 'Substations step it down for your street', hold: true, colour: DK.go, photo: photoOf('substation'), photoAt: [.08, .9] },
           ] : [
-            { leg: 0, from: 3, to: 8, n: 1, head: `Made at ${farm(j.st.short)}`, sub: 'Turbines turn the wind into electricity', hold: true, atStart: true }, /* the dot waits at the farm: the route stays a mystery until it moves */
-            { leg: 0, from: 8, to: 20, n: 2, head: 'Onto the grid', sub: `Up to 400,000 volts, ${j.miles[0]} miles to ${j.city}` },
-            { leg: 0, from: 20, to: 24, n: 3, head: 'Down to 230 volts', sub: 'Substations step it down for your street', hold: true, colour: DK.go },
+            { leg: 0, from: 3, to: 8, n: 1, head: `Made at ${farm(j.st.short)}`, sub: 'Turbines turn the wind into electricity', hold: true, atStart: true, photo: photoOf(`st:${j.st.short}`, `st:${j.st.name}`, /offshore/i.test(`${j.st.short} ${j.st.name}`) ? 'wind-offshore' : 'wind-onshore'), photoAt: [.3, .97] }, /* the dot waits at the farm: the route stays a mystery until it moves */
+            { leg: 0, from: 8, to: 20, n: 2, head: 'Onto the grid', sub: `Up to 400,000 volts, ${j.miles[0]} miles to ${j.city}`, photo: photoOf('pylons'), photoAt: [.3, .97] },
+            { leg: 0, from: 20, to: 24, n: 3, head: 'Down to 230 volts', sub: 'Substations step it down for your street', hold: true, colour: DK.go, photo: photoOf('substation'), photoAt: [.08, .9] },
           ];
           const end = gas ? 27 : 24, all = j.legs.flat();
-          const xs = all.map((q) => q[0]), ys = all.map((q) => q[1]), span = Math.max(80, Math.max(...xs) - Math.min(...xs), (Math.max(...ys) - Math.min(...ys)) * .62);
-          const wide = { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, h: Math.max(1300, Math.min(6000, 820 * 770 / (GEO.all.k * span))) };
           const along = (pts, p) => {
             const cum = [0]; for (let x = 1; x < pts.length; x++) cum.push(cum[x - 1] + distKm(pts[x - 1], pts[x]));
             const d = cum[cum.length - 1] * clamp01(p); let x = 1; while (x < cum.length - 1 && cum[x] < d) x++;
@@ -2715,24 +2785,34 @@
           };
           const step = plan.find((q) => t >= q.from * B && t < q.to * B), p = step ? (step.hold ? 1 : easeInOut((t - step.from * B) / ((step.to - step.from) * B))) : t < 3 * B ? 0 : 1;
           const leg = step ? step.leg : t < 3 * B ? 0 : j.legs.length - 1, head = along(j.legs[leg], step ? (step.hold ? (step.atStart ? 0 : 1) : p) : t < 3 * B ? 0 : 1);
-          /* the camera: the whole trip at the start and the end, close behind the moving dot in between */
-          const zs = gas ? 3 : 8 /* wind waits wide at the farm, so you see where it is */, zoom = t < zs * B ? 0 : t < end * B ? clamp01((t - zs * B) / (1.2 * B)) * (1 - clamp01((t - (end - 1.2) * B) / (1.2 * B))) : 0, near = Math.max(2000, wide.h * 1.3); /* close enough to follow the dot, wide enough to keep the coast in view */
-          const cam = { x: lerp(wide.x, head.at[0], easeInOut(zoom)), y: lerp(wide.y, head.at[1], easeInOut(zoom)), h: lerp(wide.h, near, easeInOut(zoom)) };
-          /* a 3D fly-through along the real route when the Reel renderer has loaded the 3D world; the flat map otherwise */
-          if (!(window.Reel3D && Reel3D.journey(c, s, t, B, DK))) {
-            storyFrame(c, {}, col);
-            const P = gridScene(c, t, cam, { sy: H * .64, flow: DK.go, density: .35 });
-            j.legs.forEach((pts, n) => {
-              const lc = gas && n < 2 ? col : DK.go;
-              c.save(); c.globalAlpha = .28; glowLine(c, pts.map(P), lc, 5, gas && n === 0); c.restore();
-              const shown = n < leg ? pts : n === leg ? head.done : null;
-              if (shown && shown.length > 1) glowLine(c, shown.map(P), lc, 10 + 10 * (1 - zoom), gas && n === 0); /* thicker when zoomed out, so the line still reads on a phone */
-            });
-            const stops = [j.legs[0][0], ...j.legs.map((pts) => pts[pts.length - 1])];
-            stops.forEach((q, n) => { const [x, y] = P(q); if (x > -40 && x < W + 40 && y > 300 && y < H) glowDot(c, x, y, n === stops.length - 1 ? 16 : 13, n === stops.length - 1 ? DK.ink : gas && n < 2 ? col : DK.go); });
-            { const [x, y] = P(stops[stops.length - 1]); if (y > 300 && y < H - 60) { setFont(c, 34, 700, BODY); c.fillStyle = DK.ink; c.fillText(j.city, Math.min(x + 26, W - 30 - c.measureText(j.city).width), y + 12); } }
-            if (t >= 3 * B && t < end * B) { const [x, y] = P(head.at), pulse = .5 + .5 * Math.sin(t * 9); glowDot(c, x, y, 20 + 8 * pulse, step && step.colour ? step.colour : col); }
+          /* the camera, on a real map: all of Britain behind the hook, down to the whole trip, then in close behind the
+             moving dot, pulling back between stages so you see where you are, and out to the whole trip at the end */
+          const CY = 860, britain = fitView([[-330, -440], [120, 560]], 980, 1100), whole = fitView(all, 900, 520); /* the map's focus sits above the photo card, so the moving line is never hidden */
+          const near = (xy) => { const [x, y] = toWorld(xy); return { x, y, z: Math.min(13, whole.z + 2.4) }; };
+          let view;
+          if (t < 3 * B) view = mixView(britain, whole, easeInOut(clamp01((t - 1.2 * B) / (1.6 * B))));
+          else if (t >= (end - 1.2) * B) view = mixView(near(head.at), whole, easeInOut(clamp01((t - (end - 1.2) * B) / B)));
+          else {
+            const t0 = step ? step.from * B : 3 * B, into = easeInOut(clamp01((t - t0) / (.9 * B))), first = t0 <= 3 * B;
+            const prev = first ? whole : near(along(j.legs[leg], step && step.hold ? 1 : 0).at), dip = first ? 0 : Math.sin(into * Math.PI) * 1.1; /* a little hop out between stages */
+            view = mixView(prev, near(head.at), into); view.z -= dip;
           }
+          mapTiles(c, view, CY);
+          setFont(c, 20, 600, BODY); c.fillStyle = 'rgba(240,248,245,.6)'; c.textAlign = 'right'; c.fillText('Map © OpenStreetMap contributors', W - 24, H - 22); c.textAlign = 'left'; /* the map's licence asks for this */
+          const P = mapPt(view, CY);
+          j.legs.forEach((pts, n) => {
+            const lc = gas && n < 2 ? col : DK.go;
+            c.save(); c.globalAlpha = .35; glowLine(c, pts.map(P), lc, 6, gas && n === 0); c.restore();
+            const shown = n < leg ? pts : n === leg ? head.done : null;
+            if (shown && shown.length > 1) glowLine(c, shown.map(P), lc, 12, gas && n === 0);
+          });
+          const stops = [j.legs[0][0], ...j.legs.map((pts) => pts[pts.length - 1])];
+          stops.forEach((q, n) => { const [x, y] = P(q); if (x > -40 && x < W + 40 && y > 300 && y < H) glowDot(c, x, y, n === stops.length - 1 ? 16 : 13, n === stops.length - 1 ? DK.ink : gas && n < 2 ? col : DK.go); });
+          { const [x, y] = P(stops[stops.length - 1]); if (y > 600 && y < 1130) { setFont(c, 38, 800, BODY); c.save(); c.shadowColor = 'rgba(0,0,0,.8)'; c.shadowBlur = 12; c.fillStyle = DK.ink; c.fillText(j.city, Math.min(x + 26, W - 30 - c.measureText(j.city).width), y + 12); c.restore(); } }
+          const dot = P(head.at);
+          if (t >= 3 * B && t < end * B) { const pulse = .5 + .5 * Math.sin(t * 9); glowDot(c, dot[0], dot[1], 20 + 8 * pulse, step && step.colour ? step.colour : col); }
+          /* a real photo of each stop, grown out of its dot on the map */
+          if (step && step.photo) { const [a, b2] = step.photoAt, t0 = step.from * B, len = (step.to - step.from) * B; photoCard(c, step.photo, t, t0 + a * len, t0 + b2 * len, dot, step.colour || col); }
           shade(c, 0, 820, .92);
           if (t < 3 * B) {
             /* the hook works for anyone, wherever they live: the distance, not the place */
@@ -3385,6 +3465,11 @@
       } finally { Object.assign(DK, DARK); }
     }
     function reelFrame(i) {
+      const draw = () => reelFrameNow(i);
+      const out = draw();
+      return REEL_IMG.busy() ? REEL_IMG.ready().then(draw) : out; /* map tiles or a photo still loading: draw again once they're in */
+    }
+    function reelFrameNow(i) {
       const s = reelSpec, cv = document.createElement('canvas');
       cv.width = W; cv.height = H;
       const c = cv.getContext('2d');

@@ -733,15 +733,48 @@ def caption_chunks(words, most=3, chars=16):
     return out
 
 
+ASSETS = 'https://reel-assets.invalid'
+PHOTOS = pathlib.Path(__file__).resolve().parent / 'photos'
+TILES = pathlib.Path(os.environ.get('RUNNER_TEMP') or '/tmp') / 'wme-tiles'
+TILE_URL = 'https://tile.openstreetmap.org/{}/{}/{}.png'
+
+
+def reel_photos():
+    """The photo library (social/photos/photos.json): key -> file, credit. Keys are st:<station>, term:<terminal> or a kind
+    such as pylons or substation. Only photos whose licence lets us use them with a credit are in it."""
+    try:
+        lib = json.loads((PHOTOS / 'photos.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return {}
+    return {k: {'file': v['file'], 'credit': v.get('credit', ''), 'pan': v.get('pan')} for k, v in lib.items() if (PHOTOS / v['file']).exists()}
+
+
+def reel_asset(route):
+    """Answer the page's picture requests: map tiles (fetched once, then kept on the runner) and library photos."""
+    path, body, kind = urllib.parse.urlparse(route.request.url).path, b'', 'image/png'
+    try:
+        if path.startswith('/photo/'):
+            body, kind = (PHOTOS / pathlib.Path(path).name).read_bytes(), 'image/jpeg'
+        elif path.startswith('/tile/'):
+            z, x, y = (int(n) for n in path[6:].removesuffix('.png').split('/'))
+            f = TILES / f'{z}-{x}-{y}.png'
+            if not f.exists():
+                TILES.mkdir(parents=True, exist_ok=True)
+                req = urllib.request.Request(TILE_URL.format(z, x, y), headers={'User-Agent': 'wheresmyenergy-reels/1.0 (+https://www.wheresmyenergyfrom.co.uk)'})
+                with urllib.request.urlopen(req, timeout=20) as r:
+                    f.write_bytes(r.read())
+            body = f.read_bytes()
+    except Exception as e:  # a missing tile leaves a dark square; the Reel still draws
+        print('reel asset', path, str(e)[:80])
+    route.fulfill(status=200 if body else 404, body=body, headers={'Access-Control-Allow-Origin': '*', 'Content-Type': kind})
+
+
 def render_reel(page, order, beat, style, work, history=()):
     """Draw the first format with a story today into work/f0000.jpg ... Returns its info (with the caption's sign-off) or None.
     A voiced format gets longer scenes where its lines need them; info['voices'] holds (start seconds, wav) for each line."""
     info = None
-    for js in ('vendor/three.js', 'reel3d.js'):  # the 3D world for fly-through Reels; formats fall back to flat drawings without it
-        try:
-            page.add_script_tag(path=str(pathlib.Path(__file__).resolve().parent / js))
-        except Exception as e:
-            print('3D not loaded:', str(e)[:120])
+    page.route(f'{ASSETS}/**', reel_asset)  # real map tiles and photos for the Reel, served from here so the canvas can be saved
+    page.evaluate('p => { window.REEL_PHOTOS = p; }', reel_photos())
     for fmt in order:
         tried = sum(1 for r in history if str(r.get('type', '')).startswith(f'reel|{fmt}|'))  # each format's hooks take turns
         reels = sum(1 for r in history if str(r.get('type', '')).startswith('reel'))  # and hook styles take turns across all Reels
