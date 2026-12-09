@@ -1,0 +1,548 @@
+{
+ "platform": {
+  "file": "platform.jpg",
+  "credit": "Photo: Ian Mantel, CC BY-SA 4.0",
+  "licence": "CC BY-SA 4.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Douglas_oil_complex,_Irish_Sea_off_North_Wales.jpg",
+  "title": "File:Douglas oil complex, Irish Sea off North Wales.jpg"
+ },
+ "pylons": {
+  "file": "pylons.jpg",
+  "credit": "Photo: Myself (Adrian Pingstone).",
+  "licence": "Public domain",
+  "page": "https://commons.wikimedia.org/wiki/File:Stockbridge_dampers_on_an_English_400_KV_line_arp.jpg",
+  "title": "File:Stockbridge dampers on an English 400 KV line arp.jpg"
+ },
+ "st:Aberdeen Bay": {
+  "file": "st-aberdeen-bay.jpg",
+  "credit": "Photo: Zanaszanas, CC BY-SA 4.0",
+  "licence": "CC BY-SA 4.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Aberdeen_Bay_Wind_Farm_(contrast_crop).jpg",
+  "title": "File:Aberdeen Bay Wind Farm (contrast crop).jpg"
+ },
+ "st:Afton": {
+  "file": "st-afton.jpg",
+  "credit": "Photo: Gordon Brown, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Track_in_the_Afton_Wind_Farm_-_geograph.org.uk_-_7451304.jpg",
+  "title": "File:Track in the Afton Wind Farm - geograph.org.uk - 7451304.jpg"
+ },
+ "st:Andershaw Wind Farm": {
+  "file": "st-andershaw-wind-farm.jpg",
+  "credit": "Photo: Alan O'Dowd, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Andershaw_and_Middle_Muir_Windfarms_-_geograph.org.uk_-_6129090.jpg",
+  "title": "File:Andershaw and Middle Muir Windfarms - geograph.org.uk - 6129090.jpg"
+ },
+ "st:Baillie Wind Farm": {
+  "file": "st-baillie-wind-farm.jpg",
+  "credit": "Photo: Craig Wallace, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Track_to_Baillie_Wind_Farm_-_geograph.org.uk_-_6124832.jpg",
+  "title": "File:Track to Baillie Wind Farm - geograph.org.uk - 6124832.jpg"
+ },
+ "st:Barrow Offshore Windfarm": {
+  "file": "st-barrow-offshore-windfarm.jpg",
+  "credit": "Photo: David Dixon, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Walney_Offshore_Windfarm_-_geograph.org.uk_-_2391702.jpg",
+  "title": "File:Walney Offshore Windfarm - geograph.org.uk - 2391702.jpg"
+ },
+ "st:Beinn Tharsuinn": {
+  "file": "st-beinn-tharsuinn.jpg",
+  "credit": "Photo: Andrew Tryon, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Beinn_Tharsuinn_Windfarm,_Scottish_Highlands_-_geograph.org.uk_-_6054818.jpg",
+  "title": "File:Beinn Tharsuinn Windfarm, Scottish Highlands - geograph.org.uk - 6054818.jpg"
+ },
+ "st:Benbrack Wind Farm": {
+  "file": "st-benbrack-wind-farm.jpg",
+  "credit": "Photo: Billy McCrorie, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Benbrack_Wind_Farm_-_geograph.org.uk_-_7802076.jpg",
+  "title": "File:Benbrack Wind Farm - geograph.org.uk - 7802076.jpg"
+ },
+ "st:Black Law Wind Farm": {
+  "file": "st-black-law-wind-farm.jpg",
+  "credit": "Photo: 4300streetcar, CC BY 4.0",
+  "licence": "CC BY 4.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Black_Law_Wind_Farm_Scotland_May_2025_1.jpg",
+  "title": "File:Black Law Wind Farm Scotland May 2025 1.jpg"
+ },
+ "st:Burbo Bank Offshore Windfarm": {
+  "file": "st-burbo-bank-offshore-windfarm.jpg",
+  "credit": "Photo: Gareth James, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Towards_Burbo_Bank_offshore_windfarm_-_geograph.org.uk_-_8381356.jpg",
+  "title": "File:Towards Burbo Bank offshore windfarm - geograph.org.uk - 8381356.jpg"
+ },
+ "st:Carrington": {
+  "file": "st-carrington.jpg",
+  "credit": "Photo: Benjamin Shaw, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Sunset_over_Carrington_Power_Station_-_geograph.org.uk_-_5236540.jpg",
+  "title": "File:Sunset over Carrington Power Station - geograph.org.uk - 5236540.jpg"
+ },
+ "st:Connah's Quay": {
+  "file": "st-connah-s-quay.jpg",
+  "credit": "Photo: Rept0n1x, CC BY-SA 3.0",
+  "licence": "CC BY-SA 3.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Connah%27s_Quay_power_station_from_Burton_Wood_1.JPG",
+  "title": "File:Connah's Quay power station from Burton Wood 1.JPG"
+ },
+ "st:Corriegarth Wind Farm": {
+  "file": "st-corriegarth-wind-farm.jpg",
+  "credit": "Photo: Richard Law, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Corriegarth_windfarm_-_geograph.org.uk_-_5599698.jpg",
+  "title": "File:Corriegarth windfarm - geograph.org.uk - 5599698.jpg"
+ },
+ "st:Coryton": {
+  "file": "st-coryton.jpg",
+  "credit": "Photo: David Howard, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Coryton_power_station_-_geograph.org.uk_-_6083377.jpg",
+  "title": "File:Coryton power station - geograph.org.uk - 6083377.jpg"
+ },
+ "st:Craig 2": {
+  "file": "st-craig-2.jpg",
+  "credit": "Photo: Bill O'Brien, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Craig_wind_farm_Dumfriesshire_-_geograph.org.uk_-_2397062.jpg",
+  "title": "File:Craig wind farm Dumfriesshire - geograph.org.uk - 2397062.jpg"
+ },
+ "st:Creag Riabhach Wind Farm": {
+  "file": "st-creag-riabhach-wind-farm.jpg",
+  "credit": "Photo: Peter Wood, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Access_from_the_A836_to_Creag_Riabhach_Wind_Farm_-_geograph.org.uk_-_7054671.jpg",
+  "title": "File:Access from the A836 to Creag Riabhach Wind Farm - geograph.org.uk - 7054671.jpg"
+ },
+ "st:Crossdykes": {
+  "file": "st-crossdykes.jpg",
+  "credit": "Photo: Richard Webb, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Crossdykes_wind_farm_-_geograph.org.uk_-_8014296.jpg",
+  "title": "File:Crossdykes wind farm - geograph.org.uk - 8014296.jpg"
+ },
+ "st:Damhead Creek": {
+  "file": "st-damhead-creek.jpg",
+  "credit": "Photo: Chris Whippet, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Kingsnorth_and_Damhead_Creek_Power_Stations,_Kent_-_geograph.org.uk_-_1819252.jpg",
+  "title": "File:Kingsnorth and Damhead Creek Power Stations, Kent - geograph.org.uk - 1819252.jpg"
+ },
+ "st:Didcot": {
+  "file": "st-didcot.jpg",
+  "credit": "Photo: Dave Price, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Didcot_power_station.jpg",
+  "title": "File:Didcot power station.jpg"
+ },
+ "st:Dorenell": {
+  "file": "st-dorenell.jpg",
+  "credit": "Photo: Adam Ward, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Dorenell_Wind_Farm_-_geograph.org.uk_-_7000742.jpg",
+  "title": "File:Dorenell Wind Farm - geograph.org.uk - 7000742.jpg"
+ },
+ "st:East Anglia": {
+  "file": "st-east-anglia.jpg",
+  "credit": "Photo: Pontificalibus",
+  "licence": "CC0",
+  "page": "https://commons.wikimedia.org/wiki/File:East_Anglia_ONE_windfarm_construction_2.jpg",
+  "title": "File:East Anglia ONE windfarm construction 2.jpg"
+ },
+ "st:Fallago Rig Wind Farm": {
+  "file": "st-fallago-rig-wind-farm.jpg",
+  "credit": "Photo: M J Richardson, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Fallago_Rig_Wind_Farm_-_geograph.org.uk_-_7338888.jpg",
+  "title": "File:Fallago Rig Wind Farm - geograph.org.uk - 7338888.jpg"
+ },
+ "st:Galawhistle Wind Farm": {
+  "file": "st-galawhistle-wind-farm.jpg",
+  "credit": "Photo: Richard Webb, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Galawhistle_Wind_Farm_access_-_geograph.org.uk_-_8416201.jpg",
+  "title": "File:Galawhistle Wind Farm access - geograph.org.uk - 8416201.jpg"
+ },
+ "st:Galloper Offshore Windfarm 1": {
+  "file": "st-galloper-offshore-windfarm-1.jpg",
+  "credit": "Photo: Pontificalibus",
+  "licence": "CC0",
+  "page": "https://commons.wikimedia.org/wiki/File:Galloper_windfarm.jpg",
+  "title": "File:Galloper windfarm.jpg"
+ },
+ "st:Glen App Wind Farm": {
+  "file": "st-glen-app-wind-farm.jpg",
+  "credit": "Photo: Billy McCrorie, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Road_to_Wind_Farm,_Glen_App_-_geograph.org.uk_-_6667574.jpg",
+  "title": "File:Road to Wind Farm, Glen App - geograph.org.uk - 6667574.jpg"
+ },
+ "st:Glen Kyllachy Wind Farm": {
+  "file": "st-glen-kyllachy-wind-farm.jpg",
+  "credit": "Photo: Mike Pennington, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Pylon_and_wind_farm,_Glen_Kyllachy_-_geograph.org.uk_-_7590332.jpg",
+  "title": "File:Pylon and wind farm, Glen Kyllachy - geograph.org.uk - 7590332.jpg"
+ },
+ "st:Gordonbush Wind Farm": {
+  "file": "st-gordonbush-wind-farm.jpg",
+  "credit": "Photo: Andrew Tryon, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Wind_Turbine_T16_at_Gordonbush_Wind_Farm_-_geograph.org.uk_-_3855657.jpg",
+  "title": "File:Wind Turbine T16 at Gordonbush Wind Farm - geograph.org.uk - 3855657.jpg"
+ },
+ "st:Grain": {
+  "file": "st-grain.jpg",
+  "credit": "Photo: David Anstiss, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Grain_Power_Station_Chimney_being_demolished_-_geograph.org.uk_-_5106994.jpg",
+  "title": "File:Grain Power Station Chimney being demolished - geograph.org.uk - 5106994.jpg"
+ },
+ "st:Great Yarmouth": {
+  "file": "st-great-yarmouth.jpg",
+  "credit": "Photo: Tim Heaton, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Great_Yarmouth_power_station_-_geograph.org.uk_-_1939427.jpg",
+  "title": "File:Great Yarmouth power station - geograph.org.uk - 1939427.jpg"
+ },
+ "st:Griffin Wind Farm": {
+  "file": "st-griffin-wind-farm.jpg",
+  "credit": "Photo: Alan O'Dowd, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Griffin_Wind_Farm_-_geograph.org.uk_-_5140379.jpg",
+  "title": "File:Griffin Wind Farm - geograph.org.uk - 5140379.jpg"
+ },
+ "st:Gunfleet Sands Windfarm": {
+  "file": "st-gunfleet-sands-windfarm.jpg",
+  "credit": "Photo: Danesman1, CC BY-SA 3.0",
+  "licence": "CC BY-SA 3.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Holland_on_sea_windfarm.jpg",
+  "title": "File:Holland on sea windfarm.jpg"
+ },
+ "st:Gwynt y Mor Offshore Wind Farm": {
+  "file": "st-gwynt-y-mor-offshore-wind-farm.jpg",
+  "credit": "Photo: Pasicles",
+  "licence": "CC0",
+  "page": "https://commons.wikimedia.org/wiki/File:Gwynt_y_M%C3%B4r_wind_farm_2016.jpg",
+  "title": "File:Gwynt y Môr wind farm 2016.jpg"
+ },
+ "st:Halsary": {
+  "file": "st-halsary.jpg",
+  "credit": "Photo: Peter Wood, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:An_entry_into_Halsary_Wind_Farm_-_geograph.org.uk_-_7238818.jpg",
+  "title": "File:An entry into Halsary Wind Farm - geograph.org.uk - 7238818.jpg"
+ },
+ "st:Harburnhead Wind Farm": {
+  "file": "st-harburnhead-wind-farm.jpg",
+  "credit": "Photo: Richard Webb, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Harburnhead_Wind_Farm_-_geograph.org.uk_-_8403335.jpg",
+  "title": "File:Harburnhead Wind Farm - geograph.org.uk - 8403335.jpg"
+ },
+ "st:Hornsea": {
+  "file": "st-hornsea.jpg",
+  "credit": "Photo: dom fellowes from UK, CC BY 2.0",
+  "licence": "CC BY 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Hornsea_2_wind_farm_from_the_air.jpg",
+  "title": "File:Hornsea 2 wind farm from the air.jpg"
+ },
+ "st:Humber Offshore Wind Farm": {
+  "file": "st-humber-offshore-wind-farm.jpg",
+  "credit": "Photo: David Purchase, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:The_Humber_Gateway_Wind_Farm,_from_near_Kilnsea_-_geograph.org.uk_-_5785223.jpg",
+  "title": "File:The Humber Gateway Wind Farm, from near Kilnsea - geograph.org.uk - 5785223.jpg"
+ },
+ "st:Keadby": {
+  "file": "st-keadby.jpg",
+  "credit": "Photo: Dave Bevis, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Keadby_-_Power_Station_from_Three_Rivers_wetlands_-_geograph.org.uk_-_4198359.jpg",
+  "title": "File:Keadby - Power Station from Three Rivers wetlands - geograph.org.uk - 4198359.jpg"
+ },
+ "st:Kennoxhead Wind Farm": {
+  "file": "st-kennoxhead-wind-farm.jpg",
+  "credit": "Photo: Alan O'Dowd, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:View_from_Cairn_Table_to_Kennoxhead_Wind_Farm_-_geograph.org.uk_-_7461264.jpg",
+  "title": "File:View from Cairn Table to Kennoxhead Wind Farm - geograph.org.uk - 7461264.jpg"
+ },
+ "st:Kilbraur Windfarm": {
+  "file": "st-kilbraur-windfarm.jpg",
+  "credit": "Photo: Andrew Tryon, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Farlary_and_Kilbraur_Windfarm,_Sutherland_-_geograph.org.uk_-_5790472.jpg",
+  "title": "File:Farlary and Kilbraur Windfarm, Sutherland - geograph.org.uk - 5790472.jpg"
+ },
+ "st:Kilgallioch Wind Farm": {
+  "file": "st-kilgallioch-wind-farm.jpg",
+  "credit": "Photo: Graham Robson, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Approaching_Kilgallioch_Wind_Farm_-_geograph.org.uk_-_6274233.jpg",
+  "title": "File:Approaching Kilgallioch Wind Farm - geograph.org.uk - 6274233.jpg"
+ },
+ "st:Kings Lynn": {
+  "file": "st-kings-lynn.jpg",
+  "credit": "Photo: Bikeboy, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Kings_Lynn_power_station_-_geograph.org.uk_-_3505773.jpg",
+  "title": "File:Kings Lynn power station - geograph.org.uk - 3505773.jpg"
+ },
+ "st:Lincs Offshore Wind Farm": {
+  "file": "st-lincs-offshore-wind-farm.jpg",
+  "credit": "Photo: Mat Fascione, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Lincs_Offshore_Wind_Farm_-_geograph.org.uk_-_3802895.jpg",
+  "title": "File:Lincs Offshore Wind Farm - geograph.org.uk - 3802895.jpg"
+ },
+ "st:Little Barford": {
+  "file": "st-little-barford.jpg",
+  "credit": "Photo: David Howard, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Little_Barford_Power_Station_-_geograph.org.uk_-_6252671.jpg",
+  "title": "File:Little Barford Power Station - geograph.org.uk - 6252671.jpg"
+ },
+ "st:Lochluichart Windfarm": {
+  "file": "st-lochluichart-windfarm.jpg",
+  "credit": "Photo: Andrew Wood, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Liuchart_Windfarm_-_geograph.org.uk_-_2824979.jpg",
+  "title": "File:Liuchart Windfarm - geograph.org.uk - 2824979.jpg"
+ },
+ "st:London Array Windfarm": {
+  "file": "st-london-array-windfarm.jpg",
+  "credit": "Photo: Bodgesoc, CC BY-SA 4.0",
+  "licence": "CC BY-SA 4.0",
+  "page": "https://commons.wikimedia.org/wiki/File:London_Array_from_Air_2019.jpg",
+  "title": "File:London Array from Air 2019.jpg"
+ },
+ "st:Marchwood": {
+  "file": "st-marchwood.jpg",
+  "credit": "Photo: Djm-leighpark, CC BY-SA 4.0",
+  "licence": "CC BY-SA 4.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Marchwood_ERF_and_Marchwood_Power_Station.jpg",
+  "title": "File:Marchwood ERF and Marchwood Power Station.jpg"
+ },
+ "st:Mid Hill Windfarm": {
+  "file": "st-mid-hill-windfarm.jpg",
+  "credit": "Photo: Nigel Corby, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Mid_Hill_windfarm_-_geograph.org.uk_-_7092201.jpg",
+  "title": "File:Mid Hill windfarm - geograph.org.uk - 7092201.jpg"
+ },
+ "st:Middle Muir": {
+  "file": "st-middle-muir.jpg",
+  "credit": "Photo: Richard Webb, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Middle_Muir_Wind_Farm_-_geograph.org.uk_-_8098822.jpg",
+  "title": "File:Middle Muir Wind Farm - geograph.org.uk - 8098822.jpg"
+ },
+ "st:Minsca Wind Farm": {
+  "file": "st-minsca-wind-farm.jpg",
+  "credit": "Photo: James Johnstone from Ecclefechan, Scotla, CC BY 2.0",
+  "licence": "CC BY 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Minsca_Wind_Farm_(31037120011).jpg",
+  "title": "File:Minsca Wind Farm (31037120011).jpg"
+ },
+ "st:Ormonde Windfarm": {
+  "file": "st-ormonde-windfarm.jpg",
+  "credit": "Photo: M J Richardson, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Ormonde_Windfarm_in_the_Irish_Sea_-_geograph.org.uk_-_3644041.jpg",
+  "title": "File:Ormonde Windfarm in the Irish Sea - geograph.org.uk - 3644041.jpg"
+ },
+ "st:Pembroke": {
+  "file": "st-pembroke.jpg",
+  "credit": "Photo: JKMMX, CC BY 3.0",
+  "licence": "CC BY 3.0",
+  "page": "https://commons.wikimedia.org/wiki/File:PembrokePowerStation_28_Jan_2011.jpg",
+  "title": "File:PembrokePowerStation 28 Jan 2011.jpg"
+ },
+ "st:Pen y Cymoedd Wind Farm": {
+  "file": "st-pen-y-cymoedd-wind-farm.jpg",
+  "credit": "Photo: Alan Hughes, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Pen_y_Cymoedd_Wind_Farm_-_geograph.org.uk_-_6176771.jpg",
+  "title": "File:Pen y Cymoedd Wind Farm - geograph.org.uk - 6176771.jpg"
+ },
+ "st:Peterhead": {
+  "file": "st-peterhead.jpg",
+  "credit": "Photo: PortHenry Jennifer Witts, CC BY-SA 3.0",
+  "licence": "CC BY-SA 3.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Peterhead_Power_Station_from_Boddam.JPG",
+  "title": "File:Peterhead Power Station from Boddam.JPG"
+ },
+ "st:Pines Burn Wind Farm": {
+  "file": "st-pines-burn-wind-farm.jpg",
+  "credit": "Photo: Walter Baxter, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:A_wind_turbine_blade_being_transported_on_the_A699_to_Pines_Burn_Wind_Farm_-_geograph.org.uk_-_7755714.jpg",
+  "title": "File:A wind turbine blade being transported on the A699 to Pines Burn Wind Farm - geograph.org.uk - 7755714.jpg"
+ },
+ "st:Pogbie": {
+  "file": "st-pogbie.jpg",
+  "credit": "Photo: Richard Webb, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Pogbie_Wind_Farm_-_geograph.org.uk_-_7676801.jpg",
+  "title": "File:Pogbie Wind Farm - geograph.org.uk - 7676801.jpg"
+ },
+ "st:Rampion Offshore Windfarm": {
+  "file": "st-rampion-offshore-windfarm.jpg",
+  "credit": "Photo: Wpwh81, CC BY-SA 4.0",
+  "licence": "CC BY-SA 4.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Rampion_wind_farm,_September_2019.jpg",
+  "title": "File:Rampion wind farm, September 2019.jpg"
+ },
+ "st:Robin Rigg": {
+  "file": "st-robin-rigg.jpg",
+  "credit": "Photo: 360xboxkinect",
+  "licence": "CC0",
+  "page": "https://commons.wikimedia.org/wiki/File:Robin_Rigg_Wind_Farm_from_Maryport_promenade.jpg",
+  "title": "File:Robin Rigg Wind Farm from Maryport promenade.jpg"
+ },
+ "st:Seagreen": {
+  "file": "st-seagreen.jpg",
+  "credit": "Photo: Adrian Diack, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Ferryden_Pier_connection_to_Seagreen_Offshore_Wind_Farm_-_geograph.org.uk_-_7671574.jpg",
+  "title": "File:Ferryden Pier connection to Seagreen Offshore Wind Farm - geograph.org.uk - 7671574.jpg"
+ },
+ "st:Severn Power": {
+  "file": "st-severn-power.jpg",
+  "credit": "Photo: Gareth James, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:River_Severn_near_Ironbridge_Power_Station_-_geograph.org.uk_-_4088244.jpg",
+  "title": "File:River Severn near Ironbridge Power Station - geograph.org.uk - 4088244.jpg"
+ },
+ "st:Sheringham Shoals Windfarm": {
+  "file": "st-sheringham-shoals-windfarm.jpg",
+  "credit": "Photo: Pontificalibus",
+  "licence": "CC0",
+  "page": "https://commons.wikimedia.org/wiki/File:Sheringham_Shoal_Offshore_Wind_Farm.jpg",
+  "title": "File:Sheringham Shoal Offshore Wind Farm.jpg"
+ },
+ "st:South Humber Bank": {
+  "file": "st-south-humber-bank.jpg",
+  "credit": "Photo: Simon Tomson, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:South_Humber_Bank_Power_Station,_aerial_2024_(1)_-_geograph.org.uk_-_7704967.jpg",
+  "title": "File:South Humber Bank Power Station, aerial 2024 (1) - geograph.org.uk - 7704967.jpg"
+ },
+ "st:Spalding": {
+  "file": "st-spalding.jpg",
+  "credit": "Photo: Richard Humphrey, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Power_station_at_Spalding_-_geograph.org.uk_-_2241015.jpg",
+  "title": "File:Power station at Spalding - geograph.org.uk - 2241015.jpg"
+ },
+ "st:Staythorpe": {
+  "file": "st-staythorpe.jpg",
+  "credit": "Photo: Alan Murray-Rust, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Staythorpe_Power_Station_-_geograph.org.uk_-_3137084.jpg",
+  "title": "File:Staythorpe Power Station - geograph.org.uk - 3137084.jpg"
+ },
+ "st:Sutton Bridge": {
+  "file": "st-sutton-bridge.jpg",
+  "credit": "Photo: Richard Humphrey, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Sutton_Bridge_power_station_on_a_cloudless_evening_-_geograph.org.uk_-_1874589.jpg",
+  "title": "File:Sutton Bridge power station on a cloudless evening - geograph.org.uk - 1874589.jpg"
+ },
+ "st:Tullo": {
+  "file": "st-tullo.jpg",
+  "credit": "Photo: Andrew Wood, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Tullo_Wind_Farm_-_geograph.org.uk_-_5370939.jpg",
+  "title": "File:Tullo Wind Farm - geograph.org.uk - 5370939.jpg"
+ },
+ "st:Walney Offshore Windfarm": {
+  "file": "st-walney-offshore-windfarm.jpg",
+  "credit": "Photo: Rossographer, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Turbine,_Walney_Offshore_Windfarm_-_geograph.org.uk_-_5496317.jpg",
+  "title": "File:Turbine, Walney Offshore Windfarm - geograph.org.uk - 5496317.jpg"
+ },
+ "st:West Burton": {
+  "file": "st-west-burton.jpg",
+  "credit": "Photo: Isaac Bee, CC BY-SA 4.0",
+  "licence": "CC BY-SA 4.0",
+  "page": "https://commons.wikimedia.org/wiki/File:West_Burton_Power_Stations.jpg",
+  "title": "File:West Burton Power Stations.jpg"
+ },
+ "st:Whitelee Wind Farm": {
+  "file": "st-whitelee-wind-farm.jpg",
+  "credit": "Photo: Bjmullan, CC BY-SA 3.0",
+  "licence": "CC BY-SA 3.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Whitelee_with_arran_in_the_background.jpg",
+  "title": "File:Whitelee with arran in the background.jpg"
+ },
+ "st:Whiteside Hill": {
+  "file": "st-whiteside-hill.jpg",
+  "credit": "Photo: Richard Webb, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Woodend_Burn_on_Whiteside_Hill_-_geograph.org.uk_-_7665175.jpg",
+  "title": "File:Woodend Burn on Whiteside Hill - geograph.org.uk - 7665175.jpg"
+ },
+ "substation": {
+  "file": "substation.jpg",
+  "credit": "Photo: David Howard, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Electricity_transformer_on_Gordon_Road,_Finchley_-_geograph.org.uk_-_4180515.jpg",
+  "title": "File:Electricity transformer on Gordon Road, Finchley - geograph.org.uk - 4180515.jpg"
+ },
+ "term:Bacton": {
+  "file": "term-bacton.jpg",
+  "credit": "Photo: Hugh Venables, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Bacton_Gas_Terminal_-_geograph.org.uk_-_5302177.jpg",
+  "title": "File:Bacton Gas Terminal - geograph.org.uk - 5302177.jpg"
+ },
+ "term:Easington": {
+  "file": "term-easington.jpg",
+  "credit": "Photo: Hugh Venables, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Easington_Gas_Terminal_-_geograph.org.uk_-_7289548.jpg",
+  "title": "File:Easington Gas Terminal - geograph.org.uk - 7289548.jpg"
+ },
+ "term:Isle of Grain": {
+  "file": "term-isle-of-grain.jpg",
+  "credit": "Photo: Luke McKernan, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Grain_LNG_Terminal.jpg",
+  "title": "File:Grain LNG Terminal.jpg"
+ },
+ "term:St Fergus": {
+  "file": "term-st-fergus.jpg",
+  "credit": "Photo: Iain Smith, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Pillbox_Near_St._Fergus_Gas_Terminal_-_geograph.org.uk_-_2084750.jpg",
+  "title": "File:Pillbox Near St. Fergus Gas Terminal - geograph.org.uk - 2084750.jpg"
+ },
+ "terminal": {
+  "file": "terminal.jpg",
+  "credit": "Photo: Hugh Venables, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Easington_Gas_Terminal_-_geograph.org.uk_-_7289548.jpg",
+  "title": "File:Easington Gas Terminal - geograph.org.uk - 7289548.jpg"
+ },
+ "wind-offshore": {
+  "file": "wind-offshore.jpg",
+  "credit": "Photo: Original: Andy Dingley; Edit: Muhammad, CC BY-SA 3.0",
+  "licence": "CC BY-SA 3.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Barrow_Offshore_wind_turbines_NR.jpg",
+  "title": "File:Barrow Offshore wind turbines NR.jpg"
+ },
+ "wind-onshore": {
+  "file": "wind-onshore.jpg",
+  "credit": "Photo: Alan O'Dowd, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Clyde_Wind_Farm_turbines_on_Hawkwood_Hill_-_geograph.org.uk_-_4872526.jpg",
+  "title": "File:Clyde Wind Farm turbines on Hawkwood Hill - geograph.org.uk - 4872526.jpg"
+ }
+}
