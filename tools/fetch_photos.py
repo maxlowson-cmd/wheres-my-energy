@@ -2,7 +2,7 @@
 Runs on GitHub (photos.yml): the Claude sandbox can't reach Commons. Keeps social/photos/reel/reel.json as
 key -> {file, credit, licence, page}. Keys: st:<station short name>, term:<gas terminal>, or a kind (pylons, substation ...).
 Only photos we may use with a credit are kept (public domain, CC0, CC BY, CC BY-SA); nothing non-commercial or no-derivatives.
-Usage: python tools/fetch_photos.py [--redo key ...]   Files listed in social/photos/reel/blocked.txt are never used.
+Usage: python tools/fetch_photos.py [--redo key ...]   Files listed in social/photos/reel/blocked.txt are never used; keys in skip.txt are never fetched.
 Kinds the picture-post library already covers (pylons, gas, offshore, onshore, LNG) come from there, not from here."""
 import html, io, json, pathlib, re, sys, time, urllib.parse, urllib.request
 from PIL import Image
@@ -82,6 +82,7 @@ def main(redo):
     lib_file = OUT / 'reel.json'
     lib = json.loads(lib_file.read_text(encoding='utf-8')) if lib_file.exists() else {}
     blocked = set((OUT / 'blocked.txt').read_text(encoding='utf-8').splitlines()) if (OUT / 'blocked.txt').exists() else set()
+    skip = set((OUT / 'skip.txt').read_text(encoding='utf-8').splitlines()) if (OUT / 'skip.txt').exists() else set()  # places with no usable photo: the Reel uses a typical one
     jobs = [(k, q, None) for k, q in KINDS.items()]
     jobs += [(f'term:{t}', q, [t.split()[-1], q.split()[0]]) for t, q in TERMINALS.items()]
     try:
@@ -92,7 +93,7 @@ def main(redo):
         print('stations not read:', e)
     got = 0
     for key, query, need in jobs:
-        if key in lib and key not in redo and lib[key].get('title') not in blocked:
+        if key in skip or (key in lib and key not in redo and lib[key].get('title') not in blocked):
             continue
         pick = next((c for c in candidates(query, need) if c['title'] not in blocked), None)
         if not pick:
