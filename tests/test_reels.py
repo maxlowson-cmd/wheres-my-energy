@@ -215,6 +215,17 @@ class Plan(unittest.TestCase):
         self.assertTrue(all(agent.reel_evening(dt.date(2026, 12, d)) for d in range(7, 23)))  # extended to 22 Dec (Max, 8 Dec)
         self.assertEqual([d for d in range(23, 30) if agent.reel_evening(dt.date(2026, 12, d))], [25, 29])  # Fri 25, Tue 29
 
+    def test_never_the_same_reel_twice_running(self):
+        """Read from what was really posted: on 9 Dec a changed format list made a turn counter repeat the night before's Reel."""
+        history = []
+        for day in range(40):
+            for slot, hour in (('noon', 12), ('pm', 20)):
+                fmt = agent.reel_plan(history, slot)[0][0]
+                last = [r['type'].split('|')[1] for r in sorted(history, key=lambda r: r['posted'])][-6:]
+                if fmt != 'news':
+                    self.assertNotIn(fmt, last, f'day {day} {slot}: {fmt} again soon after {last}')
+                history.append({'type': f'reel|{fmt}|x', 'posted': f'2026-12-{day:02d}T{hour}:15'})
+
     def test_test_inputs_pick_format_and_look(self):
         with mock.patch.dict(os.environ, {'REEL_FORMAT': 'day', 'REEL_STYLE': 'sunrise'}):
             self.assertEqual(agent.reel_plan([]), (['day'], 'sunrise'))

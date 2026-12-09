@@ -614,10 +614,22 @@ def reel_plan(history, slot=None):
     formats x looks Reels every format appears in every look. REEL_FORMAT and REEL_STYLE (tests) pick one."""
     used = sum(1 for r in history if str(r.get('type', '')).startswith('reel'))
     k = len(REEL_FORMATS)
-    order = list(REEL_FORMATS[used % k:] + REEL_FORMATS[:used % k])
+    # the format used longest ago goes first (never used first of all), read from what was really posted: a turn counter
+    # repeats a format when the list changes (adding the news Reel on 9 Dec showed the same Reel two nights running)
+    last = {}
+    for n, row in enumerate(sorted(history, key=lambda r: str(r.get('posted', '')), reverse=True)):
+        parts = str(row.get('type', '')).split('|')
+        if parts[0] == 'reel' and len(parts) > 1 and parts[1] in REEL_FORMATS:
+            last.setdefault(parts[1], n)
+    if last:
+        order = sorted(REEL_FORMATS, key=lambda f: (-last.get(f, 10 ** 6), REEL_FORMATS.index(f)))
+    else:
+        order = list(REEL_FORMATS[used % k:] + REEL_FORMATS[:used % k])
     if slot == 'noon':
         order = [f for f in order if f in NOON_FORMATS] + [f for f in order if f not in NOON_FORMATS]
         order = ['news'] + [f for f in order if f != 'news']  # the lunchtime Reel is yesterday's news, whenever there's a story
+    elif slot == 'pm':
+        order = [f for f in order if f != 'news'] + ['news']  # the evening leaves the news to lunchtime, so it isn't told twice
     if os.environ.get('REEL_FORMAT') in REEL_FORMATS:
         order = [os.environ['REEL_FORMAT']]
     style = os.environ.get('REEL_STYLE') if os.environ.get('REEL_STYLE') in REEL_STYLES else REEL_STYLES[(used if math.gcd(k, len(REEL_STYLES)) == 1 else used // k + used) % len(REEL_STYLES)]
