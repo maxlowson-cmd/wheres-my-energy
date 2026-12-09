@@ -1,0 +1,21 @@
+st:Afton
+st:Benbrack Wind Farm
+st:Connah's Quay
+st:Craig 2
+st:Creag Riabhach Wind Farm
+st:Didcot
+st:Galawhistle Wind Farm
+st:Grain
+st:Little Barford
+st:Lochluichart Windfarm
+st:Pen y Cymoedd Wind Farm
+st:Robin Rigg
+st:Severn Power
+st:West Burton
+term:Bacton
+term:St Fergus
+st:Glen App Wind Farm
+st:Halsary
+st:Seagreen
+st:Whiteside Hill
+substation

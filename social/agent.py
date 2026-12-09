@@ -570,8 +570,8 @@ def reel_noon(day):
 
 
 # at midday the day is half forecast, so the midday Reel leads with formats that don't lean on today's whole day
-NOON_FORMATS = ('clock', 'then', 'world', 'months', 'trend', 'journey')
-REEL_FORMATS = ('two', 'homes', 'journey', 'price', 'guess', 'race', 'fight', 'then', 'day', 'cuppa', 'world', 'clock', 'months', 'trend')  # map and no-map formats alternate, so the feed doesn't look the same twice
+NOON_FORMATS = ('news', 'clock', 'then', 'world', 'months', 'trend', 'journey')
+REEL_FORMATS = ('news', 'two', 'homes', 'journey', 'price', 'guess', 'race', 'fight', 'then', 'day', 'cuppa', 'world', 'clock', 'months', 'trend', 'mystery')  # map and no-map formats alternate, so the feed doesn't look the same twice
 REEL_STYLES = ('dark', 'light', 'sunrise', 'midnight', 'paper')  # the share pictures' three looks plus two Reel-only ones (neon navy, newspaper); they take turns too
 MUSIC = pathlib.Path(__file__).resolve().parent / 'music'  # royalty-free tracks the owner chose (Pixabay licence: social use, no credit needed)
 
@@ -617,6 +617,7 @@ def reel_plan(history, slot=None):
     order = list(REEL_FORMATS[used % k:] + REEL_FORMATS[:used % k])
     if slot == 'noon':
         order = [f for f in order if f in NOON_FORMATS] + [f for f in order if f not in NOON_FORMATS]
+        order = ['news'] + [f for f in order if f != 'news']  # the lunchtime Reel is yesterday's news, whenever there's a story
     if os.environ.get('REEL_FORMAT') in REEL_FORMATS:
         order = [os.environ['REEL_FORMAT']]
     style = os.environ.get('REEL_STYLE') if os.environ.get('REEL_STYLE') in REEL_STYLES else REEL_STYLES[(used if math.gcd(k, len(REEL_STYLES)) == 1 else used // k + used) % len(REEL_STYLES)]
@@ -693,7 +694,7 @@ def plan_voice(info, beat, work):
             out += start - knots[-1][1]
             knots.append([out, start])
         clips.append((out, path))
-        caps += [[out + a, out + b, words] for a, b, words in caption_chunks(voice.words(text, path, secs))]
+        caps += [[out + a, out + b, words, [[out + x, out + y, w] for x, y, w in ws]] for a, b, words, ws in caption_chunks(voice.words(text, path, secs))]
         need = math.ceil((secs + .35) / half - 1e-9) * half
         if need > story + 1e-6:  # play the scene's opening at full speed so it lands crisply, then ease through the rest while the line finishes
             quick = story * .6
@@ -709,22 +710,23 @@ def plan_voice(info, beat, work):
         k = VOICE_MAX_SECONDS / out
         knots = [[x * k, y] for x, y in knots]
         clips = [(x * k, p) for x, p in clips]
-        caps = [[a * k, b * k, w] for a, b, w in caps]
+        caps = [[a * k, b * k, w, [[x * k, y * k, v] for x, y, v in ws]] for a, b, w, ws in caps]
     return knots, clips, caps
 
 
 def caption_chunks(words, most=3, chars=16):
     """Group spoken words into short on-screen captions: up to three words, breaking after punctuation, each held until the
-    next starts (or a moment after its last word). Returns [[start, end, text], ...] in seconds from the line's start."""
+    next starts (or a moment after its last word). Returns [[start, end, text, words], ...] in seconds from the line's start,
+    with each word's own [start, end, word] so the one being spoken can light up."""
     out, cur = [], []
     for w in words:
         cur.append(w)
         text = ' '.join(x[2] for x in cur)
         if len(cur) >= most or len(text) >= chars or w[2][-1:] in '.,?!:;':
-            out.append([cur[0][0], cur[-1][1], text])
+            out.append([cur[0][0], cur[-1][1], text, [list(x) for x in cur]])
             cur = []
     if cur:
-        out.append([cur[0][0], cur[-1][1], ' '.join(x[2] for x in cur)])
+        out.append([cur[0][0], cur[-1][1], ' '.join(x[2] for x in cur), [list(x) for x in cur]])
     for a, b in zip(out, out[1:]):
         a[1] = b[0]
     if out:
@@ -732,10 +734,73 @@ def caption_chunks(words, most=3, chars=16):
     return out
 
 
+ASSETS = 'https://reel-assets.invalid'
+PHOTO_DIR = pathlib.Path(__file__).resolve().parent / 'photos'
+TILES = pathlib.Path(os.environ.get('RUNNER_TEMP') or '/tmp') / 'wme-tiles'
+TILE_URL = 'https://tile.openstreetmap.org/{}/{}/{}.png'
+
+
+REEL_KINDS = {'pylons': ('pylons', lambda p: 'substation' not in p['place'].lower()), 'substation': ('pylons', lambda p: 'substation' in p['place'].lower()),
+              'gas-station': ('gas', None), 'tanker': ('gas_import', lambda p: 'jetty' in p['place'].lower()), 'term:Milford Haven': ('gas_import', lambda p: 'south hook' in p['place'].lower()),
+              'wind-offshore': ('offshore', None), 'wind-onshore': ('onshore', None)}
+
+
+def reel_photos(day=None):
+    """Photos for the journey Reel: key -> file (under social/photos), credit. Kinds (pylons, substation, gas-station ...)
+    come from the picture posts' library, taking turns by day; st:<station> and term:<terminal> from social/photos/reel
+    (fetched by photos.yml). Every one is free to use with its photographer credited."""
+    day = int(time.time() // 86400) if day is None else day
+    out = {}
+    for p in PHOTOS:  # a station the picture library has a photo of
+        if p['tag'] == 'gas':
+            out.setdefault(f"st:{p['place'].split(',')[0]}", p)
+    for key, (tag, want) in REEL_KINDS.items():
+        pool = [p for p in PHOTOS if p['tag'] == tag and (want is None or want(p))]
+        if pool:
+            out[key] = pool[day % len(pool)]
+    out = {k: {'file': p['file'], 'credit': f"Photo: {p['artist'][:40]}, {p['license']}"} for k, p in out.items()}
+    try:
+        lib = json.loads((PHOTO_DIR / 'reel' / 'reel.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        lib = {}
+    out.update({k: {'file': f"reel/{v['file']}", 'credit': v.get('credit', '')} for k, v in lib.items() if k.startswith(('st:', 'term:')) or k not in out})
+    return {k: v for k, v in out.items() if (PHOTO_DIR / v['file']).exists()}
+
+
+def reel_asset(route):
+    """Answer the page's picture requests: map tiles (fetched once, then kept on the runner) and library photos."""
+    path, body, kind = urllib.parse.urlparse(route.request.url).path, b'', 'image/png'
+    try:
+        if path.startswith('/photo/'):
+            f = (PHOTO_DIR / urllib.parse.unquote(path[7:])).resolve()
+            if PHOTO_DIR.resolve() not in f.parents:
+                raise ValueError('outside the photo folder')
+            body, kind = f.read_bytes(), 'image/jpeg'
+        elif path.startswith('/tile/'):
+            z, x, y = (int(n) for n in path[6:].removesuffix('.png').split('/'))
+            f = TILES / f'{z}-{x}-{y}.png'
+            if not f.exists():
+                TILES.mkdir(parents=True, exist_ok=True)
+                req = urllib.request.Request(TILE_URL.format(z, x, y), headers={'User-Agent': 'wheresmyenergy-reels/1.0 (+https://www.wheresmyenergyfrom.co.uk)'})
+                with urllib.request.urlopen(req, timeout=20) as r:
+                    f.write_bytes(r.read())
+            body = f.read_bytes()
+    except Exception as e:  # a missing tile leaves a dark square; the Reel still draws
+        print('reel asset', path, str(e)[:80])
+    route.fulfill(status=200 if body else 404, body=body, headers={'Access-Control-Allow-Origin': '*', 'Content-Type': kind})
+
+
 def render_reel(page, order, beat, style, work, history=()):
     """Draw the first format with a story today into work/f0000.jpg ... Returns its info (with the caption's sign-off) or None.
     A voiced format gets longer scenes where its lines need them; info['voices'] holds (start seconds, wav) for each line."""
     info = None
+    page.route(f'{ASSETS}/**', reel_asset)  # real map tiles and photos for the Reel, served from here so the canvas can be saved
+    page.evaluate('p => { window.REEL_PHOTOS = p; }', reel_photos())
+    if 'news' in order[:3]:  # yesterday's story needs a year of history, fetched now (about half a minute)
+        import news
+        story = news.today()
+        if story:
+            page.evaluate('n => { window.REEL_NEWS = n; }', story)
     for fmt in order:
         tried = sum(1 for r in history if str(r.get('type', '')).startswith(f'reel|{fmt}|'))  # each format's hooks take turns
         reels = sum(1 for r in history if str(r.get('type', '')).startswith('reel'))  # and hook styles take turns across all Reels
@@ -747,9 +812,13 @@ def render_reel(page, order, beat, style, work, history=()):
     knots, clips, caps = plan_voice(info, beat, work)
     info['voices'], info['beat'] = clips, beat
     info['voice_at'] = [round(at, 2) for at, _ in clips]
+    if clips:
+        import soundtrack
+        starts = [at for at, _ in clips]
+        info['fx'] = soundtrack.effects(work / 'fx.wav', info['seconds'] if not knots else knots[-1][0], starts[1:-1], starts[-1] if len(starts) > 1 else None)
     if knots:
         info['frames'] = page.evaluate('k => WMESocial.reelWarp(k)', knots)
-        page.evaluate('c => WMESocial.reelCaptions(c)', caps)  # most people watch with the sound off: the voice as words on screen
+        page.evaluate('([c, k]) => WMESocial.reelCaptions(c, k)', [caps, [at for at, _ in clips]])  # most people watch with the sound off: the voice as words on screen
         info['seconds'] = info['frames'] / 30
         story = info['thumb'] / 1000  # the cover moment, moved to where it falls in the longer video
         info['thumb'] = round(1000 * next((a[0] + (b[0] - a[0]) * (story - a[1]) / ((b[1] - a[1]) or 1) for a, b in zip(knots, knots[1:]) if a[1] <= story <= b[1]), story))
@@ -771,7 +840,7 @@ def video_facts(ff, path):
     return secs, 'Audio:' in err
 
 
-def encode_reel(work, secs, ff, track=None, first=0.0, voices=()):
+def encode_reel(work, secs, ff, track=None, first=0.0, voices=(), fx=None):
     """Join work/f%04d.jpg (30 fps) into an Instagram-ready MP4 with the track (or silence), and any voice clips laid over it
     at their start times with the music turned down underneath. Lowers the bitrate if the file comes out too big, and checks
     the length and sound before handing it on. Returns the video bytes."""
@@ -785,9 +854,14 @@ def encode_reel(work, secs, ff, track=None, first=0.0, voices=()):
     if voices:
         for _, path in voices:
             audio += ['-i', str(path)]
+        if fx:
+            audio += ['-i', str(fx)]
         music = f"[1:a]volume={.28 if track else 1},afade=t=in:st=0:d=0.08,afade=t=out:st={max(0, secs - 1.4):.2f}:d=1.4[m]"
         lays = ''.join(f"[{n + 2}:a]aresample=44100,pan=stereo|c0=c0|c1=c0,volume=1.6,adelay={int(at * 1000)}|{int(at * 1000)},apad[v{n}];" for n, (at, _) in enumerate(voices))
-        fade = ['-filter_complex', f"{music};{lays}[m]{''.join(f'[v{n}]' for n in range(len(voices)))}amix=inputs={len(voices) + 1}:duration=first,volume={len(voices) + 1}[a]", '-map', '0:v', '-map', '[a]']
+        if fx:  # whooshes on the cuts, a riser and hit on the payoff: under the voice, over the music
+            lays += f"[{len(voices) + 2}:a]aresample=44100,pan=stereo|c0=c0|c1=c0,volume=.9,apad[fx];"
+        ins = len(voices) + 1 + (1 if fx else 0)
+        fade = ['-filter_complex', f"{music};{lays}[m]{''.join(f'[v{n}]' for n in range(len(voices)))}{'[fx]' if fx else ''}amix=inputs={ins}:duration=first,volume={ins}[a]", '-map', '0:v', '-map', '[a]']
     fit = min(5000, int(8 * REEL_MAX_BYTES * .9 / max(secs, 1) / 1000) - 170)  # kbit/s of video that fits the size limit at this length (long, voiced Reels need it)
     for rate in sorted({5000, 3000, 2000, fit, int(fit * .8)}, reverse=True):
         if rate < 600:
@@ -822,6 +896,8 @@ SEND = {
     'fight': 'Send this to someone from the losing side.',
     'months': "Send this to someone who thinks solar doesn't work in Britain.",
     'trend': 'Send this to someone who thinks nothing ever changes.',
+    'mystery': 'Send this to the detective in your life.',
+    'news': 'Send this to someone who still thinks Britain runs on coal.',
 }
 
 
@@ -852,12 +928,13 @@ def make_reel(history=(), url=None, slot=None):
             browser.close()
     if not info:
         return None
-    video = encode_reel(work, info['seconds'], ff, track, first, info.pop('voices', ()))
+    video = encode_reel(work, info['seconds'], ff, track, first, info.pop('voices', ()), info.pop('fx', None))
     info['track'] = track.name
     info['style'] = style
     info['bpm'] = round(60 / beat)
     send = SEND.get(info['format'])
-    return video, no_sources(info['caption'] + (f'\n\n{send}' if send else '') + info.pop('signoff')), info
+    ask = info.get('ask')  # the same question as the end card: comments tell Instagram people care
+    return video, no_sources(info['caption'] + (f'\n\n{ask} Tell me in the comments.' if ask else '') + (f'\n\n{send}' if send else '') + info.pop('signoff')), info
 
 
 def upload_video(name, data):

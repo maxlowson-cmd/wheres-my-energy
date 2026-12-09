@@ -1,0 +1,118 @@
+"""Fetch free-licence photos of the places the journey Reel visits, from Wikimedia Commons, into social/photos/reel/.
+Runs on GitHub (photos.yml): the Claude sandbox can't reach Commons. Keeps social/photos/reel/reel.json as
+key -> {file, credit, licence, page}. Keys: st:<station short name>, term:<gas terminal>, or a kind (pylons, substation ...).
+Only photos we may use with a credit are kept (public domain, CC0, CC BY, CC BY-SA); nothing non-commercial or no-derivatives.
+Usage: python tools/fetch_photos.py [--redo key ...]   Files listed in social/photos/reel/blocked.txt are never used; keys in skip.txt are never fetched.
+Kinds the picture-post library already covers (pylons, gas, offshore, onshore, LNG) come from there, not from here."""
+import html, io, json, pathlib, re, sys, time, urllib.parse, urllib.request
+from PIL import Image
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+OUT = ROOT / 'social' / 'photos' / 'reel'  # the picture posts' own library (social/photos.json) lives one level up
+SITE = 'https://www.wheresmyenergyfrom.co.uk/'
+API = 'https://commons.wikimedia.org/w/api.php'
+UA = {'User-Agent': 'wheresmyenergy-reels/1.0 (https://www.wheresmyenergyfrom.co.uk; photo library for our own videos)'}
+KINDS = {
+    'platform': 'North Sea gas production platform',
+    'terminal': 'gas terminal United Kingdom',
+    'substation': '400kV substation National Grid England',
+}
+TERMINALS = {'St Fergus': 'St Fergus gas terminal', 'Easington': 'Easington gas terminal', 'Bacton': 'Bacton gas terminal',
+             'Teesside': 'Teesside gas terminal Seal Sands', 'Isle of Grain': 'Grain LNG terminal'}
+FREE = re.compile(r'^(cc0|public domain|pd\b|cc[ -]by(-sa)?( \d(\.\d)?)?$|cc[ -]by(-sa)? \d(\.\d)?( [a-z]+)?$)', re.I)
+
+
+def get(params):
+    url = API + '?' + urllib.parse.urlencode({**params, 'format': 'json', 'formatversion': 2})
+    for n in range(4):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30) as r:
+                return json.load(r)
+        except Exception as e:
+            print('retry', n, str(e)[:80]); time.sleep(3 * (n + 1))
+    return {}
+
+
+def plain(text):
+    return re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', '', text or ''))).strip()
+
+
+def candidates(query, need=None):
+    """Files matching the search, best first, that we may use: jpeg, big enough, landscape-ish, free licence. need: words
+    of which one must be in the file's title, so a search for a small place doesn't hand back something else."""
+    hits = get({'action': 'query', 'list': 'search', 'srsearch': f'{query} filetype:bitmap', 'srnamespace': 6, 'srlimit': 12}).get('query', {}).get('search', [])
+    titles = [h['title'] for h in hits]
+    if need:
+        titles = [t for t in titles if any(w.lower() in t.lower() for w in need)]
+    if not titles:
+        return []
+    info = get({'action': 'query', 'titles': '|'.join(titles), 'prop': 'imageinfo', 'iiprop': 'url|mime|size|extmetadata', 'iiurlwidth': 1280})
+    pages = {p['title']: p for p in info.get('query', {}).get('pages', [])}
+    out = []
+    for t in titles:
+        ii = (pages.get(t, {}).get('imageinfo') or [None])[0]
+        if not ii or ii.get('mime') != 'image/jpeg' or ii.get('width', 0) < 1200 or not 1.0 <= ii['width'] / max(ii['height'], 1) <= 2.2:
+            continue
+        meta = ii.get('extmetadata', {})
+        lic = plain(meta.get('LicenseShortName', {}).get('value'))
+        if not FREE.match(lic) or re.search(r'\b(nc|nd)\b', lic, re.I):
+            continue
+        artist = plain(meta.get('Artist', {}).get('value')) or 'Wikimedia Commons'
+        artist = re.sub(r'\s*\(talk\)|^User:', '', artist)[:40]
+        out.append({'title': t, 'url': ii.get('thumburl') or ii['url'], 'page': ii.get('descriptionurl', ''), 'licence': lic,
+                    'credit': f'Photo: {artist}' + ('' if re.match(r'(?i)cc0|public domain|pd', lic) else f', {lic}')})
+    return out
+
+
+def slug(key):
+    return re.sub(r'[^a-z0-9]+', '-', key.lower()).strip('-')
+
+
+def stations():
+    """Gas and wind stations the site knows, read from the live page's built-in data."""
+    with urllib.request.urlopen(urllib.request.Request(SITE, headers=UA), timeout=60) as r:
+        page = r.read().decode('utf-8')
+    m = re.search(r'const GEO = (\{.*?\});\s*\n', page, re.S)
+    geo = json.loads(m[1]) if m else {}
+    return [(name, short, f) for name, short, f, *_ in geo.get('stations', []) if f in ('gas', 'wind')]
+
+
+def main(redo):
+    OUT.mkdir(parents=True, exist_ok=True)
+    lib_file = OUT / 'reel.json'
+    lib = json.loads(lib_file.read_text(encoding='utf-8')) if lib_file.exists() else {}
+    blocked = set((OUT / 'blocked.txt').read_text(encoding='utf-8').splitlines()) if (OUT / 'blocked.txt').exists() else set()
+    skip = set((OUT / 'skip.txt').read_text(encoding='utf-8').splitlines()) if (OUT / 'skip.txt').exists() else set()  # places with no usable photo: the Reel uses a typical one
+    jobs = [(k, q, None) for k, q in KINDS.items()]
+    jobs += [(f'term:{t}', q, [t.split()[-1], q.split()[0]]) for t, q in TERMINALS.items()]
+    try:
+        for name, short, f in stations():
+            words = [w for w in re.findall(r'[A-Za-z]{4,}', short) if w.lower() not in ('wind', 'farm', 'power', 'station', 'energy', 'offshore', 'park')]
+            jobs.append((f'st:{short}', f"{name} {'wind farm' if f == 'wind' else 'power station'}" if not re.search(r'(?i)wind farm|power station', name) else name, words or None))
+    except Exception as e:
+        print('stations not read:', e)
+    got = 0
+    for key, query, need in jobs:
+        if key in skip or (key in lib and key not in redo and lib[key].get('title') not in blocked):
+            continue
+        pick = next((c for c in candidates(query, need) if c['title'] not in blocked), None)
+        if not pick:
+            print('none:', key); lib.pop(key, None); continue
+        try:
+            with urllib.request.urlopen(urllib.request.Request(pick['url'], headers=UA), timeout=60) as r:
+                im = Image.open(io.BytesIO(r.read())).convert('RGB')
+        except Exception as e:
+            print('download failed:', key, str(e)[:80]); continue
+        im.thumbnail((1100, 1100))
+        name = slug(key) + '.jpg'
+        im.save(OUT / name, quality=82, optimize=True)
+        lib[key] = {'file': name, 'credit': pick['credit'], 'licence': pick['licence'], 'page': pick['page'], 'title': pick['title']}
+        got += 1
+        print('ok:', key, '<-', pick['title'])
+        time.sleep(.5)
+    lib_file.write_text(json.dumps(dict(sorted(lib.items())), indent=1, ensure_ascii=False) + '\n', encoding='utf-8')
+    print(got, 'new photos,', len(lib), 'in the library')
+
+
+if __name__ == '__main__':
+    main(set(sys.argv[2:]) if sys.argv[1:2] == ['--redo'] else set())

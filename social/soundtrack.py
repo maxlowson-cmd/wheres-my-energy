@@ -240,6 +240,59 @@ def make(n=0, seconds=20.0):
     return out.astype(np.float32), bpm
 
 
+def _sweep(n, f0, f1, rng):
+    """Noise through a band that slides from f0 to f1 Hz: the air of a whoosh or riser."""
+    noise = rng.standard_normal(n)
+    out, step = np.zeros(n), 2048
+    for s in range(0, n, step):
+        f = f0 + (f1 - f0) * s / max(n - 1, 1)
+        seg = noise[s:s + step]
+        out[s:s + len(seg)] = highpass(lowpass(seg, f * 1.6), f * .6)
+    return out / (np.abs(out).max() or 1)
+
+
+def whoosh(rng, length=.45):
+    n = int(length * RATE)
+    t = np.linspace(0, 1, n)
+    return _sweep(n, 600, 4500, rng) * np.sin(np.pi * t) ** 2 * .55
+
+
+def riser(rng, length=1.4):
+    n = int(length * RATE)
+    t = np.linspace(0, 1, n)
+    tone = np.sin(2 * np.pi * np.cumsum(220 + 660 * t ** 2) / RATE) * .25
+    return (_sweep(n, 300, 6000, rng) * .6 + tone) * t ** 2.2 * .6
+
+
+def hit(length=1.2):
+    t = _t(int(length * RATE))
+    boom = np.sin(2 * np.pi * np.cumsum(90 * np.exp(-t * 3) + 38) / RATE) * np.exp(-t * 3.2)
+    return np.tanh(boom * 1.8) * .8
+
+
+def effects(path, seconds, cuts, reveal=None, seed=0):
+    """A track of sound effects for a voiced Reel: a whoosh on each scene cut, and for the payoff a riser that lands on a
+    bass hit. Times in seconds. Writes a mono 16-bit WAV as long as the Reel."""
+    rng = np.random.default_rng(seed)
+    out = np.zeros(int(seconds * RATE) + RATE)
+    def lay(x, at):
+        s = max(0, int(at * RATE))
+        e = min(len(out), s + len(x))
+        if e > s:
+            out[s:e] += x[:e - s]
+    for at in cuts:
+        lay(whoosh(rng), at - .25)
+    if reveal is not None:
+        r = riser(rng)
+        lay(r, reveal - len(r) / RATE)
+        lay(hit(), reveal)
+    out = np.clip(out, -1, 1)
+    with wave.open(str(path), 'wb') as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(RATE)
+        w.writeframes((out * 32767).astype('<i2').tobytes())
+    return path
+
+
 def write(path, n=0, seconds=20.0):
     """Write the track as a 16-bit WAV. Returns its bpm."""
     samples, bpm = make(n, seconds)

@@ -82,6 +82,32 @@ def gas_now():
         T('Milford Haven', [-201.2, -253.4], 20.0, {'lng': 20.0}, {'lng': {'xy': [-381.3, -420.3], 'label': 'Tanker'}})]})
 
 
+def news_slots(now=None, days=200):
+    """A made-up year of half hours: wind rises and falls over weeks, and yesterday is the windiest in two months."""
+    sys.path.insert(0, str(ROOT / "social"))
+    import news
+    now = now or dt.datetime.now(dt.timezone.utc)
+    end = now.astimezone(news.LONDON).replace(hour=0, minute=0, second=0, microsecond=0).astimezone(dt.timezone.utc)
+    out = []
+    for k in range(days * 48):
+        t = end - dt.timedelta(minutes=30 * (days * 48 - k))
+        d = k // 48
+        wind = 30 + 18 * math.sin(d / 9) + 10 * math.sin(k / 15) + (35 if d == days - 1 else 0)
+        wind = max(2, min(80, wind))
+        gas = max(3, 60 - wind)
+        row = [gas, wind, 15, 8, 5, max(0, 6 * math.sin((k % 48 - 12) / 24 * math.pi)), 1, 0, 0]
+        regs = {i: [v * (0.6 + i / 20) if f == 1 else v for f, v in enumerate(row)] for i in range(1, 15)}
+        regs[18] = row
+        out.append((t.strftime('%Y-%m-%dT%H:%MZ'), regs))
+    return out
+
+
+def news_story(now=None):
+    sys.path.insert(0, str(ROOT / "social"))
+    import news
+    return news.story(news_slots(now))
+
+
 def build_page(folder, tweak=None, now=None):
     """Write folder/index.html and return its file:// URL."""
     import assemble
@@ -93,5 +119,7 @@ def build_page(folder, tweak=None, now=None):
         tweak(snap)
     lookup = json.loads((ROOT / 'lookup.json').read_text(encoding='utf8'))
     html = assemble.page(snap, m, lookup, MEMBER, gas_now(), regions_svg=svg)
+    # yesterday's news, from a made-up year: the Reel agent fetches the real one and sets window.REEL_NEWS the same way
+    html = html.replace('<script', f'<script>window.REEL_NEWS = {json.dumps(news_story(now))};</script><script', 1)
     (folder / 'index.html').write_text(html, encoding='utf8')
     return (folder / 'index.html').as_uri()
