@@ -716,6 +716,10 @@
   const SITE = 'https://www.wheresmyenergyfrom.co.uk/';
   const ALERTS = /*ALERTS*/false/*END*/;
   const FACTS = /*FACTS*/[]/*END*/;
+  /* why each region's power looks the way it does: what is built there. Said when Reels compare regions, so a gap is never left unexplained */
+  const WHY = {1:'is covered in wind farms and hydro dams, with few people to use the power',2:'has big wind farms on its hills, plus the Torness nuclear plant',3:'leans on gas plants and the Heysham nuclear plant, plus wind farms out at sea',4:'has wind farms off its coast and the Hartlepool nuclear plant',5:'has Drax, a giant power station that burns wood pellets, plus gas plants on the Humber',6:'has big gas plants on the Dee and the Mersey, plus wind farms off the coast',7:'has Pembroke, one of Europe\'s biggest gas power stations, and few big wind farms',8:'has almost no power stations, so it runs on what the grid sends in, much of it gas',9:'has a row of gas power stations along the River Trent',10:'has the Sizewell nuclear plant and huge wind farms off its coast',11:'has lots of solar farms but few big power stations, so gas fills the gaps',12:'leans on gas plants on the south coast, with solar farms inland',13:'makes almost none of its own power, so it runs on what is sent in, much of it gas',14:'has cables from France and Belgium, plus wind farms off Kent and Sussex'};
+  /* a fight's reason is only told when the gap is big; close fights come down to the day's weather, which the rounds already show */
+  const fightWhy = (f) => (Math.abs(f.a.renew - f.b.renew) >= 15 ? ` Why? ${f.a.name} ${WHY[f.a.id]}. ${f.b.name} ${WHY[f.b.id]}.` : '');
   const NAMES = {1:'North Scotland',2:'South Scotland',3:'North West England',4:'North East England',5:'Yorkshire',6:'North Wales & Merseyside',7:'South Wales',8:'West Midlands',9:'East Midlands',10:'East of England',11:'South West England',12:'South England',13:'London',14:'South East England'};
   const FUEL_WORD = { gas: 'gas', wind: 'wind', nuclear: 'nuclear', imports: 'imports', biomass: 'biomass', solar: 'solar', hydro: 'hydro', coal: 'coal', other: 'other sources' };
   const FUEL_NAME = { gas: 'Gas', wind: 'Wind', nuclear: 'Nuclear', imports: 'Imports', biomass: 'Biomass', solar: 'Solar', hydro: 'Hydro', coal: 'Coal', other: 'Other' };
@@ -2569,9 +2573,9 @@
           { id: 'guesswhich', say: () => 'Two parts of Britain, same day. One ran on far cleaner power. Guess which.' },
           { id: 'postcode', say: () => 'Your postcode decides what powers your kettle. Look at this.' },
         ],
-        voice: (s) => [[0, 'Two parts of Britain. Same day. Completely different power.'], [6, 'Same grid. Same day. Same kettles.'], [12, `${s.top.name}: ${s.top.v} percent renewable. ${s.low.name}? Just ${s.low.v}.`], [17, `The difference? ${s.low.name} ran mainly on ${s.mainly}. Which side are you on?`]],
+        voice: (s) => [[0, 'Two parts of Britain. Same day. Completely different power.'], [6, 'Same grid. Same day. Same kettles.'], [12, `${s.top.name}: ${s.top.v} percent renewable. ${s.low.name}? Just ${s.low.v}.`], [17, `Why? ${s.top.name} ${WHY[s.top.id]}. ${s.low.name} ${WHY[s.low.id]}.`]],
         ok: (s) => s.top.v - s.low.v >= 15,
-        caption: (s) => `Same day, very different power. Across ${s.when.date}, midnight to midnight, ${s.top.name} averaged ${s.top.v}% renewable, while ${s.low.name} ran mainly on ${s.mainly}. Where's yours from?`,
+        caption: (s) => `Same day, very different power. Across ${s.when.date}, midnight to midnight, ${s.top.name} averaged ${s.top.v}% renewable, while ${s.low.name} ran mainly on ${s.mainly}. Why? ${s.top.name} ${WHY[s.top.id]}. ${s.low.name} ${WHY[s.low.id]}. Where's yours from?`,
         frame(c, t, i, s, B) {
           storyFrame(c, {}, DK.go);
           if (t < 6 * B) {
@@ -2601,6 +2605,7 @@
               slam(c, r.name, M, y, 60, DK.ink, t0, t);
               c.globalAlpha = clamp01((t - t0) / .2); mixBar(c, rows, M, y + 40, W - 2 * M - 60, 76, p); c.globalAlpha = 1;
               slam(c, `${FUEL_NAME[lead[0]]} ${counting(lead[1], t, t0 + .2, .7)}%`, M, y + 230, 96, fuelDk(lead[0]), t0 + .2, t, { glow: true });
+              setFont(c, 38, 700, BODY); wrapText(c, `Why? It ${WHY[r.id]}.`, W - 2 * M).slice(0, 3).forEach((ln, q) => slam(c, ln, M, y + 300 + q * 48, 38, DK.ink, t0 + .6 + q * .1, t, { weight: 700, fam: BODY })); /* the reason behind the gap */
             });
             flash(c, t, 17 * B);
           }
@@ -3204,9 +3209,9 @@
           { id: 'rounds', say: (s) => `Two regions. Three rounds. One winner. ${s.fight.a.name} versus ${s.fight.b.name}.` },
           { id: 'yours', say: (s) => `${s.fight.a.name} or ${s.fight.b.name}? Pick a side before round one.` },
         ],
-        voice: (s) => { const f = s.fight, r = f.rounds, nm = (x) => (x == null ? 'A draw!' : `${[f.a, f.b][x].name} takes it!`); return [[0, `Fight night. ${f.a.name} versus ${f.b.name}.`], [5, 'Round one. Renewables.'], [7.6, nm(r[0].win)], [10, 'Round two. The cleanest half hour.'], [12.6, nm(r[1].win)], [15, 'Round three. Wind.'], [17.6, nm(r[2].win)] /* the winner is said as the box lights up, not before */, [20, `And the winner is... ${f.winner.name}!`]]; },
+        voice: (s) => { const f = s.fight, r = f.rounds, nm = (x) => (x == null ? 'A draw!' : `${[f.a, f.b][x].name} takes it!`); return [[0, `Fight night. ${f.a.name} versus ${f.b.name}.`], [5, 'Round one. Renewables.'], [7.6, nm(r[0].win)], [10, 'Round two. The cleanest half hour.'], [12.6, nm(r[1].win)], [15, 'Round three. Wind.'], [17.6, nm(r[2].win)] /* the winner is said as the box lights up, not before */, [20, `And the winner is... ${f.winner.name}!${fightWhy(f)}`]]; },
         ok: (s) => !!s.fight && !!s.fight.winner,
-        caption: (s) => { const f = s.fight, r = f.rounds; return `Fight night, ${s.when.date}: ${f.a.name} vs ${f.b.name}. Round 1, renewables: ${r[0].a}% vs ${r[0].b}%. Round 2, cleanest half hour: ${r[1].a}g vs ${r[1].b}g of CO₂ per unit. Round 3, wind: ${r[2].a}% vs ${r[2].b}%. ${f.winner.name} wins ${Math.max(...f.score)}-${Math.min(...f.score)}. Which two should fight next? Tell us in the comments.`; },
+        caption: (s) => { const f = s.fight, r = f.rounds; return `Fight night, ${s.when.date}: ${f.a.name} vs ${f.b.name}. Round 1, renewables: ${r[0].a}% vs ${r[0].b}%. Round 2, cleanest half hour: ${r[1].a}g vs ${r[1].b}g of CO₂ per unit. Round 3, wind: ${r[2].a}% vs ${r[2].b}%. ${f.winner.name} wins ${Math.max(...f.score)}-${Math.min(...f.score)}.${fightWhy(f)} Which two should fight next? Tell us in the comments.`; },
         frame(c, t, i, s, B) {
           const f = s.fight, ca = fuelDk('wind'), cb = fuelDk('gas'), cols = [ca, cb];
           storyFrame(c, {}, DK.stop);
