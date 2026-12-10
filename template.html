@@ -332,6 +332,42 @@
   .cc span { text-align: right; font-variant-numeric: tabular-nums; }
   .ct { height: .7rem; border-radius: 3px; background: color-mix(in srgb, var(--bar) 30%, transparent); overflow: hidden; }
   .ct i { display: block; height: 100%; border-radius: 3px; }
+  /* the journey: a pipe from the sources to your doorstep. The trip picture on the first card starts it, the route along the top
+     shows where you are on it, and each card ends with the next section of pipe, saying what's at the next stop. */
+  .trip { gap: .5rem; }
+  .tripgo { display: grid; gap: .55rem; width: 100%; padding: .8rem .8rem .9rem; font: inherit; color: var(--ink); text-align: left; cursor: pointer; background: color-mix(in srgb, var(--go) 9%, var(--panel)); border: 2px solid var(--go); border-radius: 14px; }
+  .tripgo svg { width: 100%; height: auto; display: block; overflow: visible; }
+  .tripcta { display: grid; gap: .15rem; }
+  .tripcta b { font-size: 1.12rem; line-height: 1.25; }
+  .tripcta .go { color: var(--go); font-weight: 700; }
+  .tripgo text { fill: var(--ink); font: 600 11px Figtree, system-ui, sans-serif; }
+  .tripgo text.dim { fill: var(--muted); font-weight: 500; }
+  .tripgo .pipe { fill: none; stroke-linecap: round; }
+  .tripgo .flow, .nextstop .flow { fill: none; stroke: var(--go); stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 3 9; }
+  .tripgo .node { fill: var(--panel); stroke: var(--go); stroke-width: 2.5; }
+  .tripgo .glyph, .nextstop .glyph { fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  @media (prefers-reduced-motion: no-preference) {
+    .tripgo .flow, .nextstop .flow { animation: flow 1.1s linear infinite; }
+    @keyframes flow { to { stroke-dashoffset: -12; } }
+  }
+  .route { position: sticky; top: 0; z-index: 5; margin: 0 0 .5rem; padding: .55rem .2rem .45rem; background: var(--bg); }
+  .route ol { position: relative; display: flex; justify-content: space-between; margin: 0; padding: 0; list-style: none; }
+  .route ol::before, .route .fill { content: ''; position: absolute; top: .55rem; left: .9rem; right: .9rem; height: 6px; margin-top: -3px; border-radius: 3px; background: var(--line); }
+  .route .fill { right: auto; width: 0; background: var(--go); transition: width .5s ease; }
+  .route li { position: relative; flex: 1 1 0; display: flex; justify-content: center; }
+  .route button { display: grid; justify-items: center; gap: .2rem; padding: 0; border: 0; background: none; color: var(--muted); font: 600 .68rem/1 Figtree, system-ui, sans-serif; letter-spacing: .02em; cursor: pointer; }
+  .route button i { width: 1.1rem; height: 1.1rem; box-sizing: border-box; border-radius: 50%; background: var(--panel); border: 3px solid var(--line); transition: border-color .3s, background .3s, transform .3s; }
+  .route li.done button i { border-color: var(--go); background: var(--go); }
+  .route li.done button { color: var(--ink); }
+  .route li.here button i { border-color: var(--go); background: var(--panel); transform: scale(1.3); box-shadow: 0 0 0 4px color-mix(in srgb, var(--go) 25%, transparent); }
+  .route li.here button { color: var(--go); }
+  .dots { display: none; }
+  .nextstop { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr) auto; align-items: center; gap: .7rem; width: 100%; margin-top: .4rem; padding: .75rem .85rem; font: inherit; color: var(--ink); text-align: left; cursor: pointer; background: color-mix(in srgb, var(--go) 9%, var(--panel)); border: 1px solid color-mix(in srgb, var(--go) 45%, var(--line)); border-radius: 14px; }
+  .nextstop svg { width: 2.6rem; height: 2.6rem; overflow: visible; }
+  .nextstop .ring { fill: var(--panel); stroke: var(--go); stroke-width: 2.5; }
+  .nextstop small { display: block; font-size: .72rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--go); }
+  .nextstop b { display: block; font-weight: 600; line-height: 1.3; }
+  .nextstop .arrowgo { font-size: 1.3rem; color: var(--go); }
 </style>
 
 <main class="page">
@@ -399,6 +435,7 @@
       <button type="button" data-view="stations" aria-pressed="true">Power stations</button>
       <button type="button" data-view="regions" aria-pressed="false">Regions</button>
     </div>
+    <nav class="route" id="route" aria-label="Your power's journey"><ol id="routeStops"></ol></nav>
     <div class="deck" id="deck" tabindex="0" aria-label="Your results, swipe for more">
       <article class="card" data-name="Where it's from">
         <section class="block first">
@@ -408,6 +445,13 @@
           <ul class="legend" id="legend"></ul>
           <p class="note"><span id="hint"></span> An estimate for your whole region.</p>
           <p class="note" id="rankLine" hidden></p>
+        </section>
+        <section class="block trip" id="tripBlock">
+          <p class="eyebrow">From the power station to your door</p>
+          <button class="tripgo" id="tripGo" type="button">
+            <svg id="tripSvg" viewBox="0 0 360 150" aria-hidden="true"></svg>
+            <span class="tripcta"><b id="tripHead">See how your power gets to your doorstep</b><span class="go">Start the journey &#8594;</span></span>
+          </button>
         </section>
         <section class="block">
           <p class="eyebrow">Likely coming from</p>
@@ -431,10 +475,7 @@
             <p class="lead">Check the postcode and try again.</p>
           </div>
         </section>
-        <section class="block" id="hookBlock" hidden>
-          <p class="eyebrow">Your cleanest time</p>
-          <button class="place hookbtn" id="hookGo" type="button"><b id="hookHead"></b><span class="go" id="hookSub"></span></button>
-        </section>
+        <div id="hookBlock" hidden><button id="hookGo" type="button"><b id="hookHead"></b><span id="hookSub"></span></button></div>
       </article>
 
       <article class="card" id="gasCard" data-name="Your gas">
@@ -1344,6 +1385,8 @@
     drawMix(f, w.skip);
     if (w.dish) drawDay(f, w, flat);
     drawHook(where, w, flat);
+    drawTrip(f, f.mix[Math.min(w.skip, f.mix.length - 1)], where);
+    queueMicrotask(drawStops);
     region.mine = f.id; region.focus = f.id; drawRegions();
     lastF = f; renderMember();
     $('stamp').textContent = `Forecast updated ${whenText(f.updated)}.`;
@@ -1361,7 +1404,7 @@
      The answer stays first (search engines and people both want it); this gives a reason to keep going. */
   function drawHook(where, w, flat) {
     const d = w.dish;
-    $('hookBlock').hidden = !d;
+    $('hookHead').textContent = '';
     if (!d) return;
     const cut = Math.round((1 - d.avg / d.nowAvg) * 100), { diff } = dayWord(d.from), hour = Number(hourOf.format(new Date(d.from)));
     const when = diff === 0 ? (hour >= 18 ? 'Tonight' : 'Later today') : hour < 6 ? 'Overnight' : 'Tomorrow';
@@ -1376,6 +1419,24 @@
       $('hookSub').textContent = 'See exactly when \u2192';
     }
   }
+  /* the trip picture: today's biggest sources on the left, piped into the grid, then your region, then your home */
+  function drawTrip(f, m, where) {
+    const src = Object.entries(m || {}).filter(([, p]) => p >= 3).sort((a, b) => b[1] - a[1]).slice(0, 4);
+    const ys = src.map((_, i) => src.length === 1 ? 70 : 18 + i * (104 / (src.length - 1)));
+    const GX = 178, GY = 70, RX = 262, HX = 334;
+    const label = (k) => ({ imports: 'Imports', other: 'Other', biomass: 'Biomass' }[k] || k[0].toUpperCase() + k.slice(1));
+    const pipes = src.map(([k, p], i) => `<path class="pipe" stroke="var(--${k})" stroke-width="${(3 + p / 6).toFixed(1)}" d="M100 ${ys[i]} C140 ${ys[i]} 140 ${GY} ${GX - 16} ${GY}"/><path class="flow" d="M100 ${ys[i]} C140 ${ys[i]} 140 ${GY} ${GX - 16} ${GY}"/>`).join('');
+    const nodes = src.map(([k, p], i) => `<circle cx="92" cy="${ys[i]}" r="9" fill="var(--${k})"/><text x="0" y="${ys[i] + 4}">${label(k)} <tspan class="dim">${Math.round(p)}%</tspan></text>`).join('');
+    const area = f.area.length > 14 ? 'Your region' : f.area;
+    $('tripSvg').innerHTML = pipes
+      + `<path class="pipe" stroke="var(--line)" stroke-width="9" d="M${GX + 16} ${GY} H${HX - 18}"/><path class="flow" d="M${GX + 16} ${GY} H${HX - 18}"/>`
+      + nodes
+      + `<circle class="node" cx="${GX}" cy="${GY}" r="16"/><g class="glyph" transform="translate(${GX - 12} ${GY - 12})"><path d="M12 2 6 22M12 2l6 20M8.5 9h7M7 15h10M4 9h16"/></g><text x="${GX}" y="${GY + 32}" text-anchor="middle">The grid</text>`
+      + `<circle class="node" cx="${RX}" cy="${GY}" r="11"/><text x="${RX}" y="${GY + 28}" text-anchor="middle">${esc(area)}</text>`
+      + `<circle class="node" cx="${HX}" cy="${GY}" r="18"/><g class="glyph" transform="translate(${HX - 12} ${GY - 13})"><path d="M3 11 12 4l9 7M5 10v10h14V10M10 20v-6h4v6"/></g><text x="${HX}" y="${GY + 34}" text-anchor="middle">Your home</text>`;
+    $('tripHead').textContent = `See how your power gets to ${where === f.area ? 'your doorstep' : `your doorstep in ${where.split(',')[0]}`}`;
+  }
+  $('tripGo').addEventListener('click', () => { countEvent('step', 'tap-journey'); go(Math.min(1, cards.length - 1)); });
   $('hookGo').addEventListener('click', () => {
     countEvent('step', 'tap-cleanest-time');
     const i = cards.findIndex((c) => c.dataset.name === 'Best times');
@@ -3756,7 +3817,47 @@
   function setCards() {
     cards = [...deck.children].filter((c) => !c.hidden);
     $('dots').replaceChildren(...cards.map((c, i) => { const b = make('button', 'dot'); b.type = 'button'; b.setAttribute('aria-label', c.dataset.name); b.addEventListener('click', () => go(i)); return b; }));
+    $('routeStops').replaceChildren(make('span', 'fill'), ...cards.map((c, i) => {
+      const li = make('li'), b = make('button'); b.type = 'button';
+      b.setAttribute('aria-label', `Stop ${i + 1}: ${c.dataset.name}`);
+      b.append(make('i'), make('span', '', STOP[c.dataset.name] ? STOP[c.dataset.name].short : c.dataset.name));
+      b.addEventListener('click', () => go(i));
+      li.append(b); return li;
+    }));
+    deck.querySelectorAll('.nextstop').forEach((x) => x.remove());
+    cards.forEach((c, i) => {
+      const to = cards[i + 1];
+      if (i === 0 || !to) return;  // the first card has the trip picture, the last is the end of the line
+      const s = STOP[to.dataset.name] || { short: to.dataset.name, icon: '' };
+      const b = make('button', 'nextstop'); b.type = 'button'; b.dataset.to = to.dataset.name;
+      b.innerHTML = `<svg viewBox="0 0 40 40" aria-hidden="true"><path class="flow" d="M20 -14 V4"/><circle class="ring" cx="20" cy="20" r="16"/><g class="glyph" transform="translate(8 8)">${s.icon}</g></svg><span><small>Next stop: ${esc(s.short)}</small><b class="nsline"></b></span><span class="arrowgo" aria-hidden="true">&#8594;</span>`;
+      b.addEventListener('click', () => { countEvent('step', 'tap-next-stop'); go(i + 1); });
+      c.append(b);
+    });
+    drawStops();
   }
+  /* each stop on the pipe: a short name for the route, a little picture, and what the card before it says to pull you on */
+  const STOP = {
+    "Where it's from": { short: 'Source', icon: '<path d="M12 21V11M12 11 4 7M12 11l8-4M12 11V3"/><circle cx="12" cy="11" r="1.6"/>' },
+    'Your gas': { short: 'Gas', icon: '<path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-5 3-7 1 2 2 3 3 3 0-2-1-4 0-7z"/>' },
+    Britain: { short: 'Grid', icon: '<path d="M12 2 6 22M12 2l6 20M8.5 9h7M7 15h10M4 9h16"/>' },
+    'The world': { short: 'World', icon: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>' },
+    'Best times': { short: 'Doorstep', icon: '<path d="M3 11 12 4l9 7M5 10v10h14V10M10 20v-6h4v6"/>' },
+    'Could you pay less?': { short: 'Bill', icon: '<path d="M16 6a4 4 0 0 0-7 3v10M6 13h7M6 19h11"/>' },
+    'Your scorecard': { short: 'Score', icon: '<path d="M12 3l2.7 5.6 6.1.8-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.8z"/>' },
+  };
+  function stopLine(name) {
+    const f = lastF; if (!f) return '';
+    const m = f.mix[Math.min(windows(f).skip, f.mix.length - 1)] || {}, gb = renewNow(18);
+    if (name === 'Your gas') return `${Math.round(m.gas || 0)}% of your power is made from gas. Follow it back to where it came out of the ground.`;
+    if (name === 'Britain') return 'Zoom out to the whole grid: every power station running right now.';
+    if (name === 'The world') return gb == null ? 'How does Britain compare with the rest of the world?' : `Britain is ${gb}% renewable right now. Is that good? See how other countries compare.`;
+    if (name === 'Best times') return $('hookHead').textContent || 'Find the cleanest time to use power at home.';
+    if (name === 'Could you pay less?') return 'Two taps to see if a different tariff could cost you less.';
+    if (name === 'Your scorecard') return 'Pick up your scorecard: everything you found on the way, in one place.';
+    return '';
+  }
+  function drawStops() { deck.querySelectorAll('.nextstop').forEach((b) => { b.querySelector('.nsline').textContent = stopLine(b.dataset.to); }); }
   let moving = null;
   /* a new slide starts at its top: if you'd scrolled down the last one, bring the top of the slides back into view */
   function toTop() {
@@ -3777,7 +3878,10 @@
     if (current > 0 && !reached.has(cards[current])) { reached.add(cards[current]); countEvent('step', cards[current].dataset.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')); }
     $('prev').hidden = current === 0;
     [...$('dots').children].forEach((d, i) => d.setAttribute('aria-current', String(i === current)));
-    $('next').textContent = current === cards.length - 1 ? 'Back to the start' : `Next: ${cards[current + 1].dataset.name}`;
+    [...$('routeStops').querySelectorAll('li')].forEach((li, i) => { li.classList.toggle('done', i < current); li.classList.toggle('here', i === current); li.querySelector('button').toggleAttribute('aria-current', i === current); });
+    const stops = $('routeStops').querySelectorAll('li');
+    if (stops.length > 1) { const a = stops[0].offsetLeft + stops[0].offsetWidth / 2, z = stops[stops.length - 1].offsetLeft + stops[stops.length - 1].offsetWidth / 2, here = stops[current]; $('routeStops').querySelector('.fill').style.width = `${here.offsetLeft + here.offsetWidth / 2 - a}px`; $('routeStops').querySelector('.fill').style.left = `${a}px`; $('routeStops').querySelector('.fill').dataset.end = z; }
+    $('next').textContent = current === cards.length - 1 ? 'Back to the start' : `Next stop: ${(STOP[cards[current + 1].dataset.name] || { short: cards[current + 1].dataset.name }).short}`;
     gbFloat();
   }
   deck.addEventListener('scroll', () => { if (moving) return; const i = Math.round(deck.scrollLeft / deck.clientWidth); if (i !== current) { current = i; sync(); toTop(); } }, { passive: true });
