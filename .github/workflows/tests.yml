@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   reels:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # playwright 1.48 can't install its browser deps on ubuntu-26.04 (now ubuntu-latest)
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
