@@ -1,0 +1,48 @@
+name: Instagram comment replies
+
+# Every 15 minutes: drafts a reply to each new comment and sends it to Telegram with a Reply button (social/comments.py).
+# The relay starts this with reply_to set when the owner taps Reply, which posts that draft.
+on:
+  schedule:
+    - cron: '4,19,34,49 * * * *'
+  workflow_dispatch:
+    inputs:
+      reply_to:
+        description: 'Post the approved draft for this comment id'
+        default: ''
+      dry_run:
+        description: 'Draft replies and print them, sending nothing (1 or 0)'
+        default: '0'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: comments
+  cancel-in-progress: false
+
+jobs:
+  reply:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.48.0 anthropic  # the agent module imports playwright; no browser is needed here
+      - id: run
+        continue-on-error: true  # a fault Telegrams one line instead of a GitHub failure email
+        run: python social/comments.py
+        env:
+          INSTAGRAM_TOKEN: ${{ secrets.INSTAGRAM_TOKEN }}
+          SOCIAL_KEY: ${{ secrets.SOCIAL_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          REPLY_TO: ${{ inputs.reply_to }}
+          DRY_RUN: ${{ inputs.dry_run }}
+      - if: steps.run.outcome == 'failure'
+        run: |
+          curl -s -o /dev/null -X POST "https://wheres-my-energy-relay.wheresmyenergy.workers.dev/social" \
+            -H "X-Key: $SOCIAL_KEY" -H "Content-Type: text/plain" -d '{"op":"telegram","text":"Comment replies broke. Ask Claude."}' || true
+        env:
+          SOCIAL_KEY: ${{ secrets.SOCIAL_KEY }}

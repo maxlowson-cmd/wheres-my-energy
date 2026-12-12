@@ -321,6 +321,45 @@ async function reelApprove(request, url, env) {
   return alertPage('Posting now', "You'll get a Telegram when it's live on Instagram.");
 }
 
+/* Instagram comment replies wait for the owner too: the draft goes to Telegram with a Reply button (social/comments.py) */
+const COMMENT_ID = /^[0-9]{6,30}$/;
+const commentKey = async (id, env) => (await sha(`comment|${id}|${env.SOCIAL_KEY}`)).slice(0, 24);
+async function commentMeta(env, id) {
+  const row = await env.DB.prepare('SELECT data FROM social_images WHERE id = ?1').bind(`c${id}-meta`).first();
+  return row ? JSON.parse(new TextDecoder().decode(new Uint8Array(row.data))) : null;
+}
+async function commentReady(env, b) {
+  const id = String(b.id || '');
+  if (!COMMENT_ID.test(id)) return false;
+  const meta = { user: String(b.user || '').slice(0, 40), comment: String(b.comment || '').slice(0, 500), reply: String(b.reply || '').slice(0, 1000), failed: !!b.failed, made: Date.now() };
+  await env.DB.prepare('INSERT INTO social_images (id, data, created) VALUES (?1, ?2, ?3) ON CONFLICT (id) DO UPDATE SET data = ?2, created = ?3')
+    .bind(`c${id}-meta`, new TextEncoder().encode(JSON.stringify(meta)), Date.now()).run();
+  if (b.skip) return true;  // spam, or a reply already posted without approval: only remember it was seen
+  const cut = (t, n) => (t.length <= n ? t : `${t.slice(0, n - 1)}…`);
+  const approve = `${RELAY_URL}/social/reply?id=${id}&k=${await commentKey(id, env)}`;
+  const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT, text: `💬 ${meta.user}: ${cut(meta.comment, 140)}\n\nReply: ${meta.reply}`, disable_web_page_preview: true, reply_markup: { inline_keyboard: [[{ text: 'Reply', url: approve }]] } }),
+  });
+  return r.ok;
+}
+/* opening the link only shows a button, so a link checker can't post anything */
+async function commentApprove(request, url, env) {
+  const id = url.searchParams.get('id') || '', k = url.searchParams.get('k') || '';
+  if (!COMMENT_ID.test(id) || k !== await commentKey(id, env)) return alertPage('That link is not right', 'Ask Claude for a new one.');
+  const meta = await commentMeta(env, id);
+  if (!meta || !meta.reply) return alertPage('That draft has gone', 'Drafts are kept for three days. Reply on Instagram instead.');
+  const done = await env.DB.prepare('SELECT id FROM social_images WHERE id = ?1').bind(`c${id}-done`).first();
+  if (done) return alertPage('Already replied', `Your reply to ${escapeHtml(meta.user)} has gone to Instagram.`);
+  if (request.method === 'GET') return alertPage(`Reply to ${escapeHtml(meta.user)}?`, escapeHtml(meta.reply), 'Yes, reply');
+  await env.DB.prepare('INSERT INTO social_images (id, data, created) VALUES (?1, ?2, ?3)').bind(`c${id}-done`, new Uint8Array([1]), Date.now()).run();
+  if (!await rebuild(env, 'comments.yml', { reply_to: id })) {  // GitHub didn't take it: free the button rather than claim it's replying
+    await env.DB.prepare('DELETE FROM social_images WHERE id = ?1').bind(`c${id}-done`).run();
+    return alertPage("Couldn't start the reply", 'GitHub did not answer. Tap Reply again in a minute.');
+  }
+  return alertPage('Replying now', "You'll get a Telegram when it's on Instagram.");
+}
+
 async function socialOp(request, env) {
   if (request.headers.get('X-Key') !== env.SOCIAL_KEY || !env.SOCIAL_KEY) return new Response('Not found', { status: 404 });
   const b = await readJson(request);
@@ -336,6 +375,10 @@ async function socialOp(request, env) {
   if (b.op === 'reel_ready') return (await reelReady(env, b)) ? ok() : new Response('not sent', { status: 502 });
   if (b.op === 'reel_retry') { if (IMAGE_ID.test(String(b.name || ''))) await env.DB.prepare('DELETE FROM social_images WHERE id = ?1').bind(`${b.name}-done`).run(); return ok(); }  // Instagram turned it down: Post it works again
   if (b.op === 'reel_get') { const meta = IMAGE_ID.test(String(b.name || '')) ? await reelMeta(env, b.name) : null; return meta ? ok(meta) : new Response('not found', { status: 404 }); }
+  if (b.op === 'comment_seen') { const meta = COMMENT_ID.test(String(b.id || '')) ? await commentMeta(env, String(b.id)) : null; return ok({ seen: !!meta, failed: !!meta?.failed, made: meta?.made || 0 }); }
+  if (b.op === 'comment_ready') return (await commentReady(env, b)) ? ok() : new Response('not sent', { status: 502 });
+  if (b.op === 'comment_get') { const meta = COMMENT_ID.test(String(b.id || '')) ? await commentMeta(env, String(b.id)) : null; return meta ? ok(meta) : new Response('not found', { status: 404 }); }
+  if (b.op === 'comment_retry') { if (COMMENT_ID.test(String(b.id || ''))) await env.DB.prepare('DELETE FROM social_images WHERE id = ?1').bind(`c${b.id}-done`).run(); return ok(); }  // Instagram turned it down: Reply works again
   if (b.op === 'update') return ok({ text: await numbersUpdate(env, b.send !== true) }); // a preview unless told to send
   return new Response('unknown op', { status: 400 });
 }
@@ -582,6 +625,7 @@ export default {
     if (request.method === 'GET' && url.pathname.startsWith('/social/img/')) return socialServe(url, env);
     if (['GET', 'HEAD'].includes(request.method) && url.pathname.startsWith('/social/vid/')) return socialVideo(request, url, env);
     if (['GET', 'POST'].includes(request.method) && url.pathname === '/social/approve') return reelApprove(request, url, env);
+    if (['GET', 'POST'].includes(request.method) && url.pathname === '/social/reply') return commentApprove(request, url, env);
     if (request.method === 'POST' && url.pathname === '/social/image') return socialImage(request, url, env);
     if (request.method === 'POST' && url.pathname === '/social') return socialOp(request, env);
     if (['GET', 'POST'].includes(request.method) && url.pathname === '/alerts/confirm') return alertConfirm(request, url, env);
