@@ -1,0 +1,86 @@
+"""social/comments.py with a made-up Instagram and relay: which comments get drafts, and what a draft may not say."""
+import os, pathlib, sys, time, types, unittest
+
+os.environ.setdefault('SOCIAL_KEY', 'test')
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'social'))
+import comments
+
+NOW = time.time()
+STAMP = lambda ago: time.strftime('%Y-%m-%dT%H:%M:%S+0000', time.gmtime(NOW - ago))
+
+
+class FakeAgent:
+    IG = '1'
+    def __init__(self, data):
+        self.data, self.sent, self.posted, self.store = data, [], [], {}
+    def graph(self, path, method='GET', **p):
+        if method == 'POST':
+            self.posted.append((path, p['message']))
+            return 200, {'id': '99'}
+        return 200, self.data[path]
+    def relay(self, op, **b):
+        if op == 'comment_seen':
+            m = self.store.get(b['id'])
+            return {'seen': bool(m), 'failed': bool(m and m.get('failed')), 'made': (m or {}).get('made', 0)}
+        if op == 'comment_ready':
+            self.store[b['id']] = {**b, 'made': NOW * 1000}
+        if op == 'comment_get':
+            return self.store[b['id']]
+        self.sent.append((op, b))
+        return {}
+    relay_soft = relay
+    short = staticmethod(lambda t, n: t[:n])
+
+
+def instagram():
+    return {'/1/media': {'data': [{'id': 'm1', 'caption': 'Gas made 17%', 'timestamp': STAMP(3600), 'comments_count': 4}]},
+            '/m1/comments': {'data': [
+                {'id': '100001', 'text': 'Why still gas?', 'username': 'daniel', 'timestamp': STAMP(60)},
+                {'id': '100002', 'text': 'Old one', 'username': 'amy', 'timestamp': STAMP(5 * 86400)},
+                {'id': '100003', 'text': 'Answered', 'username': 'bob', 'timestamp': STAMP(60), 'replies': {'data': [{'username': 'wheresmyenergyfrom'}]}},
+                {'id': '100004', 'text': 'Thanks!', 'username': 'wheresmyenergyfrom', 'timestamp': STAMP(60)}]}}
+
+
+class Comments(unittest.TestCase):
+    def test_only_new_unanswered_comments(self):
+        self.assertEqual([c['id'] for c in comments.recent_comments(FakeAgent(instagram()), NOW)], ['100001'])
+
+    def test_draft_rules(self):
+        self.assertEqual(comments.check_reply('Wind made 40% on Tuesday.'), [])
+        for bad in ('Per NESO figures, 40%.', 'Thanks! #energy', 'Thanks @bob', 'See https://x.y', 'x' * 700):
+            self.assertTrue(comments.check_reply(bad), bad)
+
+    def run_main(self, a, draft):
+        old = comments._agent, comments.draft
+        comments._agent, comments.draft = (lambda: a), draft
+        try:
+            return comments.main()
+        finally:
+            comments._agent, comments.draft = old
+
+    def test_draft_goes_for_approval_then_posts_on_tap(self):
+        a = FakeAgent(instagram())
+        self.run_main(a, lambda c: ('Fair point, Daniel.', []))
+        self.assertEqual(a.store['100001']['reply'], 'Fair point, Daniel.')
+        self.assertEqual(a.posted, [])
+        self.run_main(a, lambda c: self.fail('drafted twice'))  # seen: no second draft
+        os.environ['REPLY_TO'] = '100001'
+        try:
+            self.run_main(a, None)
+        finally:
+            del os.environ['REPLY_TO']
+        self.assertEqual(a.posted, [('/100001/replies', 'Fair point, Daniel.')])
+
+    def test_failed_draft_telegrams_once(self):
+        a = FakeAgent(instagram())
+        def broken(c):
+            raise RuntimeError('key rejected')
+        self.run_main(a, broken)
+        self.run_main(a, broken)  # within the hour: not retried
+        a.store['100001']['made'] = (NOW - 7200) * 1000
+        self.run_main(a, broken)  # retried, but no second Telegram
+        self.assertEqual(sum(op == 'telegram' for op, _ in a.sent), 1)
+
+
+if __name__ == '__main__':
+    unittest.main()
