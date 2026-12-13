@@ -683,6 +683,17 @@ VOICE = os.environ.get('REEL_VOICE', '1') == '1'  # the teaching Reels get a voi
 VOICE_MAX_SECONDS = 45
 
 
+MONTHS = 'January|February|March|April|May|June|July|August|September|October|November|December'
+
+
+def spoken(text):
+    """Dates as people say them: "22 December" and "December 22" become "22nd December" (Max, 13 Dec)."""
+    import re
+    nth = lambda d: d + ('th' if 10 < int(d) % 100 < 14 else {'1': 'st', '2': 'nd', '3': 'rd'}.get(d[-1], 'th'))
+    text = re.sub(rf'\b(\d{{1,2}}) ({MONTHS})\b', lambda m: f'{nth(m[1])} {m[2]}', text)
+    return re.sub(rf'\b({MONTHS}) (\d{{1,2}})\b(?!,? ?\d)', lambda m: f'{nth(m[2])} {m[1]}', text)
+
+
 def plan_voice(info, beat, work):
     """Voice each of the Reel's lines and plan the Reel's clock around them. Only a scene whose line is longer than the scene
     plays on longer (in half beats, so the cuts stay on the music); the rest keep their pace, so nothing drags.
@@ -693,6 +704,7 @@ def plan_voice(info, beat, work):
     import voice
     cues, said = [a for a, _ in lines] + [info['voiceEnd']], []
     for n, (at, text) in enumerate(lines):
+        text = spoken(text)
         path = work / f'voice{n}.wav'
         secs = voice.say(text, path)
         if secs is None:

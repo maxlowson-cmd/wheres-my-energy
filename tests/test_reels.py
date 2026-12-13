@@ -201,6 +201,12 @@ class NoStoryDays(unittest.TestCase):
         self.assertNotIn('right now', info['caption'])
 
 
+class SpokenDates(unittest.TestCase):
+    def test_dates_are_said_as_ordinals(self):
+        self.assertEqual(agent.spoken('Tuesday 22 December, 1 May, 2 June, 3 July, 11 March, 21 April'), 'Tuesday 22nd December, 1st May, 2nd June, 3rd July, 11th March, 21st April')
+        self.assertEqual(agent.spoken('December 13 was calm. In December 2024, 40 percent.'), '13th December was calm. In December 2024, 40 percent.')
+
+
 class Plan(unittest.TestCase):
     def test_every_format_meets_every_look(self):
         seen = set()
