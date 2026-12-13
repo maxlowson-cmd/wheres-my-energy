@@ -2566,6 +2566,27 @@
     };
     /* the formats; each returns its length in beats */
     const FORMATS = {
+      /* not in the rotation: the data middle of a footage Reel (Max, 13 Dec 2026: cut footage with our own maps, so every
+         Reel comes back to what the site does). The day's share of one fuel (or all renewables), midnight to midnight, region by region. */
+      fuelmap: {
+        beats: 14,
+        cover: 8,
+        end: () => 14,
+        voice: (s) => [[0, `Here's how much of ${s.when.weekday}'s power came from ${s.fm.word}, region by region.`], [7, `From ${s.fm.top.v} percent in ${s.fm.top.name}, to ${s.fm.low.v} in ${s.fm.low.name}.`]],
+        ok: (s) => !!s.fm && s.fm.top.v - s.fm.low.v >= 5,
+        caption: (s) => `${s.when.weekday}'s ${s.fm.word}: ${s.fm.top.v}% in ${s.fm.top.name}, ${s.fm.low.v}% in ${s.fm.low.name}.`,
+        frame(c, t, i, s, B) {
+          storyFrame(c, {}, DK.go);
+          regionsScene(c, t, 0, { ...s, regs: s.fm.regs, top: s.fm.top, low: s.fm.low });
+          slam(c, `${s.when.weekday}'s ${s.fm.word}`, M, 420, 76, DK.ink, .05, t);
+          slam(c, 'where you live', M, 505, 76, DK.go, .3, t, { glow: true });
+          if (t > 7 * B) {
+            slam(c, `${s.fm.top.name}: ${s.fm.top.v}%`, M, 1650, 56, DK.go, 7 * B, t);
+            slam(c, `${s.fm.low.name}: ${s.fm.low.v}%`, M, 1730, 56, DK.stop, 8 * B, t);
+          }
+          whenStamp(c, s, t, true);
+        },
+      },
       two: {
         beats: 26,
         cover: 16,
@@ -3627,7 +3648,13 @@
         homes: homesOf(gb), race: raceOf(dayRows), clock: clockOf(), journey: format === 'journey' ? await journeyOf() : null, news: window.REEL_NEWS || null, price: priceOf(), cuppa: cuppaOf(), world: worldOf(), fight: fightOf(), mystery: mysteryOf(), then: { wind: gb.wind == null ? null : Math.round(gb.wind) }, months: monthsOf(), trend: trendOf(),
         day: { ...dayNames(Date.parse(SNAPSHOT.start) + 12 * HOUR), highs: SNAPSHOT.fuels.map((k, y) => { let x = 0; dayRows.forEach((r, z) => { if (r[y] > dayRows[x][y]) x = z; }); return { k, x, v: dayRows.length ? dayRows[x][y] : 0, at: clock.format(new Date(Date.parse(SNAPSHOT.start) + x * SLOT)) }; }).filter((h) => h.v >= 1 && h.k !== 'other').sort((a, b) => b.v - a.v).slice(0, 8).sort((a, b) => a.x - b.x || b.v - a.v), rows: dayRows, now: slotNow(), peak: Math.round(peak.v), peakFuel: peak.k, peakName: FUEL_NAME[peak.k] || peak.k, peakSlot: peak.x, peakAt: clock.format(new Date(Date.parse(SNAPSHOT.start) + peak.x * SLOT)) },
       };
-      const F = FORMATS[format];
+      s.fm = (() => { /* the fuel map: window.REEL_MAPFUEL is a fuel key, or 'renewables' */
+        const want = window.REEL_MAPFUEL; if (!want) return null;
+        const val = (r) => Math.round(want === 'renewables' ? r.v : ((r.mix || {})[want] || 0));
+        const rs = s.regs.map((r) => ({ ...r, v: val(r) })), by = rs.slice().sort((a, b) => b.v - a.v);
+        return { regs: rs, top: by[0], low: by[by.length - 1], word: want === 'renewables' ? 'renewable power' : (FUEL_WORD[want] || want) };
+      })();
+      const F = FORMATS[format];
       if (!F || !F.ok(s)) return null;
       s.format = format; s.beat = beat || .5; s.style = REEL_LOOKS[style] ? style : 'dark';
       /* hooks take turns, so over a few weeks each format tries each opening line and the numbers show which one holds people */
@@ -3694,7 +3721,7 @@
       drawReel(c, i, i / 30);
       /* the loop: the last third of a second fades into the opening frame, so a replay feels like one continuous video */
       const left = (s.frames || 0) - 1 - i;
-      if (s.frames && left < 10) {
+      if (s.frames && left < 10 && s.format !== 'fuelmap') { /* a map cut into a footage Reel isn't the end of the video: no loop fade */
         if (!s.first) { s.first = document.createElement('canvas'); s.first.width = W; s.first.height = H; drawReel(s.first.getContext('2d'), 0, 0); }
         c.globalAlpha = easeInOut(1 - left / 10); c.drawImage(s.first, 0, 0); c.globalAlpha = 1;
       }

@@ -139,7 +139,8 @@
   ],
   "ask": "Were you caught up in it?",
   "caption": "On 9 August 2019, lightning and two power plants tripping pulled the grid's frequency down to 48.8 Hz. About a million customers were cut off on purpose, to protect everyone else.",
-  "source": "Ofgem / National Grid ESO report on 9 August 2019"
+  "source": "Ofgem / National Grid ESO report on 9 August 2019",
+  "mapfuel": "renewables"
  },
  {
   "id": "hornsea",
@@ -702,7 +703,8 @@
   ],
   "ask": "Did you know these were batteries?",
   "caption": "Grid batteries can respond to a problem on the grid in under a second, far faster than a power station, and store spare wind for later.",
-  "source": "National Grid ESO dynamic services"
+  "source": "National Grid ESO dynamic services",
+  "mapfuel": "renewables"
  },
  {
   "id": "iceland",

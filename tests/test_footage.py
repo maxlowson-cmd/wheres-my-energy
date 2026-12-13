@@ -71,6 +71,18 @@ class Make(unittest.TestCase):
         self.assertEqual(Image.open(work / 'f0000.jpg').size, (1080, 1920))
 
 
+    def test_map_is_cut_in_after_two_scenes(self):
+        ff = imageio_ffmpeg.get_ffmpeg_exe()
+        ins = pathlib.Path(tempfile.mkdtemp())
+        for i in range(30):
+            Image.new('RGB', (1080, 1920), (1, 2, 3)).save(ins / f'f{i:04d}.jpg')
+        work = pathlib.Path(tempfile.mkdtemp())
+        plain = footage.make(pathlib.Path(tempfile.mkdtemp()), ff, [], None, 'pylons')
+        info = footage.make(work, ff, [], None, 'pylons', {'dir': ins, 'frames': 30, 'voices': []})
+        self.assertEqual(info['frames'], plain['frames'] + 30)
+        self.assertEqual(len(list(work.glob('f*.jpg'))), info['frames'])
+
+
 class Turns(unittest.TestCase):
     def test_noon_tries_news_first(self):
         self.assertEqual(agent.footage_turn([], 'noon'), 'after_news')
