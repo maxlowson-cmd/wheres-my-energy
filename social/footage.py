@@ -2,7 +2,8 @@
 four short voiced lines, a big number on each scene and word-by-word captions. Max asked for this on 13 Dec 2026 after
 pointing at Interesting Engineering: real footage and bold headline covers, not a chart reading itself out.
 
-Footage comes from Pexels (free for commercial use and editing, no credit needed) when the PEXELS_API_KEY secret is set.
+Footage comes from Pixabay (PIXABAY_API_KEY) or Pexels (PEXELS_API_KEY), both free for commercial use and editing with no
+credit needed, when one of those secrets is set.
 Without it, or when a search finds nothing, the scene uses a photo from our own library with a slow push-in, so the Reel
 always gets made. Topics and their facts live in footage.json, each with where the fact comes from (never said in a post).
 """
@@ -30,6 +31,32 @@ def pick(history, topic=None):
             if part.startswith('topic:'):
                 last.setdefault(part[6:], n)
     return sorted(TOPICS, key=lambda t: (-last.get(t['id'], 10 ** 6), TOPICS.index(t)))[0]
+
+
+def pixabay(query, secs, work, n):
+    """Pixabay video search (free key; Pexels stopped giving out new keys in Dec 2026). Returns a clip path or None."""
+    key = os.environ.get('PIXABAY_API_KEY')
+    if not key:
+        return None
+    try:
+        url = 'https://pixabay.com/api/videos/?' + urllib.parse.urlencode({'key': key, 'q': query, 'per_page': 20, 'safesearch': 'true'})
+        with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': UA}), timeout=30) as r:
+            hits = json.loads(r.read()).get('hits', [])
+        hits = [h for h in hits if h.get('duration', 0) >= secs + .5]
+        hits.sort(key=lambda h: -(h.get('likes', 0) + h.get('downloads', 0) / 50))
+        for h in hits[:5]:
+            vids = h.get('videos', {})
+            f = next((vids[k] for k in ('large', 'medium', 'small') if vids.get(k, {}).get('url') and (vids[k].get('height') or 0) >= 720), None)
+            if not f:
+                continue
+            out = work / f'clip{n}.mp4'
+            with urllib.request.urlopen(urllib.request.Request(f['url'], headers={'User-Agent': UA}), timeout=90) as r:
+                out.write_bytes(r.read())
+            if out.stat().st_size > 50_000:
+                return out
+    except Exception as e:
+        print('pixabay search failed:', query, str(e)[:120])
+    return None
 
 
 def pexels(query, secs, work, n):
@@ -170,10 +197,10 @@ def make(work, ff, history=(), say=None, topic=None):
     first_frame = None
     for n, (s, length, words, secs) in enumerate(plan):
         start = frame
-        clip = pexels(s['q'], length, work, n)
+        clip = pixabay(s['q'], length, work, n) or pexels(s['q'], length, work, n)
         if clip:
             frame += clip_frames(ff, clip, length, work, frame)
-            src = 'pexels'
+            src = 'video'
         else:
             photo = photo_for(s.get('photo', 'offshore'), seed + n)
             if not photo:
