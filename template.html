@@ -2363,11 +2363,13 @@
       const ask = reelSpec && (typeof ASK[reelSpec.format] === 'function' ? ASK[reelSpec.format](reelSpec) : ASK[reelSpec.format]);
       if (ask) { /* the question first, big; the site underneath */
         const lay = (size) => { setFont(c, size, 800, DISPLAY); return wrapText(c, ask, W - 2 * M); };
-        let size = 84, lines = lay(size); if (lines.length > 2) { size = 64; lines = lay(size); }
-        const below = 880 + (lines.length - 1) * size * 1.12;
-        lines.forEach((ln, n) => slam(c, ln, W / 2, 880 + n * size * 1.12, size, DK.ink, t0 + .1, t, { align: 'center' }));
-        slam(c, 'Tell me in the comments', W / 2, below + 90, 44, DK.go, t0 + .4, t, { align: 'center', weight: 700, fam: BODY });
-        slam(c, 'See yours at wheresmyenergyfrom.co.uk', W / 2, below + 200, 38, DK.muted, t0 + .65, t, { align: 'center', weight: 600, fam: BODY });
+        let size = 68, lines = lay(size); if (lines.length > 2) { size = 54; lines = lay(size); }
+        const below = 860 + (lines.length - 1) * size * 1.12;
+        lines.forEach((ln, n) => slam(c, ln, W / 2, 860 + n * size * 1.12, size, DK.ink, t0 + .1, t, { align: 'center' }));
+        slam(c, 'Tell me in the comments', W / 2, below + 76, 38, DK.muted, t0 + .4, t, { align: 'center', weight: 700, fam: BODY });
+        /* the site is the goal (Max, 13 Dec 2026): where to go next is the biggest thing on the card */
+        slam(c, "What's powering your home?", W / 2, below + 250, 66, DK.ink, t0 + .6, t, { align: 'center' });
+        slam(c, 'Postcode at the link in bio', W / 2, below + 340, 52, DK.go, t0 + .8, t, { align: 'center', glow: true });
       } else {
         slam(c, "Where's yours from?", W / 2, 900, 96, DK.ink, t0 + .1, t, { align: 'center' });
         slam(c, 'Type your postcode at', W / 2, 1000, 40, DK.muted, t0 + .45, t, { align: 'center', weight: 600, fam: BODY });

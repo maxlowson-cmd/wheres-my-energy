@@ -17,6 +17,7 @@ TOPICS = json.loads((HERE / 'footage.json').read_text(encoding='utf8'))
 PHOTOS = json.loads((HERE / 'photos.json').read_text(encoding='utf8'))
 W, H, FPS = 1080, 1920, 30
 END_SECONDS = 2.6
+CTA_LINE = "What's powering your home right now? Put your postcode in, at the link in bio."  # spoken over the end card: the site is the goal
 UA = 'wheresmyenergy-reels/1.0 (+https://www.wheresmyenergyfrom.co.uk)'
 
 
@@ -165,14 +166,18 @@ def end_card(into, first, ask, accent, seconds):
     n = round(seconds * FPS)
     img = Image.new('RGB', (W, H), (15, 33, 29))
     d = ImageDraw.Draw(img)
-    f, lines = cover.fit(d, ask, W - 200, most=4, big=120, small=70)
-    y = 700
+    f, lines = cover.fit(d, ask, W - 200, most=3, big=96, small=64)
+    y = 420
     for line in lines:
         d.text((100, y), line, font=f, fill=(230, 242, 238))
         y += int(f.size * 1.08)
-    d.text((100, y + 50), 'Tell me in the comments', font=cover.font(52, 700, 'Figtree.ttf'), fill=accent)
-    d.text((100, 1500), 'Follow for one energy fact a day', font=cover.font(46, 600, 'Figtree.ttf'), fill=(157, 184, 176))
-    d.text((100, 1570), '@wheresmyenergyfrom', font=cover.font(46, 700, 'Figtree.ttf'), fill=(230, 242, 238))
+    d.text((100, y + 40), 'Tell me in the comments', font=cover.font(46, 700, 'Figtree.ttf'), fill=(157, 184, 176))
+    # the site is the goal (Max, 13 Dec): the biggest thing on the end card is where to go next
+    d.text((100, 1240), "What's powering", font=cover.font(84, 800), fill=(230, 242, 238))
+    d.text((100, 1335), 'your home right now?', font=cover.font(84, 800), fill=(230, 242, 238))
+    d.rounded_rectangle((80, 1460, 1000, 1580), 24, fill=accent)
+    d.text((110, 1482), 'Postcode at the link in bio', font=cover.font(62, 800), fill=(15, 33, 29))
+    d.text((100, 1630), 'wheresmyenergyfrom.co.uk', font=cover.font(46, 700, 'Figtree.ttf'), fill=(230, 242, 238))
     for i in range(n):
         img.save(into / f'f{first + i:04d}.jpg', quality=88)
     return n
@@ -218,7 +223,14 @@ def make(work, ff, history=(), say=None, topic=None):
             cap = next((g for g in reversed(groups) if g[0][0] <= at), groups[0] if groups else [])
             lit = max((k for k, w in enumerate(cap) if w[0] <= at), default=-1)
             overlay(work / f'f{i:04d}.jpg', s.get('big'), accent, cap, lit, at, kicker if n == 0 else '')
-    frame += end_card(work, frame, t['ask'], accent, END_SECONDS)
+    end_secs = END_SECONDS
+    if say:
+        cta = work / 'voice_cta.wav'
+        got = say(CTA_LINE, cta)
+        if got:
+            voices.append((frame / FPS + .3, cta))
+            end_secs = max(END_SECONDS, got + .9)
+    frame += end_card(work, frame, t['ask'], accent, end_secs)
     return {'format': 'footage', 'topic': t['id'], 'frames': frame, 'seconds': frame / FPS, 'thumb': 300, 'caption': t['caption'], 'ask': t['ask'],
             'voices': voices, 'headline': t['cover'], 'kicker': kicker, 'number': number, 'colour': t.get('colour', 'green'), 'cover_frame': first_frame,
             'hook': t['id'], 'hookStyle': 'footage', 'signoff': '\n\nSee where your power comes from: wheresmyenergyfrom.co.uk (link in bio)\n\n#energy #renewables #uk #electricity'}
