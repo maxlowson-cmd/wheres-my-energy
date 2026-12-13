@@ -1,0 +1,24 @@
+# Temporary: checks the Claude identity sign-in works from this branch. Deleted before merge.
+name: anthropic-wif-test
+on:
+  push:
+    branches: ["**"]
+    paths: [.github/workflows/anthropic-wif-test.yml]
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  call-claude:
+    runs-on: ubuntu-latest
+    env:
+      ANTHROPIC_ORGANIZATION_ID: 1ec33434-602d-4ca4-b454-b943c2e464e8
+      ANTHROPIC_SERVICE_ACCOUNT_ID: svac_01XC9XogQ5UhiLjC1vPUZw1Y
+      ANTHROPIC_FEDERATION_RULE_ID: fdrl_01XPuwg9RfxoEhiDb1TA2GoC
+      ANTHROPIC_WORKSPACE_ID: wrkspc_013yatjL422iX9LEz2XznCjF
+      ANTHROPIC_IDENTITY_TOKEN_FILE: /tmp/gha-jwt
+    steps:
+      - run: |
+          get_id() { curl -sSf -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.anthropic.com" | jq -r .value > "$ANTHROPIC_IDENTITY_TOKEN_FILE.new" && mv "$ANTHROPIC_IDENTITY_TOKEN_FILE.new" "$ANTHROPIC_IDENTITY_TOKEN_FILE"; }
+          get_id; (while sleep 240; do get_id; done) >/dev/null 2>&1 & refresher=$!; trap 'kill $refresher' EXIT
+          pip install -q anthropic
+          python -c "import anthropic; r=anthropic.Anthropic().messages.create(model='claude-haiku-5-5', max_tokens=20, messages=[{'role':'user','content':'Say OK'}]); print('CLAUDE SAID:', r.content[0].text)"

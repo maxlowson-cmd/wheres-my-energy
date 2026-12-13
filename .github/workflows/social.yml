@@ -45,10 +45,10 @@ jobs:
   post:
     runs-on: ubuntu-24.04  # playwright 1.48 can't install its browser deps on ubuntu-26.04 (now ubuntu-latest)
     env:  # Claude workload identity (Console > Keys > Workload identity). These are ids, not secrets.
-      ANTHROPIC_ORGANIZATION_ID: ORG_ID
-      ANTHROPIC_SERVICE_ACCOUNT_ID: SVAC_ID
-      ANTHROPIC_FEDERATION_RULE_ID: RULE_ID
-      ANTHROPIC_WORKSPACE_ID: WORKSPACE_ID
+      ANTHROPIC_ORGANIZATION_ID: 1ec33434-602d-4ca4-b454-b943c2e464e8
+      ANTHROPIC_SERVICE_ACCOUNT_ID: svac_01XC9XogQ5UhiLjC1vPUZw1Y
+      ANTHROPIC_FEDERATION_RULE_ID: fdrl_01XPuwg9RfxoEhiDb1TA2GoC
+      ANTHROPIC_WORKSPACE_ID: wrkspc_013yatjL422iX9LEz2XznCjF
       ANTHROPIC_IDENTITY_TOKEN_FILE: /tmp/gha-jwt
     timeout-minutes: 25  # 3D Reels take a few minutes to draw
     steps:
