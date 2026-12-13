@@ -86,11 +86,35 @@ def pexels(query, secs, work, n):
     return None
 
 
+def credit(p):
+    return f"Photo: {p['artist'][:40]}, {p['license']}"
+
+
 def photo_for(tag, seed):
+    """A stand-in photo of the right kind of thing: (path, on-screen label) or (None, '')."""
     pool = [p for p in PHOTOS if p['tag'] == tag] or [p for p in PHOTOS if p['tag'] in ('offshore', 'pylons')]
     p = pool[seed % len(pool)]
     path = HERE / 'photos' / p['file']
-    return path if path.exists() else None
+    return (path, f'Typical scene. {credit(p)}') if path.exists() else (None, '')
+
+
+def place_photo(place):
+    """Our own reviewed photo of the real place a scene names (Max, 13 Dec: a scene about Dinorwig shows Dinorwig,
+    not stock video from somewhere else). (path, credit) or (None, '')."""
+    if not place:
+        return None, ''
+    want = place.lower()
+    for p in PHOTOS:
+        if want in p['place'].lower() and (HERE / 'photos' / p['file']).exists():
+            return HERE / 'photos' / p['file'], credit(p)
+    try:
+        lib = json.loads((HERE / 'photos' / 'reel' / 'reel.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        lib = {}
+    for k, v in lib.items():
+        if want in k.lower() and (HERE / 'photos' / 'reel' / v['file']).exists():
+            return HERE / 'photos' / 'reel' / v['file'], v.get('credit', '')
+    return None, ''
 
 
 def clip_frames(ff, clip, secs, into, first):
@@ -134,7 +158,7 @@ def chunks(words, most=3):
     return out + ([cur] if cur else [])
 
 
-def overlay(path, big, accent, caption, lit, t, kicker=''):
+def overlay(path, big, accent, caption, lit, t, kicker='', label=''):
     """Draw the scene's big number (pops in over the first few frames) and the spoken words onto one frame."""
     img = Image.open(path).convert('RGB')
     shade = Image.new('L', (1, H))
@@ -159,6 +183,8 @@ def overlay(path, big, accent, caption, lit, t, kicker=''):
         for n, (_, _, w) in enumerate(caption):
             d.text((x, y), w, font=f, fill=accent if n == lit else (255, 255, 255), stroke_width=6, stroke_fill=(0, 0, 0))
             x += d.textlength(w + ' ', font=f)
+    if label:
+        d.text((40, H - 300), label, font=cover.font(28, 600, 'Figtree.ttf'), fill=(255, 255, 255), stroke_width=2, stroke_fill=(0, 0, 0))
     img.save(path, quality=88)
 
 
@@ -202,12 +228,16 @@ def make(work, ff, history=(), say=None, topic=None):
     first_frame = None
     for n, (s, length, words, secs) in enumerate(plan):
         start = frame
-        clip = pixabay(s['q'], length, work, n) or pexels(s['q'], length, work, n)
-        if clip:
+        real, label = place_photo(s.get('place'))
+        clip = None if real else (pixabay(s['q'], length, work, n) or pexels(s['q'], length, work, n))
+        if real:
+            frame += photo_frames(real, length, work, frame, seed + n)
+            src = 'place'
+        elif clip:
             frame += clip_frames(ff, clip, length, work, frame)
-            src = 'video'
+            src, label = 'video', 'Stock footage'  # never passes for the real place (same rule as "typical" photos)
         else:
-            photo = photo_for(s.get('photo', 'offshore'), seed + n)
+            photo, label = photo_for(s.get('photo', 'offshore'), seed + n)
             if not photo:
                 return None
             frame += photo_frames(photo, length, work, frame, seed + n)
@@ -222,7 +252,7 @@ def make(work, ff, history=(), say=None, topic=None):
             at = (i - start) / FPS
             cap = next((g for g in reversed(groups) if g[0][0] <= at), groups[0] if groups else [])
             lit = max((k for k, w in enumerate(cap) if w[0] <= at), default=-1)
-            overlay(work / f'f{i:04d}.jpg', s.get('big'), accent, cap, lit, at, kicker if n == 0 else '')
+            overlay(work / f'f{i:04d}.jpg', s.get('big'), accent, cap, lit, at, kicker if n == 0 else '', label)
     end_secs = END_SECONDS
     if say:
         cta = work / 'voice_cta.wav'
