@@ -9,6 +9,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'social'))
 os.environ.setdefault('SOCIAL_KEY', 'test-key')
 os.environ.pop('PEXELS_API_KEY', None)
+os.environ.pop('PIXABAY_API_KEY', None)
 for k in ('REEL_FORMAT', 'REEL_TOPIC'):
     os.environ.pop(k, None)
 

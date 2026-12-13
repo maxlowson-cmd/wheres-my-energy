@@ -81,6 +81,7 @@ jobs:
           PUBLISH_REEL: ${{ inputs.publish_reel }}
           REEL_FORMAT: ${{ inputs.reel_format }}
           REEL_TOPIC: ${{ inputs.reel_topic }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}  # stock video for the footage Reel (free key at pixabay.com/api/docs)
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}  # stock video for the footage Reel; without it the Reel uses our own photos
           REEL_STYLE: ${{ inputs.reel_style }}
           REEL_SEND: ${{ inputs.reel_send }}
