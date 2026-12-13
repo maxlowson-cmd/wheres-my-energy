@@ -949,7 +949,7 @@ def make_reel(history=(), url=None, slot=None):
     if use_footage == 'after_news':  # lunchtime: yesterday's news when there's a real record, else a footage explainer
         order = ['news']
     elif use_footage:
-        info = footage_reel(work, ff, history)
+        info = footage_reel(work, ff, history, url)
     if not info and use_footage is not True:
         with sync_playwright() as p:
             browser, page = open_site(p, url)
@@ -958,7 +958,7 @@ def make_reel(history=(), url=None, slot=None):
             finally:
                 browser.close()
     if not info and use_footage == 'after_news':
-        info = footage_reel(work, ff, history)
+        info = footage_reel(work, ff, history, url)
     if not info and use_footage is True:  # footage failed: the usual rotation rather than no Reel
         order = [f for f in order if f != 'news'] or order
         with sync_playwright() as p:
@@ -999,11 +999,46 @@ def footage_turn(history, slot):
     return False
 
 
-def footage_reel(work, ff, history):
+MAP_FUEL = {'wind': 'wind', 'gas': 'gas', 'nuclear': 'nuclear', 'imports': 'imports', 'solar': 'solar'}  # a topic's colour -> the fuel its map shows; anything else maps all renewables
+
+
+def fuel_map(topic, url=None):
+    """The data middle of a footage Reel (Max, 13 Dec: footage cut with our own maps): the day's share of the topic's fuel,
+    region by region, drawn by the site page with its own voice and captions. {'dir', 'frames', 'voices'} or None."""
+    import tempfile
+    work = pathlib.Path(tempfile.mkdtemp())
+    fuel = topic.get('mapfuel') or MAP_FUEL.get(topic.get('colour'), 'renewables')
+    with sync_playwright() as p:
+        browser, page = open_site(p, url)
+        try:
+            page.evaluate('f => { window.REEL_MAPFUEL = f; }', fuel)
+            info = page.evaluate('([f, b, s]) => WMESocial.reel(f, b, s, 0, 0)', ['fuelmap', .5, 'dark'])
+            if not info:
+                return None
+            knots, clips, caps = plan_voice(info, .5, work)
+            frames = info['frames']
+            if knots:
+                frames = page.evaluate('k => WMESocial.reelWarp(k)', knots)
+                page.evaluate('([c, k]) => WMESocial.reelCaptions(c, k)', [caps, [at for at, _ in clips]])
+            for i in range(frames):
+                (work / f'f{i:04d}.jpg').write_bytes(base64.b64decode(page.evaluate('i => WMESocial.reelFrame(i)', i).split(',', 1)[1]))
+        finally:
+            browser.close()
+    print('fuel map', fuel, frames, 'frames')
+    return {'dir': work, 'frames': frames, 'voices': clips}
+
+
+def footage_reel(work, ff, history, url=None):
     try:
         import footage, voice
         say = (lambda text, path: voice.say(spoken(text), path)) if VOICE else None
-        return footage.make(work, ff, history, say)
+        topic = footage.pick(history)
+        try:
+            insert = fuel_map(topic, url)
+        except Exception as e:  # the footage Reel still goes out without its map
+            print('fuel map not made:', str(e)[:200])
+            insert = None
+        return footage.make(work, ff, history, say, topic['id'], insert)
     except Exception as e:
         print('footage reel not made:', str(e)[:200])
         return None

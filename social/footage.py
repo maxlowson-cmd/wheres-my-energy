@@ -209,7 +209,7 @@ def end_card(into, first, ask, accent, seconds):
     return n
 
 
-def make(work, ff, history=(), say=None, topic=None):
+def make(work, ff, history=(), say=None, topic=None, insert=None, insert_after=2):
     """Draw the footage Reel into work/f0000.jpg ... Returns info shaped like the page Reels' (format, frames, seconds, thumb,
     caption, ask, voices, cover image) or None. `say(text, path)` voices a line and returns its seconds (None: no voice)."""
     t = pick(history, topic)
@@ -227,6 +227,11 @@ def make(work, ff, history=(), say=None, topic=None):
     seed = sum(map(ord, t['id']))
     first_frame = None
     for n, (s, length, words, secs) in enumerate(plan):
+        if insert and n == insert_after:  # the site's own map, cut in between the footage
+            for i in range(insert['frames']):
+                (insert['dir'] / f'f{i:04d}.jpg').replace(work / f'f{frame + i:04d}.jpg')
+            voices += [(frame / FPS + at, path) for at, path in insert['voices']]
+            frame += insert['frames']
         start = frame
         real, label = place_photo(s.get('place'))
         clip = None if real else (pixabay(s['q'], length, work, n) or pexels(s['q'], length, work, n))
