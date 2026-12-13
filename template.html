@@ -2197,7 +2197,7 @@
       const x = FACTS[Math.floor(Date.now() / 864e5) % FACTS.length];
       add('fact', 'fact', .35, { art: 'fact', eyebrow: 'DID YOU KNOW?', text: x.t, foot: [`Source: ${x.s}`] }, x.t, x.s);
       cache.set('hook', { art: 'fact', eyebrow: 'TODAY', text: '', foot: [], key: 'hook', district: 'GB', swipe: true });
-      cache.set('closing', { art: 'fact', eyebrow: 'WHAT IT MEANS FOR YOU', text: '', foot: ['Put in your postcode at the link in our bio.'], key: 'closing', district: 'GB' });
+      cache.set('closing', { art: 'fact', eyebrow: 'WHAT IT MEANS FOR YOU', text: '', foot: ['Search your area now at the link in our bio.'], key: 'closing', district: 'GB' });
       cache.set('key', { art: 'legend', eyebrow: 'START HERE', foot: [], key: 'key', district: 'GB', cat: 'explain' });
       cache.set('explain', { art: 'fact', eyebrow: 'HOW IT WORKS', text: '', foot: [], key: 'explain', district: 'GB', cat: 'explain' });
       return out;
@@ -2368,16 +2368,16 @@
         lines.forEach((ln, n) => slam(c, ln, W / 2, 860 + n * size * 1.12, size, DK.ink, t0 + .1, t, { align: 'center' }));
         slam(c, 'Tell me in the comments', W / 2, below + 76, 38, DK.muted, t0 + .4, t, { align: 'center', weight: 700, fam: BODY });
         /* the site is the goal (Max, 13 Dec 2026): where to go next is the biggest thing on the card */
-        slam(c, "What's powering your home?", W / 2, below + 250, 66, DK.ink, t0 + .6, t, { align: 'center' });
-        slam(c, 'Postcode at the link in bio', W / 2, below + 340, 52, DK.go, t0 + .8, t, { align: 'center', glow: true });
+        slam(c, "What's powering your area?", W / 2, below + 250, 66, DK.ink, t0 + .6, t, { align: 'center' });
+        slam(c, 'Search your area now: link in bio', W / 2, below + 340, 52, DK.go, t0 + .8, t, { align: 'center', glow: true });
       } else {
         slam(c, "Where's yours from?", W / 2, 900, 96, DK.ink, t0 + .1, t, { align: 'center' });
-        slam(c, 'Type your postcode at', W / 2, 1000, 40, DK.muted, t0 + .45, t, { align: 'center', weight: 600, fam: BODY });
+        slam(c, 'Search your area now at', W / 2, 1000, 40, DK.muted, t0 + .45, t, { align: 'center', weight: 600, fam: BODY });
         slam(c, 'wheresmyenergyfrom.co.uk', W / 2, 1082, 60, DK.go, t0 + .65, t, { align: 'center', glow: true });
       }
     }
     function regionsScene(c, t, t0, s) {
-      const k = 2.08, x0 = (W - 364 * k) / 2 - 40, y0 = 600, at = (r) => [x0 + r.cx * k, y0 + r.cy * k];
+      const k = s.mapK || 2.08, x0 = (W - 364 * k) / 2 - 40, y0 = s.mapY || 600, at = (r) => [x0 + r.cx * k, y0 + r.cy * k];
       c.save(); c.translate(x0, y0); c.scale(k, k);
       s.regs.forEach((r, n) => {
         const a = easeOut((t - t0 - .1 - n * .07) / .3);
@@ -2500,13 +2500,11 @@
       const life = clamp01((t - t0) / Math.max(.5, t1 - t0)), zoom = 1.04 + .12 * life, ratio = Math.max(w / m.naturalWidth, h / m.naturalHeight) * zoom;
       const iw = m.naturalWidth * ratio, ih = m.naturalHeight * ratio, pan = (ph.pan == null ? .5 : ph.pan);
       c.drawImage(m, (w - iw) * lerp(pan, 1 - pan, life), (h - ih) / 2, iw, ih);
-      if (ph.credit) {
-        const g = c.createLinearGradient(0, h - 90, 0, h); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.6)'); c.fillStyle = g; c.fillRect(0, h - 90, w, 90);
-        setFont(c, 22, 600, BODY); c.fillStyle = 'rgba(255,255,255,.85)'; c.fillText(ph.credit, 22, h - 18, w - 44);
-      }
       if (ph.typical) { setFont(c, 30, 800, BODY); const tw = c.measureText(ph.typical).width + 32; c.fillStyle = 'rgba(0,0,0,.6)'; c.beginPath(); c.roundRect(18, 18, tw, 50, 25); c.fill(); c.fillStyle = '#fff'; c.fillText(ph.typical, 34, 54);
       }
       c.restore();
+      /* the photographer's credit (the licence asks for it) sits small in the far corner of the frame, not on the photo (Max, 13 Dec) */
+      if (ph.credit) { c.save(); c.globalAlpha = a; setFont(c, 20, 600, BODY); c.fillStyle = 'rgba(240,248,245,.6)'; c.textAlign = 'left'; c.fillText(ph.credit, 24, H - 22, W / 2 - 40); c.restore(); }
     }
     const newsPct = (v) => Math.round(v); /* whole percents read best out loud and on a phone */
     const newsTime = (i) => { const h = Math.floor(i / 2), m = i % 2 ? '30' : '00'; return h === 0 && m === '00' ? 'midnight' : `${((h + 11) % 12) + 1}${m === '30' ? ':30' : ''}${h < 12 ? 'am' : 'pm'}`; };
@@ -2577,7 +2575,7 @@
         caption: (s) => `${s.when.weekday}'s ${s.fm.word}: ${s.fm.top.v}% in ${s.fm.top.name}, ${s.fm.low.v}% in ${s.fm.low.name}.`,
         frame(c, t, i, s, B) {
           storyFrame(c, {}, DK.go);
-          regionsScene(c, t, 0, { ...s, regs: s.fm.regs, top: s.fm.top, low: s.fm.low });
+          regionsScene(c, t, 0, { ...s, regs: s.fm.regs, top: s.fm.top, low: s.fm.low, mapK: 1.72, mapY: 610 });  /* smaller, so the two names sit under the map, not over it (Max, 13 Dec) */
           slam(c, `${s.when.weekday}'s ${s.fm.word}`, M, 420, 76, DK.ink, .05, t);
           slam(c, 'where you live', M, 505, 76, DK.go, .3, t, { glow: true });
           if (t > 7 * B) {

@@ -17,7 +17,7 @@ TOPICS = json.loads((HERE / 'footage.json').read_text(encoding='utf8'))
 PHOTOS = json.loads((HERE / 'photos.json').read_text(encoding='utf8'))
 W, H, FPS = 1080, 1920, 30
 END_SECONDS = 2.6
-CTA_LINE = "What's powering your home right now? Put your postcode in, at the link in bio."  # spoken over the end card: the site is the goal
+CTA_LINE = "What's powering your area right now? Search your area now, at the link in bio."  # spoken over the end card: the site is the goal
 UA = 'wheresmyenergy-reels/1.0 (+https://www.wheresmyenergyfrom.co.uk)'
 
 
@@ -34,6 +34,15 @@ def pick(history, topic=None):
     return sorted(TOPICS, key=lambda t: (-last.get(t['id'], 10 ** 6), TOPICS.index(t)))[0]
 
 
+OFF_TOPIC = {'surf', 'surfer', 'surfers', 'surfing', 'surfboard', 'beach', 'swim', 'swimming', 'swimmer', 'bikini', 'people', 'person',
+             'man', 'woman', 'girl', 'boy', 'child', 'children', 'kids', 'couple', 'family', 'tourist', 'tourists', 'dog', 'yoga'}
+
+
+def people(tags):
+    """A clip tagged with people or seaside fun (Max, 13 Dec: a wind farm scene showed surfers) is off topic."""
+    return bool({w.strip().lower() for t in str(tags).split(',') for w in t.split()} & OFF_TOPIC)
+
+
 def pixabay(query, secs, work, n):
     """Pixabay video search (free key; Pexels stopped giving out new keys in Dec 2026). Returns a clip path or None."""
     key = os.environ.get('PIXABAY_API_KEY')
@@ -43,7 +52,7 @@ def pixabay(query, secs, work, n):
         url = 'https://pixabay.com/api/videos/?' + urllib.parse.urlencode({'key': key, 'q': query, 'per_page': 20, 'safesearch': 'true'})
         with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': UA}), timeout=30) as r:
             hits = json.loads(r.read()).get('hits', [])
-        hits = [h for h in hits if h.get('duration', 0) >= secs + .5]
+        hits = [h for h in hits if h.get('duration', 0) >= secs + .5 and not people(h.get('tags', ''))]
         hits.sort(key=lambda h: -(h.get('likes', 0) + h.get('downloads', 0) / 50))
         for h in hits[:5]:
             vids = h.get('videos', {})
@@ -148,6 +157,67 @@ def photo_frames(photo, secs, into, first, seed):
     return n
 
 
+LAND = None
+
+
+def locator_frames(spot, secs, into, first, accent):
+    """Where it is, on our own map: Britain, then a slow zoom in to a glowing pin with the place's name (Max, 13 Dec:
+    "if you're explaining where a wind farm is, show it on a map"). spot = {'lat', 'lon', 'name'}."""
+    global LAND
+    import math
+    if LAND is None:
+        LAND = json.loads((HERE.parent / 'data' / 'land.json').read_text(encoding='utf8'))['features']
+    kx = math.cos(math.radians(54.5))
+    rings = []
+    for f in LAND:
+        polys = f['geometry']['coordinates'] if f['geometry']['type'] == 'MultiPolygon' else [f['geometry']['coordinates']]
+        for poly in polys:
+            ring = poly[0]
+            if any(-12 < lo < 10 and 48 < la < 62 for lo, la in ring):
+                rings.append([(lo * kx, -la) for lo, la in ring])
+    px, py = spot['lon'] * kx, -spot['lat']
+    wide = (-8.6 * kx, -61.2, 2.6 * kx, -49.6)  # all of Britain
+    span = 6.5 * kx  # the close view: about 6.5 degrees of longitude across, so the coast stays in shot
+    near = (px - span / 2, py - span * H / W / 2, px + span / 2, py + span * H / W / 2)
+    n = round(secs * FPS)
+    font = cover.font(54, 800)
+    for i in range(n):
+        t = min(1, max(0, i - FPS * .5) / max(1, n * .7 - FPS * .5))  # half a second of all Britain first
+        e = 1 - (1 - t) ** 3  # ease out
+        lw = [a + (b - a) * e for a, b in zip(wide, near)]
+        cx, cy = (lw[0] + lw[2]) / 2, (lw[1] + lw[3]) / 2
+        k = min(W / (lw[2] - lw[0]), H * .62 / (lw[3] - lw[1]))
+        P = lambda x, y: (W / 2 + (x - cx) * k, H * .52 + (y - cy) * k)
+        img = Image.new('RGB', (W, H), (9, 26, 23))
+        d = ImageDraw.Draw(img)
+        for ring in rings:
+            pts = [P(x, y) for x, y in ring]
+            if len(pts) > 2:
+                d.polygon(pts, fill=(34, 68, 59), outline=(74, 118, 104))
+        x, y = P(px, py)
+        if spot.get('from'):  # a dashed line from the shore, for "89 km out"
+            fx, fy = P(spot['from']['lon'] * kx, -spot['from']['lat'])
+            steps = max(1, int(math.hypot(x - fx, y - fy) / 22))
+            for q in range(0, steps, 2):
+                a0, a1 = q / steps, min(1, (q + 1) / steps)
+                d.line((fx + (x - fx) * a0, fy + (y - fy) * a0, fx + (x - fx) * a1, fy + (y - fy) * a1), fill=(240, 248, 245), width=5)
+        pulse = .5 + .5 * math.sin(i / FPS * 6)
+        for r, a in ((46 + 14 * pulse, 60), (30, 120)):
+            glow = Image.new('L', (W, H), 0)
+            ImageDraw.Draw(glow).ellipse((x - r, y - r, x + r, y + r), fill=a)
+            img = Image.composite(Image.new('RGB', (W, H), accent), img, glow)
+        d = ImageDraw.Draw(img)
+        d.ellipse((x - 16, y - 16, x + 16, y + 16), fill=accent, outline=(255, 255, 255), width=4)
+        if t > .45:
+            name = spot['name']
+            tw = d.textlength(name, font=font)
+            lx = min(max(40, x - tw / 2), W - 40 - tw)
+            d.rounded_rectangle((lx - 24, y + 44, lx + tw + 24, y + 124), 40, fill=(9, 26, 23), outline=accent, width=3)
+            d.text((lx, y + 52), name, font=font, fill=(240, 248, 245))
+        img.save(into / f'f{first + i:04d}.jpg', quality=88)
+    return n
+
+
 def chunks(words, most=3):
     out, cur = [], []
     for w in words:
@@ -183,8 +253,9 @@ def overlay(path, big, accent, caption, lit, t, kicker='', label=''):
         for n, (_, _, w) in enumerate(caption):
             d.text((x, y), w, font=f, fill=accent if n == lit else (255, 255, 255), stroke_width=6, stroke_fill=(0, 0, 0))
             x += d.textlength(w + ' ', font=f)
-    if label:
-        d.text((40, H - 300), label, font=cover.font(28, 600, 'Figtree.ttf'), fill=(255, 255, 255), stroke_width=2, stroke_fill=(0, 0, 0))
+    if label:  # credits and the "stock"/"typical" tag sit small in the far corner (Max, 13 Dec)
+        f = cover.font(22, 600, 'Figtree.ttf')
+        d.text((W - 24 - d.textlength(label, font=f), H - 46), label, font=f, fill=(235, 242, 239), stroke_width=2, stroke_fill=(0, 0, 0))
     img.save(path, quality=88)
 
 
@@ -200,9 +271,9 @@ def end_card(into, first, ask, accent, seconds):
     d.text((100, y + 40), 'Tell me in the comments', font=cover.font(46, 700, 'Figtree.ttf'), fill=(157, 184, 176))
     # the site is the goal (Max, 13 Dec): the biggest thing on the end card is where to go next
     d.text((100, 1240), "What's powering", font=cover.font(84, 800), fill=(230, 242, 238))
-    d.text((100, 1335), 'your home right now?', font=cover.font(84, 800), fill=(230, 242, 238))
+    d.text((100, 1335), 'your area right now?', font=cover.font(84, 800), fill=(230, 242, 238))
     d.rounded_rectangle((80, 1460, 1000, 1580), 24, fill=accent)
-    d.text((110, 1482), 'Postcode at the link in bio', font=cover.font(62, 800), fill=(15, 33, 29))
+    d.text((110, 1482), 'Search your area: link in bio', font=cover.font(62, 800), fill=(15, 33, 29))
     d.text((100, 1630), 'wheresmyenergyfrom.co.uk', font=cover.font(46, 700, 'Figtree.ttf'), fill=(230, 242, 238))
     for i in range(n):
         img.save(into / f'f{first + i:04d}.jpg', quality=88)
@@ -234,8 +305,11 @@ def make(work, ff, history=(), say=None, topic=None, insert=None, insert_after=2
             frame += insert['frames']
         start = frame
         real, label = place_photo(s.get('place'))
-        clip = None if real else (pixabay(s['q'], length, work, n) or pexels(s['q'], length, work, n))
-        if real:
+        clip = None if real or s.get('map') else (pixabay(s['q'], length, work, n) or pexels(s['q'], length, work, n))
+        if s.get('map'):  # where it is: our own map, no credit needed
+            frame += locator_frames(s['map'], length, work, frame, accent)
+            src, label = 'map', ''
+        elif real:
             frame += photo_frames(real, length, work, frame, seed + n)
             src = 'place'
         elif clip:

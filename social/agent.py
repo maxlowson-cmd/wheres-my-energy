@@ -243,7 +243,7 @@ Shape, which matters as much as clarity: every post is one of two shapes, and ne
 - "bulletin": a plain run-through of today's facts, like a news round-up. Say so from the first line, such as "Today on the grid: three things worth knowing", and in "story" write what the round-up covers. Each slide is its own fact and needs no link to the next, so don't invent links or build up to anything. Don't open like a story and then turn into a list.
 Pick "story" when the facts really connect, and "bulletin" when they don't.
 
-Slides: one thought per slide. In a story, the opening slide is a hook that makes people want to swipe without giving the whole story away, and each slide makes you want the next. Open with a bold, clear statement, such as \"Gas is making over half of Britain's power tonight.\", not a question: a plain striking fact pulls people in better than a rhetorical question. Only the guess and question angles open with a question. In a bulletin, the opening slide says what the round-up is. The closing slide always ends by inviting the reader to look up their own area on the site, using the words "your area", "your postcode" or "your region". Only promise what the site shows: what's powering their area right now, where their gas started out and the cleanest time to run the washing. If there's room, wrap up the post's subject first in one short line. Keep to the character limit given for each slide. A slide's text sits beside the chart or map it describes, so it must match that slide's figures.
+Slides: one thought per slide. In a story, the opening slide is a hook that makes people want to swipe without giving the whole story away, and each slide makes you want the next. Open with a bold, clear statement, such as \"Gas is making over half of Britain's power tonight.\", not a question: a plain striking fact pulls people in better than a rhetorical question. Only the guess and question angles open with a question. In a bulletin, the opening slide says what the round-up is. The closing slide always ends by inviting the reader to look up their own area on the site, using the words "search your area" (never ask for their postcode: it reads like we want to know where they live). Only promise what the site shows: what's powering their area right now, where their gas started out and the cleanest time to run the washing. If there's room, wrap up the post's subject first in one short line. Keep to the character limit given for each slide. A slide's text sits beside the chart or map it describes, so it must match that slide's figures.
 Every post must feel new: don't reuse the opening words, structure or subject of any of the recent captions you are given, and never open with a stock line such as \"Here's a guess for your Monday morning\", \"Here's something you might not expect\" or a mention of the day of the week.
 Some slides show a big figure in large type with your words straight underneath it ("big_figure_above_your_words"). People read the two together, so carry on from the figure and never repeat it. Under "57%", for example: "of Britain's power is coming from gas right now. Over the last year it averaged 25%." Some slides also have a small header label at the top ("header_label"), such as "2019 TO 2025, YEAR BY YEAR". It is only a label: your words must make complete sense without it, so never start or finish a sentence from it, and say any year, place or time your sentence needs. Write every slide in plain sentences, never as notes or labels such as "All of Britain: gas around 57% now."
 
@@ -981,7 +981,7 @@ def make_reel(history=(), url=None, slot=None):
 
 
 # Max, 13 Dec: the goal is people using the site, not an energy page to follow. Every Reel points to it, straight after the story.
-SITE_CTA = "👉 What's powering your home right now? Put your postcode in at wheresmyenergyfrom.co.uk (link in bio)."
+SITE_CTA = "👉 What's powering your area right now? Search your area now at wheresmyenergyfrom.co.uk (link in bio)."  # Max, 13 Dec: "search your area", never "put your postcode in" (it reads like we want to know where you live)
 
 
 def footage_turn(history, slot):
@@ -1455,7 +1455,7 @@ def main():
             album = True  # a single post is one main image plus the page inviting people to look up their area
         if parts[-1][0] == 'closing':
             shade = random.Random(f'{today}{slot}end').choice(POSTER_COLOURS[pick.get('cat', 'now')])
-            parts[-1] = ('closing', {**parts[-1][1], 'cover': {'look': 'poster', 'colour': shade, 'text': parts[-1][1]['text'], 'eyebrow': parts[-1][1].get('label', 'WHAT IT MEANS FOR YOU'), 'note': 'Put in your postcode at the link in our bio.'}})
+            parts[-1] = ('closing', {**parts[-1][1], 'cover': {'look': 'poster', 'colour': shade, 'text': parts[-1][1]['text'], 'eyebrow': parts[-1][1].get('label', 'WHAT IT MEANS FOR YOU'), 'note': 'Search your area now at the link in our bio.'}})
         caption = no_sources(with_credit(caption, credit))  # the photo credit stays: the licence asks for it
         kind += f'|cover:{label}|subj:' + ','.join(subjects(pick))
         if plan and plan.get('shape'):
