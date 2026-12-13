@@ -36,6 +36,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write  # lets the job prove to Claude who it is, instead of a stored key
 
 concurrency:
   group: social
@@ -43,6 +44,12 @@ concurrency:
 jobs:
   post:
     runs-on: ubuntu-24.04  # playwright 1.48 can't install its browser deps on ubuntu-26.04 (now ubuntu-latest)
+    env:  # Claude workload identity (Console > Keys > Workload identity). These are ids, not secrets.
+      ANTHROPIC_ORGANIZATION_ID: 1ec33434-602d-4ca4-b454-b943c2e464e8
+      ANTHROPIC_SERVICE_ACCOUNT_ID: svac_01XC9XogQ5UhiLjC1vPUZw1Y
+      ANTHROPIC_FEDERATION_RULE_ID: fdrl_01XPuwg9RfxoEhiDb1TA2GoC
+      ANTHROPIC_WORKSPACE_ID: wrkspc_013yatjL422iX9LEz2XznCjF
+      ANTHROPIC_IDENTITY_TOKEN_FILE: /tmp/gha-jwt
     timeout-minutes: 25  # 3D Reels take a few minutes to draw
     steps:
       - uses: actions/checkout@v4
@@ -62,7 +69,6 @@ jobs:
         env:
           INSTAGRAM_TOKEN: ${{ secrets.INSTAGRAM_TOKEN }}
           SOCIAL_KEY: ${{ secrets.SOCIAL_KEY }}
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}  # the Reel voiceover; without it a free voice reads them
           ELEVENLABS_VOICE: ${{ inputs.reel_voice }}
           MOCK_ALBUM: ${{ inputs.mock_album }}
@@ -73,7 +79,11 @@ jobs:
           REEL_FORMAT: ${{ inputs.reel_format }}
           REEL_STYLE: ${{ inputs.reel_style }}
           REEL_SEND: ${{ inputs.reel_send }}
-        run: python social/agent.py
+        run: |
+          # Claude sign-in without a stored key: GitHub's short-lived identity is swapped for a Claude token, refreshed every 4 minutes
+          get_id() { curl -sSf -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.anthropic.com" | jq -r .value > "$ANTHROPIC_IDENTITY_TOKEN_FILE.new" && mv "$ANTHROPIC_IDENTITY_TOKEN_FILE.new" "$ANTHROPIC_IDENTITY_TOKEN_FILE"; }
+          get_id; (while sleep 240; do get_id; done) >/dev/null 2>&1 & refresher=$!; trap 'kill $refresher' EXIT
+          python social/agent.py
       - uses: actions/upload-artifact@v4
         if: ${{ inputs.dry_run == '1' }}
         with:

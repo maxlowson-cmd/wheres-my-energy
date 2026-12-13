@@ -18,7 +18,7 @@ UA = 'wheres-my-energy-agent/1.0'
 TOKEN, KEY = os.environ.get('INSTAGRAM_TOKEN', ''), os.environ['SOCIAL_KEY']
 DRY = os.environ.get('DRY_RUN') == '1'
 OUT = pathlib.Path('out')
-ANTHROPIC_KEY = os.environ.get('ANTHROPIC_API_KEY', '')
+ANTHROPIC_KEY = os.environ.get('ANTHROPIC_API_KEY') or os.environ.get('ANTHROPIC_IDENTITY_TOKEN_FILE', '')  # a stored key, or GitHub's identity swapped for a Claude token
 ANGLES = ('guess', 'everyday', 'rivalry', 'surprise', 'question')
 
 
