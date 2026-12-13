@@ -16,6 +16,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write  # lets the job prove to Claude who it is, instead of a stored key
 
 concurrency:
   group: comments
@@ -24,6 +25,12 @@ concurrency:
 jobs:
   reply:
     runs-on: ubuntu-24.04
+    env:  # Claude workload identity (Console > Keys > Workload identity). These are ids, not secrets.
+      ANTHROPIC_ORGANIZATION_ID: ORG_ID
+      ANTHROPIC_SERVICE_ACCOUNT_ID: SVAC_ID
+      ANTHROPIC_FEDERATION_RULE_ID: RULE_ID
+      ANTHROPIC_WORKSPACE_ID: WORKSPACE_ID
+      ANTHROPIC_IDENTITY_TOKEN_FILE: /tmp/gha-jwt
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -33,11 +40,14 @@ jobs:
       - run: pip install playwright==1.48.0 anthropic  # the agent module imports playwright; no browser is needed here
       - id: run
         continue-on-error: true  # a fault Telegrams one line instead of a GitHub failure email
-        run: python social/comments.py
+        run: |
+          # Claude sign-in without a stored key: GitHub's short-lived identity is swapped for a Claude token, refreshed every 4 minutes
+          get_id() { curl -sSf -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.anthropic.com" | jq -r .value > "$ANTHROPIC_IDENTITY_TOKEN_FILE.new" && mv "$ANTHROPIC_IDENTITY_TOKEN_FILE.new" "$ANTHROPIC_IDENTITY_TOKEN_FILE"; }
+          get_id; (while sleep 240; do get_id; done) >/dev/null 2>&1 & refresher=$!; trap 'kill $refresher' EXIT
+          python social/comments.py
         env:
           INSTAGRAM_TOKEN: ${{ secrets.INSTAGRAM_TOKEN }}
           SOCIAL_KEY: ${{ secrets.SOCIAL_KEY }}
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           REPLY_TO: ${{ inputs.reply_to }}
           DRY_RUN: ${{ inputs.dry_run }}
       - if: steps.run.outcome == 'failure'
