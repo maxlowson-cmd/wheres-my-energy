@@ -9,7 +9,8 @@
     "q": "mountain lake aerial",
     "photo": "hydro",
     "big": "Inside a mountain",
-    "line": "There's a power station hidden inside a mountain in Wales."
+    "line": "There's a power station hidden inside a mountain in Wales.",
+    "place": "Dinorwig"
    },
    {
     "q": "dam water rushing",
@@ -27,7 +28,8 @@
     "q": "snowdonia mountains",
     "photo": "hydro",
     "big": "Dinorwig",
-    "line": "It's called Dinorwig, and it's been doing this since 1984."
+    "line": "It's called Dinorwig, and it's been doing this since 1984.",
+    "place": "Dinorwig"
    }
   ],
   "ask": "Did you know this was there?",
@@ -111,7 +113,7 @@
   "colour": "imports",
   "scenes": [
    {
-    "q": "lightning storm",
+    "q": "lightning strike",
     "photo": "storm",
     "big": "Lightning",
     "line": "On the 9th of August 2019, lightning hit a power line north of London."
@@ -123,7 +125,7 @@
     "line": "Seconds later, a wind farm and a gas power station both dropped off the grid."
    },
    {
-    "q": "city lights night",
+    "q": "lightning power line",
     "photo": "pylons",
     "big": "48.8 Hz",
     "line": "The grid's frequency fell from 50 to 48.8 hertz, and the safety system kicked in."
@@ -161,7 +163,8 @@
     "q": "offshore wind turbines sea",
     "photo": "offshore",
     "big": "1.4 million homes",
-    "line": "Together they can power about 1.4 million British homes."
+    "line": "Together they can power about 1.4 million British homes.",
+    "place": "Hornsea"
    },
    {
     "q": "wind turbines sunset",
@@ -237,7 +240,8 @@
     "q": "ship harbour sunset",
     "photo": "gas_import",
     "big": "Wales",
-    "line": "Lots of them come in to Milford Haven, in Wales."
+    "line": "Lots of them come in to Milford Haven, in Wales.",
+    "place": "South Hook"
    }
   ],
   "ask": "Did you know your gas might come by ship?",
@@ -464,7 +468,8 @@
     "q": "norway fjord",
     "photo": "hydro",
     "big": "720 km",
-    "line": "There's a cable 720 kilometres long under the North Sea, from Northumberland to Norway."
+    "line": "There's a cable 720 kilometres long under the North Sea, from Northumberland to Norway.",
+    "place": "Blyth"
    },
    {
     "q": "mountain dam lake",
