@@ -1,83 +1,772 @@
 [
-  {"id": "dinorwig", "cover": "A power station hidden inside a mountain", "kicker": "Snowdonia", "colour": "hydro",
-   "scenes": [
-     {"q": "mountain lake aerial", "photo": "hydro", "big": "Inside a mountain", "line": "There's a power station hidden inside a mountain in Wales."},
-     {"q": "dam water rushing", "photo": "hydro", "big": "Under 16 seconds", "line": "When Britain needs power fast, it goes from standing still to full power in under 16 seconds."},
-     {"q": "water flowing pipe", "photo": "hydro", "big": "A giant battery", "line": "At night it pumps water uphill. When we need it, the water drops back down through the mountain."},
-     {"q": "snowdonia mountains", "photo": "hydro", "big": "Dinorwig", "line": "It's called Dinorwig, and it's been doing this since 1984."}],
-   "ask": "Did you know this was there?",
-   "caption": "There's a power station inside a mountain in Snowdonia. Dinorwig pumps water uphill when power is spare, then lets it fall back through the mountain when Britain needs it fast: standstill to full power in under 16 seconds.",
-   "source": "First Hydro Company / Electric Mountain visitor centre"},
-  {"id": "kettles", "cover": "The half-time kettle surge", "kicker": "Britain's grid", "colour": "gas",
-   "scenes": [
-     {"q": "football fans watching tv", "photo": "home", "big": "Half time", "line": "Every big match, Britain's grid gets ready for half time."},
-     {"q": "kettle boiling", "photo": "home", "big": "Kettles on", "line": "Because millions of us put the kettle on at exactly the same moment."},
-     {"q": "power station night", "photo": "pylons", "big": "2,800 MW", "line": "The record is 2,800 megawatts extra, all at once."},
-     {"q": "football penalty", "photo": "home", "big": "1990", "line": "That was after England lost on penalties in the 1990 World Cup semi-final."}],
-   "ask": "Kettle on at half time, or not?",
-   "caption": "The biggest kettle surge Britain's grid has ever seen: about 2,800 MW extra, all at once, straight after England lost on penalties in the 1990 World Cup semi-final. Control rooms still plan for big matches.",
-   "source": "National Grid ESO, TV pick-up record 4 July 1990"},
-  {"id": "hornsea", "cover": "165 turbines, 89 km out at sea", "kicker": "Off Yorkshire", "colour": "wind",
-   "scenes": [
-     {"q": "offshore wind farm aerial", "photo": "offshore", "big": "89 km out", "line": "89 kilometres off Yorkshire, there's a forest of 165 wind turbines."},
-     {"q": "wind turbine blade close", "photo": "offshore", "big": "81 m blades", "line": "Each blade is 81 metres long. Longer than a football pitch is wide."},
-     {"q": "offshore wind turbines sea", "photo": "offshore", "big": "1.4 million homes", "line": "Together they can power about 1.4 million British homes."},
-     {"q": "wind turbines sunset", "photo": "offshore", "big": "Hornsea 2", "line": "It's called Hornsea 2, and it's one of the biggest wind farms on Earth."}],
-   "ask": "Would you swap your view for one of these?",
-   "caption": "Hornsea 2 sits 89 km off the Yorkshire coast: 165 turbines, blades 81 metres long, enough for about 1.4 million British homes.",
-   "source": "Orsted, Hornsea 2 project facts"},
-  {"id": "lng", "cover": "Gas, shrunk 600 times", "kicker": "Milford Haven", "colour": "gas",
-   "scenes": [
-     {"q": "lng tanker ship", "photo": "gas_import", "big": "-162°C", "line": "These ships carry gas chilled to minus 162 degrees."},
-     {"q": "cargo ship ocean aerial", "photo": "gas_import", "big": "600 x smaller", "line": "That cold, it turns liquid and shrinks about 600 times."},
-     {"q": "tanker ship port", "photo": "gas_import", "big": "145,000 homes", "line": "One of the biggest tankers carries enough for about 145,000 British homes for a whole year."},
-     {"q": "ship harbour sunset", "photo": "gas_import", "big": "Wales", "line": "Lots of them come in to Milford Haven, in Wales."}],
-   "ask": "Did you know your gas might come by ship?",
-   "caption": "Liquefied gas is chilled to -162°C, which shrinks it about 600 times. The biggest tankers carry around 266,000 cubic metres of it: roughly a year's gas for about 145,000 British homes.",
-   "source": "Q-Max capacity 266,000 m3; Ofgem typical gas use 11,500 kWh a year"},
-  {"id": "pylons", "cover": "Why pylons look like this", "kicker": "Since 1928", "colour": "green",
-   "scenes": [
-     {"q": "electricity pylons field", "photo": "pylons", "big": "1928", "line": "Britain's pylons have barely changed since a design competition in 1928."},
-     {"q": "power lines sunset", "photo": "pylons", "big": "22,000", "line": "There are about 22,000 of them in England and Wales."},
-     {"q": "high voltage power line", "photo": "pylons", "big": "400,000 volts", "line": "The big ones carry 400,000 volts. The higher the voltage, the less power is lost on the way."},
-     {"q": "pylons aerial landscape", "photo": "pylons", "big": "Your plug", "line": "Then substations step it down, again and again, until it's safe for your plug."}],
-   "ask": "Love them or hate them?",
-   "caption": "About 22,000 pylons carry England and Wales's power, on a design that's barely changed since 1928. The biggest lines run at 400,000 volts, because higher voltage loses less on the way.",
-   "source": "National Grid"},
-  {"id": "hinkley", "cover": "One plant, 6 million homes", "kicker": "Somerset", "colour": "nuclear",
-   "scenes": [
-     {"q": "construction site cranes", "photo": "nuclear", "big": "Somerset", "line": "In Somerset, Britain is building its first new nuclear power station in a generation."},
-     {"q": "nuclear power plant", "photo": "nuclear", "big": "7%", "line": "Hinkley Point C will make about 7% of Britain's electricity."},
-     {"q": "city lights night aerial", "photo": "nuclear", "big": "6 million homes", "line": "That's enough for around 6 million homes."},
-     {"q": "power plant steam", "photo": "nuclear", "big": "No burning", "line": "Day and night, wind or no wind, without burning anything."}],
-   "ask": "Should Britain build more of these?",
-   "caption": "Hinkley Point C in Somerset is set to make about 7% of Britain's electricity, enough for around 6 million homes, day and night.",
-   "source": "EDF Energy, Hinkley Point C"},
-  {"id": "viking", "cover": "A 765 km plug to Denmark", "kicker": "Under the North Sea", "colour": "imports",
-   "scenes": [
-     {"q": "underwater cable sea", "photo": "interconnector", "big": "765 km", "line": "There's a cable 765 kilometres long joining Lincolnshire to Denmark."},
-     {"q": "north sea waves aerial", "photo": "offshore", "big": "World record", "line": "When it opened in 2023, it was the longest land and sea power link in the world."},
-     {"q": "wind turbines denmark", "photo": "onshore", "big": "Swap the wind", "line": "When Denmark's windy, we can buy its wind power. When we're windy, they buy ours."},
-     {"q": "electricity cable", "photo": "pylons", "big": "Viking Link", "line": "It's called Viking Link."}],
-   "ask": "Which country should we plug into next?",
-   "caption": "Viking Link runs 765 km from Lincolnshire to Denmark, mostly under the North Sea. When one side is windy, the other can buy its power.",
-   "source": "National Grid, Viking Link"},
-  {"id": "spin", "cover": "One spin, two days of power", "kicker": "Offshore wind", "colour": "wind",
-   "scenes": [
-     {"q": "wind turbine rotating close", "photo": "offshore", "big": "One turn", "line": "How much power is in one turn of a wind turbine?"},
-     {"q": "giant wind turbine blade", "photo": "offshore", "big": "107 m blades", "line": "The biggest offshore turbines have blades over 100 metres long."},
-     {"q": "cosy living room evening", "photo": "home", "big": "2 days", "line": "One turn can make enough electricity for a British home for about two days."},
-     {"q": "wind farm sea aerial", "photo": "offshore", "big": "Dogger Bank", "line": "Turbines this big are spinning right now, off the Yorkshire coast."}],
-   "ask": "More or less than you guessed?",
-   "caption": "One turn of the biggest offshore turbines (blades over 100 metres long) makes enough electricity for a British home for about two days. Some are spinning at Dogger Bank, off Yorkshire.",
-   "source": "GE Haliade-X 13 MW at Dogger Bank, maker's figure"},
-  {"id": "heatpump", "cover": "3 units of heat for the price of 1", "kicker": "Your home", "colour": "green",
-   "scenes": [
-     {"q": "heat pump house", "photo": "home", "big": "3 for 1", "line": "This box makes about three units of heat for every one unit of electricity it uses."},
-     {"q": "frost winter garden", "photo": "home", "big": "Even at 0°C", "line": "It's a heat pump. It pulls warmth out of the outside air, even when it's freezing."},
-     {"q": "gas boiler flame", "photo": "gas", "big": "Under 100%", "line": "A gas boiler can never give you more heat than the gas you burn."},
-     {"q": "warm home family", "photo": "home", "big": "300%", "line": "A heat pump gives you around 300%."}],
-   "ask": "Would you get one?",
-   "caption": "A heat pump turns one unit of electricity into about three units of heat, by pulling warmth out of the outside air. A gas boiler can't give more heat than the gas it burns.",
-   "source": "Energy Saving Trust, typical seasonal efficiency about 3"}
+ {
+  "id": "dinorwig",
+  "cover": "A power station hidden inside a mountain",
+  "kicker": "Snowdonia",
+  "colour": "hydro",
+  "scenes": [
+   {
+    "q": "mountain lake aerial",
+    "photo": "hydro",
+    "big": "Inside a mountain",
+    "line": "There's a power station hidden inside a mountain in Wales."
+   },
+   {
+    "q": "dam water rushing",
+    "photo": "hydro",
+    "big": "Under 16 seconds",
+    "line": "When Britain needs power fast, it goes from standing still to full power in under 16 seconds."
+   },
+   {
+    "q": "water flowing pipe",
+    "photo": "hydro",
+    "big": "A giant battery",
+    "line": "At night it pumps water uphill. When we need it, the water drops back down through the mountain."
+   },
+   {
+    "q": "snowdonia mountains",
+    "photo": "hydro",
+    "big": "Dinorwig",
+    "line": "It's called Dinorwig, and it's been doing this since 1984."
+   }
+  ],
+  "ask": "Did you know this was there?",
+  "caption": "There's a power station inside a mountain in Snowdonia. Dinorwig pumps water uphill when power is spare, then lets it fall back through the mountain when Britain needs it fast: standstill to full power in under 16 seconds.",
+  "source": "First Hydro Company / Electric Mountain visitor centre"
+ },
+ {
+  "id": "wash30",
+  "cover": "Turn your wash down to 30",
+  "kicker": "Your home",
+  "colour": "green",
+  "scenes": [
+   {
+    "q": "washing machine",
+    "photo": "home",
+    "big": "30°C",
+    "line": "Here's the easiest energy saving in your house."
+   },
+   {
+    "q": "laundry clothes",
+    "photo": "home",
+    "big": "40% less",
+    "line": "Washing at 30 instead of 40 uses around 40% less electricity."
+   },
+   {
+    "q": "water heating",
+    "photo": "home",
+    "big": "Heating water",
+    "line": "Most of the power a wash uses goes on heating the water, not spinning the drum."
+   },
+   {
+    "q": "clean clothes folded",
+    "photo": "home",
+    "big": "Just as clean",
+    "line": "And modern detergents are made to clean at low temperatures."
+   }
+  ],
+  "ask": "What temperature do you wash at?",
+  "caption": "Washing at 30°C instead of 40°C uses around 40% less electricity, because most of a wash's power goes on heating the water.",
+  "source": "Energy Saving Trust"
+ },
+ {
+  "id": "kettles",
+  "cover": "The half-time kettle surge",
+  "kicker": "Britain's grid",
+  "colour": "gas",
+  "scenes": [
+   {
+    "q": "football fans watching tv",
+    "photo": "home",
+    "big": "Half time",
+    "line": "Every big match, Britain's grid gets ready for half time."
+   },
+   {
+    "q": "kettle boiling",
+    "photo": "home",
+    "big": "Kettles on",
+    "line": "Because millions of us put the kettle on at exactly the same moment."
+   },
+   {
+    "q": "power station night",
+    "photo": "pylons",
+    "big": "2,800 MW",
+    "line": "The record is 2,800 megawatts extra, all at once."
+   },
+   {
+    "q": "football penalty",
+    "photo": "home",
+    "big": "1990",
+    "line": "That was after England lost on penalties in the 1990 World Cup semi-final."
+   }
+  ],
+  "ask": "Kettle on at half time, or not?",
+  "caption": "The biggest kettle surge Britain's grid has ever seen: about 2,800 MW extra, all at once, straight after England lost on penalties in the 1990 World Cup semi-final. Control rooms still plan for big matches.",
+  "source": "National Grid ESO, TV pick-up record 4 July 1990"
+ },
+ {
+  "id": "blackout2019",
+  "cover": "The day Britain's grid wobbled",
+  "kicker": "9 August 2019",
+  "colour": "imports",
+  "scenes": [
+   {
+    "q": "lightning storm",
+    "photo": "storm",
+    "big": "Lightning",
+    "line": "On the 9th of August 2019, lightning hit a power line north of London."
+   },
+   {
+    "q": "power station",
+    "photo": "gas",
+    "big": "Two plants trip",
+    "line": "Seconds later, a wind farm and a gas power station both dropped off the grid."
+   },
+   {
+    "q": "city lights night",
+    "photo": "pylons",
+    "big": "48.8 Hz",
+    "line": "The grid's frequency fell from 50 to 48.8 hertz, and the safety system kicked in."
+   },
+   {
+    "q": "train station crowd",
+    "photo": "building",
+    "big": "1 million",
+    "line": "About a million homes lost power, and trains stopped, to save the rest of the grid."
+   }
+  ],
+  "ask": "Were you caught up in it?",
+  "caption": "On 9 August 2019, lightning and two power plants tripping pulled the grid's frequency down to 48.8 Hz. About a million customers were cut off on purpose, to protect everyone else.",
+  "source": "Ofgem / National Grid ESO report on 9 August 2019"
+ },
+ {
+  "id": "hornsea",
+  "cover": "165 turbines, 89 km out at sea",
+  "kicker": "Off Yorkshire",
+  "colour": "wind",
+  "scenes": [
+   {
+    "q": "offshore wind farm aerial",
+    "photo": "offshore",
+    "big": "89 km out",
+    "line": "89 kilometres off Yorkshire, there's a forest of 165 wind turbines."
+   },
+   {
+    "q": "wind turbine blade close",
+    "photo": "offshore",
+    "big": "81 m blades",
+    "line": "Each blade is 81 metres long. Longer than a football pitch is wide."
+   },
+   {
+    "q": "offshore wind turbines sea",
+    "photo": "offshore",
+    "big": "1.4 million homes",
+    "line": "Together they can power about 1.4 million British homes."
+   },
+   {
+    "q": "wind turbines sunset",
+    "photo": "offshore",
+    "big": "Hornsea 2",
+    "line": "It's called Hornsea 2, and it's one of the biggest wind farms on Earth."
+   }
+  ],
+  "ask": "Would you swap your view for one of these?",
+  "caption": "Hornsea 2 sits 89 km off the Yorkshire coast: 165 turbines, blades 81 metres long, enough for about 1.4 million British homes.",
+  "source": "Orsted, Hornsea 2 project facts"
+ },
+ {
+  "id": "cutout",
+  "cover": "Too windy for wind power?",
+  "kicker": "Myth or fact",
+  "colour": "wind",
+  "scenes": [
+   {
+    "q": "storm sea waves",
+    "photo": "storm",
+    "big": "Too windy?",
+    "line": "Can it be too windy for wind turbines?"
+   },
+   {
+    "q": "wind turbine storm",
+    "photo": "onshore",
+    "big": "55 mph",
+    "line": "Yes. Most turbines shut down when the wind goes over about 55 miles an hour."
+   },
+   {
+    "q": "wind turbine blades turning",
+    "photo": "offshore",
+    "big": "Blades feathered",
+    "line": "They turn their blades edge-on to the wind and stop, to protect themselves."
+   },
+   {
+    "q": "offshore wind farm",
+    "photo": "offshore",
+    "big": "Back in minutes",
+    "line": "Once the storm eases, they start up again on their own."
+   }
+  ],
+  "ask": "Did you know they could do that?",
+  "caption": "Most wind turbines shut themselves down in winds above about 55 mph, turning their blades edge-on to protect themselves, then start up again when the storm passes.",
+  "source": "Turbine makers' typical cut-out speed, 25 m/s"
+ },
+ {
+  "id": "lng",
+  "cover": "Gas, shrunk 600 times",
+  "kicker": "Milford Haven",
+  "colour": "gas",
+  "scenes": [
+   {
+    "q": "lng tanker ship",
+    "photo": "gas_import",
+    "big": "-162°C",
+    "line": "These ships carry gas chilled to minus 162 degrees."
+   },
+   {
+    "q": "cargo ship ocean aerial",
+    "photo": "gas_import",
+    "big": "600 x smaller",
+    "line": "That cold, it turns liquid and shrinks about 600 times."
+   },
+   {
+    "q": "tanker ship port",
+    "photo": "gas_import",
+    "big": "145,000 homes",
+    "line": "One of the biggest tankers carries enough for about 145,000 British homes for a whole year."
+   },
+   {
+    "q": "ship harbour sunset",
+    "photo": "gas_import",
+    "big": "Wales",
+    "line": "Lots of them come in to Milford Haven, in Wales."
+   }
+  ],
+  "ask": "Did you know your gas might come by ship?",
+  "caption": "Liquefied gas is chilled to -162°C, which shrinks it about 600 times. The biggest tankers carry around 266,000 cubic metres of it: roughly a year's gas for about 145,000 British homes.",
+  "source": "Q-Max capacity 266,000 m3; Ofgem typical gas use 11,500 kWh a year"
+ },
+ {
+  "id": "calderhall",
+  "cover": "The world's first nuclear grid",
+  "kicker": "Cumbria, 1956",
+  "colour": "nuclear",
+  "scenes": [
+   {
+    "q": "old black white film",
+    "photo": "nuclear",
+    "big": "1956",
+    "line": "In October 1956, the Queen switched on a power station in Cumbria."
+   },
+   {
+    "q": "nuclear power plant",
+    "photo": "nuclear",
+    "big": "Calder Hall",
+    "line": "It was Calder Hall, the first nuclear power station in the world to supply a national grid at full scale."
+   },
+   {
+    "q": "cooling towers",
+    "photo": "nuclear",
+    "big": "47 years",
+    "line": "It kept running for 47 years, until 2003."
+   },
+   {
+    "q": "city lights night aerial",
+    "photo": "nuclear",
+    "big": "Britain first",
+    "line": "Britain was the first country on Earth to light its homes with nuclear power."
+   }
+  ],
+  "ask": "Should Britain build more nuclear?",
+  "caption": "Calder Hall in Cumbria, opened by the Queen in October 1956, was the world's first nuclear power station to supply a national grid at industrial scale. It ran until 2003.",
+  "source": "IAEA / Sellafield Ltd history"
+ },
+ {
+  "id": "pylons",
+  "cover": "Why pylons look like this",
+  "kicker": "Since 1928",
+  "colour": "green",
+  "scenes": [
+   {
+    "q": "electricity pylons field",
+    "photo": "pylons",
+    "big": "1928",
+    "line": "Britain's pylons have barely changed since a design competition in 1928."
+   },
+   {
+    "q": "power lines sunset",
+    "photo": "pylons",
+    "big": "22,000",
+    "line": "There are about 22,000 of them in England and Wales."
+   },
+   {
+    "q": "high voltage power line",
+    "photo": "pylons",
+    "big": "400,000 volts",
+    "line": "The big ones carry 400,000 volts. The higher the voltage, the less power is lost on the way."
+   },
+   {
+    "q": "pylons aerial landscape",
+    "photo": "pylons",
+    "big": "Your plug",
+    "line": "Then substations step it down, again and again, until it's safe for your plug."
+   }
+  ],
+  "ask": "Love them or hate them?",
+  "caption": "About 22,000 pylons carry England and Wales's power, on a design that's barely changed since 1928. The biggest lines run at 400,000 volts, because higher voltage loses less on the way.",
+  "source": "National Grid"
+ },
+ {
+  "id": "led",
+  "cover": "The 90% bulb swap",
+  "kicker": "Your home",
+  "colour": "solar",
+  "scenes": [
+   {
+    "q": "old light bulb",
+    "photo": "home",
+    "big": "Old bulbs",
+    "line": "The old bulbs we grew up with turned most of their power into heat, not light."
+   },
+   {
+    "q": "led light bulb",
+    "photo": "home",
+    "big": "90% less",
+    "line": "An LED makes the same light with around 90% less electricity."
+   },
+   {
+    "q": "cosy living room lamp",
+    "photo": "home",
+    "big": "25 years",
+    "line": "And it can last around 25 years."
+   },
+   {
+    "q": "house lights night",
+    "photo": "home",
+    "big": "Every room",
+    "line": "Swap every bulb in a house, and the saving adds up every single evening."
+   }
+  ],
+  "ask": "Any old bulbs left in your house?",
+  "caption": "An LED bulb gives the same light as an old filament bulb with around 90% less electricity, and can last around 25 years.",
+  "source": "Energy Saving Trust"
+ },
+ {
+  "id": "hinkley",
+  "cover": "One plant, 6 million homes",
+  "kicker": "Somerset",
+  "colour": "nuclear",
+  "scenes": [
+   {
+    "q": "construction site cranes",
+    "photo": "nuclear",
+    "big": "Somerset",
+    "line": "In Somerset, Britain is building its first new nuclear power station in a generation."
+   },
+   {
+    "q": "nuclear power plant",
+    "photo": "nuclear",
+    "big": "7%",
+    "line": "Hinkley Point C will make about 7% of Britain's electricity."
+   },
+   {
+    "q": "city lights night aerial",
+    "photo": "nuclear",
+    "big": "6 million homes",
+    "line": "That's enough for around 6 million homes."
+   },
+   {
+    "q": "power plant steam",
+    "photo": "nuclear",
+    "big": "No burning",
+    "line": "Day and night, wind or no wind, without burning anything."
+   }
+  ],
+  "ask": "Should Britain build more of these?",
+  "caption": "Hinkley Point C in Somerset is set to make about 7% of Britain's electricity, enough for around 6 million homes, day and night.",
+  "source": "EDF Energy, Hinkley Point C"
+ },
+ {
+  "id": "hum",
+  "cover": "Why pylons hum",
+  "kicker": "Listen closely",
+  "colour": "green",
+  "scenes": [
+   {
+    "q": "electricity substation",
+    "photo": "pylons",
+    "big": "That hum",
+    "line": "Ever stood near a substation and heard that low hum?"
+   },
+   {
+    "q": "high voltage power line",
+    "photo": "pylons",
+    "big": "50 Hz",
+    "line": "Britain's power flows back and forth 50 times a second."
+   },
+   {
+    "q": "transformer",
+    "photo": "pylons",
+    "big": "100 Hz",
+    "line": "Transformers squeeze and stretch twice on every swing, so they hum at 100 times a second."
+   },
+   {
+    "q": "power lines sunset",
+    "photo": "pylons",
+    "big": "Low G",
+    "line": "That's close to a low G. The whole grid is singing the same note."
+   }
+  ],
+  "ask": "Have you heard it?",
+  "caption": "Britain's mains power alternates 50 times a second. Transformers flex twice per cycle, so they hum at 100 Hz, close to a low G.",
+  "source": "Physics of magnetostriction; GB grid at 50 Hz"
+ },
+ {
+  "id": "viking",
+  "cover": "A 765 km plug to Denmark",
+  "kicker": "Under the North Sea",
+  "colour": "imports",
+  "scenes": [
+   {
+    "q": "underwater cable sea",
+    "photo": "interconnector",
+    "big": "765 km",
+    "line": "There's a cable 765 kilometres long joining Lincolnshire to Denmark."
+   },
+   {
+    "q": "north sea waves aerial",
+    "photo": "offshore",
+    "big": "World record",
+    "line": "When it opened in 2023, it was the longest land and sea power link in the world."
+   },
+   {
+    "q": "wind turbines denmark",
+    "photo": "onshore",
+    "big": "Swap the wind",
+    "line": "When Denmark's windy, we can buy its wind power. When we're windy, they buy ours."
+   },
+   {
+    "q": "electricity cable",
+    "photo": "pylons",
+    "big": "Viking Link",
+    "line": "It's called Viking Link."
+   }
+  ],
+  "ask": "Which country should we plug into next?",
+  "caption": "Viking Link runs 765 km from Lincolnshire to Denmark, mostly under the North Sea. When one side is windy, the other can buy its power.",
+  "source": "National Grid, Viking Link"
+ },
+ {
+  "id": "northsealink",
+  "cover": "A cable to Norway's mountains",
+  "kicker": "North Sea Link",
+  "colour": "hydro",
+  "scenes": [
+   {
+    "q": "norway fjord",
+    "photo": "hydro",
+    "big": "720 km",
+    "line": "There's a cable 720 kilometres long under the North Sea, from Northumberland to Norway."
+   },
+   {
+    "q": "mountain dam lake",
+    "photo": "hydro",
+    "big": "Hydro power",
+    "line": "When we need power, it brings us electricity from Norway's mountain lakes."
+   },
+   {
+    "q": "wind turbines sea",
+    "photo": "offshore",
+    "big": "Two way",
+    "line": "When Britain is windy, the power goes the other way, and Norway saves its water."
+   },
+   {
+    "q": "northumberland coast",
+    "photo": "offshore",
+    "big": "2021",
+    "line": "It opened in 2021, and was the longest undersea power cable in the world."
+   }
+  ],
+  "ask": "Which is better: Norway's water or our wind?",
+  "caption": "North Sea Link runs 720 km under the sea from Northumberland to Norway. When it opened in 2021 it was the world's longest subsea power cable.",
+  "source": "National Grid, North Sea Link"
+ },
+ {
+  "id": "spin",
+  "cover": "One spin, two days of power",
+  "kicker": "Offshore wind",
+  "colour": "wind",
+  "scenes": [
+   {
+    "q": "wind turbine rotating close",
+    "photo": "offshore",
+    "big": "One turn",
+    "line": "How much power is in one turn of a wind turbine?"
+   },
+   {
+    "q": "giant wind turbine blade",
+    "photo": "offshore",
+    "big": "107 m blades",
+    "line": "The biggest offshore turbines have blades over 100 metres long."
+   },
+   {
+    "q": "cosy living room evening",
+    "photo": "home",
+    "big": "2 days",
+    "line": "One turn can make enough electricity for a British home for about two days."
+   },
+   {
+    "q": "wind farm sea aerial",
+    "photo": "offshore",
+    "big": "Dogger Bank",
+    "line": "Turbines this big are spinning right now, off the Yorkshire coast."
+   }
+  ],
+  "ask": "More or less than you guessed?",
+  "caption": "One turn of the biggest offshore turbines (blades over 100 metres long) makes enough electricity for a British home for about two days. Some are spinning at Dogger Bank, off Yorkshire.",
+  "source": "GE Haliade-X 13 MW at Dogger Bank, maker's figure"
+ },
+ {
+  "id": "godalming",
+  "cover": "The town that lit the world",
+  "kicker": "Surrey, 1881",
+  "colour": "hydro",
+  "scenes": [
+   {
+    "q": "old town street night",
+    "photo": "building",
+    "big": "1881",
+    "line": "In 1881, a small town in Surrey did something no town had done before."
+   },
+   {
+    "q": "river water wheel",
+    "photo": "hydro",
+    "big": "Godalming",
+    "line": "Godalming switched on the world's first public electricity supply."
+   },
+   {
+    "q": "street lamps",
+    "photo": "building",
+    "big": "Street lights",
+    "line": "A water wheel on the River Wey powered the town's street lights."
+   },
+   {
+    "q": "city lights aerial",
+    "photo": "pylons",
+    "big": "Everything since",
+    "line": "Every plug in the world since started with ideas like that one."
+   }
+  ],
+  "ask": "Did you know it started in Surrey?",
+  "caption": "In 1881 Godalming in Surrey switched on the world's first public electricity supply, lighting its streets with power from a water wheel on the River Wey.",
+  "source": "Godalming Museum"
+ },
+ {
+  "id": "heatpump",
+  "cover": "3 units of heat for the price of 1",
+  "kicker": "Your home",
+  "colour": "green",
+  "scenes": [
+   {
+    "q": "heat pump house",
+    "photo": "home",
+    "big": "3 for 1",
+    "line": "This box makes about three units of heat for every one unit of electricity it uses."
+   },
+   {
+    "q": "frost winter garden",
+    "photo": "home",
+    "big": "Even at 0°C",
+    "line": "It's a heat pump. It pulls warmth out of the outside air, even when it's freezing."
+   },
+   {
+    "q": "gas boiler flame",
+    "photo": "gas",
+    "big": "Under 100%",
+    "line": "A gas boiler can never give you more heat than the gas you burn."
+   },
+   {
+    "q": "warm home family",
+    "photo": "home",
+    "big": "300%",
+    "line": "A heat pump gives you around 300%."
+   }
+  ],
+  "ask": "Would you get one?",
+  "caption": "A heat pump turns one unit of electricity into about three units of heat, by pulling warmth out of the outside air. A gas boiler can't give more heat than the gas it burns.",
+  "source": "Energy Saving Trust, typical seasonal efficiency about 3"
+ },
+ {
+  "id": "cloudysolar",
+  "cover": "Do solar panels work in Britain?",
+  "kicker": "Myth or fact",
+  "colour": "solar",
+  "scenes": [
+   {
+    "q": "rain clouds sky",
+    "photo": "storm",
+    "big": "Clouds?",
+    "line": "Do solar panels work under British clouds?"
+   },
+   {
+    "q": "solar panels cloudy",
+    "photo": "solar",
+    "big": "Still working",
+    "line": "Yes. On a cloudy day they still make power, just less."
+   },
+   {
+    "q": "solar farm",
+    "photo": "solar",
+    "big": "Cool = good",
+    "line": "And panels like the cold. Heat actually makes them less efficient."
+   },
+   {
+    "q": "solar panels roof sunny",
+    "photo": "solar",
+    "big": "April to September",
+    "line": "Most of their year's power comes from April to September, when the days are long."
+   }
+  ],
+  "ask": "Would you put panels on your roof?",
+  "caption": "Solar panels still work on cloudy days, just at lower output, and they're more efficient when it's cool. Most of a British panel's yearly power comes from April to September.",
+  "source": "Energy Saving Trust; panel temperature coefficients"
+ },
+ {
+  "id": "tidal",
+  "cover": "Power from the tide",
+  "kicker": "Pentland Firth",
+  "colour": "hydro",
+  "scenes": [
+   {
+    "q": "ocean current waves",
+    "photo": "hydro",
+    "big": "Under the sea",
+    "line": "Off the north tip of Scotland, there are turbines on the seabed."
+   },
+   {
+    "q": "strong sea current",
+    "photo": "hydro",
+    "big": "The tide",
+    "line": "They're turned by the tide, racing between the mainland and Orkney."
+   },
+   {
+    "q": "moon over sea",
+    "photo": "hydro",
+    "big": "Years ahead",
+    "line": "And unlike wind, we know the tides years in advance, down to the minute."
+   },
+   {
+    "q": "scotland coast cliffs",
+    "photo": "hydro",
+    "big": "MeyGen",
+    "line": "It's called MeyGen, one of the biggest tidal power projects in the world."
+   }
+  ],
+  "ask": "Should Britain build more of these?",
+  "caption": "MeyGen in Scotland's Pentland Firth uses turbines on the seabed turned by the tide. Tides can be predicted years ahead, unlike wind.",
+  "source": "SAE Renewables, MeyGen"
+ },
+ {
+  "id": "batteryfast",
+  "cover": "Faster than any power station",
+  "kicker": "Grid batteries",
+  "colour": "imports",
+  "scenes": [
+   {
+    "q": "battery storage containers",
+    "photo": "battery",
+    "big": "Big batteries",
+    "line": "Those rows of containers are batteries, and they're popping up all over Britain."
+   },
+   {
+    "q": "electricity sparks",
+    "photo": "battery",
+    "big": "Under 1 second",
+    "line": "When something trips on the grid, they can respond in under a second."
+   },
+   {
+    "q": "power station",
+    "photo": "gas",
+    "big": "Minutes",
+    "line": "A gas power station can take minutes to ramp up."
+   },
+   {
+    "q": "wind farm sunset",
+    "photo": "offshore",
+    "big": "Save the wind",
+    "line": "And they soak up spare wind power at night, to use when we need it."
+   }
+  ],
+  "ask": "Did you know these were batteries?",
+  "caption": "Grid batteries can respond to a problem on the grid in under a second, far faster than a power station, and store spare wind for later.",
+  "source": "National Grid ESO dynamic services"
+ },
+ {
+  "id": "iceland",
+  "cover": "The country running on volcanoes",
+  "kicker": "Iceland",
+  "colour": "hydro",
+  "scenes": [
+   {
+    "q": "iceland waterfall",
+    "photo": "hydro",
+    "big": "Almost 100%",
+    "line": "Almost all of Iceland's electricity comes from waterfalls and volcanoes."
+   },
+   {
+    "q": "geothermal steam",
+    "photo": "hydro",
+    "big": "Geothermal",
+    "line": "Steam from deep underground drives turbines."
+   },
+   {
+    "q": "hot springs iceland",
+    "photo": "hydro",
+    "big": "9 in 10 homes",
+    "line": "And natural hot water heats about nine in ten homes."
+   },
+   {
+    "q": "reykjavik city",
+    "photo": "hydro",
+    "big": "No gas boilers",
+    "line": "So most Icelanders have never needed a gas boiler."
+   }
+  ],
+  "ask": "Would you swap your boiler for a volcano?",
+  "caption": "Almost all of Iceland's electricity comes from hydro and geothermal power, and natural hot water heats about nine in ten homes.",
+  "source": "Orkustofnun, National Energy Authority of Iceland"
+ },
+ {
+  "id": "height",
+  "cover": "Taller than the Gherkin",
+  "kicker": "Dogger Bank",
+  "colour": "wind",
+  "scenes": [
+   {
+    "q": "tall wind turbine",
+    "photo": "offshore",
+    "big": "260 m",
+    "line": "The newest turbines off Yorkshire stand 260 metres to the tip of the blade."
+   },
+   {
+    "q": "london skyline gherkin",
+    "photo": "building",
+    "big": "The Gherkin",
+    "line": "That's taller than London's Gherkin."
+   },
+   {
+    "q": "ship at sea aerial",
+    "photo": "offshore",
+    "big": "Built at sea",
+    "line": "They're put together far out at sea, by ships with legs that stand on the seabed."
+   },
+   {
+    "q": "wind farm sea aerial",
+    "photo": "offshore",
+    "big": "Dogger Bank",
+    "line": "Dogger Bank will be one of the biggest offshore wind farms in the world."
+   }
+  ],
+  "ask": "Would you climb one?",
+  "caption": "The Haliade-X turbines at Dogger Bank reach 260 metres to the blade tip, taller than London's Gherkin.",
+  "source": "GE Vernova / Dogger Bank Wind Farm"
+ }
 ]
