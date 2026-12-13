@@ -221,7 +221,7 @@ def moment_today(d):
 
 VOICE = """You write daily Instagram posts for Where's My Energy From?, a free British site that shows people where their electricity and gas come from.
 
-Your job is to make someone stop scrolling and think "huh, that's interesting, I want to know more". Stats alone are boring. Find the human angle in today's figures: what it means for their washing, their car, their kettle, their part of the country, or their day. If the post has no natural link to home life, don't force one: the interesting fact is enough.
+Your job is to make someone stop scrolling and think "huh, that's interesting, I want to know more". Stats alone are boring. Find the human angle in today's figures: what it means for their washing, their car, their heating, their part of the country, or their day. Don't mention kettles or tea: they've been used too often (Max, 13 Dec). If the post has no natural link to home life, don't force one: the interesting fact is enough.
 
 Voice: warm, curious, a bit playful, plain British English. Talk to "you". Short sentences. No jargon, no hype, no exclamation-mark enthusiasm, at most one emoji in the caption and none on the slides. Never preachy: nobody gets told off for using electricity. No politics, no blaming companies or governments, and no knocking the people of any region. Never bring up privacy, personal data, tracking, cookies or safety: nobody is asking, and raising it only makes people wonder. Never say where our figures come from, and never call them free, public, published or open data: how we work it out stays behind the scenes, which keeps the account worth following. The people who follow us want to see the energy transition happening, so frame things by what is being built and what it can do, not by its limits: a site "can make up to 70 MW", never "70 MW is the most it can make". Stay honest, but look on the bright side.
 
@@ -823,7 +823,7 @@ def render_reel(page, order, beat, style, work, history=()):
     if 'news' in order[:3]:  # yesterday's story needs a year of history, fetched now (about half a minute)
         import news
         story = news.today()
-        if story:
+        if story and story.get('kind') != 'swing':  # records only (Max, 13 Dec): a plain swing Reel got ~200 views, a record 1,000+
             page.evaluate('n => { window.REEL_NEWS = n; }', story)
     for fmt in order:
         tried = sum(1 for r in history if str(r.get('type', '')).startswith(f'reel|{fmt}|'))  # each format's hooks take turns
@@ -944,12 +944,29 @@ def make_reel(history=(), url=None, slot=None):
         track = work / f'made-{soundtrack.STYLES[pick % len(soundtrack.STYLES)]}-{pick % 997}.wav'
         beat = 60 / soundtrack.write(track, pick, seconds=VOICE_MAX_SECONDS + 5)  # long enough for a longer, voiced Reel
     order, style = reel_plan(history, slot)
-    with sync_playwright() as p:
-        browser, page = open_site(p, url)
-        try:
-            info = render_reel(page, order, beat, style, work, history)
-        finally:
-            browser.close()
+    info = None
+    use_footage = footage_turn(history, slot)
+    if use_footage == 'after_news':  # lunchtime: yesterday's news when there's a real record, else a footage explainer
+        order = ['news']
+    elif use_footage:
+        info = footage_reel(work, ff, history)
+    if not info and use_footage is not True:
+        with sync_playwright() as p:
+            browser, page = open_site(p, url)
+            try:
+                info = render_reel(page, order, beat, style, work, history)
+            finally:
+                browser.close()
+    if not info and use_footage == 'after_news':
+        info = footage_reel(work, ff, history)
+    if not info and use_footage is True:  # footage failed: the usual rotation rather than no Reel
+        order = [f for f in order if f != 'news'] or order
+        with sync_playwright() as p:
+            browser, page = open_site(p, url)
+            try:
+                info = render_reel(page, order, beat, style, work, history)
+            finally:
+                browser.close()
     if not info:
         return None
     video = encode_reel(work, info['seconds'], ff, track, first, info.pop('voices', ()), info.pop('fx', None))
@@ -958,7 +975,86 @@ def make_reel(history=(), url=None, slot=None):
     info['bpm'] = round(60 / beat)
     send = SEND.get(info['format'])
     ask = info.get('ask')  # the same question as the end card: comments tell Instagram people care
-    return video, no_sources(info['caption'] + (f'\n\n{ask} Tell me in the comments.' if ask else '') + (f'\n\n{send}' if send else '') + info.pop('signoff')), info
+    info['cover'] = reel_cover(info, history, work)
+    return video, no_sources(info['caption'] + (f'\n\n{ask} Tell me in the comments.' if ask else '') + (f'\n\n{send}' if send else '') + f'\n\n{FOLLOW}' + info.pop('signoff')), info
+
+
+FOLLOW = 'Follow for one energy fact a day.'  # Max, 13 Dec: the Reels gave no reason to follow; every one now says what following gets you
+
+
+def footage_turn(history, slot):
+    """True: make a footage explainer. 'after_news': try the news first, footage if there's no record. False: the usual rotation.
+    Max chose (13 Dec): lunchtime is the news when there's a real record, else footage; evenings alternate footage and the rest."""
+    want = os.environ.get('REEL_FORMAT')
+    if want:
+        return want == 'footage'
+    if slot == 'noon':
+        return 'after_news'
+    if slot == 'pm':
+        evenings = [r for r in sorted(history, key=lambda r: r.get('posted', 0), reverse=True)
+                    if str(r.get('type', '')).startswith('reel') and slot_name(dt.datetime.fromtimestamp(r['posted'] / 1000, dt.timezone.utc)) == 'pm']
+        return not evenings or not str(evenings[0].get('type', '')).startswith('reel|footage')
+    return False
+
+
+def footage_reel(work, ff, history):
+    try:
+        import footage, voice
+        say = (lambda text, path: voice.say(spoken(text), path)) if VOICE else None
+        return footage.make(work, ff, history, say)
+    except Exception as e:
+        print('footage reel not made:', str(e)[:200])
+        return None
+
+
+COVER_FUELS = {'gas': 'gas', 'wind': 'offshore', 'solar': 'solar', 'nuclear': 'nuclear', 'hydro': 'hydro', 'biomass': 'biomass', 'imports': 'interconnector', 'other': 'battery'}
+HEADLINE = """Write the cover headline for an Instagram Reel from a British account about where electricity comes from. It shows on the profile grid, so it must make a stranger tap. 3 to 6 words, at most 34 characters. Plain British English, no hashtags, no emoji, no full stop, no quotation marks. Use only facts and numbers that appear in the Reel's lines; never invent one. Don't start with a date or a day. Make it about what's surprising, not a label (good: "Wind just beat gas by miles"; bad: "Wind share on Saturday")."""
+
+
+def reel_headline(info):
+    """A few words for the cover. Claude writes it from the Reel's own lines; the first spoken line is the fallback."""
+    if info.get('headline'):
+        return info['headline']
+    lines = [t for _, t in (info.get('voice') or [])]
+    fallback = (lines[0] if lines else info['caption'].split('.')[0]).strip().rstrip('.?!')
+    try:
+        import anthropic
+        schema = {'type': 'object', 'additionalProperties': False, 'required': ['headline'], 'properties': {'headline': {'type': 'string'}}}
+        r = anthropic.Anthropic().beta.messages.create(model='claude-opus-5-5', max_tokens=2000, system=[{'type': 'text', 'text': HEADLINE}],
+                                                       messages=[{'role': 'user', 'content': json.dumps({'lines': lines, 'caption': info['caption']}, ensure_ascii=False)}],
+                                                       betas=['server-side-fallback-2026-07-01'], fallbacks='default', output_config={'effort': 'low', 'format': {'type': 'json_schema', 'schema': schema}})
+        got = json.loads(next(b.text for b in r.content if b.type == 'text'))['headline'].strip().strip('"').rstrip('.')
+        nums = set(re.findall(r'\d[\d,.]*', got))
+        said = ' '.join(lines) + ' ' + info['caption']
+        if 2 <= len(got.split()) <= 7 and len(got) <= 40 and all(n.rstrip('.,') in said for n in nums):
+            return got
+        print('headline refused:', got)
+    except Exception as e:
+        print('headline not written:', str(e)[:120])
+    return ' '.join(fallback.split()[:7])
+
+
+def reel_cover(info, history, work):
+    """JPEG bytes for the Reel's cover: a headline over a video frame or photo, or on a bold colour card, taking turns so the
+    grid never shows the same cover twice in a row. None if it can't be drawn (Instagram then uses a frame of the video)."""
+    try:
+        import cover
+        n = sum(1 for r in history if str(r.get('type', '')).startswith('reel'))
+        headline = reel_headline(info)
+        fuel = info.get('colour') or str(info.get('top') or 'green').lower()
+        bg = info.pop('cover_frame', None)
+        if bg is None and n % 2 == 0:
+            pool = [p for p in PHOTOS if p['tag'] == COVER_FUELS.get(fuel, 'pylons')]
+            if pool:
+                f = pathlib.Path(__file__).resolve().parent / 'photos' / pool[n % len(pool)]['file']
+                bg = f if f.exists() else None
+        data = cover.make(headline, bg, fuel, info.get('kicker', ''), seed=n)
+        (work / 'cover.jpg').write_bytes(data)
+        info['headline'] = headline
+        return data
+    except Exception as e:
+        print('cover not made:', str(e)[:200])
+        return None
 
 
 def upload_video(name, data):
@@ -975,8 +1071,8 @@ def upload_video(name, data):
 REEL_TRIAL = True
 
 
-def publish_reel(video_url, caption, thumb):
-    base = dict(media_type='REELS', video_url=video_url, caption=caption, share_to_feed='true', thumb_offset=str(thumb))
+def publish_reel(video_url, caption, thumb, cover_url=None):
+    base = dict(media_type='REELS', video_url=video_url, caption=caption, share_to_feed='true', **({'cover_url': cover_url} if cover_url else {'thumb_offset': str(thumb)}))
     s, d = graph(f'/{IG}/media', 'POST', **base, **({'trial_params': json.dumps({'graduation_strategy': 'SS_PERFORMANCE'})} if REEL_TRIAL else {}))
     if s >= 300 and REEL_TRIAL:  # an account Instagram won't run trials for still gets its Reel, posted normally
         print('trial reel refused, posting normally:', str(d)[:200])
@@ -1005,6 +1101,8 @@ def reel_post(today, slot, history=()):
         OUT.mkdir(exist_ok=True)
         (OUT / 'reel.mp4').write_bytes(video)
         (OUT / 'reel.txt').write_text(caption, encoding='utf8')
+        if info.get('cover'):
+            (OUT / 'reel_cover.jpg').write_bytes(info['cover'])
         if os.environ.get('REEL_SEND') != '1':  # a test can still send it to Telegram, to watch it on the phone (Post it then really posts it)
             return True
     name = f"{today}-{slot}-reel-{time.strftime('%H%M%S', time.gmtime())}"  # a fresh name each attempt: a retry's pieces can't mix with an earlier, longer video's
@@ -1023,13 +1121,19 @@ def reel_post(today, slot, history=()):
             return False
         print('reel sent for approval', name)
         return True
+    cover_url = None
+    if info.get('cover'):
+        try:
+            cover_url = upload(f'{name}-cover', 'data:image/jpeg;base64,' + base64.b64encode(info['cover']).decode())[0]
+        except Exception as e:
+            print('cover not uploaded, using a video frame:', str(e)[:120])
     try:  # straight to Instagram: the checks in encode_reel stand in for the owner's look
-        media = publish_reel(f'{RELAY}/social/vid/{name}.mp4', caption, info['thumb'])
+        media = publish_reel(f'{RELAY}/social/vid/{name}.mp4', caption, info['thumb'], cover_url)
     except Exception as e:
         print('reel not posted:', str(e)[:300])
         relay_soft('telegram', text='Reel turned down by Instagram, posting a normal post.')
         return False
-    relay_soft('log', media_id=media, day=today, type=f"reel|{info['format']}|subj:regions" + (f"|hook:{info['format']}-{info['hook']}|hookstyle:{info.get('hookStyle')}" if info.get('hook') else ''), caption=caption, novelty=0.5)
+    relay_soft('log', media_id=media, day=today, type=f"reel|{info['format']}|subj:regions" + (f"|hook:{info['format']}-{info['hook']}|hookstyle:{info.get('hookStyle')}" if info.get('hook') else '') + (f"|topic:{info['topic']}" if info.get('topic') else '') + ('|cover:headline' if cover_url else ''), caption=caption, novelty=0.5)
     relay_soft('telegram', text=f"Reel posted ({info['format']}): {short(caption.split(chr(10))[0], 60)}")
     print('posted reel', media)
     return True
@@ -1063,7 +1167,7 @@ def refresh_stats(history):
         if s >= 300:
             continue
         stats = {**{k: v for k, v in (row.get('stats') or {}).items() if k in ARCHIVE_KEYS}, 'likes': d.get('like_count', 0), 'comments': d.get('comments_count', 0)}
-        for metrics in ('reach,saved,shares,views', 'reach,saved,shares', 'reach'):  # one measure Meta won't give for a post type fails the whole ask, so fall back
+        for metrics in ('reach,saved,shares,views,ig_reels_avg_watch_time', 'reach,saved,shares,views', 'reach,saved,shares', 'reach'):  # watch time only exists for Reels  # one measure Meta won't give for a post type fails the whole ask, so fall back
             s, ins = graph(f"/{row['media_id']}/insights", metric=metrics)
             if s < 300:
                 stats.update({m['name']: m['values'][0]['value'] for m in ins.get('data', [])})

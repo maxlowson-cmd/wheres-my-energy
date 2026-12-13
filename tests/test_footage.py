@@ -1,0 +1,105 @@
+"""Footage Reel and headline cover tests. Offline: no Pexels key, so every scene uses our own photos.
+
+Run: python -m unittest discover -s tests -v
+"""
+import datetime as dt, io, json, os, pathlib, re, sys, tempfile, unittest
+from unittest import mock
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / 'social'))
+os.environ.setdefault('SOCIAL_KEY', 'test-key')
+os.environ.pop('PEXELS_API_KEY', None)
+for k in ('REEL_FORMAT', 'REEL_TOPIC'):
+    os.environ.pop(k, None)
+
+import agent, cover, footage
+import imageio_ffmpeg
+from PIL import Image
+
+
+def posted(hour, kind, day=1):
+    return {'type': kind, 'posted': int(dt.datetime(2026, 12, day, hour, 15, tzinfo=dt.timezone.utc).timestamp() * 1000)}
+
+
+class Cover(unittest.TestCase):
+    def test_cover_is_a_full_size_jpeg_on_photo_and_colour(self):
+        photo = next(ROOT.glob('social/photos/*.jpg'))
+        for bg in (photo, None):
+            img = Image.open(io.BytesIO(cover.make('A power station hidden inside a mountain', bg, 'hydro', 'Energy fact #1')))
+            self.assertEqual(img.size, (1080, 1920))
+
+    def test_long_headline_still_fits(self):
+        d = Image.new('RGB', (10, 10))
+        from PIL import ImageDraw
+        f, lines = cover.fit(ImageDraw.Draw(d), 'Britain just ran on more wind than at any time since last March', 1080 - 192)
+        self.assertLessEqual(len(lines), 4)
+
+
+class Topics(unittest.TestCase):
+    def test_every_topic_is_complete_and_has_a_source(self):
+        ids = set()
+        for t in footage.TOPICS:
+            self.assertNotIn(t['id'], ids)
+            ids.add(t['id'])
+            for k in ('cover', 'scenes', 'ask', 'caption', 'source'):
+                self.assertTrue(t.get(k), (t['id'], k))
+            self.assertLessEqual(len(t['cover']), 40, t['id'])
+            self.assertGreaterEqual(len(t['scenes']), 3)
+            for s in t['scenes']:
+                self.assertTrue(s['q'] and s['line'] and s['big'])
+                self.assertTrue([p for p in footage.PHOTOS if p['tag'] == s['photo']], (t['id'], s['photo']))
+            self.assertNotIn(t['source'].split(',')[0].lower(), t['caption'].lower())  # posts never name where facts come from
+
+    def test_topics_take_turns(self):
+        seen, history = [], []
+        for n in range(len(footage.TOPICS)):
+            t = footage.pick(history)
+            seen.append(t['id'])
+            history.append({'type': f"reel|footage|topic:{t['id']}", 'posted': n})
+        self.assertEqual(len(set(seen)), len(footage.TOPICS))
+
+
+class Make(unittest.TestCase):
+    def test_footage_reel_from_photos_without_a_key(self):
+        work = pathlib.Path(tempfile.mkdtemp())
+        info = footage.make(work, imageio_ffmpeg.get_ffmpeg_exe(), [], None, 'pylons')
+        self.assertEqual(info['format'], 'footage')
+        self.assertEqual(info['frames'], len(list(work.glob('f*.jpg'))))
+        self.assertTrue(10 < info['seconds'] < 30)
+        self.assertIn('#1', info['kicker'])
+        self.assertEqual(Image.open(work / 'f0000.jpg').size, (1080, 1920))
+
+
+class Turns(unittest.TestCase):
+    def test_noon_tries_news_first(self):
+        self.assertEqual(agent.footage_turn([], 'noon'), 'after_news')
+
+    def test_evenings_alternate(self):
+        self.assertTrue(agent.footage_turn([], 'pm'))
+        self.assertFalse(agent.footage_turn([posted(20, 'reel|footage|topic:x')], 'pm'))
+        self.assertTrue(agent.footage_turn([posted(20, 'reel|race', 2), posted(20, 'reel|footage|topic:x', 1)], 'pm'))
+
+    def test_test_input_wins(self):
+        with mock.patch.dict(os.environ, {'REEL_FORMAT': 'footage'}):
+            self.assertTrue(agent.footage_turn([], 'am'))
+        with mock.patch.dict(os.environ, {'REEL_FORMAT': 'race'}):
+            self.assertFalse(agent.footage_turn([], 'pm'))
+
+    def test_cover_url_replaces_the_frame(self):
+        calls = []
+        def graph(path, method='GET', **p):
+            calls.append(p)
+            return 200, {'id': '1'}
+        with mock.patch.object(agent, 'graph', graph), mock.patch.object(agent, 'wait_ready'), mock.patch.object(agent, 'REEL_TRIAL', False):
+            agent.publish_reel('https://x/v.mp4', 'cap', 1200, 'https://x/c.jpg')
+        self.assertEqual(calls[0].get('cover_url'), 'https://x/c.jpg')
+        self.assertNotIn('thumb_offset', calls[0])
+
+    def test_headline_falls_back_without_claude(self):
+        with mock.patch.dict(sys.modules, {'anthropic': None}):
+            h = agent.reel_headline({'voice': [[0, 'Quick one: how windy was Britain yesterday?']], 'caption': 'x'})
+        self.assertTrue(h.startswith('Quick one'))
+
+
+if __name__ == '__main__':
+    unittest.main()
