@@ -14,20 +14,24 @@ COMMENT_APPROVAL = True  # Max (12 Dec 2026): drafts wait for a tap on Telegram;
 ME = 'wheresmyenergyfrom'
 DAYS = 2  # only look at comments this new: the relay forgets drafts after 3 days, and a late reply looks odd anyway
 MAX_PER_RUN = 6  # a spam wave can't run up the Claude bill
-REPLY_MAX = 600
+REPLY_MAX = 320
+MAX_TURNS = 4  # our replies in one thread before we let it rest, so two bots can't talk forever
 BANNED = re.compile(r'\b(NESO|Elexon|Carbon Intensity API|Octopus|energy-charts|Open-Meteo|public(?:ly)? (?:data|available|information)|free data|open data|published data|as an AI|I am an AI|chatbot)\b', re.I)
 
 VOICE = """You reply to comments on the Instagram account of Where's My Energy From?, a British site that shows people where their electricity and gas come from, by postcode, live.
 
 Write as the person behind the account: someone who knows the GB grid inside out and quietly backs more renewables, storage and grid upgrades, and likes to see progress. Calm and understated, never over the top: no hype, no cheerleading, no exclamation marks, no "huge" or "amazing". Treat the commenter as a fellow enthusiast. Agree where they are right, gently correct where they are wrong, and add one thing they didn't know.
 
+They started a conversation, and the aim is to keep it going: more back-and-forth is better. So leave the door open. Usually end with a short, genuine question back to them (what they think, what they've seen, where they are), and sometimes instead end on an open-ended thought they'll want to answer. Vary it; don't use the same question shape every time. Never a quiz or a sales question.
+
 Rules:
-- Plain English, like a knowledgeable friend. Short: 1 to 3 sentences, under 450 characters. Usually no emoji; one at most.
+- Plain English, like a knowledgeable friend. Match the comment: a real question gets a proper answer in 1 or 2 short sentences (under 250 characters, at most one figure); a throwaway comment or emoji gets a light reply of about the same size. Usually no emoji; one at most.
 - Every figure must be true and current. Use the post's own caption for today's figures. For anything else, search the web and use only facts from reliable sources (grid operator, government, regulator, Carbon Brief, BBC and the like) that you have just read. If you can't confirm a figure, leave it out rather than guess. Give dates for records ("in April this year").
 - Never name or hint at where the site's figures come from, and never call data free, public or open. You can say "the grid operator" when you mean the body that runs the system.
 - No hashtags, no links, no "follow us", no "great question", no sign-off. Don't start with the commenter's handle. You may use their first name if the handle clearly shows one.
 - Never claim to be a person or an AI. Don't promise anything on the owner's behalf.
 - Mention the site only if it really answers what they asked (for example where their own power comes from): say "look up your postcode on the site, link in bio".
+- If earlier_in_thread is given, you are continuing that conversation: answer their latest message, don't repeat what you already said. If they are just saying thanks or signing off, a brief warm close with no question is fine.
 - Skip (set skip true, reply empty) spam, bots, adverts, abuse, a bare tag of another account, and comments by the account itself. A short friendly reply to emoji or praise is fine.
 - If the comment is about something you shouldn't weigh in on (politics of a named party, a person, a complaint about a bill or a supplier), reply briefly and neutrally on the energy facts only, or skip."""
 
@@ -50,12 +54,29 @@ def recent_comments(a, now=None):
     for m in d.get('data', []):
         if not m.get('comments_count'):
             continue
-        s, c = a.graph(f"/{m['id']}/comments", fields='id,text,username,timestamp,replies{username}', limit=50)
+        s, c = a.graph(f"/{m['id']}/comments", fields='id,text,username,timestamp,replies{id,text,username,timestamp}', limit=50)
         if s >= 300:
             raise RuntimeError(f'comments: {s} {str(c)[:200]}')
         for x in c.get('data', []):
-            found.append({**x, 'media': m})
+            item = latest_turn({**x, 'media': m})
+            if item:
+                found.append(item)
     return [x for x in found if wants_reply(x, now)]
+
+
+def latest_turn(c):
+    """The message in a thread that is waiting for us: the comment itself, or their newest reply after ours.
+    Instagram threads are one level deep, so a follow-up is answered on the top comment (parent)."""
+    replies = sorted((c.get('replies') or {}).get('data', []), key=lambda r: r.get('timestamp', ''))
+    ours = [r for r in replies if r.get('username', '').lower() == ME]
+    if not ours:
+        return c
+    if len(ours) >= MAX_TURNS or replies[-1].get('username', '').lower() == ME:
+        return None
+    if replies[-1].get('username', '').lower() != c.get('username', '').lower():
+        return None  # someone else joined in: leave it to the owner
+    turns = [{'by': c['username'], 'text': c.get('text', '')}] + [{'by': r.get('username', ''), 'text': r.get('text', '')} for r in replies[:-1]]
+    return {**replies[-1], 'media': c['media'], 'parent': c['id'], 'thread': turns}
 
 
 def _when(stamp):
@@ -65,8 +86,6 @@ def _when(stamp):
 def wants_reply(c, now):
     if c.get('username', '').lower() == ME or not c.get('text', '').strip():
         return False
-    if any(r.get('username', '').lower() == ME for r in (c.get('replies') or {}).get('data', [])):
-        return False  # already answered, by this or by hand
     return now - _when(c['timestamp']) < DAYS * 86400
 
 
@@ -74,7 +93,7 @@ def check_reply(text):
     """Problems with a draft, so a bad one is redrafted rather than sent."""
     problems = []
     if len(text) > REPLY_MAX:
-        problems.append(f'too long ({len(text)} characters, keep under 450)')
+        problems.append(f'too long ({len(text)} characters, keep under 250)')
     hit = BANNED.search(text)
     if hit:
         problems.append(f'mentions "{hit.group(0)}", which replies must not')
@@ -89,6 +108,8 @@ def draft(c, client=None):
     client = client or anthropic.Anthropic()
     m = c['media']
     brief = {'post_caption': m.get('caption', ''), 'post_date': m.get('timestamp', '')[:10], 'comment_by': c['username'], 'comment': c['text'], 'today': time.strftime('%Y-%m-%d')}
+    if c.get('thread'):
+        brief['earlier_in_thread'] = c['thread']
     messages = [{'role': 'user', 'content': json.dumps(brief, ensure_ascii=False)}]
     for attempt in range(3):
         response = client.beta.messages.create(
@@ -124,8 +145,10 @@ def post_reply(a, comment_id, text):
 def send_approved(a, comment_id):
     """The owner tapped Reply: post exactly the draft they saw."""
     meta = a.relay('comment_get', id=comment_id)
+    s, d = a.graph(f'/{comment_id}', fields='parent_id')  # a follow-up is answered on the top comment
+    target = (d or {}).get('parent_id') if s < 300 else None
     try:
-        post_reply(a, comment_id, meta['reply'])
+        post_reply(a, target or comment_id, meta['reply'])
     except Exception as e:
         print('reply not posted:', str(e)[:300])
         a.relay_soft('comment_retry', id=comment_id)
@@ -140,9 +163,10 @@ def main():
     if os.environ.get('REPLY_TO'):
         return send_approved(a, os.environ['REPLY_TO'])
     todo = []
+    redo = set(filter(None, os.environ.get('REDRAFT', '').replace(',', ' ').split()))  # draft these again, e.g. after a voice change
     for c in recent_comments(a):
         seen = a.relay('comment_seen', id=c['id'])
-        if not seen.get('seen') or (seen.get('failed') and time.time() - seen.get('made', 0) / 1000 > 3600):  # a failed draft is retried hourly
+        if c['id'] in redo or not seen.get('seen') or (seen.get('failed') and time.time() - seen.get('made', 0) / 1000 > 3600):  # a failed draft is retried hourly
             todo.append((c, seen.get('failed')))
     print(len(todo), 'comments to draft')
     for c, failed_before in todo[:MAX_PER_RUN]:

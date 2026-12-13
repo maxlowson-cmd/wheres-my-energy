@@ -17,7 +17,7 @@ class FakeAgent:
         if method == 'POST':
             self.posted.append((path, p['message']))
             return 200, {'id': '99'}
-        return 200, self.data[path]
+        return 200, self.data.get(path, {})
     def relay(self, op, **b):
         if op == 'comment_seen':
             m = self.store.get(b['id'])
@@ -70,6 +70,44 @@ class Comments(unittest.TestCase):
         finally:
             del os.environ['REPLY_TO']
         self.assertEqual(a.posted, [('/100001/replies', 'Fair point, Daniel.')])
+
+    def test_follow_up_after_our_reply(self):
+        ig = instagram()
+        ig['/m1/comments']['data'][2]['username'] = 'bob'
+        ig['/m1/comments']['data'][2]['replies'] = {'data': [
+            {'id': '200001', 'username': 'wheresmyenergyfrom', 'text': 'Wind, mostly. What do you see where you are?', 'timestamp': STAMP(50)},
+            {'id': '200002', 'username': 'bob', 'text': 'Lots of solar here', 'timestamp': STAMP(40)}]}
+        ig['/200002'] = {'parent_id': '100003'}
+        found = {c['id']: c for c in comments.recent_comments(FakeAgent(ig), NOW)}
+        self.assertEqual(sorted(found), ['100001', '200002'])
+        self.assertEqual(found['200002']['parent'], '100003')
+        self.assertEqual([t['by'] for t in found['200002']['thread']], ['bob', 'wheresmyenergyfrom'])
+        a = FakeAgent(ig)
+        self.run_main(a, lambda c: ('Nice.', []))
+        os.environ['REPLY_TO'] = '200002'
+        try:
+            self.run_main(a, None)
+        finally:
+            del os.environ['REPLY_TO']
+        self.assertEqual(a.posted, [('/100003/replies', 'Nice.')])  # answered on the top comment
+
+    def test_thread_rests_when_ours_is_last_or_someone_else_joins(self):
+        ig = instagram()
+        c = ig['/m1/comments']['data'][2]
+        self.assertIsNone(comments.latest_turn({**c, 'media': {}}))
+        c['replies']['data'].append({'id': '3', 'username': 'stranger', 'text': 'hi', 'timestamp': STAMP(1)})
+        c['replies']['data'][0]['timestamp'] = STAMP(5)
+        self.assertIsNone(comments.latest_turn({**c, 'media': {}}))
+
+    def test_redraft(self):
+        a = FakeAgent(instagram())
+        self.run_main(a, lambda c: ('Long old draft.', []))
+        os.environ['REDRAFT'] = '100001'
+        try:
+            self.run_main(a, lambda c: ('Short new one?', []))
+        finally:
+            del os.environ['REDRAFT']
+        self.assertEqual(a.store['100001']['reply'], 'Short new one?')
 
     def test_failed_draft_telegrams_once(self):
         a = FakeAgent(instagram())
