@@ -178,7 +178,7 @@ async function dashboard(url, env) {
   const live = new Map(ig ? ig.media.map((m) => [m.id, m]) : []);
   posts.forEach((p) => {
     const now = live.get(p.media_id), saved = p.stats ? JSON.parse(p.stats) : {};
-    rows.push({ table: 'post', post: p.media_id, day: p.day, group: postGroup(p.type), likes: now ? now.like_count ?? 0 : saved.likes ?? null, comments: now ? now.comments_count ?? 0 : saved.comments ?? null, reach: saved.reach ?? null, link: now ? now.permalink : null, caption: String(p.caption || '').split('\n')[0].slice(0, 120) });
+    rows.push({ table: 'post', post: p.media_id, day: p.day, group: postGroup(p.type), likes: now ? now.like_count ?? 0 : saved.likes ?? null, comments: now ? now.comments_count ?? 0 : saved.comments ?? null, reach: saved.reach ?? null, views: saved.views ?? null, shares: saved.shares ?? null, saves: saved.saved ?? null, watch_s: saved.ig_reels_avg_watch_time != null ? Math.round(saved.ig_reels_avg_watch_time / 100) / 10 : null, kind: String(p.type || '').startsWith('reel') ? String(p.type).split('|')[1] || 'reel' : 'picture', topic: (String(p.type || '').match(/\|(?:topic|hook):([^|]+)/) || [])[1] || null, link: now ? now.permalink : null, caption: String(p.caption || '').split('\n')[0].slice(0, 120) });
   });
   rows.push({ table: 'summary', followers: ig ? ig.followers : null, following: ig ? ig.following : null, instagram_posts: ig ? ig.posts : null, alert_signups: alerts[0].n, share_opens: grouped('share').reduce((a, s) => a + s[1], 0), counting_since: counted, taken: new Date().toISOString() });
   return new Response(JSON.stringify(rows), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });

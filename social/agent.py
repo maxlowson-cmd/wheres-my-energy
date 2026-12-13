@@ -221,7 +221,7 @@ def moment_today(d):
 
 VOICE = """You write daily Instagram posts for Where's My Energy From?, a free British site that shows people where their electricity and gas come from.
 
-Your job is to make someone stop scrolling and think "huh, that's interesting, I want to know more". Stats alone are boring. Find the human angle in today's figures: what it means for their washing, their car, their kettle, their part of the country, or their day. If the post has no natural link to home life, don't force one: the interesting fact is enough.
+Your job is to make someone stop scrolling and think "huh, that's interesting, I want to know more". Stats alone are boring. Find the human angle in today's figures: what it means for their washing, their car, their heating, their part of the country, or their day. Don't mention kettles or tea: they've been used too often (Max, 13 Dec). If the post has no natural link to home life, don't force one: the interesting fact is enough.
 
 Voice: warm, curious, a bit playful, plain British English. Talk to "you". Short sentences. No jargon, no hype, no exclamation-mark enthusiasm, at most one emoji in the caption and none on the slides. Never preachy: nobody gets told off for using electricity. No politics, no blaming companies or governments, and no knocking the people of any region. Never bring up privacy, personal data, tracking, cookies or safety: nobody is asking, and raising it only makes people wonder. Never say where our figures come from, and never call them free, public, published or open data: how we work it out stays behind the scenes, which keeps the account worth following. The people who follow us want to see the energy transition happening, so frame things by what is being built and what it can do, not by its limits: a site "can make up to 70 MW", never "70 MW is the most it can make". Stay honest, but look on the bright side.
 
@@ -1167,7 +1167,7 @@ def refresh_stats(history):
         if s >= 300:
             continue
         stats = {**{k: v for k, v in (row.get('stats') or {}).items() if k in ARCHIVE_KEYS}, 'likes': d.get('like_count', 0), 'comments': d.get('comments_count', 0)}
-        for metrics in ('reach,saved,shares,views', 'reach,saved,shares', 'reach'):  # one measure Meta won't give for a post type fails the whole ask, so fall back
+        for metrics in ('reach,saved,shares,views,ig_reels_avg_watch_time', 'reach,saved,shares,views', 'reach,saved,shares', 'reach'):  # watch time only exists for Reels  # one measure Meta won't give for a post type fails the whole ask, so fall back
             s, ins = graph(f"/{row['media_id']}/insights", metric=metrics)
             if s < 300:
                 stats.update({m['name']: m['values'][0]['value'] for m in ins.get('data', [])})
