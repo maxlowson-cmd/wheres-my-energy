@@ -976,10 +976,12 @@ def make_reel(history=(), url=None, slot=None):
     send = SEND.get(info['format'])
     ask = info.get('ask')  # the same question as the end card: comments tell Instagram people care
     info['cover'] = reel_cover(info, history, work)
-    return video, no_sources(info['caption'] + (f'\n\n{ask} Tell me in the comments.' if ask else '') + (f'\n\n{send}' if send else '') + f'\n\n{FOLLOW}' + info.pop('signoff')), info
+    signoff = info.pop('signoff').replace('\n\nSee where your power comes from: wheresmyenergyfrom.co.uk (link in bio)', '')  # the call to action below says it, higher up
+    return video, no_sources(info['caption'] + f'\n\n{SITE_CTA}' + (f'\n\n{ask} Tell me in the comments.' if ask else '') + (f'\n\n{send}' if send else '') + signoff), info
 
 
-FOLLOW = 'Follow for one energy fact a day.'  # Max, 13 Dec: the Reels gave no reason to follow; every one now says what following gets you
+# Max, 13 Dec: the goal is people using the site, not an energy page to follow. Every Reel points to it, straight after the story.
+SITE_CTA = "👉 What's powering your home right now? Put your postcode in at wheresmyenergyfrom.co.uk (link in bio)."
 
 
 def footage_turn(history, slot):
