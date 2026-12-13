@@ -1,0 +1,197 @@
+"""The footage explainer Reel: real moving video of a striking thing (a turbine, a tanker, a mountain), one wow fact told in
+four short voiced lines, a big number on each scene and word-by-word captions. Max asked for this on 13 Dec 2026 after
+pointing at Interesting Engineering: real footage and bold headline covers, not a chart reading itself out.
+
+Footage comes from Pexels (free for commercial use and editing, no credit needed) when the PEXELS_API_KEY secret is set.
+Without it, or when a search finds nothing, the scene uses a photo from our own library with a slow push-in, so the Reel
+always gets made. Topics and their facts live in footage.json, each with where the fact comes from (never said in a post).
+"""
+import json, os, pathlib, random, subprocess, urllib.parse, urllib.request
+from PIL import Image, ImageDraw
+
+import cover
+
+HERE = pathlib.Path(__file__).resolve().parent
+TOPICS = json.loads((HERE / 'footage.json').read_text(encoding='utf8'))
+PHOTOS = json.loads((HERE / 'photos.json').read_text(encoding='utf8'))
+W, H, FPS = 1080, 1920, 30
+END_SECONDS = 2.6
+UA = 'wheresmyenergy-reels/1.0 (+https://www.wheresmyenergyfrom.co.uk)'
+
+
+def pick(history, topic=None):
+    """The topic used longest ago (never used first). REEL_TOPIC picks one in a test."""
+    want = topic or os.environ.get('REEL_TOPIC')
+    if want:
+        return next((t for t in TOPICS if t['id'] == want), TOPICS[0])
+    last = {}
+    for n, row in enumerate(sorted(history, key=lambda r: str(r.get('posted', '')), reverse=True)):
+        for part in str(row.get('type', '')).split('|'):
+            if part.startswith('topic:'):
+                last.setdefault(part[6:], n)
+    return sorted(TOPICS, key=lambda t: (-last.get(t['id'], 10 ** 6), TOPICS.index(t)))[0]
+
+
+def pexels(query, secs, work, n):
+    """Download a portrait (or any) HD clip for the query at least `secs` long. Returns its path or None."""
+    key = os.environ.get('PEXELS_API_KEY')
+    if not key:
+        return None
+    try:
+        url = 'https://api.pexels.com/videos/search?' + urllib.parse.urlencode({'query': query, 'per_page': 15, 'size': 'medium'})
+        with urllib.request.urlopen(urllib.request.Request(url, headers={'Authorization': key, 'User-Agent': UA}), timeout=30) as r:
+            vids = json.loads(r.read()).get('videos', [])
+        vids = [v for v in vids if v.get('duration', 0) >= secs + .5]
+        vids.sort(key=lambda v: (v['height'] < v['width'], -v.get('duration', 0) > -30))  # portrait first
+        for v in vids[:5]:
+            files = sorted((f for f in v.get('video_files', []) if f.get('file_type') == 'video/mp4' and (f.get('height') or 0) >= 720),
+                           key=lambda f: abs(min(f['width'], f['height']) - 1080))
+            if not files:
+                continue
+            out = work / f'clip{n}.mp4'
+            with urllib.request.urlopen(urllib.request.Request(files[0]['link'], headers={'User-Agent': UA}), timeout=90) as r:
+                out.write_bytes(r.read())
+            if out.stat().st_size > 50_000:
+                return out
+    except Exception as e:
+        print('footage search failed:', query, str(e)[:120])
+    return None
+
+
+def photo_for(tag, seed):
+    pool = [p for p in PHOTOS if p['tag'] == tag] or [p for p in PHOTOS if p['tag'] in ('offshore', 'pylons')]
+    p = pool[seed % len(pool)]
+    path = HERE / 'photos' / p['file']
+    return path if path.exists() else None
+
+
+def clip_frames(ff, clip, secs, into, first):
+    """Frames first.. of the clip, filling 9:16, as JPEGs. Returns how many."""
+    n = round(secs * FPS)
+    subprocess.run([ff, '-y', '-loglevel', 'error', '-ss', '0.5', '-i', str(clip), '-t', f'{secs:.3f}', '-vf',
+                    f'scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={FPS}', '-start_number', str(first), '-q:v', '3',
+                    str(into / 'f%04d.jpg')], check=True)
+    got = sum(1 for i in range(first, first + n + 5) if (into / f'f{i:04d}.jpg').exists())
+    last = into / f'f{first + got - 1:04d}.jpg'
+    for i in range(first + got, first + n):  # a clip shorter than the line: hold its last frame
+        (into / f'f{i:04d}.jpg').write_bytes(last.read_bytes())
+    for i in range(first + n, first + got):
+        (into / f'f{i:04d}.jpg').unlink(missing_ok=True)
+    return n
+
+
+def photo_frames(photo, secs, into, first, seed):
+    """A still photo with a slow push-in and drift, so it still moves."""
+    n = round(secs * FPS)
+    img = cover.fill(Image.open(photo)).resize((int(W * 1.18), int(H * 1.18)), Image.LANCZOS)
+    rnd = random.Random(seed)
+    dx, dy = rnd.choice((-1, 1)), rnd.choice((-1, 1))
+    for i in range(n):
+        t = i / max(n - 1, 1)
+        z = 1.16 - .12 * t if seed % 2 else 1.04 + .12 * t
+        cw, ch = int(W * 1.18 / z), int(H * 1.18 / z)
+        cx = (img.width - cw) / 2 + dx * 30 * t
+        cy = (img.height - ch) / 2 + dy * 40 * t
+        img.crop((int(cx), int(cy), int(cx) + cw, int(cy) + ch)).resize((W, H), Image.BILINEAR).save(into / f'f{first + i:04d}.jpg', quality=88)
+    return n
+
+
+def chunks(words, most=3):
+    out, cur = [], []
+    for w in words:
+        cur.append(w)
+        if len(cur) >= most or w[2].endswith((',', '.', '?', '!', ':')):
+            out.append(cur)
+            cur = []
+    return out + ([cur] if cur else [])
+
+
+def overlay(path, big, accent, caption, lit, t, kicker=''):
+    """Draw the scene's big number (pops in over the first few frames) and the spoken words onto one frame."""
+    img = Image.open(path).convert('RGB')
+    shade = Image.new('L', (1, H))
+    for y in range(H):
+        shade.putpixel((0, y), int(170 * max(0, 1 - y / (H * .42)) + 150 * max(0, (y - H * .55) / (H * .45))))
+    img = Image.composite(Image.new('RGB', (W, H), (0, 0, 0)), img, shade.resize((W, H)))
+    d = ImageDraw.Draw(img)
+    if big:
+        k = min(1, t / .25)
+        f, lines = cover.fit(d, big, W - 160, most=2, big=int(150 * (.85 + .15 * k)), small=70)
+        y = 300
+        for line in lines:
+            d.text((80, y), line, font=f, fill=accent if k >= 1 else tuple(int(c * k + 255 * (1 - k)) for c in accent))
+            y += int(f.size * 1.05)
+    if kicker:
+        d.text((80, 230), kicker.upper(), font=cover.font(40, 700, 'Figtree.ttf'), fill=(255, 255, 255))
+    if caption:
+        f = cover.font(74, 800)
+        text = ' '.join(w for _, _, w in caption)
+        width = d.textlength(text, font=f)
+        x, y = (W - width) / 2, 1280
+        for n, (_, _, w) in enumerate(caption):
+            d.text((x, y), w, font=f, fill=accent if n == lit else (255, 255, 255), stroke_width=6, stroke_fill=(0, 0, 0))
+            x += d.textlength(w + ' ', font=f)
+    img.save(path, quality=88)
+
+
+def end_card(into, first, ask, accent, seconds):
+    n = round(seconds * FPS)
+    img = Image.new('RGB', (W, H), (15, 33, 29))
+    d = ImageDraw.Draw(img)
+    f, lines = cover.fit(d, ask, W - 200, most=4, big=120, small=70)
+    y = 700
+    for line in lines:
+        d.text((100, y), line, font=f, fill=(230, 242, 238))
+        y += int(f.size * 1.08)
+    d.text((100, y + 50), 'Tell me in the comments', font=cover.font(52, 700, 'Figtree.ttf'), fill=accent)
+    d.text((100, 1500), 'Follow for one energy fact a day', font=cover.font(46, 600, 'Figtree.ttf'), fill=(157, 184, 176))
+    d.text((100, 1570), '@wheresmyenergyfrom', font=cover.font(46, 700, 'Figtree.ttf'), fill=(230, 242, 238))
+    for i in range(n):
+        img.save(into / f'f{first + i:04d}.jpg', quality=88)
+    return n
+
+
+def make(work, ff, history=(), say=None, topic=None):
+    """Draw the footage Reel into work/f0000.jpg ... Returns info shaped like the page Reels' (format, frames, seconds, thumb,
+    caption, ask, voices, cover image) or None. `say(text, path)` voices a line and returns its seconds (None: no voice)."""
+    t = pick(history, topic)
+    number = 1 + sum(1 for r in history if str(r.get('type', '')).startswith('reel|footage'))  # a numbered series gives people a reason to follow
+    kicker = f"Energy fact #{number}" + (f" · {t['kicker']}" if t.get('kicker') else '')
+    accent = cover.FUEL.get(t.get('colour'), cover.FUEL['green'])
+    import voice
+    voices, frame, plan = [], 0, []
+    for n, s in enumerate(t['scenes']):
+        path = work / f'voice{n}.wav'
+        secs = say(s['line'], path) if say else None
+        words = voice.words(s['line'], path, secs) if secs else voice.guess_words(s['line'], 3.2)
+        length = max(2.4, (secs or 3.2) + .35)
+        plan.append((s, length, words, secs))
+    seed = sum(map(ord, t['id']))
+    first_frame = None
+    for n, (s, length, words, secs) in enumerate(plan):
+        start = frame
+        clip = pexels(s['q'], length, work, n)
+        if clip:
+            frame += clip_frames(ff, clip, length, work, frame)
+            src = 'pexels'
+        else:
+            photo = photo_for(s.get('photo', 'offshore'), seed + n)
+            if not photo:
+                return None
+            frame += photo_frames(photo, length, work, frame, seed + n)
+            src = 'photo'
+        print('footage scene', n, src, f'{length:.1f}s', s['q'])
+        if first_frame is None:
+            first_frame = Image.open(work / f'f{start + 8:04d}.jpg').copy()
+        if secs:
+            voices.append((start / FPS, work / f'voice{n}.wav'))
+        groups = chunks(words)
+        for i in range(start, frame):
+            at = (i - start) / FPS
+            cap = next((g for g in reversed(groups) if g[0][0] <= at), groups[0] if groups else [])
+            lit = max((k for k, w in enumerate(cap) if w[0] <= at), default=-1)
+            overlay(work / f'f{i:04d}.jpg', s.get('big'), accent, cap, lit, at, kicker if n == 0 else '')
+    frame += end_card(work, frame, t['ask'], accent, END_SECONDS)
+    return {'format': 'footage', 'topic': t['id'], 'frames': frame, 'seconds': frame / FPS, 'thumb': 300, 'caption': t['caption'], 'ask': t['ask'],
+            'voices': voices, 'headline': t['cover'], 'kicker': kicker, 'number': number, 'colour': t.get('colour', 'green'), 'cover_frame': first_frame,
+            'hook': t['id'], 'hookStyle': 'footage', 'signoff': '\n\nSee where your power comes from: wheresmyenergyfrom.co.uk (link in bio)\n\n#energy #renewables #uk #electricity'}

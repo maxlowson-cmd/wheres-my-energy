@@ -16,7 +16,7 @@ on:
         description: 'Make a Reel instead of a picture post (1 or 0)'
         default: '0'
       reel_format:
-        description: 'Which Reel to make in a test: two, homes, guess, race, day or clock (blank takes turns)'
+        description: 'Which Reel to make in a test: footage, news, two, homes, guess, race, day, clock ... (blank takes turns)'
         default: ''
       reel_style:
         description: 'Which look in a test: dark, light or sunrise (blank takes turns)'
@@ -32,6 +32,9 @@ on:
         default: ''
       reel_voice:
         description: 'In a test, which ElevenLabs voice id reads the Reel (blank: the usual one)'
+        default: ''
+      reel_topic:
+        description: 'In a test of the footage Reel, which topic (an id in social/footage.json; blank takes turns)'
         default: ''
 
 permissions:
@@ -58,7 +61,7 @@ jobs:
           python-version: '3.12'
       - name: Install the browser
         run: |
-          pip install playwright==1.48.0 anthropic imageio-ffmpeg==0.5.1 numpy==2.1.3 piper-tts==1.9.0
+          pip install playwright==1.48.0 anthropic imageio-ffmpeg==0.5.1 numpy==2.1.3 piper-tts==1.9.0 pillow
           playwright install --with-deps chromium
       - name: Build this branch's page for the Reel
         if: ${{ inputs.reel_page == '1' }}
@@ -77,6 +80,8 @@ jobs:
           REEL: ${{ inputs.reel }}
           PUBLISH_REEL: ${{ inputs.publish_reel }}
           REEL_FORMAT: ${{ inputs.reel_format }}
+          REEL_TOPIC: ${{ inputs.reel_topic }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}  # stock video for the footage Reel; without it the Reel uses our own photos
           REEL_STYLE: ${{ inputs.reel_style }}
           REEL_SEND: ${{ inputs.reel_send }}
         run: |
