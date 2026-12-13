@@ -113,6 +113,30 @@ class Turns(unittest.TestCase):
             h = agent.reel_headline({'voice': [[0, 'Quick one: how windy was Britain yesterday?']], 'caption': 'x'})
         self.assertTrue(h.startswith('Quick one'))
 
+class Places(unittest.TestCase):
+    def test_people_clips_are_off_topic(self):
+        self.assertTrue(footage.people('sea, surfer, waves'))
+        self.assertTrue(footage.people('beach, wind turbine'))
+        self.assertFalse(footage.people('wind turbine, offshore, sea'))
+
+    def test_map_scene_draws_a_locator(self):
+        with tempfile.TemporaryDirectory() as d:
+            n = footage.locator_frames({'lat': 53.885, 'lon': 1.791, 'name': 'Hornsea 2', 'from': {'lat': 53.912, 'lon': -0.168}}, 1.0, pathlib.Path(d), 0, (88, 160, 220))
+            self.assertEqual(n, 30)
+            self.assertEqual(Image.open(pathlib.Path(d) / 'f0029.jpg').size, (1080, 1920))
+
+    def test_map_spots_are_in_britain(self):
+        for t in footage.TOPICS:
+            for s in t['scenes']:
+                if s.get('map'):
+                    self.assertTrue(49.5 < s['map']['lat'] < 61 and -8.7 < s['map']['lon'] < 2.6, t['id'])
+                    self.assertTrue(s['map']['name'])
+
+    def test_site_call_is_search_your_area(self):  # Max, 13 Dec: never ask for a postcode, it reads like we want to know where you live
+        self.assertIn('Search your area', footage.CTA_LINE)
+        self.assertNotIn('postcode', footage.CTA_LINE.lower())
+        self.assertNotIn('postcode', agent.SITE_CTA.lower())
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -152,7 +152,16 @@
     "q": "offshore wind farm aerial",
     "photo": "offshore",
     "big": "89 km out",
-    "line": "89 kilometres off Yorkshire, there's a forest of 165 wind turbines."
+    "line": "89 kilometres off Yorkshire, there's a forest of 165 wind turbines.",
+    "map": {
+     "lat": 53.885,
+     "lon": 1.791,
+     "name": "Hornsea 2",
+     "from": {
+      "lat": 53.912,
+      "lon": -0.168
+     }
+    }
    },
    {
     "q": "wind turbine blade close",
@@ -168,7 +177,7 @@
     "place": "Hornsea"
    },
    {
-    "q": "wind turbines sunset",
+    "q": "offshore wind farm",
     "photo": "offshore",
     "big": "Hornsea 2",
     "line": "It's called Hornsea 2, and it's one of the biggest wind farms on Earth."
@@ -265,7 +274,12 @@
     "q": "nuclear power plant",
     "photo": "nuclear",
     "big": "Calder Hall",
-    "line": "It was Calder Hall, the first nuclear power station in the world to supply a national grid at full scale."
+    "line": "It was Calder Hall, the first nuclear power station in the world to supply a national grid at full scale.",
+    "map": {
+     "lat": 54.418,
+     "lon": -3.495,
+     "name": "Calder Hall"
+    }
    },
    {
     "q": "cooling towers",
@@ -364,7 +378,12 @@
     "q": "construction site cranes",
     "photo": "nuclear",
     "big": "Somerset",
-    "line": "In Somerset, Britain is building its first new nuclear power station in a generation."
+    "line": "In Somerset, Britain is building its first new nuclear power station in a generation.",
+    "map": {
+     "lat": 51.207,
+     "lon": -3.13,
+     "name": "Hinkley Point C"
+    }
    },
    {
     "q": "nuclear power plant",
@@ -546,7 +565,12 @@
     "q": "river water wheel",
     "photo": "hydro",
     "big": "Godalming",
-    "line": "Godalming switched on the world's first public electricity supply."
+    "line": "Godalming switched on the world's first public electricity supply.",
+    "map": {
+     "lat": 51.186,
+     "lon": -0.612,
+     "name": "Godalming"
+    }
    },
    {
     "q": "street lamps",
@@ -663,7 +687,12 @@
     "q": "scotland coast cliffs",
     "photo": "hydro",
     "big": "MeyGen",
-    "line": "It's called MeyGen, one of the biggest tidal power projects in the world."
+    "line": "It's called MeyGen, one of the biggest tidal power projects in the world.",
+    "map": {
+     "lat": 58.661,
+     "lon": -3.135,
+     "name": "MeyGen"
+    }
    }
   ],
   "ask": "Should Britain build more of these?",
@@ -769,7 +798,12 @@
     "q": "wind farm sea aerial",
     "photo": "offshore",
     "big": "Dogger Bank",
-    "line": "Dogger Bank will be one of the biggest offshore wind farms in the world."
+    "line": "Dogger Bank will be one of the biggest offshore wind farms in the world.",
+    "map": {
+     "lat": 54.83,
+     "lon": 1.92,
+     "name": "Dogger Bank"
+    }
    }
   ],
   "ask": "Would you climb one?",
