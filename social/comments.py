@@ -44,7 +44,7 @@ def _agent():
     return agent
 
 
-def recent_comments(a, now=None):
+def recent_comments(a, now=None, redo=()):
     """New comments on the last 15 posts that nobody from the account has answered yet."""
     now = now or time.time()
     s, d = a.graph(f'/{a.IG}/media', fields='id,caption,timestamp,comments_count,permalink', limit=15)
@@ -61,7 +61,7 @@ def recent_comments(a, now=None):
             item = latest_turn({**x, 'media': m})
             if item:
                 found.append(item)
-    return [x for x in found if wants_reply(x, now)]
+    return [x for x in found if wants_reply(x, now, redo)]
 
 
 def latest_turn(c):
@@ -83,10 +83,10 @@ def _when(stamp):
     return calendar.timegm(time.strptime(stamp[:19], '%Y-%m-%dT%H:%M:%S'))  # Instagram gives UTC (+0000)
 
 
-def wants_reply(c, now):
+def wants_reply(c, now, redo=()):
     if c.get('username', '').lower() == ME or not c.get('text', '').strip():
         return False
-    return now - _when(c['timestamp']) < DAYS * 86400
+    return c['id'] in redo or now - _when(c['timestamp']) < DAYS * 86400  # an asked-for redraft may be older
 
 
 def check_reply(text):
@@ -164,7 +164,7 @@ def main():
         return send_approved(a, os.environ['REPLY_TO'])
     todo = []
     redo = set(filter(None, os.environ.get('REDRAFT', '').replace(',', ' ').split()))  # draft these again, e.g. after a voice change
-    for c in recent_comments(a):
+    for c in recent_comments(a, redo=redo):
         seen = a.relay('comment_seen', id=c['id'])
         if c['id'] in redo or not seen.get('seen') or (seen.get('failed') and time.time() - seen.get('made', 0) / 1000 > 3600):  # a failed draft is retried hourly
             todo.append((c, seen.get('failed')))

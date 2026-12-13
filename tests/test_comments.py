@@ -108,6 +108,7 @@ class Comments(unittest.TestCase):
         finally:
             del os.environ['REDRAFT']
         self.assertEqual(a.store['100001']['reply'], 'Short new one?')
+        self.assertEqual([c['id'] for c in comments.recent_comments(FakeAgent(instagram()), NOW, {'100002'})], ['100001', '100002'])  # an old one on request
 
     def test_failed_draft_telegrams_once(self):
         a = FakeAgent(instagram())
