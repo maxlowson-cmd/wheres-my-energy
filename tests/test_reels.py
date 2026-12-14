@@ -26,11 +26,12 @@ from playwright.sync_api import sync_playwright
 IMAGE_ID = re.compile(r'^[a-z0-9-]{4,40}$')  # the relay's rule for stored names (worker.js)
 TMP = pathlib.Path(tempfile.mkdtemp(prefix='wme-reel-'))
 PAGE = None
+NOW = reel_fixture.test_now()
 
 
 def setUpModule():
     global PAGE
-    PAGE = reel_fixture.build_page(TMP / 'site')
+    PAGE = reel_fixture.build_page(TMP / 'site', now=NOW)
 
 
 class Browser:
@@ -40,6 +41,7 @@ class Browser:
         cls.pw = sync_playwright().start()
         cls.browser = cls.pw.chromium.launch(executable_path=os.environ.get('WME_CHROMIUM') or None)
         ctx = cls.browser.new_context(viewport={'width': 1080, 'height': 1400})
+        ctx.clock.set_fixed_time(NOW)  # the page's clock matches the fixture day
         ctx.route('**/*', lambda r: r.continue_() if r.request.url.startswith(('file:', 'data:')) else r.abort())
         cls.page = ctx.new_page()
         cls.errors = []
@@ -133,7 +135,7 @@ class FormatsAndLooks(Browser, unittest.TestCase):
 
 class NoStoryDays(unittest.TestCase):
     def reel(self, tweak, fmt):
-        url = reel_fixture.build_page(TMP / f'site-{fmt}-{tweak.__name__}', tweak)
+        url = reel_fixture.build_page(TMP / f'site-{fmt}-{tweak.__name__}', tweak, now=NOW)
         Browser.open(url)
         try:
             return Browser.page.evaluate('([f, b, s]) => WMESocial.reel(f, b, s)', [fmt, .5, 'dark'])

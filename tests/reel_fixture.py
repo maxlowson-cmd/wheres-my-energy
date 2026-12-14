@@ -108,6 +108,14 @@ def news_story(now=None):
     return news.story(news_slots(now))
 
 
+def test_now():
+    """Mid-afternoon UK time today: the price Reel needs 8 hours of today and a real wind swing, so tests run at a fixed
+    hour (the page clock is pinned to it too) and pass whatever time CI runs."""
+    import zoneinfo
+    uk = dt.datetime.now(zoneinfo.ZoneInfo('Europe/London')).replace(hour=15, minute=0, second=0, microsecond=0)
+    return uk.astimezone(dt.timezone.utc)
+
+
 def build_page(folder, tweak=None, now=None):
     """Write folder/index.html and return its file:// URL."""
     import assemble
