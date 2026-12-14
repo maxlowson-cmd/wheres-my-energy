@@ -56,7 +56,7 @@ def _day(iso):
     return dt.datetime.strptime(iso, '%Y-%m-%dT%H:%MZ').replace(tzinfo=dt.timezone.utc).astimezone(LONDON).date()
 
 
-def story(slots):
+def story(slots, avoid=()):
     """The day's story from fetch()'s half-hours, or None when there's too little data. Shares are % of Britain's power."""
     days = collections.defaultdict(list)
     for iso, regs in slots:
@@ -76,6 +76,8 @@ def story(slots):
         beaten = [d for d in past if (daily[d][k] >= v if way == 'high' else daily[d][k] <= v)]
         since = beaten[-1] if beaten else None
         n = (yday - since).days - 1 if since else len(past)
+        if fuel in avoid or (fuel == 'gas' and way == 'low' and 'wind' in avoid):  # a fuel the last Reels were about counts for less (Max, 14 Dec: too much wind)
+            w *= .35
         if n >= MIN_DAYS and (best is None or n * w > best['score']):
             best = {'kind': way, 'fuel': fuel, 'days': n, 'since': since.isoformat() if since else None, 'score': n * w}
     hourly = {f: [round(r[1][18][k], 1) for r in sorted(days[yday])] for k, f in enumerate(FUELS)}
@@ -93,9 +95,9 @@ def story(slots):
             'rival': rival, 'rivalV': round(daily[yday][FUELS.index(rival)], 1), 'rivalAvg': round(sum(daily[d][FUELS.index(rival)] for d in full[-365:]) / len(full[-365:]), 1)}
 
 
-def today(now=None):
+def today(now=None, avoid=()):
     try:
-        return story(fetch(now))
+        return story(fetch(now), avoid)
     except Exception as e:  # no news Reel today; the other formats carry on
         print('news not fetched:', str(e)[:160])
         return None

@@ -21,17 +21,21 @@ CTA_LINE = "What's powering your area right now? Search your area now, at the li
 UA = 'wheresmyenergy-reels/1.0 (+https://www.wheresmyenergyfrom.co.uk)'
 
 
-def pick(history, topic=None):
+def pick(history, topic=None, avoid=()):
     """The topic used longest ago (never used first). REEL_TOPIC picks one in a test."""
     want = topic or os.environ.get('REEL_TOPIC')
     if want:
         return next((t for t in TOPICS if t['id'] == want), TOPICS[0])
     last = {}
-    for n, row in enumerate(sorted(history, key=lambda r: str(r.get('posted', '')), reverse=True)):
+    for n, row in enumerate(sorted(history, key=lambda r: (str(r.get('posted', '')).isdigit() or isinstance(r.get('posted'), (int, float)), float(r['posted']) if isinstance(r.get('posted'), (int, float)) else 0, str(r.get('posted', ''))), reverse=True)):
         for part in str(row.get('type', '')).split('|'):
             if part.startswith('topic:'):
                 last.setdefault(part[6:], n)
-    return sorted(TOPICS, key=lambda t: (-last.get(t['id'], 10 ** 6), TOPICS.index(t)))[0]
+    newest = sorted(last, key=last.get)[:2]
+    recent = set(avoid) | {t.get('colour') for t in TOPICS if t['id'] in newest}  # the fuel of the last Reels waits its turn (Max, 14 Dec: too much wind)
+    queue = sorted(TOPICS, key=lambda t: (-last.get(t['id'], 10 ** 6), TOPICS.index(t)))
+    due = [t for t in queue[:6] if (t['id'] in last) == (queue[0]['id'] in last)]  # a never-used topic is never put off for a used one
+    return next((t for t in due if t.get('colour') not in recent), queue[0])  # within the 6 due longest, so every topic still comes round
 
 
 OFF_TOPIC = {'surf', 'surfer', 'surfers', 'surfing', 'surfboard', 'beach', 'swim', 'swimming', 'swimmer', 'bikini', 'people', 'person',
@@ -342,4 +346,4 @@ def make(work, ff, history=(), say=None, topic=None, insert=None, insert_after=2
     frame += end_card(work, frame, t['ask'], accent, end_secs)
     return {'format': 'footage', 'topic': t['id'], 'frames': frame, 'seconds': frame / FPS, 'thumb': 300, 'caption': t['caption'], 'ask': t['ask'],
             'voices': voices, 'headline': t['cover'], 'kicker': kicker, 'number': number, 'colour': t.get('colour', 'green'), 'cover_frame': first_frame,
-            'hook': t['id'], 'hookStyle': 'footage', 'signoff': '\n\nSee where your power comes from: wheresmyenergyfrom.co.uk (link in bio)\n\n#energy #renewables #uk #electricity'}
+            'hook': t['id'], 'hookStyle': 'footage', 'focus': t.get('colour'), 'signoff': '\n\nSee where your power comes from: wheresmyenergyfrom.co.uk (link in bio)\n\n#energy #renewables #uk #electricity'}

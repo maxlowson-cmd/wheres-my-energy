@@ -137,6 +137,19 @@ class Places(unittest.TestCase):
         self.assertNotIn('postcode', footage.CTA_LINE.lower())
         self.assertNotIn('postcode', agent.SITE_CTA.lower())
 
+class Variety(unittest.TestCase):  # Max, 14 Dec: nearly every Reel was about wind
+    def test_recent_fuels(self):
+        h = [{'type': 'reel|price|subj:regions', 'posted': 3}, {'type': 'reel|news|fuel:solar', 'posted': 2}, {'type': 'picture|x', 'posted': 4}]
+        self.assertEqual(agent.recent_fuels(h), {'wind', 'solar'})
+
+    def test_wind_formats_wait_after_wind(self):
+        order, _ = agent.reel_plan([{'type': 'reel|race|subj:regions', 'posted': 1}], 'pm')
+        self.assertFalse(set(order[:3]) & set(agent.WIND_FORMATS))
+
+    def test_footage_skips_the_recent_fuel(self):
+        t = footage.pick([], avoid={'hydro'})
+        self.assertNotEqual(t.get('colour'), 'hydro')
+
 
 if __name__ == '__main__':
     unittest.main()

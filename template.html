@@ -3041,7 +3041,7 @@
           { id: 'bill', say: () => 'Your energy bill has a secret enemy. It isn\'t the wind.' },
           { id: 'myth', say: () => 'People say wind power is expensive. Here\'s what actually happened today.' },
         ],
-        voice: (s) => [[0, 'Does wind make power cheaper?'], [4, `Here's ${s.when.weekday}. Watch two lines: how windy it was, and what power cost.`], [13, `In the windiest hours, a unit cost about ${s.price.windy.pence} pence.`], [15, `When the wind dropped? ${s.price.calm.pence}.`], [20, 'Because when the wind stops, gas fills the gap. And gas sets the price.']],
+        voice: (s) => [[0, 'Does wind make power cheaper?'], [4, `Here's ${s.when.weekday}. Blue is how windy it was. Red is what power cost.`], [8, s.price.trend], [13, `In the windiest hours, a unit cost about ${s.price.windy.pence} pence.`], [15, `When the wind dropped? ${s.price.calm.pence}.`], [20, 'Because when the wind stops, gas fills the gap. And gas sets the price.']],
         ok: (s) => !!s.price && s.price.calm.p - s.price.windy.p >= 8 && s.price.windy.wind - s.price.calm.wind >= 6,
         caption: (s) => `Wind against the price of power, ${s.when.date}. In the windiest hours (wind about ${s.price.windy.wind}% of the mix) wholesale power cost about ${s.price.windy.pence}p a unit. In the calmest (${s.price.calm.wind}%) it was ${s.price.calm.pence}p. When the wind drops, gas plants fill the gap, and gas is expensive. Where's yours from?`,
         frame(c, t, i, s, B) {
@@ -3066,6 +3066,7 @@
             setFont(c, 30, 600, BODY); c.fillStyle = DK.muted; ['00:00', clock.format(new Date(Date.parse(SNAPSHOT.start) + last.x * SLOT))].forEach((txt, q) => { c.textAlign = q ? 'right' : 'left'; c.fillText(txt, q ? Math.max(X(shown - 1), x0 + 200) : x0, bot + 50); }); c.textAlign = 'left';
             slam(c, 'Wind, share of the power', M, 400, 56, wcol, 4 * B, t);
             slam(c, `Price: ${(last.p / 10).toFixed(1)}p a unit`, M, 490, 64, pcol, 5 * B, t, { glow: true });
+            if (t > 8 * B) { setFont(c, 48, 800, DISPLAY); const tw = c.measureText(k.tag).width + 48; c.fillStyle = 'rgba(0,0,0,.55)'; c.beginPath(); c.roundRect(M, 1560, tw, 76, 38); c.fill(); slam(c, k.tag, M + 24, 1614, 48, DK.ink, 8 * B, t); }  /* the trend, in words, on the graph */
           } else if (t < 20 * B) {
             [[k.windy, 'Windiest hours', wcol, 640, 13], [k.calm, 'Calmest hours', pcol, 1240, 15]].forEach(([q, label, col2, y, b0]) => {
               const t0 = b0 * B;
@@ -3630,7 +3631,14 @@
         if (rows.length < 16) return null;
         const sorted = rows.slice().sort((a, b) => b.wind - a.wind), q = Math.max(3, Math.floor(rows.length / 4)), avg = (a, k) => a.reduce((t, r) => t + r[k], 0) / a.length;
         const side = (a) => ({ wind: Math.round(avg(a, 'wind')), p: avg(a, 'p'), pence: (avg(a, 'p') / 10).toFixed(1) });
-        return { rows, windy: side(sorted.slice(0, q)), calm: side(sorted.slice(-q)), hours: Math.round(rows.length / 2) };
+        /* say what the lines do, so nobody is left guessing (Max, 14 Dec): which way the wind went across the day, and the price the other way */
+        const third = Math.max(2, Math.floor(rows.length / 3)), head = rows.slice(0, third), tail = rows.slice(-third);
+        const dw = avg(tail, 'wind') - avg(head, 'wind'), dp = avg(tail, 'p') - avg(head, 'p');
+        const trend = Math.abs(dw) >= 4 && dw * dp < 0
+          ? `See it? As the wind ${dw < 0 ? 'dropped' : 'picked up'}, the price ${dp > 0 ? 'climbed' : 'fell'}. They move opposite ways.`
+          : 'See it? Every time the blue goes up, the red comes down. More wind, cheaper power.';
+        const tag = Math.abs(dw) >= 4 && dw * dp < 0 ? (dw < 0 ? 'Wind down, price up' : 'Wind up, price down') : 'More wind, cheaper power';
+        return { rows, windy: side(sorted.slice(0, q)), calm: side(sorted.slice(-q)), hours: Math.round(rows.length / 2), trend, tag };
       };
       /* grams of CO2 per kWh across Britain for a half hour: the average of the regions */
       const gco2 = (x) => { const v = Object.values(SNAPSHOT.regions).map((r) => r[x]).filter((q) => q != null); return v.length ? v.reduce((a, q) => a + q, 0) / v.length : null; };
@@ -3730,7 +3738,7 @@
       reelSpec = s;
       const seconds = F.beats * s.beat;
       s.frames = Math.round(seconds * 30);
-      return { format, ask: (typeof ASK[format] === 'function' ? ASK[format](s) : ASK[format]) || '', seconds, fps: 30, frames: Math.round(seconds * 30), thumb: Math.round(F.cover * s.beat * 1000) /* the cover: a moment when the big number has finished counting up and every label is in */, caption: F.caption(s), top: top.name, low: low.name, voice: F.voice ? hooked(F.voice(s), s) : null, hook: s.hook ? s.hook.id : null, hookStyle: s.hook ? styleOf(format, s.hook.id) : null, voiceEnd: F.end ? F.end(s) : F.beats - 3, beats: F.beats };
+      return { format, ask: (typeof ASK[format] === 'function' ? ASK[format](s) : ASK[format]) || '', seconds, fps: 30, frames: Math.round(seconds * 30), thumb: Math.round(F.cover * s.beat * 1000) /* the cover: a moment when the big number has finished counting up and every label is in */, caption: F.caption(s), top: top.name, low: low.name, voice: F.voice ? hooked(F.voice(s), s) : null, hook: s.hook ? s.hook.id : null, hookStyle: s.hook ? styleOf(format, s.hook.id) : null, focus: ({ price: 'wind', race: 'wind', months: 'wind', guess: s.guess.fuel, news: s.news && s.news.fuel, fuelmap: window.REEL_MAPFUEL })[format] || null /* the fuel the Reel is about, so Reels don't all end up about wind */, voiceEnd: F.end ? F.end(s) : F.beats - 3, beats: F.beats };
     }
     /* a voiced Reel's clock: [[video seconds, story seconds], ...] knots. A scene with a long line plays on longer, the rest keep their pace */
     function storyAt(x) {
