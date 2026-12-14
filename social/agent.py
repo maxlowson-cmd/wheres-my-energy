@@ -468,21 +468,23 @@ def choose_cover(pick, spec, sheet, history, is_hook, explainer, seed, explain_t
     return cover, label, credit
 
 
-STORY_LOOKS = ['chart:light', 'photo', 'chart:sunrise', 'scene', 'chart:paper', 'poster']  # Max, 14 Dec 2026: stories were all the same dark map, so they take turns between these, never dark
-STORY_GAP = 3  # stories before the same look can come back
-STORY_DARK_SCENES = ('explain', 'night', 'car', 'cables', 'storm', 'sea', 'nuclear', 'globe', 'pylons')  # night-time drawings: a story should be bright
+STORY_LOOKS = ['chart:light', 'chart:sunrise', 'chart:paper']  # Max, 14 Dec 2026: stories were all the same dark map, so the map or chart comes in these bright colours, never dark
+STORY_GAP = 2  # stories before the same colour can come back
 
 
 def choose_story(pick, spec, cover, cover_label, lead_part, words, eyebrow, history, cat, seed):
-    """The day's Instagram story: a look not used in the last few stories, the post's words, and the panel that sends people to the site.
+    """The day's Instagram story: a real photo or the post's map or chart in a bright colour, taking turns, the post's words, and the panel that sends people to the site.
     Returns (part id, overrides for image(), label for the log)."""
     rng = random.Random(seed)
     newest = sorted(history, key=lambda r: r['posted'], reverse=True)
     past = [part.split(':', 1)[1] for row in newest for part in row['type'].split('|') if part.startswith('story:')]
     recent = [p if p.startswith('chart') else p.split(':')[0] for p in past[:STORY_GAP]]
     chartable = not (lead_part[1] or {}).get('cover')  # a ready-made page has no chart behind it, only its own picture
-    looks = [x for x in STORY_LOOKS if chartable or not x.startswith('chart')]
-    look = rng.choice([x for x in looks if x not in recent] or looks)
+    # Max, 14 Dec 2026: 'more photos, maps, infographics', so a real photo and the post's own map or chart take turns
+    if not chartable or (past and not past[0].startswith('photo')):
+        look = 'photo'
+    else:
+        look = rng.choice([x for x in STORY_LOOKS if x not in recent] or STORY_LOOKS)
     big = spec.get('big') if spec.get('big') and str(words)[:1].islower() else None  # 'of Britain's power...' needs its figure in front
     text = {'text': words, 'eyebrow': eyebrow, 'big': big}
     if look.startswith('chart'):
@@ -490,20 +492,12 @@ def choose_story(pick, spec, cover, cover_label, lead_part, words, eyebrow, hist
     if cover.get('look') == look:  # the feed's own picture, so the story looks like the post it leads to
         return 'cover', {'cover': {**cover, **text, 'swipe': False}, 'full': True}, cover_label
     shown = [part.split(':', 1)[1] for row in newest for part in row['type'].split('|') if part.startswith(('cover:', 'story:'))]
-    scene, tags = cover_subject(pick, spec)
-    if look == 'photo':
-        pool = [p for p in PHOTOS if p['tag'] in tags and f"photo:{p['file']}" not in shown[:PHOTO_GAP]] or [p for p in PHOTOS if f"photo:{p['file']}" not in shown[:PHOTO_GAP]] or PHOTOS
-        p = rng.choice(pool)
-        raw = (pathlib.Path(__file__).resolve().parent / 'photos' / p['file']).read_bytes()
-        art = {'look': 'photo', 'photo': 'data:image/jpeg;base64,' + base64.b64encode(raw).decode(), 'credit': f"Photo: {p['place']}. {p['artist']}, {p['license']}"}
-        return 'cover', {'cover': {**art, **text}, 'full': True}, f"photo:{p['file']}"
-    if look == 'scene':
-        spare = ['hills', 'roof', 'kettle']  # drawings that don't name a fuel, for posts whose own drawing is a night one
-        options = [s for s in [scene] + SPARE_SCENES.get(scene or '', []) + spare if s and s not in STORY_DARK_SCENES and f'scene:{s}' not in shown[:SCENE_GAP]]
-        name = options[0] if options else rng.choice(spare)
-        return 'cover', {'cover': {'look': 'scene', 'scene': name, **text}, 'full': True}, f'scene:{name}'
-    colour = rng.choice([c for c in POSTER_COLOURS.get(cat, POSTER_ALL) if f'poster:{c}' not in shown[:2]] or [c for c in POSTER_ALL if f'poster:{c}' not in shown[:2]])
-    return 'cover', {'cover': {'look': 'poster', 'colour': colour, **text}, 'full': True}, f'poster:{colour}'
+    _, tags = cover_subject(pick, spec)
+    pool = [p for p in PHOTOS if p['tag'] in tags and f"photo:{p['file']}" not in shown[:PHOTO_GAP]] or [p for p in PHOTOS if f"photo:{p['file']}" not in shown[:PHOTO_GAP]] or PHOTOS
+    p = rng.choice(pool)
+    raw = (pathlib.Path(__file__).resolve().parent / 'photos' / p['file']).read_bytes()
+    art = {'look': 'photo', 'photo': 'data:image/jpeg;base64,' + base64.b64encode(raw).decode(), 'credit': f"Photo: {p['place']}. {p['artist']}, {p['license']}"}
+    return 'cover', {'cover': {**art, **text}, 'full': True}, f"photo:{p['file']}"
 
 
 def photo_pages(pages, history, seed):
