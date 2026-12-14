@@ -651,6 +651,30 @@ def pick_track(history):
     return tracks[used % len(tracks)]  # take turns, so the same track never plays twice in a row
 
 
+WIND_FORMATS = ('price', 'race', 'months')  # formats that are always about wind
+
+
+def recent_fuels(history, n=2):
+    """The fuels the last n Reels were about, from their fuel: tags (older rows: price/race are wind, footage its topic's colour)."""
+    out = []
+    try:
+        import footage
+        colour = {t['id']: t.get('colour') for t in footage.TOPICS}
+    except Exception:
+        colour = {}
+    for row in sorted(history, key=lambda r: str(r.get('posted', '')), reverse=True):
+        parts = str(row.get('type', '')).split('|')
+        if parts[0] != 'reel':
+            continue
+        tag = next((p[5:] for p in parts if p.startswith('fuel:')), None)
+        if tag is None and len(parts) > 1:
+            tag = 'wind' if parts[1] in WIND_FORMATS else colour.get(next((p[6:] for p in parts if p.startswith('topic:')), ''))
+        out.append(tag)
+        if len(out) >= n:
+            break
+    return {f for f in out if f}
+
+
 def reel_plan(history, slot=None):
     """Which formats to try, in order, and which look. Formats take turns; looks take turns out of step with them, so over
     formats x looks Reels every format appears in every look. REEL_FORMAT and REEL_STYLE (tests) pick one."""
@@ -667,6 +691,8 @@ def reel_plan(history, slot=None):
         order = sorted(REEL_FORMATS, key=lambda f: (-last.get(f, 10 ** 6), REEL_FORMATS.index(f)))
     else:
         order = list(REEL_FORMATS[used % k:] + REEL_FORMATS[:used % k])
+    if 'wind' in recent_fuels(history):  # Max, 14 Dec: nearly every Reel was about wind; wind-only formats wait their turn
+        order = [f for f in order if f not in WIND_FORMATS] + [f for f in order if f in WIND_FORMATS]
     if slot == 'noon':
         order = [f for f in order if f in NOON_FORMATS] + [f for f in order if f not in NOON_FORMATS]
         order = ['news'] + [f for f in order if f != 'news']  # the lunchtime Reel is yesterday's news, whenever there's a story
@@ -864,7 +890,7 @@ def render_reel(page, order, beat, style, work, history=()):
     page.evaluate('p => { window.REEL_PHOTOS = p; }', reel_photos())
     if 'news' in order[:3]:  # yesterday's story needs a year of history, fetched now (about half a minute)
         import news
-        story = news.today()
+        story = news.today(avoid=recent_fuels(history))
         if story and story.get('kind') != 'swing':  # records only (Max, 13 Dec): a plain swing Reel got ~200 views, a record 1,000+
             page.evaluate('n => { window.REEL_NEWS = n; }', story)
     for fmt in order:
@@ -1074,7 +1100,7 @@ def footage_reel(work, ff, history, url=None):
     try:
         import footage, voice
         say = (lambda text, path: voice.say(spoken(text), path)) if VOICE else None
-        topic = footage.pick(history)
+        topic = footage.pick(history, avoid=recent_fuels(history))
         try:
             insert = fuel_map(topic, url)
         except Exception as e:  # the footage Reel still goes out without its map
@@ -1212,7 +1238,7 @@ def reel_post(today, slot, history=()):
         print('reel not posted:', str(e)[:300])
         relay_soft('telegram', text='Reel turned down by Instagram, posting a normal post.')
         return False
-    relay_soft('log', media_id=media, day=today, type=f"reel|{info['format']}|subj:regions" + (f"|hook:{info['format']}-{info['hook']}|hookstyle:{info.get('hookStyle')}" if info.get('hook') else '') + (f"|topic:{info['topic']}" if info.get('topic') else '') + ('|cover:headline' if cover_url else ''), caption=caption, novelty=0.5)
+    relay_soft('log', media_id=media, day=today, type=f"reel|{info['format']}|subj:regions" + (f"|hook:{info['format']}-{info['hook']}|hookstyle:{info.get('hookStyle')}" if info.get('hook') else '') + (f"|topic:{info['topic']}" if info.get('topic') else '') + (f"|fuel:{info['focus']}" if info.get('focus') else '') + ('|cover:headline' if cover_url else ''), caption=caption, novelty=0.5)
     relay_soft('telegram', text=f"Reel posted ({info['format']}): {short(caption.split(chr(10))[0], 60)}")
     print('posted reel', media)
     return True
