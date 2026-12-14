@@ -1650,6 +1650,7 @@
   const fuelDk = (k) => DK[k] || DK.other;
   /* each kind of post has its own colour, so a glance at the feed shows what's what */
   const CATEGORY = { now: '#4fd6a2', history: '#f2b84b', new: '#5db4f0', explain: '#b79cf2', fact: '#ff8a70' };
+  const BRIGHT_CATEGORY = { now: '#178a60', history: '#b7791f', new: '#1d6fa5', explain: '#6941c6', fact: '#c2410c' };  /* the same colours, dark enough to read on a pale story */
   const accent = (s) => s.accent || CATEGORY[s.cat] || DK.go;  // a slide about one fuel wears that fuel's colour
   const DISPLAY = '"Bricolage Grotesque", "Trebuchet MS", sans-serif', BODY = 'Figtree, "Segoe UI", sans-serif';
   const W = 1080, H = 1920, M = 72;
@@ -1680,8 +1681,19 @@
     c.fillStyle = accent(s) + '29'; c.beginPath(); c.roundRect(M, 244, w + 52, 60, 30); c.fill();
     c.fillStyle = accent(s); c.fillText(s.eyebrow, M + 26, 285);
     if ('letterSpacing' in c) c.letterSpacing = '0px';
-    (s.foot || []).slice(0, 2).forEach((line, i, all) => { setFont(c, 26, 500, BODY); c.fillStyle = DK.muted; c.fillText(line, M, 1612 - (all.length - 1 - i) * 34); });
-    setFont(c, 40, 700, DISPLAY); c.fillStyle = DK.ink; c.fillText('wheresmyenergyfrom.co.uk', M, 1672);
+    const low = s.cta ? 1724 + ((s.foot || []).length > 1 ? 34 : 0) : 1612;  /* under the panel, still above Instagram's reply bar */
+    (s.foot || []).slice(0, 2).forEach((line, i, all) => { setFont(c, 26, 500, BODY); c.fillStyle = DK.muted; c.fillText(line, M, low - (all.length - 1 - i) * 34); });
+    if (s.cta) storyCta(c, accent(s), DK.blur ? DK.bg0 : '#ffffff');
+    else { setFont(c, 40, 700, DISPLAY); c.fillStyle = DK.ink; c.fillText('wheresmyenergyfrom.co.uk', M, 1672); }
+  }
+  /* the end of every Instagram story: the API can't add a link sticker, so the panel says how to reach the link in two taps (Max, 14 Dec 2026) */
+  function storyCta(c, bg, ink) {
+    c.save(); c.shadowColor = 'rgba(0,0,0,.25)'; c.shadowBlur = 30; c.shadowOffsetY = 8; c.fillStyle = bg; c.beginPath(); c.roundRect(M - 12, 1458, W - 2 * M + 24, 222, 36); c.fill(); c.restore();
+    c.fillStyle = ink; setFont(c, 66, 800, DISPLAY); c.fillText('Search your area', M + 28, 1546);
+    setFont(c, 36, 600, BODY); c.fillText('Tap our name at the top, then the link', M + 28, 1610);
+    setFont(c, 30, 700, BODY); c.globalAlpha = .8; c.fillText('wheresmyenergyfrom.co.uk', M + 28, 1656); c.globalAlpha = 1;
+    c.save(); c.strokeStyle = ink; c.lineWidth = 9; c.lineCap = 'round'; c.lineJoin = 'round'; const ax = W - M - 70, ay = 1500;
+    c.beginPath(); c.moveTo(ax + 40, ay + 110); c.lineTo(ax - 20, ay + 50); c.moveTo(ax - 20, ay + 50); c.lineTo(ax - 20, ay + 96); c.moveTo(ax - 20, ay + 50); c.lineTo(ax + 26, ay + 50); c.stroke(); c.restore();
   }
   /* places a slide might name, so its map can show where they are: model coordinates as model.xy() makes them */
   const PLACE_LL = { 'St Fergus': [57.578, -1.835], Easington: [53.646, 0.117], Bacton: [52.862, 1.468], Teesside: [54.625, -1.19], 'Milford Haven': [51.7, -5.1], 'Isle of Grain': [51.445, 0.708], 'South Hook': [51.708, -5.118], 'Dragon LNG': [51.69, -5.07], Dinorwig: [53.119, -4.114], 'Hornsea': [53.885, 1.791], 'Dogger Bank': [54.83, 1.92], 'Hinkley Point': [51.207, -3.13], Sizewell: [52.214, 1.62], Heysham: [54.029, -2.916], Torness: [55.968, -2.408], Hartlepool: [54.635, -1.181], Drax: [53.736, -0.998], 'Calder Hall': [54.418, -3.495], Sellafield: [54.418, -3.495], Peterhead: [57.478, -1.79], Blyth: [55.14, -1.52], Godalming: [51.186, -0.612], MeyGen: [58.661, -3.135], 'Pentland Firth': [58.7, -3.1], 'Whitelee': [55.68, -4.27], 'Beatrice': [58.26, -2.88], 'Walney': [54.04, -3.52], 'London Array': [51.63, 1.5], 'Cruachan': [56.4, -5.11], 'Bicker Fen': [52.92, -0.18] };
@@ -1900,7 +1912,7 @@
       const k = 7.4, ox = M - 60, oy = 340;
       const bolt = s.cat ? accent(s) : DK.solar;
       c.save(); c.shadowColor = bolt; c.shadowBlur = DK.blur; c.fillStyle = bolt; c.beginPath(); [[18, 5], [9, 18], [15, 18], [14, 27], [23, 14], [17, 14]].forEach(([x, y], i) => (i ? c.lineTo(ox + x * k, oy + y * k) : c.moveTo(ox + x * k, oy + y * k))); c.closePath(); c.fill(); c.restore();
-      const size = fitSize(c, s.text, W - 2 * M, 900, [104, 96, 88, 80, 72, 64], 800, DISPLAY, 1.1);
+      const size = fitSize(c, s.text, W - 2 * M, s.cta ? 700 : 900, [104, 96, 88, 80, 72, 64, 58], 800, DISPLAY, 1.1);
       textLines(c, s.text, M, 620 + size, W - 2 * M, size, 800, DISPLAY, DK.ink, 1.1, 14);
       storyChrome(c, s);
       if (s.swipe) { setFont(c, 40, 700, BODY); c.fillStyle = accent(s); c.textAlign = 'right'; c.fillText('Swipe \u2192', W - M, 1672); c.textAlign = 'left'; }
@@ -2275,7 +2287,18 @@
       try { await Promise.all([document.fonts.load('800 80px "Bricolage Grotesque"'), document.fonts.load('700 80px "Bricolage Grotesque"'), document.fonts.load('600 30px Figtree'), document.fonts.load('700 30px Figtree'), document.fonts.load('500 30px Figtree')]); } catch (e) {}
       const cv = document.createElement('canvas');
       cv.width = W; cv.height = H;
-      if (format === 'story') { artists[s.art](cv.getContext('2d'), s); return cv.toDataURL('image/jpeg', .92); }
+      if (format === 'story') {
+        /* stories take turns between brighter palettes (Max, 14 Dec 2026: the dark ones all looked the same) and always end on the panel that sends people to the site */
+        const look = over && over.style && REEL_LOOKS[over.style];
+        if (over && over.cta) s.cta = true;
+        if (look) {
+          const swap = (v) => { const k = v && Object.keys(DARK).find((x) => DARK[x] === v); return k ? look[k] : v; };
+          Object.assign(DK, look);
+          if (!look.blur) { s.accent = swap(s.accent) || BRIGHT_CATEGORY[s.cat] || DK.go; s.glow = swap(s.glow); }
+        }
+        try { artists[s.art](cv.getContext('2d'), s); } finally { Object.assign(DK, DARK); }
+        return cv.toDataURL('image/jpeg', .92);
+      }
       artists[s.art](cv.getContext('2d'), { ...s, overlay: true });
       /* a feed post can be no taller than 4:5, so the story layout is scaled onto a shorter background */
       const f = document.createElement('canvas'), c = f.getContext('2d'), FH = 1350, glow = s.glow || accent(s);
