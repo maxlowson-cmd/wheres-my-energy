@@ -202,8 +202,8 @@
   .score li.todo .linkbtn { justify-self: start; color: var(--muted); }
   #scoreShareBlock .pair > * { flex: 1 1 auto; }
   .scorepic { width: 62%; max-width: 15rem; margin: .2rem auto; border-radius: 12px; display: block; box-shadow: 0 6px 20px color-mix(in srgb, var(--ink) 18%, transparent); }
-  .scorebar { display: flex; align-items: center; gap: .6rem; width: 100%; margin: .7rem 0 0; padding: .6rem .9rem; font: inherit; font-size: .92rem; color: var(--ink); background: color-mix(in srgb, var(--go) 12%, var(--panel)); border: 1px solid color-mix(in srgb, var(--go) 35%, var(--line)); border-radius: 12px; cursor: pointer; text-align: left; }
-  .scorebar b { margin-left: auto; color: var(--go); font-weight: 700; white-space: nowrap; }
+  .scorebar { display: flex; align-items: center; gap: .6rem; width: 100%; margin: .6rem 0 0; padding: .3rem .1rem; font: inherit; font-size: .85rem; color: var(--muted); background: none; border: 0; cursor: pointer; text-align: left; }  /* a quiet progress line under Next, so it isn't mistaken for the way on */
+  .scorebar b { margin-left: auto; color: var(--muted); font-weight: 500; text-decoration: underline; white-space: nowrap; }
   .scorebar .pips { display: flex; gap: .25rem; }
   .scorebar .pips i { width: .55rem; height: .55rem; border-radius: 50%; background: var(--line); }
   .scorebar .pips i.on { background: var(--go); }
@@ -242,6 +242,7 @@
   }
 
   .nav { display: flex; align-items: center; gap: .75rem; }
+  .nav #next { background: var(--go); color: var(--go-ink); border-color: var(--go); }  /* the way on is the one bright button */
   .arrow { flex: none; width: 2.6rem; height: 2.6rem; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font: inherit; font-size: 1.1rem; cursor: pointer; }
   .dots { display: flex; gap: .4rem; flex: 1; }
   .dot { width: .6rem; height: .6rem; padding: 0; border: 0; border-radius: .3rem; background: var(--bar); cursor: pointer; transition: width .25s; }
@@ -648,12 +649,12 @@
       </article>
     </div>
 
-    <button class="scorebar" id="scoreBar" type="button" hidden></button>
     <div class="nav">
       <button class="arrow" id="prev" type="button" aria-label="Previous card">&#8592;</button>
       <div class="dots" id="dots"></div>
       <button class="next" id="next" type="button"></button>
     </div>
+    <button class="scorebar" id="scoreBar" type="button" hidden></button>
     <div class="factline">
       <p class="note"><b>Did you know?</b> <span id="factText"></span> <a id="factSource" target="_blank" rel="noopener"></a></p>
       <button class="linkbtn" id="factNext" type="button">Another one</button>
@@ -1584,7 +1585,7 @@
     $('scoreLeft').textContent = got === rows.length ? '' : 'Lines fill in as you go through the cards.';
     const bar = $('scoreBar'), last = names.length - 1;
     bar.hidden = current === last;
-    bar.innerHTML = `<span class="pips">${rows.map((r) => `<i class="${r.open ? 'on' : ''}"></i>`).join('')}</span><span>${got === rows.length ? 'Your scorecard is ready' : `Your scorecard: ${got} of ${rows.length}`}</span><b>See it &rarr;</b>`;
+    bar.innerHTML = `<span class="pips">${rows.map((r) => `<i class="${r.open ? 'on' : ''}"></i>`).join('')}</span><span>${got === rows.length ? 'Your scorecard is ready' : `Your scorecard: ${got} of ${rows.length}`}</span><b>${got === rows.length ? 'Open it' : 'Skip to it'}</b>`;
   }
   $('scoreBar').addEventListener('click', () => { countEvent('step', 'tap-scorebar'); go(cards.length - 1); });
   $('scoreVs').addEventListener('click', () => $('shareVs').click());
