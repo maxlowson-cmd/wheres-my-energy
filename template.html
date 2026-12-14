@@ -1659,6 +1659,16 @@
     (s.foot || []).slice(0, 2).forEach((line, i, all) => { setFont(c, 26, 500, BODY); c.fillStyle = DK.muted; c.fillText(line, M, 1612 - (all.length - 1 - i) * 34); });
     setFont(c, 40, 700, DISPLAY); c.fillStyle = DK.ink; c.fillText('wheresmyenergyfrom.co.uk', M, 1672);
   }
+  /* places a slide might name, so its map can show where they are: model coordinates as model.xy() makes them */
+  const PLACE_LL = { 'St Fergus': [57.578, -1.835], Easington: [53.646, 0.117], Bacton: [52.862, 1.468], Teesside: [54.625, -1.19], 'Milford Haven': [51.7, -5.1], 'Isle of Grain': [51.445, 0.708], 'South Hook': [51.708, -5.118], 'Dragon LNG': [51.69, -5.07], Dinorwig: [53.119, -4.114], 'Hornsea': [53.885, 1.791], 'Dogger Bank': [54.83, 1.92], 'Hinkley Point': [51.207, -3.13], Sizewell: [52.214, 1.62], Heysham: [54.029, -2.916], Torness: [55.968, -2.408], Hartlepool: [54.635, -1.181], Drax: [53.736, -0.998], 'Calder Hall': [54.418, -3.495], Sellafield: [54.418, -3.495], Peterhead: [57.478, -1.79], Blyth: [55.14, -1.52], Godalming: [51.186, -0.612], MeyGen: [58.661, -3.135], 'Pentland Firth': [58.7, -3.1], 'Whitelee': [55.68, -4.27], 'Beatrice': [58.26, -2.88], 'Walney': [54.04, -3.52], 'London Array': [51.63, 1.5], 'Cruachan': [56.4, -5.11], 'Bicker Fen': [52.92, -0.18] };
+  const llToXY = ([lat, lon]) => [(lon + 2) * 111.32 * Math.cos(54 * Math.PI / 180), (lat - 54) * 110.57];
+  function placeIn(text) {
+    if (!text) return null;
+    const hits = Object.keys(PLACE_LL).map((name) => [name, text.search(new RegExp(`\\b${name}\\b`, 'i'))]).filter(([, at]) => at >= 0).sort((a, b) => a[1] - b[1] || b[0].length - a[0].length);
+    if (hits.length) return { name: hits[0][0], xy: llToXY(PLACE_LL[hits[0][0]]) };
+    const st = STATIONS.find((x) => x.short && x.short.length >= 5 && new RegExp(`\\b${x.short.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(text));
+    return st ? { name: st.short, xy: st.xy } : null;
+  }
   function drawBritain(c, x, y, h, o = {}) {
     const svg = document.querySelector('.map.tall'), k = h / 770, A = GEO.all;
     const P = (q) => [x + (q[0] - A.x0) * A.k * k, y + (A.y1 - q[1]) * A.k * k];
@@ -1850,8 +1860,19 @@
     },
     fact(c, s) {
       storyFrame(c, s, s.glow || (s.cat ? accent(s) : DK.solar));
-      if (s.overlay) drawBritain(c, 400, 320, 1250, { fill: DK.plainFill, noLine: true });
-      else { drawBritain(c, 300, 180, 1760, { fill: DK.plainFill, noLine: true }); c.fillStyle = DK.veil; c.fillRect(0, 0, W, H); }
+      let P;
+      if (s.overlay) P = drawBritain(c, 400, 320, 1250, { fill: DK.plainFill, noLine: true });
+      else { P = drawBritain(c, 300, 180, 1760, { fill: DK.plainFill, noLine: true }); c.fillStyle = DK.veil; c.fillRect(0, 0, W, H); }
+      const spot = placeIn(s.text);  /* a slide that names a place shows it on the map behind (Max, 14 Dec) */
+      if (spot) {
+        const [px, py] = P(spot.xy), col = s.cat ? accent(s) : DK.solar;
+        c.save(); c.strokeStyle = col; c.lineWidth = 5; c.shadowColor = col; c.shadowBlur = DK.blur ? 30 : 0; c.beginPath(); c.arc(px, py, 34, 0, 7); c.stroke(); c.restore();
+        glowDot(c, px, py, 15, col);
+        setFont(c, 38, 800, DISPLAY); const lw = c.measureText(spot.name).width, right = px + 56 + lw + 30 < W - 20;
+        const lx = right ? px + 52 : px - 52 - lw - 28;
+        c.fillStyle = 'rgba(0,0,0,.55)'; c.beginPath(); c.roundRect(lx, py - 30, lw + 28, 60, 30); c.fill();
+        c.fillStyle = col; c.fillText(spot.name, lx + 14, py + 13);
+      }
       const k = 7.4, ox = M - 60, oy = 340;
       const bolt = s.cat ? accent(s) : DK.solar;
       c.save(); c.shadowColor = bolt; c.shadowBlur = DK.blur; c.fillStyle = bolt; c.beginPath(); [[18, 5], [9, 18], [15, 18], [14, 27], [23, 14], [17, 14]].forEach(([x, y], i) => (i ? c.lineTo(ox + x * k, oy + y * k) : c.moveTo(ox + x * k, oy + y * k))); c.closePath(); c.fill(); c.restore();
