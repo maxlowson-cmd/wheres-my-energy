@@ -101,5 +101,50 @@ window.WMECovers = (() => {
   async function feed(s) { await ready(); return (await canvasFor(s)).toDataURL('image/jpeg', .92); }
   /* a story is taller than a post, so the cover sits in the middle of a soft copy of itself */
   async function story(s) { await ready(); const art = await canvasFor({ ...s, swipe: false }), cv = document.createElement('canvas'), c = cv.getContext('2d'); cv.width = W; cv.height = 1920; c.filter = 'blur(60px) brightness(.72)'; c.drawImage(art, -200, -200, W + 400, 2320); c.filter = 'none'; c.drawImage(art, 0, 285); return cv.toDataURL('image/jpeg', .92); }
-  return { feed, story };
+  /* a story drawn for the full 9:16 screen: a real photo, a drawing or a bright poster, the post's words, then the panel that sends people to the site.
+     Everything that matters sits between y 250 and y 1700, clear of Instagram's own buttons (Max, 14 Dec 2026: stories were all the same dark map) */
+  const SH = 1920;
+  function cta(c, bg, ink) {
+    c.save(); c.shadowColor = 'rgba(0,0,0,.28)'; c.shadowBlur = 30; c.shadowOffsetY = 8; box(c, bg, M - 12, 1458, W - 2 * M + 24, 222, 36); c.restore();
+    c.fillStyle = ink; font(c, 66); c.fillText('Search your area', M + 28, 1546);
+    font(c, 36, 600, BODY); c.fillText('Tap our name at the top, then the link', M + 28, 1610);
+    font(c, 30, 700, BODY); c.globalAlpha = .8; c.fillText('wheresmyenergyfrom.co.uk', M + 28, 1656); c.globalAlpha = 1;
+    const ax = W - M - 70, ay = 1500; c.save(); c.strokeStyle = ink; c.lineWidth = 9; c.lineCap = 'round'; c.lineJoin = 'round';
+    c.beginPath(); c.moveTo(ax + 40, ay + 110); c.lineTo(ax - 20, ay + 50); c.lineTo(ax - 20, ay + 96); c.moveTo(ax - 20, ay + 50); c.lineTo(ax + 26, ay + 50); c.stroke(); c.restore();
+  }
+  function storyPill(c, t, col, bg) { if (!t) return; font(c, 30, 700, BODY); c.letterSpacing = '3px'; const w = c.measureText(t).width; box(c, bg, M, 250, w + 52, 62, 31); c.fillStyle = col; c.fillText(t, M + 26, 292); c.letterSpacing = '0px'; }
+  function storyWords(c, s, ink, maxH) {
+    let y = 360;
+    if (s.big) { let size = 230; for (font(c, size); c.measureText(s.big).width > W - 2 * M && size > 100;) { size -= 10; font(c, size); } c.fillStyle = ink; c.fillText(s.big, M - 6, y + size * .74); y += size * .74 + 40; }
+    const mw = W - 2 * M, size = fitted(c, s.text || '', mw, maxH - (y - 360), [96, 88, 80, 72, 64, 58, 52]);
+    block(c, s.text || '', M, y + size * .8, size, ink, mw);
+  }
+  const storyLooks = {
+    async photo(c, s) {
+      const im = new Image(); im.src = s.photo; await im.decode();
+      const k = Math.max(W / im.width, SH / im.height), w = im.width * k, h = im.height * k; c.drawImage(im, (W - w) / 2, (SH - h) / 2, w, h);
+      c.fillStyle = lin(c, 0, 1100, [[0, 'rgba(6,20,30,.82)'], [.6, 'rgba(6,20,30,.5)'], [1, 'rgba(6,20,30,0)']]); c.fillRect(0, 0, W, 1100);
+      c.fillStyle = lin(c, 1300, SH, [[0, 'rgba(6,20,30,0)'], [1, 'rgba(6,20,30,.6)']]); c.fillRect(0, 1300, W, SH - 1300);
+      storyPill(c, s.eyebrow, '#14231f', '#ffffffe6'); storyWords(c, s, '#fff', 620);
+      if (s.credit) { font(c, 22, 500, BODY); c.fillStyle = '#ffffffd8'; wrap(c, s.credit, W - 2 * M).slice(0, 2).forEach((l, i) => c.fillText(l, M, 1414 + i * 28 - (wrap(c, s.credit, W - 2 * M).length > 1 ? 28 : 0))); }
+      cta(c, '#ffd24a', '#14231f');
+    },
+    scene(c, s) {
+      const sc = SCENES[s.scene], art = document.createElement('canvas'); art.width = W; art.height = H; sc.art(art.getContext('2d')); grain(art.getContext('2d'));
+      const top = 250; c.drawImage(art, 0, 0, W, 2, 0, 0, W, top + 2); c.drawImage(art, 0, top); c.drawImage(art, 0, H - 2, W, 2, 0, top + H - 2, W, SH - top - H + 2);  /* the drawing sits above the panel, its sky carried up and its ground carried down */
+      storyPill(c, s.eyebrow, sc.ink, sc.pill); storyWords(c, s, sc.ink, 560);
+      cta(c, sc.ink === '#fff' ? '#ffd24a' : sc.ink, sc.ink === '#fff' ? '#14231f' : '#fff');
+    },
+    poster(c, s) {
+      const [bg, ink, shape] = POSTERS[s.colour] || POSTERS.paper; c.fillStyle = bg; c.fillRect(0, 0, W, SH);
+      disc(c, shape, W - 100, 1240, 440); bolt(c, ink, W - 320, 1040, 1.25);
+      storyPill(c, s.eyebrow, ink, `${ink}1f`); storyWords(c, s, ink, 620);
+      cta(c, ink, bg);
+    },
+  };
+  async function storyFull(s) {
+    await ready(); const cv = document.createElement('canvas'); cv.width = W; cv.height = SH; const c = cv.getContext('2d'); c.textBaseline = 'alphabetic'; c.textAlign = 'left';
+    await storyLooks[s.look](c, s); return cv.toDataURL('image/jpeg', .92);
+  }
+  return { feed, story, storyFull };
 })();
