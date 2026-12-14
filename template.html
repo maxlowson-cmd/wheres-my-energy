@@ -91,6 +91,20 @@
   .mapside { display: grid; grid-template-columns: minmax(0, 19rem) minmax(0, 1fr); gap: 1rem; align-items: start; }
   @media (max-width: 560px) { .mapside { grid-template-columns: minmax(0, 1fr); } }
   .strip.thin { height: 2.6rem; }
+  .nowpanel { display: flex; flex-direction: column; gap: .7rem; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 1.1rem 1.2rem; }
+  .nowpanel h2 { font-size: clamp(1.3rem, 4.4vw, 1.7rem); }
+  .nowpanel h2 em { font-style: normal; color: var(--go); }
+  .nowpanel .legend { font-size: .88rem; color: var(--muted); }
+  .nowpanel .eyebrow.gap { margin-top: .5rem; }
+  .league { display: flex; flex-direction: column; gap: .35rem; }
+  .league button { display: grid; grid-template-columns: minmax(0, 9.5rem) minmax(0, 1fr) 2.8rem; align-items: center; gap: .6rem; font: inherit; font-size: .92rem; color: var(--ink); background: none; border: 0; padding: .15rem 0; text-align: left; cursor: pointer; }
+  .league button:hover .lname, .league button:focus-visible .lname { color: var(--go); text-decoration: underline; }
+  .league .lname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .league .ltrack { height: .6rem; border-radius: 3px; background: color-mix(in srgb, var(--bar) 35%, transparent); overflow: hidden; }
+  .league .ltrack i { display: block; height: 100%; border-radius: 3px; background: var(--go); }
+  .league .low .ltrack i { background: var(--gas); }
+  .league .lpct { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .league .lgap { text-align: center; color: var(--muted); font-size: .8rem; line-height: 1; }
   h3 { margin: 0; font-family: var(--display); font-weight: 700; font-size: clamp(1.15rem, 3.4vw, 1.45rem); line-height: 1.2; text-wrap: balance; }
   h3 em { font-style: normal; color: var(--go); }
   .moment { display: flex; flex-direction: column; gap: .5rem; border: 1px solid var(--go); border-radius: 12px; padding: .8rem 1rem; }
@@ -395,6 +409,15 @@
   </form>
   <button class="example" id="exampleBtn" type="button">See an example for Brixton, SW9</button>
   <p class="note" id="homeLine" hidden></p>
+  <section class="nowpanel" id="nowPanel" aria-labelledby="nowHead" hidden>
+    <p class="eyebrow">Britain right now<span id="nowTime"></span></p>
+    <h2 id="nowHead"></h2>
+    <div class="strip thin" id="nowStrip" aria-hidden="true"></div>
+    <ul class="legend" id="nowLegend"></ul>
+    <p class="eyebrow gap">Same country, very different power</p>
+    <div class="league" id="nowLeague"></div>
+    <p class="note">Tap a region to look closer, or <button class="linkbtn" id="nowFocus" type="button">check where yours ranks</button></p>
+  </section>
   </div>
 
   <section class="answer" id="answer" aria-live="polite" hidden>
@@ -4113,9 +4136,44 @@
     const i = slotNow(), renewOf = (id) => { const row = SNAPSHOT.mix[id][i]; return row ? Math.round(SNAPSHOT.fuels.reduce((a, k, j) => a + (CARD_RENEW.includes(k) ? row[j] : 0), 0)) : null; };
     const gb = renewOf(18), best = Object.keys(NAMES).filter((k) => Number(k) <= 14 && renewOf(k) != null).sort((a, b) => renewOf(b) - renewOf(a))[0];
     if (gb == null || !best) return;
-    $('homeLine').textContent = `Right now Britain's power is ${gb}% renewable. ${NAMES[best]} is leading at ${renewOf(best)}%.`;
-    $('homeLine').hidden = false;
+    drawNowPanel(i, gb);
   })();
+  /* home page: a live look at Britain before anyone types, so a first visit shows something useful straight away and a
+     return visit looks different each time. Every number changes with the half-hour data. */
+  function drawNowPanel(i, gb) {
+    const gbRow = SNAPSHOT.mix[GB] && SNAPSHOT.mix[GB][i];
+    if (!gbRow) return;
+    const mix = SNAPSHOT.fuels.map((k, j) => [k, gbRow[j]]).filter(([, v]) => v >= 0.5).sort((a, b) => b[1] - a[1]);
+    const [top, second] = mix, pct = (v) => Math.round(v);
+    const ids = Object.keys(NAMES).filter((k) => renewNow(k) != null).sort((a, b) => renewNow(b) - renewNow(a));
+    if (!top || ids.length < 6) return;
+    const hi = ids[0], lo = ids[ids.length - 1];
+    const heads = [
+      `<em>${FUEL_NAME[top[0]]}</em> is making ${pct(top[1])}% of Britain's power right now.`,
+      `Britain's power is <em>${gb}% renewable</em> right now.`,
+      `${NAMES[hi]} is <em>${renewNow(hi)}% renewable</em> right now. ${NAMES[lo]} is ${renewNow(lo)}%.`,
+    ];
+    if (second) heads.push(`<em>${FUEL_NAME[top[0]]}</em> ${pct(top[1])}%, ${FUEL_NAME[second[0]].toLowerCase()} ${pct(second[1])}%: that's Britain's power right now.`);
+    $('nowHead').innerHTML = heads[i % heads.length];  // a different angle each half hour
+    const t = new Date(Date.parse(SNAPSHOT.start) + i * SLOT);
+    $('nowTime').textContent = ` · ${t.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' })}`;
+    $('nowStrip').replaceChildren(...mix.map(([k, v]) => { const d = make('div'); d.style.flex = `${v} 1 0`; d.style.background = `var(--${k})`; return d; }));
+    $('nowLegend').replaceChildren(...mix.slice(0, 5).map(([k, v]) => { const li = make('li'), c = make('i'); c.style.background = `var(--${k})`; li.append(c, `${FUEL_NAME[k]} ${pct(v)}%`); return li; }));
+    const cityIn = (id) => CITIES.find(([, code]) => String(regionFor(code)) === String(id));
+    const row = (id, low) => {
+      const b = make('button'), v = renewNow(id), tr = make('span', 'ltrack'), bar = make('i'), c = cityIn(id);
+      b.type = 'button'; if (low) b.className = 'low';
+      bar.style.width = `${Math.max(2, v)}%`; tr.append(bar);
+      b.append(make('span', 'lname', NAMES[id]), tr, make('span', 'lpct', `${v}%`));
+      b.setAttribute('aria-label', `${NAMES[id]}: ${v}% renewable right now${c ? `. See ${c[0]}` : ''}`);
+      if (c) b.addEventListener('click', () => { countEvent('step', 'tap-home-league'); $('address').value = `${c[0]}, ${c[1]}`; $('lookup').requestSubmit(); });
+      else b.disabled = true;
+      return b;
+    };
+    $('nowLeague').replaceChildren(...ids.slice(0, 3).map((id) => row(id)), make('div', 'lgap', '· · ·'), ...ids.slice(-3).map((id) => row(id, true)));
+    $('nowFocus').addEventListener('click', () => $('address').focus());
+    $('nowPanel').hidden = false;
+  }
   $('exampleBtn').addEventListener('click', async () => {
     const f = storedForecast('SW9') || await liveForecast('SW9');
     if (!f) return fail(NO_DATA);
