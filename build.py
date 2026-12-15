@@ -142,8 +142,9 @@ document = f"""<!doctype html>
 (HERE / 'site' / 'index.html').write_text(document, encoding='utf8')
 BRANDBAR = ('<a href="/" style="display:flex;width:max-content;align-items:center;gap:.5rem;text-decoration:none;font-weight:800;margin-bottom:1rem;color:inherit">'
             '<svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#06704b"/><path d="M18 5 9 18h6l-1 9 9-13h-6z" fill="#f2fbf7"/></svg><span>Where\'s My Energy From?</span></a>')  # the logo at the top of every extra page
+import places  # for the floating search button
 for extra in (HERE / 'pages').glob('*.html'):
-    (HERE / 'site' / extra.name).write_text(extra.read_text(encoding='utf8').replace('</title>\n', '</title>\n' + ICONS + '\n', 1).replace('<main>', '<main>\n' + BRANDBAR, 1), encoding='utf8')
+    (HERE / 'site' / extra.name).write_text(extra.read_text(encoding='utf8').replace('</title>\n', '</title>\n' + ICONS + '\n', 1).replace('<main>', '<main>\n' + BRANDBAR, 1).replace('</body>', places.FLOAT_SEARCH + '</body>', 1), encoding='utf8')
 for icon in ('favicon.ico', 'favicon.svg', 'icon-192.png', 'icon-512.png'):
     shutil.copy(HERE / 'brand' / icon, HERE / 'site' / icon)
 shutil.copy(HERE / 'brand' / 'share_preview.png', HERE / 'site' / 'share.png')

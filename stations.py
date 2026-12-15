@@ -409,8 +409,9 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
     fuel_rank, fuel_n = {}, collections.Counter(x['fuel'] for x in running)
     for x in running:
         fuel_rank[x['slug']] = sum(1 for y in running if y['fuel'] == x['fuel'] and y['mw'] > x['mw']) + 1
-    allpts = [[round(x['lat'], 4), round(x['lon'], 4), x['name'], x['slug'], station_maps.colour_of(x), round(max(x['mw'], 0)), round(x['cap']), x['fuel'],
-               f"Ranked {ordinal(rank_of[x['slug']])} of {len(running)} running, {ordinal(fuel_rank[x['slug']])} of {fuel_n[x['fuel']]} {'wind farms' if x['fuel'] == 'wind' else FUEL[x['fuel']] + ' stations'}" if x['slug'] in rank_of else '']
+    allpts = [[round(x['lat'], 4), round(x['lon'], 4), x['name'], x['slug'], station_maps.colour_of(x), round(max(x['mw'], 0)), 0 if x['slug'] in rank_of else 1, x['fuel'],
+               f"<b>Ranked {ordinal(rank_of[x['slug']])} of {len(running)} running, {ordinal(fuel_rank[x['slug']])} of {fuel_n[x['fuel']]} {'wind farms' if x['fuel'] == 'wind' else FUEL[x['fuel']] + ' stations'}</b><br>"
+               f"{x['mw']:,.0f} MW now, {100 * x['mw'] / x['cap']:.0f}% of full power" if x['slug'] in rank_of else f"Not running now ({x['cap']:,.0f} MW when full)"]
               for x in live]
     allmap = (f'<div id="allmap" class="allmap" data-top="{top:.0f}" data-map="{esc(json.dumps(allpts, ensure_ascii=False))}"><p>Loading the map&hellip;</p></div>'
               '<p class="mapnote">Bigger dot = more power right now. Faded = not running. Map &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>')
@@ -441,21 +442,49 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
         return ', '.join(f"{gw(v)} of {t.replace('farm', 'farms').replace('station', 'stations').replace('battery', 'batteries').replace('plant', 'plants').replace('scheme', 'schemes').replace('site', 'sites')}" for t, v in top if v >= 50)
     building = [p for p in projects if p['stage'] == 'building']
     big = sorted((p for p in projects if p['stage'] in ('building', 'approved', 'planned')), key=lambda p: -p['mw'])[:15]
+    coming = [p for p in projects if p['stage'] in ('building', 'approved', 'planned')]
+    kinds = ('wind', 'solar', 'battery', 'nuclear', 'other')
+    knames = {'wind': 'Wind', 'solar': 'Solar', 'battery': 'Battery', 'nuclear': 'Nuclear', 'other': 'Other'}
+    by_size = sorted(coming, key=lambda p: -p['mw'])
+    krank, kseen = {}, collections.Counter()
+    for i, p in enumerate(by_size, 1):
+        kseen[project_kind(p)] += 1
+        krank[p['slug']] = (i, kseen[project_kind(p)])
+    kcount = collections.Counter(project_kind(p) for p in coming)
+    kword = {'wind': 'wind projects', 'solar': 'solar projects', 'battery': 'batteries', 'nuclear': 'nuclear projects', 'other': 'other projects'}
+    futpts = [[round(p['lat'], 4), round(p['lon'], 4), p['name'], p['slug'], station_maps.colour_of(p), round(p['mw']), 0 if p['stage'] == 'building' else 1, project_kind(p),
+               f"<b>{ordinal(krank[p['slug']][0])} biggest of {len(coming)}, {ordinal(krank[p['slug']][1])} of {kcount[project_kind(p)]} {kword[project_kind(p)]}</b><br>{esc(mw_words(p['mw']))}, {STAGE[p['stage']]}"]
+              for p in by_size]
+    futmap = (f'<div id="allmap" class="allmap" data-top="{by_size[0]["mw"] if by_size else 1:.0f}" data-map="{esc(json.dumps(futpts, ensure_ascii=False))}"><p>Loading the map&hellip;</p></div>'
+              '<p class="mapnote">Bigger dot = bigger project. Solid = being built, faded = approved or planned. Map &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>')
+    def build_years(p):  # how long a project like this usually takes to build, in years
+        t = p['tech']
+        return 1 if 'solar' in t else 1.5 if 'battery' in t else 3.5 if 'offshore' in t else 2
+    def due(p):
+        st = p['parts'][0]['started']
+        return st + dt.timedelta(days=365 * build_years(p))
+    today = dt.date.today()
+    next_on = sorted((p for p in coming if p['stage'] == 'building' and p['parts'][0].get('started')
+                      and (due(p) - today).days > -365), key=due)[:15]  # due more than a year ago = probably stalled, or the record is out of date
     by_region = collections.defaultdict(list)
     for p in projects:
         by_region[nearest_area(p['lat'], p['lon'])['region']].append(p)
     order = {'building': 0, 'planned': 1, 'approved': 2, 'opened': 3}
-    regions = ''.join(f'<h2>{esc(REGION[r])}</h2><ul class="list">'
-                      + ''.join(f'<li><a href="/station/{p["slug"]}/">{esc(p["name"])}</a> <span class="small">{mw_words(p["mw"])}, {STAGE[p["stage"]]}</span></li>'
+    regions = ''.join(f'<section><h2>{esc(REGION[r])}</h2><ul class="list">'
+                      + ''.join(f'<li data-f="{project_kind(p)}"><a href="/station/{p["slug"]}/">{esc(p["name"])}</a> <span class="small">{mw_words(p["mw"])}, {STAGE[p["stage"]]}</span></li>'
                                 for p in sorted(by_region[r], key=lambda p: (order[p['stage']], -p['mw'])))
-                      + '</ul>' for r in sorted(by_region, key=lambda r: REGION[r]))
+                      + '</ul></section>' for r in sorted(by_region, key=lambda r: REGION[r]))
     body = (f'<h1>Britain\'s future energy: what\'s being built</h1>'
             f'<p class="lead">Being built right now: {esc(total_line("building"))}.</p>'
             f'<p>Approved or planned and waiting to be built: {esc(total_line("approved"))}.</p>'
+            + '<div class="rankwrap"><i id="fsent"></i>' + filter_buttons(coming, project_kind, kinds, knames, what='project') + futmap +
+            '<div class="fl" id="flist"><h2>Likely next to switch on</h2><p class="small">Exact switch-on dates aren\'t published for most projects. These are our estimate, from when building started and how long similar projects usually take.</p><ol class="list">'
+            + ''.join(f'<li data-f="{project_kind(p)}"><a href="/station/{p["slug"]}/">{esc(p["name"])}</a>, {esc(mw_words(p["mw"]))} <span class="small">building since {p["parts"][0]["started"]:%b %Y}, '
+                      f'{"due any time" if due(p) <= today else "due around " + format(due(p), "%B %Y")}</span></li>' for p in next_on) + '</ol>'
             '<h2>The biggest projects</h2><ol class="list">'
-            + ''.join(f'<li><a href="/station/{p["slug"]}/">{esc(p["name"])}</a>, {proj_words(p)}</li>' for p in big) + '</ol>'
+            + ''.join(f'<li data-f="{project_kind(p)}"><a href="/station/{p["slug"]}/">{esc(p["name"])}</a>, {proj_words(p)}</li>' for p in by_size[:40]) + '</ol>'
             f'<div class="card">{postcode_form("SW9 8AA")}<p class="small" style="margin:.6rem 0 0">See what\'s powering your postcode today, and what\'s being built near you.</p></div>'
-            + regions +
+            + regions + '</div></div>' + FILTER_JS + ALL_MAP_JS +
             f'<p class="small">Large-scale wind, solar, hydro, tidal and biomass sites from {PROJECT_MIN_DEFAULT} MW and batteries from {PROJECT_MIN["battery"]} MW, from the government\'s renewable energy planning database (updated monthly), '
             'plus new nuclear. Approvals more than five years old are left out, as many of those never get built. Sites switched on in the last two years are listed too.</p>')
     (fut / 'index.html').write_text(page("Future energy in Britain: every wind, solar and nuclear project being built | Where's My Energy From?",
@@ -482,28 +511,38 @@ ICONS = {  # small line drawings for the filter buttons, so they read at a glanc
     'gas': '<path d="M12 22c4.4 0 7-2.8 7-6.6 0-4.4-4-6.6-4.6-11.4C11 6.4 9.6 9.2 9.8 11.8 8.6 11 8 9.8 8 8.6 6 10.4 5 12.8 5 15.4 5 19.2 7.6 22 12 22z"/>',
     'biomass': '<path d="M5 19C5 10 11 4 20 4c0 9-6 15-15 15zM5 19l8-8"/>',
     'hydro': '<path d="M12 2.5S5 10.5 5 15a7 7 0 0 0 14 0c0-4.5-7-12.5-7-12.5z"/>',
+    'solar': '<circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/>',
+    'battery': '<rect x="3" y="7" width="16" height="10" rx="2"/><path d="M21 10.5v3M6.5 10v4M9.5 10v4M12.5 10v4"/>',
+    'other': '<path d="M9 2v5M15 2v5M6 7h12v4a6 6 0 0 1-12 0zM12 17v5"/>',
 }
 
 
-def filter_buttons(running):
-    """All / Nuclear / Wind ... above the ranking: an icon, the name and the GW each kind is making now. Two rows of three on a phone."""
+def filter_buttons(items, kind=lambda s: s['fuel'], order=('nuclear', 'wind', 'gas', 'biomass', 'hydro'), names=None, size=lambda s: s['mw'], what='station'):
+    """All / Nuclear / Wind ... : an icon, the name and the GW of each kind. Two rows of three on a phone; one row of icons once it floats."""
     mw = collections.Counter()
-    for s in running:
-        mw[s['fuel']] += s['mw']
+    for s in items:
+        mw[kind(s)] += size(s)
+    names = names or {f: FUEL[f].capitalize() for f in order}
     def btn(f, label, total):
         colour = 'currentColor' if f == 'all' else station_maps.COLOUR.get(f, station_maps.COLOUR['other'])
         return (f'<button type="button" data-f="{f}" title="{label}" aria-pressed="{"true" if f == "all" else "false"}">'
                 f'<svg viewBox="0 0 24 24" aria-hidden="true" style="color:{colour}">{ICONS[f]}</svg><b>{label}</b><span>{gw(total)}</span></button>')
-    return ('<div class="filters" role="group" aria-label="Show one kind of station">' + btn('all', 'All', sum(mw.values()))
-            + ''.join(btn(f, FUEL[f].capitalize(), mw[f]) for f in ('nuclear', 'wind', 'gas', 'biomass', 'hydro') if mw[f]) + '</div>')
+    return (f'<div class="filters" role="group" aria-label="Show one kind of {what}">' + btn('all', 'All', sum(mw.values()))
+            + ''.join(btn(f, names[f], mw[f]) for f in order if mw[f]) + '</div>')
+
+
+def project_kind(p):
+    t = p['tech']
+    return 'solar' if 'solar' in t else 'wind' if 'wind' in t else 'battery' if 'battery' in t else 'nuclear' if 'nuclear' in t or 'reactor' in t else 'other'
 
 
 FILTER_JS = """<script>
 (function () {
-  var t = document.getElementById('rank'), bs = document.querySelectorAll('.filters button');
+  var t = document.getElementById('rank') || document.getElementById('flist'), bs = document.querySelectorAll('.filters button');
   function show(f) {
     var i = 0;
-    t.querySelectorAll('tbody tr').forEach(function (r) { var on = f === 'all' || r.dataset.f === f; r.hidden = !on; if (on) r.querySelector('.rk').textContent = ++i; });
+    document.querySelectorAll('#rank tbody tr, .fl li[data-f]').forEach(function (r) { var on = f === 'all' || r.dataset.f === f; r.hidden = !on; var k = r.querySelector('.rk'); if (on && k) k.textContent = ++i; });
+    document.querySelectorAll('.fl section').forEach(function (g) { g.hidden = !g.querySelector('li[data-f]:not([hidden])'); });
     bs.forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.f === f); });
     window.wmeFuel = f; document.dispatchEvent(new CustomEvent('wme-fuel'));
     try { history.replaceState(null, '', f === 'all' ? location.pathname : '#' + f); } catch (e) {}
@@ -580,10 +619,9 @@ ALL_MAP_JS = """<script>""" + WHEEL_JS + """
     var map = L.map(el, { scrollWheelZoom: false, tap: true, zoomSnap: .5 }).fitBounds([[50.0, -6.2], [58.7, 1.8]]);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
     wmeWheel(map, el);
-    d.forEach(function (p) {  // lat, lon, name, slug, colour, MW now, full MW, fuel
-      var on = p[5] > 0, m = L.circleMarker([p[0], p[1]], { radius: on ? 4 + 14 * Math.sqrt(p[5] / d.top) : 4, color: on ? '#fff' : p[4], weight: on ? 1.5 : 2,
-        fillColor: p[4], fillOpacity: on ? .9 : .15 }).bindPopup('<a href="/station/' + p[3] + '/"><b>' + p[2].replace(/</g, '&lt;') + '</b></a><br>'
-        + (on ? '<b>' + p[8] + '</b><br>' + p[5].toLocaleString() + ' MW now, ' + Math.round(100 * p[5] / p[6]) + '% of full power' : 'Not running now (' + p[6].toLocaleString() + ' MW when full)'));
+    d.forEach(function (p) {  // lat, lon, name, slug, colour, MW for the dot size, faded?, kind, pop-up line (already escaped)
+      var on = !p[6], m = L.circleMarker([p[0], p[1]], { radius: p[5] > 0 ? 4 + 14 * Math.sqrt(p[5] / d.top) : 4, color: on ? '#fff' : p[4], weight: on ? 1.5 : 2,
+        fillColor: p[4], fillOpacity: on ? .9 : .2 }).bindPopup('<a href="/station/' + p[3] + '/"><b>' + p[2].replace(/</g, '&lt;') + '</b></a><br>' + p[8]);
       m.fuel = p[7]; dots.push(m); m.addTo(map); if (on) m.bringToFront();
     });
     function fuel() { var f = window.wmeFuel || 'all'; dots.forEach(function (m) { var show = f === 'all' || m.fuel === f; if (show && !map.hasLayer(m)) m.addTo(map); if (!show && map.hasLayer(m)) map.removeLayer(m); }); }
