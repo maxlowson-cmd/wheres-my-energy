@@ -140,8 +140,10 @@ document = f"""<!doctype html>
 """
 (HERE / 'site').mkdir(exist_ok=True)
 (HERE / 'site' / 'index.html').write_text(document, encoding='utf8')
+BRANDBAR = ('<a href="/" style="display:flex;width:max-content;align-items:center;gap:.5rem;text-decoration:none;font-weight:800;margin-bottom:1rem;color:inherit">'
+            '<svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#06704b"/><path d="M18 5 9 18h6l-1 9 9-13h-6z" fill="#f2fbf7"/></svg><span>Where\'s My Energy From?</span></a>')  # the logo at the top of every extra page
 for extra in (HERE / 'pages').glob('*.html'):
-    (HERE / 'site' / extra.name).write_text(extra.read_text(encoding='utf8').replace('</title>\n', '</title>\n' + ICONS + '\n', 1), encoding='utf8')
+    (HERE / 'site' / extra.name).write_text(extra.read_text(encoding='utf8').replace('</title>\n', '</title>\n' + ICONS + '\n', 1).replace('<main>', '<main>\n' + BRANDBAR, 1), encoding='utf8')
 for icon in ('favicon.ico', 'favicon.svg', 'icon-192.png', 'icon-512.png'):
     shutil.copy(HERE / 'brand' / icon, HERE / 'site' / icon)
 shutil.copy(HERE / 'brand' / 'share_preview.png', HERE / 'site' / 'share.png')
@@ -176,6 +178,7 @@ PAGES = ['', 'method.html', 'privacy.html', 'credits.html'] + AREA_PAGES + STATI
 credit_rows = '\n'.join(f'''  <li><strong>{esc_html(p['place'])}</strong>: <a href="{esc_html(p['source'])}">{esc_html(p['title'])}</a> by {esc_html(p['artist'])}, <a href="{esc_html(p['license_url'] or p['source'])}">{esc_html(p['license'])}</a></li>''' for p in sorted(json.loads((HERE / 'social' / 'photos.json').read_text(encoding='utf8')), key=lambda p: p['place']))
 credits_page = (HERE / 'pages' / 'method.html').read_text(encoding='utf8')
 credits_page = credits_page[:credits_page.index('<main>')] + f'''<main>
+  {BRANDBAR}
   <a href="./">&#8592; Back to the site</a>
   <h1>Photo credits</h1>
   <p>The photos on our Instagram posts come from Wikimedia Commons, and we're grateful to the photographers who share them. We crop each one and add words on top. Our edited versions of the CC BY-SA photos are shared under the same licence as the original. The photos show real sites, but they don't mean your power came from that place.</p>

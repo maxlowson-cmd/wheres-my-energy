@@ -223,6 +223,7 @@ STYLE = """
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 "Segoe UI", system-ui, -apple-system, sans-serif; }
   main { max-width: 42rem; margin: 0 auto; padding: 1.6rem 16px 4rem; }
+  .brandbar { display: inline-flex; align-items: center; gap: .5rem; text-decoration: none; font-weight: 800; font-size: 1.05rem; margin-bottom: .9rem; } .brandbar .logo { width: 34px; height: 34px; flex: none; }
   nav.crumbs { font-size: .92rem; color: var(--muted); } nav.crumbs a { color: inherit; }
   h1 { font-size: clamp(2rem, 7vw, 2.9rem); line-height: 1.08; margin: .6rem 0 .7rem; letter-spacing: -.01em; }
   h2 { font-size: 1.3rem; margin: 2.2rem 0 .4rem; line-height: 1.25; }
@@ -279,6 +280,7 @@ def page(title, description, path, body, crumbs, modified, icons):
 </head>
 <body>
 <main>
+<a class="brandbar" href="/"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#06704b"/><path d="M18 5 9 18h6l-1 9 9-13h-6z" fill="#f2fbf7"/></svg><span>Where's My Energy From?</span></a>
 <nav class="crumbs" aria-label="Breadcrumb">{trail}</nav>
 {body}
 <footer><p><a href="/">Where's My Energy From?</a> &middot; <a href="/area/">All areas</a> &middot; <a href="/station/">Power stations</a> &middot; <a href="/future/">Future energy</a> &middot; <a href="/method.html">How the estimates work</a> &middot; <a href="/privacy.html">Privacy</a></p></footer>

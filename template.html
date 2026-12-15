@@ -37,7 +37,9 @@
   .example { align-self: flex-start; font: inherit; color: var(--go); font-weight: 500; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
   .topbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
   .back { font: inherit; font-size: .95rem; font-weight: 600; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: .4rem .9rem; cursor: pointer; }
-  .brand { font-family: var(--display); font-weight: 700; font-size: 1.05rem; }
+  .brand { font-family: var(--display); font-weight: 700; font-size: 1.05rem; display: inline-flex; align-items: center; gap: .4em; }
+  .logomark { display: inline-block; margin: 0 0 .7rem; } .logomark .logo { width: 56px; height: 56px; display: block; filter: drop-shadow(0 3px 8px rgba(6,112,75,.35)); }
+  .logo.sm { width: 1.4em; height: 1.4em; flex: none; }
   form { display: flex; flex-direction: column; gap: .5rem; }
   label { font-weight: 600; font-size: .95rem; }
   .field { display: flex; gap: .5rem; flex-wrap: wrap; }
@@ -389,6 +391,7 @@
   <!--MAP_FUELS-->
   <div class="home" id="home">
   <header>
+    <a class="logomark" href="/" aria-label="Where's My Energy From? home"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#06704b"/><path d="M18 5 9 18h6l-1 9 9-13h-6z" fill="#f2fbf7"/></svg></a>
     <h1>Where's my energy from?</h1>
     <p class="intro">Type your address to see where your power is likely coming from right now, and the greenest hours to charge your car or put the washing on.</p>
   </header>
@@ -424,7 +427,7 @@
   <section class="answer" id="answer" aria-live="polite" hidden>
     <div class="topbar">
       <button class="back" id="change" type="button">&#8592; Change address</button>
-      <span class="brand">Where's my energy from?</span>
+      <span class="brand"><svg class="logo sm" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#06704b"/><path d="M18 5 9 18h6l-1 9 9-13h-6z" fill="#f2fbf7"/></svg>Where's my energy from?</span>
     </div>
     <div class="forrow">
       <div>
