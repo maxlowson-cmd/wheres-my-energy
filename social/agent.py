@@ -907,7 +907,9 @@ def render_reel(page, order, beat, style, work, history=()):
     if clips:
         import soundtrack
         starts = [at for at, _ in clips]
-        info['fx'] = soundtrack.effects(work / 'fx.wav', info['seconds'] if not knots else knots[-1][0], starts[1:-1], starts[-1] if len(starts) > 1 else None)
+        ask = knots[-2][0] if knots and len(knots) > 2 else None  # the end question comes up as the last scene ends
+        info['fx'] = soundtrack.effects(work / 'fx.wav', info['seconds'] if not knots else knots[-1][0], starts[1:-1], starts[-1] if len(starts) > 1 else None,
+                                        seed=reels, hook=0.0, ask=ask, voices=clips)  # a different mix of real sounds each Reel
     if knots:
         info['frames'] = page.evaluate('k => WMESocial.reelWarp(k)', knots)
         page.evaluate('([c, k]) => WMESocial.reelCaptions(c, k)', [caps, [at for at, _ in clips]])  # most people watch with the sound off: the voice as words on screen

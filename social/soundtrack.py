@@ -270,27 +270,136 @@ def hit(length=1.2):
     return np.tanh(boom * 1.8) * .8
 
 
-def effects(path, seconds, cuts, reveal=None, seed=0):
-    """A track of sound effects for a voiced Reel: a whoosh on each scene cut, and for the payoff a riser that lands on a
-    bass hit. Times in seconds. Writes a mono 16-bit WAV as long as the Reel."""
+SFX = pathlib.Path(__file__).resolve().parent / 'sfx'
+# how loud each kind of sound peaks in the effects track (it goes under the voice and over the music)
+LEVEL = {'hook': .55, 'cut': .42, 'rise': .45, 'reveal': .7, 'ask': .45}
+
+
+def _wav(path):
+    with wave.open(str(path), 'rb') as w:
+        x = np.frombuffer(w.readframes(w.getnframes()), '<i2').astype(float) / 32768
+        if w.getnchannels() == 2:
+            x = x.reshape(-1, 2).mean(1)
+    return x
+
+
+def bank():
+    """The sound-effect bank (social/sfx, rendered by tools/make_sfx.py with earshot from public-domain recordings):
+    {role: [{file, peak, ...}]}. Empty when the folder is missing, and the made-in-code sounds stand in."""
+    try:
+        import json
+        return json.loads((SFX / 'sfx.json').read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def _pick(sounds, role, rng):
+    """One sound for a role and the second of it that should land on the moment (its loudest point)."""
+    kinds = sounds.get(role) or []
+    if not kinds:
+        return None, 0
+    k = kinds[int(rng.integers(len(kinds)))]
+    x = _wav(SFX / k['file'])
+    return x / (np.abs(x).max() or 1) * LEVEL[role], loudest(x)
+
+
+def loudest(x, window=.01):
+    """The second at which a sound is loudest (10 ms windows, so one sharp sample doesn't decide it)."""
+    w = int(window * RATE)
+    if len(x) < 2 * w:
+        return 0.0
+    env = np.convolve(x ** 2, np.ones(w) / w, 'same')
+    return int(np.argmax(env)) / RATE
+
+
+def effects(path, seconds, cuts, reveal=None, seed=0, hook=None, ask=None, voices=()):
+    """A track of sound effects for a voiced Reel, each one's loudest moment landing on its moment: a power switch on the
+    first frame (hook), a whoosh on each scene cut, a riser that builds into a hit as the payoff lands (reveal), and a pop
+    as the end question appears (ask). Real recorded sounds from the bank, else made in code. voices: (start, wav) pairs,
+    so no effect drowns a spoken word. Writes a mono 16-bit WAV as long as the Reel and returns its path; the check's
+    report is in path.with_suffix('.json')."""
+    import json
     rng = np.random.default_rng(seed)
-    out = np.zeros(int(seconds * RATE) + RATE)
-    def lay(x, at):
-        s = max(0, int(at * RATE))
-        e = min(len(out), s + len(x))
-        if e > s:
-            out[s:e] += x[:e - s]
+    n = int(seconds * RATE) + RATE
+    sounds, placed = bank(), []
+    def lay(role, at, made=None):
+        x, peak = _pick(sounds, role, rng)
+        if x is None:
+            if made is None:
+                return
+            x, peak = made()
+        if role == 'hook':
+            at = max(at, peak)  # the switch's click right on the first frame
+        placed.append({'role': role, 'at': round(at, 3), 'start': int(round((at - peak) * RATE)), 'x': x})
+    if hook is not None:
+        lay('hook', hook)
     for at in cuts:
-        lay(whoosh(rng), at - .25)
+        lay('cut', at, lambda: (whoosh(rng), .225))
     if reveal is not None:
-        r = riser(rng)
-        lay(r, reveal - len(r) / RATE)
-        lay(hit(), reveal)
-    out = np.clip(out, -1, 1)
+        lay('rise', reveal, lambda: (riser(rng), 1.4))
+        lay('reveal', reveal, lambda: (hit(), 0.0))
+    if ask is not None:
+        lay('ask', ask)
+    out, report = mix(n, placed, voices)
     with wave.open(str(path), 'wb') as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(RATE)
         w.writeframes((out * 32767).astype('<i2').tobytes())
+    pathlib.Path(path).with_suffix('.json').write_text(json.dumps(report))
+    print('sfx', report['summary'])
     return path
+
+
+def _voice_level(n, voices, w):
+    """The spoken voice's loudness in each window of w samples, as encode_reel lays it in (x1.6)."""
+    lvl = np.zeros(n // w + 1)
+    for at, wav_path in voices:
+        try:
+            v = _wav(wav_path)
+        except (OSError, wave.Error, EOFError):
+            continue
+        s = int(at * RATE)
+        for i in range(0, len(v) - w, w):
+            k = (s + i) // w
+            if 0 <= k < len(lvl):
+                lvl[k] = max(lvl[k], np.sqrt(np.mean(v[i:i + w] ** 2)) * 1.6)
+    return lvl
+
+
+def mix(n, placed, voices=(), window=.05):
+    """Lay the effects, then listen back the way earshot checks a cut (github.com/Leonxlnx/earshot): does each sound's
+    loudest moment fall on its moment (within 40 ms; a video frame is 33 ms), and does it drown a spoken word? An
+    effect louder than the words under it (once a word is under way) is turned down until it sits 6 dB below them.
+    Returns (track, report)."""
+    w = int(window * RATE)
+    voice = _voice_level(n, voices, w)
+    out, off, misses, quieter = np.zeros(n), [], [], 0
+    for e in placed:
+        x, s = e['x'], e['start']
+        a, b = max(0, s), min(n, s + len(x))
+        if b <= a:
+            continue
+        seg, g = x[a - s:b - s], 1.0
+        for i in range(0, len(seg) - w, w):
+            k = (a + i) // w
+            v = voice[k] if k < len(voice) else 0
+            if v < .03 or k == 0 or voice[k - 1] < .03:  # a gap, or the very start of a line (the whoosh leads the voice in)
+                continue
+            fx = np.sqrt(np.mean(seg[i:i + w] ** 2)) * .9
+            if fx > v * .5:
+                g = min(g, v * .5 / fx)
+        if g < 1:
+            quieter += 1
+        out[a:b] += seg * g
+        got = a / RATE + loudest(seg)
+        off.append(abs(got - e['at']))
+        if off[-1] > .04:
+            misses.append(f"{e['role']} at {e['at']:.2f}s peaks at {got:.2f}s")
+    top = float(np.abs(out).max())
+    if top > .98:
+        out *= .98 / top
+    summary = f"{len(placed)} sounds, worst timing {1000 * max(off, default=0):.0f} ms, {quieter} turned down under the voice" + (f", MISSED: {'; '.join(misses)}" if misses else '')
+    return out, {'sounds': [{'role': e['role'], 'at': e['at']} for e in placed], 'worst_ms': round(1000 * max(off, default=0)),
+                 'misses': misses, 'quieter': quieter, 'summary': summary}
 
 
 def write(path, n=0, seconds=20.0):
