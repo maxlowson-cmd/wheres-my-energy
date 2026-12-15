@@ -345,7 +345,7 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
             served = sorted(supply.get(s['geo_name'], []), key=lambda x: -x[0]) if on else []
             if served:
                 body.append(f'<h2>Where {esc(s["name"])}\'s power is most likely going</h2>'
-                            '<p>Electricity mixes once it\'s on the grid, so nobody can trace it exactly. This is our best estimate right now: the darker the area, the bigger this station\'s share of its electricity.</p>'
+                            '<p class="small">Darker = a bigger share of that area\'s electricity.</p>'
                             + maps.heat_svg(s, [(sh, a['ll'][0], a['ll'][1], a['name'][0].upper() + a['name'][1:], a['code']) for sh, a in served if a['ll']])
                             + '<ol class="list">' + ''.join(f'<li><a href="/area/{a["slug"]}/">{esc(a["name"][0].upper() + a["name"][1:])}</a>: about {sh:.0f}% of the area\'s electricity</li>' for sh, a in served[:6]) + '</ol>')
             body.append(region_card)
