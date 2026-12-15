@@ -27,6 +27,7 @@ IMAGE_ID = re.compile(r'^[a-z0-9-]{4,40}$')  # the relay's rule for stored names
 TMP = pathlib.Path(tempfile.mkdtemp(prefix='wme-reel-'))
 PAGE = None
 NOW = reel_fixture.test_now()
+os.environ['WME_CLOCK'] = NOW.isoformat()  # make_reel's own page runs on the fixture day's clock too (failed after 9pm UK otherwise)
 
 
 def setUpModule():
@@ -106,10 +107,11 @@ class FormatsAndLooks(Browser, unittest.TestCase):
                     self.assertIn(f'{name} ', why)
                 self.assertTrue(why.startswith('Why? ') and why in info['caption'], why)
                 f = self.frame(info['frames'] - 30)  # the two names at the foot of the map
-                red = lambda px: px[0] > px[1] + 40
-                hit = lambda y: next(f.getpixel((x, y)) for x in range(70, 500) if sum(f.getpixel((x, y))) > 300)
-                self.assertEqual(red(hit(1632)), top_red, fuel)
-                self.assertEqual(red(hit(1712)), not top_red, fuel)
+                def reddish(y0, y1):  # more red than green text in the band, so it holds whatever font the runner has
+                    px = [f.getpixel((x, y)) for x in range(60, 900, 2) for y in range(y0, y1, 2)]
+                    return sum(p[0] > p[1] + 60 for p in px) > sum(p[1] > p[0] + 60 for p in px)
+                self.assertEqual(reddish(1595, 1665), top_red, fuel)
+                self.assertEqual(reddish(1675, 1745), not top_red, fuel)
         finally:
             self.page.evaluate('() => { window.REEL_MAPFUEL = null; }')
 
