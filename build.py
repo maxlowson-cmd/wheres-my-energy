@@ -154,10 +154,22 @@ shutil.copy(HERE / 'member.json', HERE / 'site' / 'member.json')
 shutil.copy(HERE / 'pages' / 'hit.js', HERE / 'site' / 'hit.js')
 shutil.copy(HERE / 'brand' / 'apple_touch_icon.png', HERE / 'site' / 'apple-touch-icon.png')  # the icon a phone shows when the site is added to the home screen
 # a page for every postcode area, written as plain text so search engines can read each area's answer
-import places
-AREA_PAGES = places.build(snapshot, m['geo'], lookup, HERE / 'site', ICONS, json.loads((HERE / 'social' / 'facts.json').read_text(encoding='utf8')))
+import places, stations
+FACTS = json.loads((HERE / 'social' / 'facts.json').read_text(encoding='utf8'))
+try:  # the station pages are extra: if they break, the rest of the site still publishes
+    CATALOGUE = stations.catalogue(FACTS)  # every power station and new project, so the area pages can link to their pages
+except Exception as e:
+    print('station pages skipped:', repr(e)); CATALOGUE = None
+AREA_PAGES, AREAS, SUPPLY = places.build(snapshot, m['geo'], lookup, HERE / 'site', ICONS, FACTS, stations.links(CATALOGUE) if CATALOGUE else {})
+# a page for every power station (live output) and every big new project, plus the future energy page
+STATION_PAGES = []
+if CATALOGUE:
+    try:
+        STATION_PAGES = stations.build(CATALOGUE, AREAS, SUPPLY, snapshot, HERE / 'site', ICONS, FACTS, sum(x['mw'] for x in grid['mix_now'] if x['mw'] > 0))
+    except Exception as e:
+        print('station pages skipped:', repr(e))
 # let search engines find every page
-PAGES = ['', 'method.html', 'privacy.html', 'credits.html'] + AREA_PAGES
+PAGES = ['', 'method.html', 'privacy.html', 'credits.html'] + AREA_PAGES + STATION_PAGES
 (HERE / 'site' / 'robots.txt').write_text('User-agent: *\nAllow: /\n\nSitemap: https://www.wheresmyenergyfrom.co.uk/sitemap.xml\n', encoding='utf8')
 (HERE / 'site' / 'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
     + ''.join(f'  <url><loc>https://www.wheresmyenergyfrom.co.uk/{p}</loc><lastmod>{snapshot["taken"][:10]}</lastmod></url>\n' for p in PAGES) + '</urlset>\n', encoding='utf8')

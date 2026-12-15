@@ -5,6 +5,7 @@ map.json
 regions.svg
 grid_snapshot.json
 units_all.json
+units_ref.json
 member.json
 gas.json
 out/

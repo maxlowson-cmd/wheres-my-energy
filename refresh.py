@@ -135,6 +135,8 @@ out = {'mix_now': mix_now, 'mix_hh': mix_hh, 'prices': prices, 'units_now': unit
 empty = [k for k, v in out.items() if not v]
 if empty:
     sys.exit(f'FAILED: empty sections {empty}')
+(HERE / 'units_ref.json').write_text(json.dumps([{'unit': b['elexonBmUnit'], 'name': b.get('bmUnitName') or '', 'fuel': b.get('fuelType'), 'company': b.get('leadPartyName') or '',
+                                         'capacity_mw': float(b.get('generationCapacity') or 0)} for b in bmu_list if b.get('elexonBmUnit')], separators=(',', ':')), encoding='utf8')  # every unit, running or not, for the station pages
 (HERE / 'units_all.json').write_text(json.dumps(units, separators=(',', ':')), encoding='utf8')  # every running unit, for the where-my-energy map
 (HERE / 'grid_snapshot.json').write_text(json.dumps(out, separators=(',', ':')), encoding='utf8')
 gas = sum(r['share'] for r in mix_now if r['group'] == 'Gas')

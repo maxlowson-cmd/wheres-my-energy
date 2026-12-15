@@ -1,0 +1,14 @@
+{
+  "note": "Big new power stations the renewables database doesn't list. Check each against its source when the news moves; stations.py turns each into a page under /station/.",
+  "projects": [
+    {"name": "Hinkley Point C", "tech": "nuclear power station", "mw": 3200, "lat": 51.207, "lon": -3.141, "stage": "building", "county": "Somerset",
+     "summary": "Two large reactors on the Somerset coast, the first new nuclear power station built in Britain since Sizewell B. EDF expects the first reactor to start making power in 2030.",
+     "homes": 6000000, "source": "EDF; BusinessGreen, February 2026", "url": "https://www.edfenergy.com/energy/nuclear-new-build-projects/hinkley-point-c/about"},
+    {"name": "Sizewell C", "tech": "nuclear power station", "mw": 3200, "lat": 52.218, "lon": 1.619, "stage": "building", "county": "Suffolk",
+     "summary": "A twin of Hinkley Point C next to the existing Sizewell B station on the Suffolk coast. The final go-ahead came in 2025 and building is under way. It's due to run for at least 60 years.",
+     "homes": 6000000, "source": "Sizewell C", "url": "https://www.sizewellc.com/"},
+    {"name": "Wylfa SMR", "tech": "small modular reactor site", "mw": 1400, "lat": 53.416, "lon": -4.483, "stage": "planned", "county": "Anglesey",
+     "summary": "Britain's first small modular reactors, planned for the old Wylfa nuclear site on Anglesey in North Wales. Great British Energy - Nuclear chose Rolls-Royce SMR to design and build three reactors, at least 1.4 GW between them, with around 3,000 jobs on site at the peak of building.",
+     "homes": 0, "source": "GOV.UK, June 2026", "url": "https://www.gov.uk/government/news/uk-smr-programme-at-wylfa-hitting-target-for-british-contracts"}
+  ]
+}
