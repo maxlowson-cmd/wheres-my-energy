@@ -248,15 +248,18 @@ STYLE = """
 """
 
 
-FLOAT_SEARCH = """<a class="findme" href="/#address"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 5 5"/></svg>Search your area now</a>
-<style>.findme { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); z-index: 1100; display: flex; align-items: center; gap: .45rem;
-  background: #06704b; color: #f2fbf7 !important; text-decoration: none !important; font: 700 1rem/1 system-ui, sans-serif; padding: 13px 20px; border-radius: 999px;
-  box-shadow: 0 6px 18px rgba(0,0,0,.28); white-space: nowrap; transition: opacity .2s, transform .2s; }
-.findme svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
-.findme.away { opacity: 0; pointer-events: none; transform: translate(-50%, 20px); } body { padding-bottom: 70px; }</style>
-<script>(function () { var b = document.querySelector('.findme'), f = document.querySelectorAll('form.pc'); if (!b || !f.length || !('IntersectionObserver' in window)) return;
-  var seen = new Set(); var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) seen.add(e.target); else seen.delete(e.target); }); b.classList.toggle('away', seen.size > 0); });
-  f.forEach(function (x) { io.observe(x); }); })();</script>
+FLOAT_SEARCH = """<div class="findme away"><span>Where does <b>your</b> power come from?</span><a href="/#address"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 5 5"/></svg>Search your area</a></div>
+<style>.findme { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1100; display: flex; align-items: center; justify-content: center; gap: .8rem;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px)); background: var(--panel, #f4f8f6); border-top: 1px solid var(--line, #bfd2cb);
+  box-shadow: 0 -6px 16px rgba(0,0,0,.08); font: .95rem/1.25 system-ui, sans-serif; color: var(--ink, #10302a); transition: transform .25s; }
+.findme a { display: flex; align-items: center; gap: .4rem; flex: none; background: #06704b; color: #f2fbf7 !important; text-decoration: none !important; font-weight: 700; padding: 10px 16px; border-radius: 999px; }
+.findme svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.findme.away { transform: translateY(110%); } body { padding-bottom: 76px; }</style>
+<script>(function () { var b = document.querySelector('.findme'); if (!b) return;
+  var f = document.querySelectorAll('form.pc'), seen = 0, tick = false;
+  if ('IntersectionObserver' in window) { var io = new IntersectionObserver(function (es) { es.forEach(function (e) { seen += e.isIntersecting ? 1 : -1; }); go(); }); f.forEach(function (x) { io.observe(x); }); }
+  function go() { tick = false; b.classList.toggle('away', scrollY < 350 || seen > 0); }
+  addEventListener('scroll', function () { if (!tick) { tick = true; requestAnimationFrame(go); } }, { passive: true }); go(); })();</script>
 """
 
 
