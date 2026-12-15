@@ -230,6 +230,13 @@
   "page": "https://commons.wikimedia.org/wiki/File:Kings_Lynn_power_station_-_geograph.org.uk_-_3505773.jpg",
   "title": "File:Kings Lynn power station - geograph.org.uk - 3505773.jpg"
  },
+ "st:Langage": {
+  "file": "st-langage.jpg",
+  "credit": "Photo: David Smith, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Langage_power_station_-_geograph.org.uk_-_4978084.jpg",
+  "title": "File:Langage power station - geograph.org.uk - 4978084.jpg"
+ },
  "st:Lincs Offshore Wind Farm": {
   "file": "st-lincs-offshore-wind-farm.jpg",
   "credit": "Photo: Mat Fascione, CC BY-SA 2.0",
@@ -314,12 +321,26 @@
   "page": "https://commons.wikimedia.org/wiki/File:Rampion_wind_farm,_September_2019.jpg",
   "title": "File:Rampion wind farm, September 2019.jpg"
  },
+ "st:Rye House": {
+  "file": "st-rye-house.jpg",
+  "credit": "Photo: Reguiieee",
+  "licence": "Public domain",
+  "page": "https://commons.wikimedia.org/wiki/File:Rye_House_cropped.jpg",
+  "title": "File:Rye House cropped.jpg"
+ },
  "st:Sheringham Shoals Windfarm": {
   "file": "st-sheringham-shoals-windfarm.jpg",
   "credit": "Photo: Pontificalibus",
   "licence": "CC0",
   "page": "https://commons.wikimedia.org/wiki/File:Sheringham_Shoal_Offshore_Wind_Farm.jpg",
   "title": "File:Sheringham Shoal Offshore Wind Farm.jpg"
+ },
+ "st:Shoreham": {
+  "file": "st-shoreham.jpg",
+  "credit": "Photo: Paul Gillett, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Shoreham_Power_Station_-_geograph.org.uk_-_2284655.jpg",
+  "title": "File:Shoreham Power Station - geograph.org.uk - 2284655.jpg"
  },
  "st:South Humber Bank": {
   "file": "st-south-humber-bank.jpg",
