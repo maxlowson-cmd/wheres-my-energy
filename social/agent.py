@@ -747,7 +747,7 @@ def open_site(p, url=None):
     return browser, page
 
 
-VOICE = os.environ.get('REEL_VOICE', '1') == '1'  # the teaching Reels get a voiceover (social/voice.py)
+REEL_VOICE_ON = os.environ.get('REEL_VOICE', '1') == '1'  # the teaching Reels get a voiceover (social/voice.py)
 VOICE_MAX_SECONDS = 45
 
 
@@ -767,7 +767,7 @@ def plan_voice(info, beat, work):
     plays on longer (in half beats, so the cuts stay on the music); the rest keep their pace, so nothing drags.
     Returns (knots, clips): knots are [video seconds, story seconds] pairs and clips are (video seconds, wav). No voice: (None, [])."""
     lines = info.get('voice') or []
-    if not VOICE or not lines:
+    if not REEL_VOICE_ON or not lines:
         return None, [], []
     import voice
     cues, said = [a for a, _ in lines] + [info['voiceEnd']], []
@@ -1099,7 +1099,7 @@ def fuel_map(topic, url=None):
 def footage_reel(work, ff, history, url=None):
     try:
         import footage, voice
-        say = (lambda text, path: voice.say(spoken(text), path)) if VOICE else None
+        say = (lambda text, path: voice.say(spoken(text), path)) if REEL_VOICE_ON else None
         topic = footage.pick(history, avoid=recent_fuels(history))
         try:
             insert = fuel_map(topic, url)
