@@ -465,7 +465,7 @@ class PostStraightAway(unittest.TestCase):
         self.assertNotIn('reel_ready', calls)
         logged = [c[1] for c in calls if isinstance(c, tuple) and c[0] == 'log']
         self.assertEqual(len(logged), 1)
-        self.assertEqual(logged[0]['type'], 'reel|race|subj:regions')
+        self.assertEqual(logged[0]['type'], 'reel|race|subj:regions|slot:pm')  # the slot it was for, so a late catch-up post doesn't block the next slot
         self.assertTrue(any(isinstance(c, tuple) and c[0] == 'telegram' and c[1]['text'].startswith('Reel posted') for c in calls))
 
     def test_instagram_saying_no_falls_back_to_a_picture_post(self):
