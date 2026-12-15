@@ -107,7 +107,7 @@ window.WMECovers = (() => {
   function cta(c, bg, ink) {
     c.save(); c.shadowColor = 'rgba(0,0,0,.28)'; c.shadowBlur = 30; c.shadowOffsetY = 8; box(c, bg, M - 12, 1458, W - 2 * M + 24, 222, 36); c.restore();
     c.fillStyle = ink; font(c, 66); c.fillText('Search your area', M + 28, 1546);
-    font(c, 36, 600, BODY); c.fillText('Tap our name at the top, then the link', M + 28, 1610);
+    font(c, 36, 600, BODY); c.fillText('Check the link in bio', M + 28, 1610);
     font(c, 30, 700, BODY); c.globalAlpha = .8; c.fillText('wheresmyenergyfrom.co.uk', M + 28, 1656); c.globalAlpha = 1;
     const ax = W - M - 70, ay = 1500; c.save(); c.strokeStyle = ink; c.lineWidth = 9; c.lineCap = 'round'; c.lineJoin = 'round';
     c.beginPath(); c.moveTo(ax + 40, ay + 110); c.lineTo(ax - 20, ay + 50); c.lineTo(ax - 20, ay + 96); c.moveTo(ax - 20, ay + 50); c.lineTo(ax + 26, ay + 50); c.stroke(); c.restore();
