@@ -79,6 +79,7 @@
   "scenes": [
    {
     "q": "football fans watching tv",
+    "need": ["football", "soccer", "stadium", "television"],
     "photo": "home",
     "big": "Half time",
     "line": "Every big match, Britain's grid gets ready for half time."
@@ -91,12 +92,14 @@
    },
    {
     "q": "power station night",
+    "need": ["power", "plant", "station", "industrial", "industry", "chimney", "factory", "cooling"],
     "photo": "pylons",
     "big": "2,800 MW",
     "line": "The record is 2,800 megawatts extra, all at once."
    },
    {
     "q": "football penalty",
+    "need": ["football", "soccer", "penalty", "goal", "goalkeeper"],
     "photo": "home",
     "big": "1990",
     "line": "That was after England lost on penalties in the 1990 World Cup semi-final."

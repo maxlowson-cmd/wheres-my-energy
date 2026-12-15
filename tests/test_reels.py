@@ -94,6 +94,25 @@ class FormatsAndLooks(Browser, unittest.TestCase):
     def test_house_fonts_load_without_google(self):
         self.assertTrue(self.fonts)
 
+    def test_fuel_map_says_why_and_never_paints_gas_green(self):  # Max, 15 Dec: 75% gas in green, 0% in red, and no reason given
+        try:
+            for fuel, top_red in (('gas', True), ('renewables', False)):
+                self.page.evaluate('f => { window.REEL_MAPFUEL = f; }', fuel)
+                info = self.page.evaluate("WMESocial.reel('fuelmap', .5, 'dark', 0, 0)")
+                self.assertIsNotNone(info)
+                why = info['voice'][-1][1]
+                said = info['voice'][1][1]  # "From 65 percent in South Wales, to 17 in South Scotland."
+                for name in re.findall(r' in ([A-Z][^,.]+)', said):
+                    self.assertIn(f'{name} ', why)
+                self.assertTrue(why.startswith('Why? ') and why in info['caption'], why)
+                f = self.frame(info['frames'] - 30)  # the two names at the foot of the map
+                red = lambda px: px[0] > px[1] + 40
+                hit = lambda y: next(f.getpixel((x, y)) for x in range(70, 500) if sum(f.getpixel((x, y))) > 300)
+                self.assertEqual(red(hit(1632)), top_red, fuel)
+                self.assertEqual(red(hit(1712)), not top_red, fuel)
+        finally:
+            self.page.evaluate('() => { window.REEL_MAPFUEL = null; }')
+
     def test_every_format_in_every_look(self):
         firsts = {}
         for fmt in agent.REEL_FORMATS:

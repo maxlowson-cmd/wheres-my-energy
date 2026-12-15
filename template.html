@@ -1663,6 +1663,8 @@
   /* story images, 1080 x 1920: everything important stays between y 250 and y 1680, clear of Instagram's own buttons */
   const DK = { bg0: '#0a1b17', bg1: '#0e2a23', stationFill: '#163e34', faint: 'rgba(163,190,182,.34)', plainFill: '#123229', regionFill: '#17433a', veil: 'rgba(10,27,23,.25)', blur: 40, grid: 'rgba(124,240,196,.15)', shadeRgb: '10,27,23', vignette: 'rgba(0,0,0,.6)', fillRgb: '79,214,162', ink: '#f0f8f5', muted: '#a3beb6', go: '#4fd6a2', land: '#1b4a3e', line: 'rgba(124,240,196,.32)', track: 'rgba(240,248,245,.10)', stop: '#ff8a70', gas: '#e0735c', wind: '#58a6da', nuclear: '#9a82d6', imports: '#cf93b9', biomass: '#9dbb5f', solar: '#e8bb49', hydro: '#4cc4ba', coal: '#5f5a54', other: '#d2cbbe' };
   const fuelDk = (k) => DK[k] || DK.other;
+  /* gas and coal (FOSSIL): more is worse, so drawn red, never green (Max, 15 Dec) */
+  const rgbOf = (hex) => { const h = hex.replace('#', ''); return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)).join(','); };
   /* each kind of post has its own colour, so a glance at the feed shows what's what */
   const CATEGORY = { now: '#4fd6a2', history: '#f2b84b', new: '#5db4f0', explain: '#b79cf2', fact: '#ff8a70' };
   const BRIGHT_CATEGORY = { now: '#178a60', history: '#b7791f', new: '#1d6fa5', explain: '#6941c6', fact: '#c2410c' };  /* the same colours, dark enough to read on a pale story */
@@ -2465,18 +2467,18 @@
       s.regs.forEach((r, n) => {
         const a = easeOut((t - t0 - .1 - n * .07) / .3);
         c.fillStyle = DK.regionFill; c.fill(r.path);
-        if (a > 0) { c.fillStyle = `rgba(${DK.fillRgb},${((.1 + .9 * r.v / 100) * a).toFixed(3)})`; c.fill(r.path); }
+        if (a > 0) { c.fillStyle = `rgba(${s.fillRgb || DK.fillRgb},${((.1 + .9 * r.v / 100) * a).toFixed(3)})`; c.fill(r.path); }
         c.strokeStyle = DK.bg0; c.lineWidth = 1.2; c.stroke(r.path);
       });
       const pulse = .55 + .45 * Math.sin((t - t0) * 7);
-      [[s.top, DK.ink], [s.low, DK.stop]].forEach(([r, col]) => { c.save(); c.strokeStyle = col; c.lineWidth = 2.4 + pulse * 1.6; c.shadowColor = col; c.shadowBlur = 14 * pulse; c.stroke(r.path); c.restore(); });
+      [[s.top, DK.ink], [s.low, s.lowCol || DK.stop]].forEach(([r, col]) => { c.save(); c.strokeStyle = col; c.lineWidth = 2.4 + pulse * 1.6; c.shadowColor = col; c.shadowBlur = 14 * pulse; c.stroke(r.path); c.restore(); });
       c.restore();
       s.regs.forEach((r, n) => {
         const a = easeOut((t - t0 - .2 - n * .07) / .25), big = r === s.top || r === s.low;
         if (a <= 0) return;
         const [x, y] = at(r), size = big ? 46 : 26;
         c.globalAlpha = big ? a : a * .8; setFont(c, size, 800, DISPLAY); c.textAlign = 'center';
-        if (big) { const w = c.measureText(`${r.v}%`).width + 34; c.fillStyle = r === s.top ? DK.go : DK.stop; c.beginPath(); c.roundRect(x - w / 2, y - 40, w, 58, 29); c.fill(); c.fillStyle = DK.bg0; }
+        if (big) { const w = c.measureText(`${r.v}%`).width + 34; c.fillStyle = r === s.top ? (s.topCol || DK.go) : (s.lowCol || DK.stop); c.beginPath(); c.roundRect(x - w / 2, y - 40, w, 58, 29); c.fill(); c.fillStyle = DK.bg0; }
         else c.fillStyle = DK.ink;
         c.fillText(`${r.v}%`, x, y + (big ? 3 : 9));
         c.textAlign = 'left'; c.globalAlpha = 1;
@@ -2650,20 +2652,34 @@
       /* not in the rotation: the data middle of a footage Reel (Max, 13 Dec 2026: cut footage with our own maps, so every
          Reel comes back to what the site does). The day's share of one fuel (or all renewables), midnight to midnight, region by region. */
       fuelmap: {
-        beats: 14,
+        beats: 22,
         cover: 8,
-        end: () => 14,
-        voice: (s) => [[0, `Here's how much of ${s.when.weekday}'s power came from ${s.fm.word}, region by region.`], [7, `From ${s.fm.top.v} percent in ${s.fm.top.name}, to ${s.fm.low.v} in ${s.fm.low.name}.`]],
+        end: () => 21,
+        /* Max, 15 Dec: say why the top and bottom regions differ (a bare 75% vs 0% left people guessing) */
+        voice: (s) => [[0, `Here's how much of ${s.when.weekday}'s power came from ${s.fm.word}, region by region.`], [7, `From ${s.fm.top.v} percent in ${s.fm.top.name}, to ${s.fm.low.v} in ${s.fm.low.name}.`], [14, `Why? ${s.fm.top.name} ${WHY[s.fm.top.id]}. ${s.fm.low.name} ${WHY[s.fm.low.id]}.`]],
         ok: (s) => !!s.fm && s.fm.top.v - s.fm.low.v >= 5,
-        caption: (s) => `${s.when.weekday}'s ${s.fm.word}: ${s.fm.top.v}% in ${s.fm.top.name}, ${s.fm.low.v}% in ${s.fm.low.name}.`,
+        caption: (s) => `${s.when.weekday}'s ${s.fm.word}: ${s.fm.top.v}% in ${s.fm.top.name}, ${s.fm.low.v}% in ${s.fm.low.name}. Why? ${s.fm.top.name} ${WHY[s.fm.top.id]}. ${s.fm.low.name} ${WHY[s.fm.low.id]}.`,
         frame(c, t, i, s, B) {
           storyFrame(c, {}, DK.go);
-          regionsScene(c, t, 0, { ...s, regs: s.fm.regs, top: s.fm.top, low: s.fm.low, mapK: 1.72, mapY: 610 });  /* smaller, so the two names sit under the map, not over it (Max, 13 Dec) */
-          slam(c, `${s.when.weekday}'s ${s.fm.word}`, M, 420, 76, DK.ink, .05, t);
-          slam(c, 'where you live', M, 505, 76, DK.go, .3, t, { glow: true });
+          /* Max, 15 Dec: green means good. For a fossil fuel the most is red and the least is green, and the map is shaded in the fuel's own colour, not green */
+          const fm = s.fm, hi = fm.bad ? DK.stop : DK.go, lo = fm.bad ? DK.go : DK.stop;
+          regionsScene(c, t, 0, { ...s, regs: fm.regs, top: fm.top, low: fm.low, mapK: 1.72, mapY: 610, topCol: hi, lowCol: lo, fillRgb: fm.bad ? rgbOf(fuelDk(fm.fuel)) : null });  /* smaller, so the two names sit under the map, not over it (Max, 13 Dec) */
+          if (t < 14 * B) {
+            slam(c, `${s.when.weekday}'s ${fm.word}`, M, 420, 76, DK.ink, .05, t, { out: 13.6 * B });
+            slam(c, 'where you live', M, 505, 76, fm.bad ? fuelDk(fm.fuel) : DK.go, .3, t, { glow: true, out: 13.6 * B });
+          } else {
+            slam(c, 'Why?', M, 330, 76, DK.ink, 14 * B, t);
+            [[fm.top, hi], [fm.low, lo]].forEach(([r, col], n) => {
+              setFont(c, 40, 700, BODY); c.textAlign = 'left';
+              const a = clamp01((t - (14 + 3 * n) * B) / .25); if (a <= 0) return;
+              c.save(); c.globalAlpha = a;
+              wrapText(c, `${r.name} ${WHY[r.id]}.`, W - 2 * M).slice(0, 3).forEach((ln, k) => { c.fillStyle = k ? DK.ink : col; c.fillText(ln, M, 400 + n * 150 + k * 46); });
+              c.restore();
+            });
+          }
           if (t > 7 * B) {
-            slam(c, `${s.fm.top.name}: ${s.fm.top.v}%`, M, 1650, 56, DK.go, 7 * B, t);
-            slam(c, `${s.fm.low.name}: ${s.fm.low.v}%`, M, 1730, 56, DK.stop, 8 * B, t);
+            slam(c, `${fm.top.name}: ${fm.top.v}%`, M, 1650, 56, hi, 7 * B, t);
+            slam(c, `${fm.low.name}: ${fm.low.v}%`, M, 1730, 56, lo, 8 * B, t);
           }
           whenStamp(c, s, t, true);
         },
@@ -3741,7 +3757,7 @@
         const want = window.REEL_MAPFUEL; if (!want) return null;
         const val = (r) => Math.round(want === 'renewables' ? r.v : ((r.mix || {})[want] || 0));
         const rs = s.regs.map((r) => ({ ...r, v: val(r) })), by = rs.slice().sort((a, b) => b.v - a.v);
-        return { regs: rs, top: by[0], low: by[by.length - 1], word: want === 'renewables' ? 'renewable power' : (FUEL_WORD[want] || want) };
+        return { regs: rs, top: by[0], low: by[by.length - 1], fuel: want, bad: FOSSIL.includes(want), word: want === 'renewables' ? 'renewable power' : (FUEL_WORD[want] || want) };
       })();
       const F = FORMATS[format];
 
