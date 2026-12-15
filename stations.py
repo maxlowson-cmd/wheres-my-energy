@@ -269,6 +269,7 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
     out_dir.mkdir(exist_ok=True)
     paths = []
     maps = station_maps.Maps()
+    shutil.copytree(HERE / 'vendor' / 'leaflet', site / 'vendor' / 'leaflet', dirs_exist_ok=True)  # the zoomable map, served from our own site
     (out_dir / 'gb.svg').write_text(maps.gb_svg(), encoding='utf8')
     towns = [(a['name'][0].upper() + a['name'][1:], *a['ll']) for a in area_list if not a['name'].startswith('the ') and 'London' not in a['name'][1:]]
     photos = load_photos()
@@ -277,9 +278,13 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
     def picture(s):
         """The map pair, and a photo of the place when there's a free-licence one."""
         px, py = maps.pin_pos(s['lat'], s['lon'])
-        html = (f'<div class="maps">{maps.close_up(s, cat, towns)}<div class="gb"><img src="/station/gb.svg" alt="" width="220" height="387" loading="lazy">'
+        pts = [[round(o['lat'], 4), round(o['lon'], 4), o['name'], o['slug'], station_maps.colour_of(o),
+                (mw_words(o['mw']) + ' now' if o['mw'] > 0 else 'not running now') if o['type'] == 'station' else f"{mw_words(o['mw'])}, {STAGE[o['stage']]}"]
+               for m, o in nearby(s, cat, 60, 30)]
+        data = esc(json.dumps({'lat': round(s['lat'], 4), 'lon': round(s['lon'], 4), 'name': s['name'], 'c': station_maps.colour_of(s), 'pts': pts}, ensure_ascii=False))
+        html = (f'<div class="maps osm" data-map="{data}">{maps.close_up(s, cat, towns)}<div class="gb"><img src="/station/gb.svg" alt="" width="220" height="387" loading="lazy">'
                 f'<i style="left:{px:.1f}%;top:{py:.1f}%;background:{station_maps.colour_of(s)}" title="{esc(s["name"])}"></i></div></div>'
-                '<p class="mapnote">High-voltage lines &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Tap a dot to open that site.</p>')
+                '<p class="mapnote">Map &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Drag and zoom; tap a dot to see that site.</p>' + OSM_JS)
         ph = photos.get(s['slug']) or photos.get(s.get('reel_key', ''))
         if ph:
             shutil.copy(ph['path'], out_dir / s['slug'] / 'photo.jpg')
@@ -322,10 +327,9 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
             lead = (f"Yes: {mw_words(s['mw'])} at {stamp}, {pct:.0f}% of its full power." if on else
                     f"No: it isn't sending power to the grid at {stamp}. " + IDLE.get(s['fuel'], ''))
             tiles = [
-                ('Live now', mw_words(s['mw']) if on else 'Off', f"{pct:.0f}% of full power" if on else 'Not running this half hour', 'live' if on else 'off'),
+                ('Live now', mw_words(s['mw']) if on else 'Off', 'updated every 30 minutes' if on else 'Not running this half hour', 'live' if on else 'off'),
                 ('Rank now', f"#{rank[s['slug']]}" if on else 'Not running', f"of {len(rank)} stations running" if on else '', ''),
                 ('Full power', mw_words(s['cap']), s['kind'].capitalize(), ''),
-                ('Share of Britain now', f"{100 * s['mw'] / grid_total:.1f}%" if on and grid_total else '0%', 'of all electricity on the grid', ''),
                 ('Carbon now', f"{tonnes:,.0f} t CO2/hour" if g else '0 t CO2/hour', f"{s['fuel'].capitalize()} at {g} g per kWh" if g else 'No carbon at the chimney', ''),
                 ('Homes it covers now', f"{homes:,.0f}" if on else '0', 'at average use, if kept up all year', ''),
                 ('Year commissioned', ', '.join(str(y) for y in s.get('years', [])) or 'Unknown', s.get('years_note', ''), ''),
@@ -337,7 +341,7 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
             note = ('Live output is the station\'s own plan for this half hour, as sent to the grid; updated every 30 minutes. '
                     'Year commissioned from the government\'s list of UK power stations (DUKES 5.11). Carbon uses standard factors per fuel.'
                     + (f' Closure: <a href="{esc(extra["url"])}">{esc(extra["source"])}</a>.' if extra.get('url') else ''))
-            body = [f'<h1>Is {esc(s["name"])} running right now?</h1>', f'<p class="lead">{esc(lead)}</p>', tile_grid(tiles), f'<p class="small">{note}</p>', pic]
+            body = [f'<h1>Is {esc(s["name"])} running right now?</h1>', f'<p class="lead">{esc(lead)}</p>', gauges(pct, 100 * s['mw'] / grid_total if grid_total else 0, station_maps.colour_of(s), s['short']) + tile_grid(tiles), f'<p class="small">{note}</p>', pic]
             served = sorted(supply.get(s['geo_name'], []), key=lambda x: -x[0]) if on else []
             if served:
                 body.append(f'<h2>Where {esc(s["name"])}\'s power is most likely going</h2>'
@@ -398,13 +402,15 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
     # every station ranked by what it's making right now
     running = [s for s in live if s['mw'] > 0]
     top = running[0]['mw'] if running else 1
-    rows = ''.join(f'<tr><td>{i}</td><td><a href="/station/{s["slug"]}/">{esc(s["name"])}</a><span class="small"> {esc(FUEL[s["fuel"]])}</span>'
+    rows = ''.join(f'<tr data-f="{s["fuel"]}"><td class="rk">{i}</td><td><a href="/station/{s["slug"]}/">{esc(s["name"])}</a><span class="small"> {esc(FUEL[s["fuel"]])}</span>'
                    f'<div class="rbar"><i style="width:{100 * s["mw"] / top:.1f}%;background:{station_maps.colour_of(s)}"></i></div></td>'
-                   f'<td class="n">{s["mw"]:,.0f}</td><td class="n">{100 * s["mw"] / s["cap"]:.0f}%</td></tr>' for i, s in enumerate(running, 1))
+                   f'<td class="n">{s["mw"]:,.0f}</td><td class="n">{100 * s["mw"] / s["cap"]:.0f}%</td><td class="n">{100 * s["mw"] / grid_total:.1f}%</td></tr>' for i, s in enumerate(running, 1))
     idle = ', '.join(f'<a href="/station/{s["slug"]}/">{esc(s["name"])}</a>' for s in sorted((x for x in live if x['mw'] <= 0), key=lambda x: -x['cap']))
     index = (f'<h1>Britain\'s power stations, ranked live</h1>'
              f'<p class="lead">{len(running)} of these {len(live)} big stations are sending power to the grid at {esc(stamp)}, biggest first. Updated every 30 minutes.</p>'
-             f'<table class="rank"><thead><tr><th>#</th><th>Station</th><th class="n">MW now</th><th class="n">Of full power</th></tr></thead><tbody>{rows}</tbody></table>'
+             + filter_buttons(running) +
+             f'<table class="rank" id="rank"><thead><tr><th>#</th><th>Station</th><th class="n">MW now</th><th class="n">Of full power</th><th class="n">Of Britain</th></tr></thead><tbody>{rows}</tbody></table>'
+             + FILTER_JS +
              f'<h2>Not running right now</h2><p class="small">{idle}</p>'
              f'<div class="card">{postcode_form("SW9 8AA")}</div>'
              f'<p class="small">Stations that sell power straight to the national grid, {MIN_MW} MW and up. Rooftop solar and small local sites don\'t show here. <a href="/future/">See what\'s being built</a>.</p>')
@@ -454,6 +460,71 @@ IDLE = {'gas': 'Gas stations switch on when wind and solar can\'t cover demand, 
         'wind': 'It may be too calm, or the farm is being held back.', 'nuclear': 'Reactors go offline for refuelling and repairs.'}
 
 
+def filter_buttons(running):
+    """All / Nuclear / Wind ... above the ranking, with how many of each are running and their MW between them."""
+    n = collections.Counter(s['fuel'] for s in running)
+    mw = collections.Counter()
+    for s in running:
+        mw[s['fuel']] += s['mw']
+    btn = lambda f, label, count, total: (f'<button type="button" data-f="{f}"{" aria-pressed=\"true\"" if f == "all" else " aria-pressed=\"false\""}>'
+                                          f'{label} <span>{count} &middot; {gw(total)}</span></button>')
+    return ('<div class="filters" role="group" aria-label="Show one kind of station">' + btn('all', 'All', len(running), sum(mw.values()))
+            + ''.join(btn(f, FUEL[f].capitalize(), n[f], mw[f]) for f in ('nuclear', 'wind', 'gas', 'biomass', 'hydro') if n[f]) + '</div>')
+
+
+FILTER_JS = """<script>
+(function () {
+  var t = document.getElementById('rank'), bs = document.querySelectorAll('.filters button');
+  function show(f) {
+    var i = 0;
+    t.querySelectorAll('tbody tr').forEach(function (r) { var on = f === 'all' || r.dataset.f === f; r.hidden = !on; if (on) r.querySelector('.rk').textContent = ++i; });
+    bs.forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.f === f); });
+    try { history.replaceState(null, '', f === 'all' ? location.pathname : '#' + f); } catch (e) {}
+  }
+  bs.forEach(function (b) { b.addEventListener('click', function () { show(b.dataset.f); }); });
+  var h = location.hash.slice(1); if (h && document.querySelector('.filters button[data-f="' + h + '"]')) show(h);
+})();
+</script>"""
+
+
+def gauges(pct, share, colour, name):
+    """Two big rings: how hard the station is running, and how much of Britain's electricity it makes right now."""
+    def ring(v, big, label, sub):
+        c = 2 * 3.14159 * 42
+        return (f'<div class="gauge"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" class="track"/>'
+                f'<circle cx="50" cy="50" r="42" class="val" stroke="{colour}" stroke-dasharray="{c * min(v, 100) / 100:.1f} {c:.1f}" transform="rotate(-90 50 50)"/></svg>'
+                f'<div class="gv"><b>{big}</b></div><p><strong>{esc(label)}</strong><br><span>{esc(sub)}</span></p></div>')
+    one_in = f'about 1 in every {round(100 / share):,} units' if share >= .2 else 'a small slice'
+    return ('<div class="gauges">' + ring(pct, f'{pct:.0f}%', 'of full power', f'how hard {name} is running now')
+            + ring(share, f'{share:.1f}%' if share < 10 else f'{share:.0f}%', "of Britain's electricity", one_in + ' on the grid right now') + '</div>')
+
+
+OSM_JS = """<script>
+(function () {
+  var box = document.querySelector('.osm'); if (!box || !('IntersectionObserver' in window)) return;
+  function load() {
+    var css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '/vendor/leaflet/leaflet.css'; document.head.appendChild(css);
+    var js = document.createElement('script'); js.src = '/vendor/leaflet/leaflet.js'; js.onload = draw; document.head.appendChild(js);
+  }
+  function draw() {
+    var d = JSON.parse(box.dataset.map), el = document.createElement('div');
+    el.className = 'leaf'; box.innerHTML = ''; box.appendChild(el);
+    var map = L.map(el, { scrollWheelZoom: false, tap: true }).setView([d.lat, d.lon], 10);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
+    d.pts.forEach(function (p) {
+      L.circleMarker([p[0], p[1]], { radius: 7, color: '#fff', weight: 2, fillColor: p[4], fillOpacity: .95 }).addTo(map)
+        .bindPopup('<a href="/station/' + p[3] + '/"><b>' + p[2].replace(/</g, '&lt;') + '</b></a><br>' + p[5]);
+    });
+    var pin = L.divIcon({ className: 'pinicon', iconSize: [30, 40], iconAnchor: [15, 40],
+      html: '<svg viewBox="0 0 30 40" width="30" height="40"><path d="M15 39C10 29 1 24 1 14a14 14 0 1 1 28 0c0 10-9 15-14 25z" fill="' + d.c + '" stroke="#fff" stroke-width="2.5"/><circle cx="15" cy="14" r="5" fill="#fff"/></svg>' });
+    L.marker([d.lat, d.lon], { icon: pin, zIndexOffset: 1000 }).addTo(map).bindPopup('<b>' + d.name.replace(/</g, '&lt;') + '</b>');
+  }
+  var io = new IntersectionObserver(function (e) { if (e[0].isIntersecting) { io.disconnect(); load(); } }, { rootMargin: '300px' });
+  io.observe(box);
+})();
+</script>"""
+
+
 def tile_grid(tiles):
     return '<div class="tiles">' + ''.join(f'<div class="tile {cls}"><span>{esc(k)}</span><b>{esc(v)}</b>' + (f'<small>{esc(sub)}</small>' if sub else '') + '</div>'
                                            for k, v, sub, cls in tiles) + '</div>'
@@ -486,4 +557,28 @@ def ordinal(n):
 
 def page(title, description, path, body, crumbs, modified, icons):
     html = places.page(title, description, path, body, crumbs, modified, icons)
-    return html.replace('</style>', station_maps.STYLE + "  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 8px; margin: 1rem 0 .4rem; }\n  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; min-width: 0; }\n  .tile span { display: block; font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }\n  .tile b { display: block; font-size: 1.2rem; line-height: 1.25; margin-top: .15rem; overflow-wrap: anywhere; }\n  .tile small { display: block; font-size: .82rem; color: var(--muted); line-height: 1.3; margin-top: .15rem; }\n  .tile.live { border-color: var(--brand); } .tile.live b::before { content: ''; display: inline-block; width: .55em; height: .55em; border-radius: 50%; background: #2fbf71; margin-right: .35em; vertical-align: .12em; animation: pulse 1.6s infinite; }\n  .tile.off b { color: var(--muted); }\n  @keyframes pulse { 50% { opacity: .35; } }\n  table.rank { width: 100%; border-collapse: collapse; font-size: .95rem; } table.rank th { text-align: left; font-size: .8rem; color: var(--muted); font-weight: 600; padding: 4px; }\n  table.rank td { padding: 6px 4px; border-top: 1px solid var(--line); vertical-align: top; } table.rank .n { text-align: right; white-space: nowrap; }\n  .rbar { height: 6px; background: var(--line); border-radius: 3px; margin-top: 4px; overflow: hidden; } .rbar i { display: block; height: 100%; }\n  .heat { width: 100%; display: block; margin: .6rem 0; border-radius: 14px; border: 1px solid var(--line); }\n" + '  dl.facts { display: grid; grid-template-columns: minmax(7rem, 35%) 1fr; gap: .2rem 1rem; margin: 0; } dl.facts dt { color: var(--muted); } dl.facts dd { margin: 0; font-weight: 600; }\n</style>', 1)
+    return html.replace('</style>', station_maps.STYLE + PAGE_CSS + '</style>', 1)
+
+
+PAGE_CSS = """  .leaf { height: 340px; border-radius: 14px; border: 1px solid var(--line); z-index: 0; } .pinicon { background: none; border: 0; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 8px; margin: 1rem 0 .4rem; }
+  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; min-width: 0; }
+  .tile span { display: block; font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .tile b { display: block; font-size: 1.2rem; line-height: 1.25; margin-top: .15rem; overflow-wrap: anywhere; }
+  .tile small { display: block; font-size: .82rem; color: var(--muted); line-height: 1.3; margin-top: .15rem; }
+  .tile.live { border-color: var(--brand); } .tile.live b::before { content: ''; display: inline-block; width: .55em; height: .55em; border-radius: 50%; background: #2fbf71; margin-right: .35em; vertical-align: .12em; animation: pulse 1.6s infinite; }
+  .tile.off b { color: var(--muted); }
+  @keyframes pulse { 50% { opacity: .35; } }
+  table.rank { width: 100%; border-collapse: collapse; font-size: .95rem; } table.rank th { text-align: left; font-size: .8rem; color: var(--muted); font-weight: 600; padding: 4px; }
+  table.rank td { padding: 6px 4px; border-top: 1px solid var(--line); vertical-align: top; } table.rank .n { text-align: right; white-space: nowrap; }
+  .rbar { height: 6px; background: var(--line); border-radius: 3px; margin-top: 4px; overflow: hidden; } .rbar i { display: block; height: 100%; }
+  .filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 1rem 0; } .filters button { font: inherit; font-weight: 700; font-size: .95rem; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 999px; padding: 7px 14px; cursor: pointer; } .filters button span { font-weight: 400; color: var(--muted); font-size: .82rem; } .filters button[aria-pressed=true] { background: var(--brand); color: var(--on-brand); border-color: var(--brand); } .filters button[aria-pressed=true] span { color: inherit; opacity: .85; }
+  .gauges { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 1rem 0 .2rem; }
+  .gauge { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 14px 12px 12px; text-align: center; }
+  .gauge svg { width: 70%; max-width: 150px; display: block; margin: 0 auto; } .gauge .track { fill: none; stroke: var(--line); stroke-width: 10; } .gauge .val { fill: none; stroke-width: 10; stroke-linecap: round; }
+  .gauge .gv { position: absolute; left: 0; right: 0; top: 14px; aspect-ratio: auto; height: calc(min(70%, 150px)); display: flex; align-items: center; justify-content: center; }
+  .gauge .gv b { font-size: clamp(1.5rem, 6vw, 2.2rem); letter-spacing: -.02em; }
+  .gauge p { margin: .5rem 0 0; font-size: .95rem; line-height: 1.3; } .gauge p span { color: var(--muted); font-size: .85rem; }
+  .heat { width: 100%; display: block; margin: .6rem 0; border-radius: 14px; border: 1px solid var(--line); }
+  dl.facts { display: grid; grid-template-columns: minmax(7rem, 35%) 1fr; gap: .2rem 1rem; margin: 0; } dl.facts dt { color: var(--muted); } dl.facts dd { margin: 0; font-weight: 600; }
+"""
