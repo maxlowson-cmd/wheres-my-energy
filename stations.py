@@ -490,6 +490,11 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
     (fut / 'index.html').write_text(page("Future energy in Britain: every wind, solar and nuclear project being built | Where's My Energy From?",
                                          "Every big wind farm, solar farm, battery and nuclear power station being built or approved in Great Britain, by region, with size and homes powered.",
                                          'future/', body, [('Home', ''), ('Future energy', 'future/')], modified, icons), encoding='utf8')
+    global SHOWCASE
+    try:
+        SHOWCASE = showcase(maps, live, running, top, coming, next_on, due, today, stamp)
+    except Exception as e:  # the home page still builds without it
+        print('showcase failed:', e)
     return ['station/', 'future/'] + paths
 
 
@@ -648,6 +653,58 @@ ALL_MAP_JS = """<script>""" + WHEEL_JS + """
   io.observe(box);
 })();
 </script>"""
+
+
+SHOWCASE = ''
+SHOWCASE_CSS = '''<style>
+  .showcase { display: grid; gap: 12px; margin-top: 1.2rem; }
+  @media (min-width: 760px) { .showcase { grid-template-columns: 1fr 1fr; } }
+  .sc { display: flex; flex-direction: column; gap: .5rem; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 1.1rem 1.2rem; color: var(--ink); text-decoration: none; }
+  .sc h2 { font-size: clamp(1.25rem, 4.2vw, 1.55rem); margin: 0; }
+  .scbody { display: grid; grid-template-columns: 38% 1fr; gap: 14px; align-items: center; }
+  .scmap svg { width: 100%; height: auto; display: block; } .gbland { fill: var(--line); stroke: none; }
+  .sclist { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; font-size: .95rem; }
+  .sclist li { display: flex; align-items: center; gap: .45rem; min-width: 0; } .sclist i, .chips i { flex: none; width: .6em; height: .6em; border-radius: 50%; display: inline-block; }
+  .sclist a { color: inherit; text-decoration: none; font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sclist b { font-weight: 600; color: var(--muted); font-size: .88rem; white-space: nowrap; }
+  .chips { display: flex; flex-direction: column; gap: .45rem; margin: 0; font-size: .88rem; font-weight: 600; } .chips span { display: flex; align-items: center; gap: .35rem; }
+  .sc .eyebrow.small { margin: 0 0 .3rem; }
+  .scgo { color: var(--go) !important; font-weight: 700; margin-top: auto; text-decoration: none; }
+</style>'''
+
+
+def showcase(maps, live, running, top, coming, next_on, due, today, stamp):
+    """Two cards for the home page, under the search: every big power station running now, and what's being built."""
+    live_map = maps.gb_dots([(x['lat'], x['lon'], station_maps.colour_of(x), 1.6 + 7 * math.sqrt(max(x['mw'], 0) / top), .9 if x['mw'] > 0 else .25) for x in live],
+                            'Map of Britain with a dot for each big power station')
+    rows = ''.join(f'<li><i style="background:{station_maps.colour_of(x)}"></i><a href="/station/{x["slug"]}/">{esc(rank_name(x))}</a><b>{x["mw"]:,.0f} MW</b></li>' for x in running[:5])
+    big = max((p['mw'] for p in coming), default=1)
+    fut_map = maps.gb_dots([(p['lat'], p['lon'], station_maps.colour_of(p), 1.2 + 7 * math.sqrt(p['mw'] / big), .9 if p['stage'] == 'building' else .3) for p in coming],
+                           'Map of Britain with a dot for each new energy project')
+    building = [p for p in coming if p['stage'] == 'building']
+    gw_by = collections.Counter()
+    for p in building:
+        gw_by[project_kind(p)] += p['mw']
+    names = {'wind': 'wind', 'solar': 'solar', 'battery': 'batteries', 'nuclear': 'nuclear', 'other': 'other'}
+    chips = ''.join(f'<span><i style="background:{station_maps.COLOUR.get(k, station_maps.COLOUR["other"])}"></i>{gw(v)} {names[k]}</span>' for k, v in gw_by.most_common() if v >= 100)
+    soon = ''.join(f'<li><i style="background:{station_maps.colour_of(p)}"></i><a href="/station/{p["slug"]}/">{esc(p["short"])}</a>'
+                   f'<b>{"due now" if due(p) <= today else format(due(p), "%b %Y")}</b></li>' for p in next_on[:3])
+    return f"""<section class="showcase" aria-label="Power stations and future energy">
+  <div class="sc">
+    <p class="eyebrow">Power stations, live</p>
+    <h2>{len(running)} big stations running now</h2>
+    <div class="scbody"><div class="scmap">{live_map}</div><ol class="sclist">{rows}</ol></div>
+    <p class="note">Ranked by what they're making right now. Updated every 30 minutes.</p>
+    <a class="scgo" href="/station/">See every station, live &rarr;</a>
+  </div>
+  <div class="sc">
+    <p class="eyebrow">Future energy</p>
+    <h2>{gw(sum(gw_by.values()))} being built right now</h2>
+    <div class="scbody"><div class="scmap">{fut_map}</div><p class="chips">{chips}</p></div><p class="eyebrow small">Likely next to switch on</p><ol class="sclist">{soon}</ol>
+    <p class="note">Solid dots are being built; faded ones are approved or planned.</p>
+    <a class="scgo" href="/future/">See what's being built &rarr;</a>
+  </div>
+</section>""" + SHOWCASE_CSS
 
 
 def tile_grid(tiles):

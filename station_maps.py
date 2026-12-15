@@ -94,6 +94,18 @@ class Maps:
         land = ''.join('M' + 'L'.join(P(p) for p in rdp(r, 2.5)) + 'Z' for r, b in self.rings if b[2] > x0 and b[0] < x1 and b[3] > y0 and b[1] < y1 and (b[2] - b[0]) * (b[3] - b[1]) > 15)
         return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 {(y1 - y0) * k:.0f}"><path d="{land}" fill="#9fbfb4" stroke="#6f9789" stroke-width=".6" stroke-linejoin="round"/></svg>')
 
+    def gb_dots(self, pts, label):
+        """Britain with a dot for each place: pts = (lat, lon, colour, radius, opacity). Inline, for the home page showcase."""
+        x0, y0 = xy(GB[1], GB[0]); x1, y1 = xy(GB[3], GB[2])
+        k = 220 / (x1 - x0)
+        P = lambda p: f'{(p[0] - x0) * k:.1f},{(y1 - p[1]) * k:.1f}'
+        land = ''.join('M' + 'L'.join(P(p) for p in rdp(r, 2.5)) + 'Z' for r, b in self.rings if b[2] > x0 and b[0] < x1 and b[3] > y0 and b[1] < y1 and (b[2] - b[0]) * (b[3] - b[1]) > 15)
+        dots = ''
+        for lat, lon, colour, r, op in sorted(pts, key=lambda q: -q[3]):
+            x, y = xy(lat, lon)
+            dots += f'<circle cx="{(x - x0) * k:.1f}" cy="{(y1 - y) * k:.1f}" r="{r:.1f}" fill="{colour}" fill-opacity="{op}" stroke="#fff" stroke-width=".6"/>'
+        return (f'<svg viewBox="0 0 220 {(y1 - y0) * k:.0f}" role="img" aria-label="{label}"><path d="{land}" class="gbland" stroke-linejoin="round"/>{dots}</svg>')
+
     @staticmethod
     def pin_pos(lat, lon):
         x0, y0 = xy(GB[1], GB[0]); x1, y1 = xy(GB[3], GB[2])

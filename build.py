@@ -172,6 +172,9 @@ if CATALOGUE:
     except Exception as e:
         print('station pages skipped:', repr(e))
 # let search engines find every page
+if stations.SHOWCASE:  # the home page shows off the station and future pages, under the search
+    home = HERE / 'site' / 'index.html'
+    home.write_text(home.read_text(encoding='utf8').replace('<!--SHOWCASE-->', stations.SHOWCASE, 1), encoding='utf8')
 PAGES = ['', 'method.html', 'privacy.html', 'credits.html'] + AREA_PAGES + STATION_PAGES
 (HERE / 'site' / 'robots.txt').write_text('User-agent: *\nAllow: /\n\nSitemap: https://www.wheresmyenergyfrom.co.uk/sitemap.xml\n', encoding='utf8')
 (HERE / 'site' / 'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
