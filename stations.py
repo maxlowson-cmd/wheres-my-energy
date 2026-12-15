@@ -284,7 +284,7 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
         data = esc(json.dumps({'lat': round(s['lat'], 4), 'lon': round(s['lon'], 4), 'name': s['name'], 'c': station_maps.colour_of(s), 'pts': pts}, ensure_ascii=False))
         html = (f'<div class="maps osm" data-map="{data}">{maps.close_up(s, cat, towns)}<div class="gb"><img src="/station/gb.svg" alt="" width="220" height="387" loading="lazy">'
                 f'<i style="left:{px:.1f}%;top:{py:.1f}%;background:{station_maps.colour_of(s)}" title="{esc(s["name"])}"></i></div></div>'
-                '<p class="mapnote">Map &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Drag and zoom; tap a dot to see that site.</p>' + OSM_JS)
+                '<p class="mapnote">Map &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Drag to move, pinch or click then scroll to zoom; tap a dot to see that site.</p>' + OSM_JS)
         ph = photos.get(s['slug']) or photos.get(s.get('reel_key', ''))
         if ph:
             shutil.copy(ph['path'], out_dir / s['slug'] / 'photo.jpg')
@@ -405,12 +405,15 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
     rows = ''.join(f'<tr data-f="{s["fuel"]}"><td class="rk">{i}</td><td><i class="dot" style="background:{station_maps.colour_of(s)}" title="{esc(FUEL[s["fuel"]])}"></i><a href="/station/{s["slug"]}/">{esc(rank_name(s))}</a>'
                    f'<div class="rbar"><i style="width:{100 * s["mw"] / top:.1f}%;background:{station_maps.colour_of(s)}"></i></div></td>'
                    f'<td class="n">{s["mw"]:,.0f}</td><td class="n">{100 * s["mw"] / s["cap"]:.0f}%</td><td class="n">{100 * s["mw"] / grid_total:.1f}%</td></tr>' for i, s in enumerate(running, 1))
+    allpts = [[round(x['lat'], 4), round(x['lon'], 4), x['name'], x['slug'], station_maps.colour_of(x), round(max(x['mw'], 0)), round(x['cap']), x['fuel']] for x in live]
+    allmap = (f'<div id="allmap" class="allmap" data-top="{top:.0f}" data-map="{esc(json.dumps(allpts, ensure_ascii=False))}"><p>Loading the map&hellip;</p></div>'
+              '<p class="mapnote">Bigger dot = more power right now. Faded = not running. Map &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>')
     idle = ', '.join(f'<a href="/station/{s["slug"]}/">{esc(s["name"])}</a>' for s in sorted((x for x in live if x['mw'] <= 0), key=lambda x: -x['cap']))
     index = (f'<h1>Britain\'s power stations, ranked live</h1>'
              f'<p class="lead">{len(running)} of these {len(live)} big stations are sending power to the grid at {esc(stamp)}, biggest first. Updated every 30 minutes.</p>'
-             + filter_buttons(running) +
+             + filter_buttons(running) + allmap +
              f'<p class="small">MW = making now. Full = how hard it\'s running. GB = its share of Britain\'s electricity.</p><table class="rank" id="rank"><thead><tr><th>#</th><th>Station</th><th class="n">MW</th><th class="n">Full</th><th class="n">GB</th></tr></thead><tbody>{rows}</tbody></table>'
-             + FILTER_JS +
+             + FILTER_JS + ALL_MAP_JS +
              f'<h2>Not running right now</h2><p class="small">{idle}</p>'
              f'<div class="card">{postcode_form("SW9 8AA")}</div>'
              f'<p class="small">Stations that sell power straight to the national grid, {MIN_MW} MW and up. Rooftop solar and small local sites don\'t show here. <a href="/future/">See what\'s being built</a>.</p>')
@@ -466,16 +469,27 @@ def rank_name(s):
     return re.sub(r'\s+Offshore$', '', n) if len(n) > 18 else n
 
 
+ICONS = {  # small line drawings for the filter buttons, so they read at a glance and stay narrow
+    'all': '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+    'nuclear': '<circle cx="12" cy="12" r="1.8" fill="currentColor"/><ellipse cx="12" cy="12" rx="10" ry="4"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(120 12 12)"/>',
+    'wind': '<path d="M12 11v11M9 22h6M12 11 12 2.5M12 11l7.5 4.3M12 11l-7.5 4.3"/><circle cx="12" cy="11" r="1.4" fill="currentColor"/>',
+    'gas': '<path d="M12 22c4.4 0 7-2.8 7-6.6 0-4.4-4-6.6-4.6-11.4C11 6.4 9.6 9.2 9.8 11.8 8.6 11 8 9.8 8 8.6 6 10.4 5 12.8 5 15.4 5 19.2 7.6 22 12 22z"/>',
+    'biomass': '<path d="M5 19C5 10 11 4 20 4c0 9-6 15-15 15zM5 19l8-8"/>',
+    'hydro': '<path d="M12 2.5S5 10.5 5 15a7 7 0 0 0 14 0c0-4.5-7-12.5-7-12.5z"/>',
+}
+
+
 def filter_buttons(running):
-    """All / Nuclear / Wind ... above the ranking, with how many of each are running and their MW between them."""
-    n = collections.Counter(s['fuel'] for s in running)
+    """All / Nuclear / Wind ... above the ranking: an icon, the name and the GW each kind is making now. Two rows of three on a phone."""
     mw = collections.Counter()
     for s in running:
         mw[s['fuel']] += s['mw']
-    btn = lambda f, label, count, total: (f'<button type="button" data-f="{f}"{" aria-pressed=\"true\"" if f == "all" else " aria-pressed=\"false\""}>'
-                                          f'{label} <span>{gw(total)}</span></button>')
-    return ('<div class="filters" role="group" aria-label="Show one kind of station">' + btn('all', 'All', len(running), sum(mw.values()))
-            + ''.join(btn(f, FUEL[f].capitalize(), n[f], mw[f]) for f in ('nuclear', 'wind', 'gas', 'biomass', 'hydro') if n[f]) + '</div>')
+    def btn(f, label, total):
+        colour = 'currentColor' if f == 'all' else station_maps.COLOUR.get(f, station_maps.COLOUR['other'])
+        return (f'<button type="button" data-f="{f}" aria-pressed="{"true" if f == "all" else "false"}">'
+                f'<svg viewBox="0 0 24 24" aria-hidden="true" style="color:{colour}">{ICONS[f]}</svg><b>{label}</b><span>{gw(total)}</span></button>')
+    return ('<div class="filters" role="group" aria-label="Show one kind of station">' + btn('all', 'All', sum(mw.values()))
+            + ''.join(btn(f, FUEL[f].capitalize(), mw[f]) for f in ('nuclear', 'wind', 'gas', 'biomass', 'hydro') if mw[f]) + '</div>')
 
 
 FILTER_JS = """<script>
@@ -485,6 +499,7 @@ FILTER_JS = """<script>
     var i = 0;
     t.querySelectorAll('tbody tr').forEach(function (r) { var on = f === 'all' || r.dataset.f === f; r.hidden = !on; if (on) r.querySelector('.rk').textContent = ++i; });
     bs.forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.f === f); });
+    window.wmeFuel = f; document.dispatchEvent(new CustomEvent('wme-fuel'));
     try { history.replaceState(null, '', f === 'all' ? location.pathname : '#' + f); } catch (e) {}
   }
   bs.forEach(function (b) { b.addEventListener('click', function () { show(b.dataset.f); }); });
@@ -505,7 +520,19 @@ def gauges(pct, share, colour, name):
             + ring(share, f'{share:.1f}%' if share < 10 else f'{share:.0f}%', "of Britain's electricity", one_in + ' on the grid right now') + '</div>')
 
 
+WHEEL_JS = """
+function wmeWheel(map, el) {
+  var tip = document.createElement('div'); tip.className = 'wheeltip'; tip.textContent = 'Click the map, then scroll to zoom'; el.appendChild(tip);
+  var t;
+  map.on('click focus', function () { map.scrollWheelZoom.enable(); tip.classList.remove('on'); });
+  el.addEventListener('mouseleave', function () { map.scrollWheelZoom.disable(); });
+  el.addEventListener('wheel', function () { if (!map.scrollWheelZoom.enabled()) { tip.classList.add('on'); clearTimeout(t); t = setTimeout(function () { tip.classList.remove('on'); }, 1400); } }, { passive: true });
+}
+"""
+
+
 OSM_JS = """<script>
+""" + WHEEL_JS + """
 (function () {
   var box = document.querySelector('.osm'); if (!box || !('IntersectionObserver' in window)) return;
   function load() {
@@ -517,6 +544,7 @@ OSM_JS = """<script>
     el.className = 'leaf'; box.innerHTML = ''; box.appendChild(el);
     var map = L.map(el, { scrollWheelZoom: false, tap: true }).setView([d.lat, d.lon], 10);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
+    wmeWheel(map, el);
     d.pts.forEach(function (p) {
       L.circleMarker([p[0], p[1]], { radius: 7, color: '#fff', weight: 2, fillColor: p[4], fillOpacity: .95 }).addTo(map)
         .bindPopup('<a href="/station/' + p[3] + '/"><b>' + p[2].replace(/</g, '&lt;') + '</b></a><br>' + p[5]);
@@ -524,6 +552,34 @@ OSM_JS = """<script>
     var pin = L.divIcon({ className: 'pinicon', iconSize: [30, 40], iconAnchor: [15, 40],
       html: '<svg viewBox="0 0 30 40" width="30" height="40"><path d="M15 39C10 29 1 24 1 14a14 14 0 1 1 28 0c0 10-9 15-14 25z" fill="' + d.c + '" stroke="#fff" stroke-width="2.5"/><circle cx="15" cy="14" r="5" fill="#fff"/></svg>' });
     L.marker([d.lat, d.lon], { icon: pin, zIndexOffset: 1000 }).addTo(map).bindPopup('<b>' + d.name.replace(/</g, '&lt;') + '</b>');
+  }
+  var io = new IntersectionObserver(function (e) { if (e[0].isIntersecting) { io.disconnect(); load(); } }, { rootMargin: '300px' });
+  io.observe(box);
+})();
+</script>"""
+
+
+ALL_MAP_JS = """<script>""" + WHEEL_JS + """
+(function () {
+  var box = document.getElementById('allmap'); if (!box || !('IntersectionObserver' in window)) return;
+  function load() {
+    var css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '/vendor/leaflet/leaflet.css'; document.head.appendChild(css);
+    var js = document.createElement('script'); js.src = '/vendor/leaflet/leaflet.js'; js.onload = draw; document.head.appendChild(js);
+  }
+  function draw() {
+    var d = JSON.parse(box.dataset.map), el = document.createElement('div'), dots = []; d.top = +box.dataset.top || 1;
+    el.className = 'leaf big'; box.innerHTML = ''; box.appendChild(el);
+    var map = L.map(el, { scrollWheelZoom: false, tap: true, zoomSnap: .5 }).fitBounds([[50.0, -6.2], [58.7, 1.8]]);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
+    wmeWheel(map, el);
+    d.forEach(function (p) {  // lat, lon, name, slug, colour, MW now, full MW, fuel
+      var on = p[5] > 0, m = L.circleMarker([p[0], p[1]], { radius: on ? 4 + 14 * Math.sqrt(p[5] / d.top) : 4, color: on ? '#fff' : p[4], weight: on ? 1.5 : 2,
+        fillColor: p[4], fillOpacity: on ? .9 : .15 }).bindPopup('<a href="/station/' + p[3] + '/"><b>' + p[2].replace(/</g, '&lt;') + '</b></a><br>'
+        + (on ? p[5].toLocaleString() + ' MW now, ' + Math.round(100 * p[5] / p[6]) + '% of full power' : 'Not running now (' + p[6].toLocaleString() + ' MW when full)'));
+      m.fuel = p[7]; dots.push(m); m.addTo(map); if (on) m.bringToFront();
+    });
+    function fuel() { var f = window.wmeFuel || 'all'; dots.forEach(function (m) { var show = f === 'all' || m.fuel === f; if (show && !map.hasLayer(m)) m.addTo(map); if (!show && map.hasLayer(m)) map.removeLayer(m); }); }
+    document.addEventListener('wme-fuel', fuel); fuel();
   }
   var io = new IntersectionObserver(function (e) { if (e[0].isIntersecting) { io.disconnect(); load(); } }, { rootMargin: '300px' });
   io.observe(box);
@@ -566,8 +622,16 @@ def page(title, description, path, body, crumbs, modified, icons):
     return html.replace('</style>', station_maps.STYLE + PAGE_CSS + '</style>', 1)
 
 
-PAGE_CSS = """  .filters { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; margin-left: -16px !important; margin-right: -16px !important; padding: 0 16px; -webkit-overflow-scrolling: touch; } .filters::-webkit-scrollbar { display: none; }
-  .filters button { flex: none; padding: 6px 12px !important; font-size: .9rem !important; white-space: nowrap; }
+PAGE_CSS = """  .filters { display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 6px !important; }
+  .filters button { display: grid !important; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 6px; align-items: center; text-align: left;
+    padding: 6px 8px !important; border-radius: 12px !important; font-size: .88rem !important; min-width: 0; line-height: 1.15; }
+  .filters button svg { grid-row: 1 / 3; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .filters button b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .filters button span { font-size: .76rem !important; white-space: nowrap; }
+  .filters button[aria-pressed=true] svg { color: inherit !important; }
+  .allmap { height: 460px; margin: .4rem 0 .2rem; } .allmap > p { padding: 1rem; color: var(--muted); } .leaf.big { height: 100%; }
+  @media (max-width: 600px) { .allmap { height: 380px; } }
+  .leaf { position: relative; } .wheeltip { position: absolute; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.45);
+    color: #fff; font-weight: 700; pointer-events: none; opacity: 0; transition: opacity .2s; } .wheeltip.on { opacity: 1; }
   table.rank td:nth-child(2) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 0; width: 100%; }
   table.rank .dot { display: inline-block; width: .6em; height: .6em; border-radius: 50%; margin-right: .4em; vertical-align: .05em; }
   table.rank td { vertical-align: middle !important; } table.rank .rbar { margin-left: 1em; }
