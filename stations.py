@@ -405,14 +405,20 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
     rows = ''.join(f'<tr data-f="{s["fuel"]}"><td class="rk">{i}</td><td><i class="dot" style="background:{station_maps.colour_of(s)}" title="{esc(FUEL[s["fuel"]])}"></i><a href="/station/{s["slug"]}/">{esc(rank_name(s))}</a>'
                    f'<div class="rbar"><i style="width:{100 * s["mw"] / top:.1f}%;background:{station_maps.colour_of(s)}"></i></div></td>'
                    f'<td class="n">{s["mw"]:,.0f}</td><td class="n">{100 * s["mw"] / s["cap"]:.0f}%</td><td class="n">{100 * s["mw"] / grid_total:.1f}%</td></tr>' for i, s in enumerate(running, 1))
-    allpts = [[round(x['lat'], 4), round(x['lon'], 4), x['name'], x['slug'], station_maps.colour_of(x), round(max(x['mw'], 0)), round(x['cap']), x['fuel']] for x in live]
+    rank_of = {x['slug']: i for i, x in enumerate(running, 1)}
+    fuel_rank, fuel_n = {}, collections.Counter(x['fuel'] for x in running)
+    for x in running:
+        fuel_rank[x['slug']] = sum(1 for y in running if y['fuel'] == x['fuel'] and y['mw'] > x['mw']) + 1
+    allpts = [[round(x['lat'], 4), round(x['lon'], 4), x['name'], x['slug'], station_maps.colour_of(x), round(max(x['mw'], 0)), round(x['cap']), x['fuel'],
+               f"Ranked {ordinal(rank_of[x['slug']])} of {len(running)} running, {ordinal(fuel_rank[x['slug']])} of {fuel_n[x['fuel']]} {'wind farms' if x['fuel'] == 'wind' else FUEL[x['fuel']] + ' stations'}" if x['slug'] in rank_of else '']
+              for x in live]
     allmap = (f'<div id="allmap" class="allmap" data-top="{top:.0f}" data-map="{esc(json.dumps(allpts, ensure_ascii=False))}"><p>Loading the map&hellip;</p></div>'
               '<p class="mapnote">Bigger dot = more power right now. Faded = not running. Map &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>')
     idle = ', '.join(f'<a href="/station/{s["slug"]}/">{esc(s["name"])}</a>' for s in sorted((x for x in live if x['mw'] <= 0), key=lambda x: -x['cap']))
     index = (f'<h1>Britain\'s power stations, ranked live</h1>'
              f'<p class="lead">{len(running)} of these {len(live)} big stations are sending power to the grid at {esc(stamp)}, biggest first. Updated every 30 minutes.</p>'
-             + filter_buttons(running) + allmap +
-             f'<p class="small">MW = making now. Full = how hard it\'s running. GB = its share of Britain\'s electricity.</p><table class="rank" id="rank"><thead><tr><th>#</th><th>Station</th><th class="n">MW</th><th class="n">Full</th><th class="n">GB</th></tr></thead><tbody>{rows}</tbody></table>'
+             + '<div class="rankwrap"><i id="fsent"></i>' + filter_buttons(running) + allmap +
+             f'<p class="small">MW = making now. Full = how hard it\'s running. GB = its share of Britain\'s electricity.</p><table class="rank" id="rank"><thead><tr><th>#</th><th>Station</th><th class="n">MW</th><th class="n">Full</th><th class="n">GB</th></tr></thead><tbody>{rows}</tbody></table></div>'
              + FILTER_JS + ALL_MAP_JS +
              f'<h2>Not running right now</h2><p class="small">{idle}</p>'
              f'<div class="card">{postcode_form("SW9 8AA")}</div>'
@@ -486,7 +492,7 @@ def filter_buttons(running):
         mw[s['fuel']] += s['mw']
     def btn(f, label, total):
         colour = 'currentColor' if f == 'all' else station_maps.COLOUR.get(f, station_maps.COLOUR['other'])
-        return (f'<button type="button" data-f="{f}" aria-pressed="{"true" if f == "all" else "false"}">'
+        return (f'<button type="button" data-f="{f}" title="{label}" aria-pressed="{"true" if f == "all" else "false"}">'
                 f'<svg viewBox="0 0 24 24" aria-hidden="true" style="color:{colour}">{ICONS[f]}</svg><b>{label}</b><span>{gw(total)}</span></button>')
     return ('<div class="filters" role="group" aria-label="Show one kind of station">' + btn('all', 'All', sum(mw.values()))
             + ''.join(btn(f, FUEL[f].capitalize(), mw[f]) for f in ('nuclear', 'wind', 'gas', 'biomass', 'hydro') if mw[f]) + '</div>')
@@ -502,7 +508,9 @@ FILTER_JS = """<script>
     window.wmeFuel = f; document.dispatchEvent(new CustomEvent('wme-fuel'));
     try { history.replaceState(null, '', f === 'all' ? location.pathname : '#' + f); } catch (e) {}
   }
-  bs.forEach(function (b) { b.addEventListener('click', function () { show(b.dataset.f); }); });
+  var bar = document.querySelector('.filters'), sent = document.getElementById('fsent');
+  if (sent && 'IntersectionObserver' in window) new IntersectionObserver(function (e) { bar.classList.toggle('stuck', !e[0].isIntersecting && e[0].boundingClientRect.top < 0); }).observe(sent);
+  bs.forEach(function (b) { b.addEventListener('click', function () { var stuck = bar.classList.contains('stuck'); show(b.dataset.f); if (stuck) t.scrollIntoView(); }); });
   var h = location.hash.slice(1); if (h && document.querySelector('.filters button[data-f="' + h + '"]')) show(h);
 })();
 </script>"""
@@ -575,7 +583,7 @@ ALL_MAP_JS = """<script>""" + WHEEL_JS + """
     d.forEach(function (p) {  // lat, lon, name, slug, colour, MW now, full MW, fuel
       var on = p[5] > 0, m = L.circleMarker([p[0], p[1]], { radius: on ? 4 + 14 * Math.sqrt(p[5] / d.top) : 4, color: on ? '#fff' : p[4], weight: on ? 1.5 : 2,
         fillColor: p[4], fillOpacity: on ? .9 : .15 }).bindPopup('<a href="/station/' + p[3] + '/"><b>' + p[2].replace(/</g, '&lt;') + '</b></a><br>'
-        + (on ? p[5].toLocaleString() + ' MW now, ' + Math.round(100 * p[5] / p[6]) + '% of full power' : 'Not running now (' + p[6].toLocaleString() + ' MW when full)'));
+        + (on ? '<b>' + p[8] + '</b><br>' + p[5].toLocaleString() + ' MW now, ' + Math.round(100 * p[5] / p[6]) + '% of full power' : 'Not running now (' + p[6].toLocaleString() + ' MW when full)'));
       m.fuel = p[7]; dots.push(m); m.addTo(map); if (on) m.bringToFront();
     });
     function fuel() { var f = window.wmeFuel || 'all'; dots.forEach(function (m) { var show = f === 'all' || m.fuel === f; if (show && !map.hasLayer(m)) m.addTo(map); if (!show && map.hasLayer(m)) map.removeLayer(m); }); }
@@ -622,7 +630,10 @@ def page(title, description, path, body, crumbs, modified, icons):
     return html.replace('</style>', station_maps.STYLE + PAGE_CSS + '</style>', 1)
 
 
-PAGE_CSS = """  .filters { display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 6px !important; }
+PAGE_CSS = """  .filters { display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 6px !important; position: sticky; top: 0; z-index: 1001; background: var(--bg); padding: 6px 0; margin: .6rem 0 !important; }
+  .filters.stuck { grid-template-columns: repeat(6, 1fr); box-shadow: 0 6px 10px -8px rgba(0,0,0,.35); }
+  .filters.stuck button { display: flex !important; justify-content: center; padding: 8px 0 !important; } .filters.stuck button b, .filters.stuck button span { display: none; }
+  table.rank { scroll-margin-top: 60px; }
   .filters button { display: grid !important; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 6px; align-items: center; text-align: left;
     padding: 6px 8px !important; border-radius: 12px !important; font-size: .88rem !important; min-width: 0; line-height: 1.15; }
   .filters button svg { grid-row: 1 / 3; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
