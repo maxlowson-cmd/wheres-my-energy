@@ -548,7 +548,23 @@ FILTER_JS = """<script>
     try { history.replaceState(null, '', f === 'all' ? location.pathname : '#' + f); } catch (e) {}
   }
   var bar = document.querySelector('.filters'), sent = document.getElementById('fsent');
-  if (sent && 'IntersectionObserver' in window) new IntersectionObserver(function (e) { bar.classList.toggle('stuck', !e[0].isIntersecting && e[0].boundingClientRect.top < 0); }).observe(sent);
+  // the bar floats with position: fixed, and a placeholder keeps its full height in the page, so shrinking it never moves the page (that jittered)
+  var wrap = bar && bar.closest('.rankwrap'), hold = document.createElement('div'), ticking = false;
+  if (bar && sent && wrap) {
+    bar.parentNode.insertBefore(hold, bar);
+    var place = function () {
+      ticking = false;
+      var want = sent.getBoundingClientRect().top < 0 && wrap.getBoundingClientRect().bottom > 90;
+      if (want !== bar.classList.contains('stuck')) {
+        hold.style.height = want ? bar.offsetHeight + 'px' : '0';
+        bar.classList.toggle('stuck', want);
+      }
+      if (want) { var r = hold.getBoundingClientRect(); bar.style.left = r.left + 'px'; bar.style.width = r.width + 'px'; }
+      else { bar.style.left = bar.style.width = ''; }
+    };
+    var ask = function () { if (!ticking) { ticking = true; requestAnimationFrame(place); } };
+    addEventListener('scroll', ask, { passive: true }); addEventListener('resize', ask); place();
+  }
   bs.forEach(function (b) { b.addEventListener('click', function () { var stuck = bar.classList.contains('stuck'); show(b.dataset.f); if (stuck) t.scrollIntoView(); }); });
   var h = location.hash.slice(1); if (h && document.querySelector('.filters button[data-f="' + h + '"]')) show(h);
 })();
@@ -668,8 +684,8 @@ def page(title, description, path, body, crumbs, modified, icons):
     return html.replace('</style>', station_maps.STYLE + PAGE_CSS + '</style>', 1)
 
 
-PAGE_CSS = """  .filters { display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 6px !important; position: sticky; top: 0; z-index: 1001; background: var(--bg); padding: 6px 0; margin: .6rem 0 !important; }
-  .filters.stuck { grid-template-columns: repeat(6, 1fr); box-shadow: 0 6px 10px -8px rgba(0,0,0,.35); }
+PAGE_CSS = """  .filters { display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 6px !important; z-index: 1001; background: var(--bg); padding: 6px 0; margin: .6rem 0 !important; }
+  .filters.stuck { position: fixed; top: 0; margin: 0 !important; grid-template-columns: repeat(6, 1fr); box-shadow: 0 6px 10px -8px rgba(0,0,0,.35); }
   .filters.stuck button { display: flex !important; justify-content: center; padding: 8px 0 !important; } .filters.stuck button b, .filters.stuck button span { display: none; }
   .filters.stuck button[data-f=all] svg { display: none; } .filters.stuck button[data-f=all] b { display: block; align-self: center; }
   table.rank { scroll-margin-top: 60px; }
