@@ -345,8 +345,8 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
             served = sorted(supply.get(s['geo_name'], []), key=lambda x: -x[0]) if on else []
             if served:
                 body.append(f'<h2>Where {esc(s["name"])}\'s power is most likely going</h2>'
-                            '<p>Electricity mixes once it\'s on the grid, so nobody can trace it exactly. This is our best estimate right now: the darker the circle, the bigger this station\'s share of that area\'s electricity.</p>'
-                            + maps.heat_svg(s, [(sh, a['ll'][0], a['ll'][1], a['name'][0].upper() + a['name'][1:]) for sh, a in served if a['ll']])
+                            '<p>Electricity mixes once it\'s on the grid, so nobody can trace it exactly. This is our best estimate right now: the darker the area, the bigger this station\'s share of its electricity.</p>'
+                            + maps.heat_svg(s, [(sh, a['ll'][0], a['ll'][1], a['name'][0].upper() + a['name'][1:], a['code']) for sh, a in served if a['ll']])
                             + '<ol class="list">' + ''.join(f'<li><a href="/area/{a["slug"]}/">{esc(a["name"][0].upper() + a["name"][1:])}</a>: about {sh:.0f}% of the area\'s electricity</li>' for sh, a in served[:6]) + '</ol>')
             body.append(region_card)
             body.append(cta)
@@ -402,14 +402,14 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
     # every station ranked by what it's making right now
     running = [s for s in live if s['mw'] > 0]
     top = running[0]['mw'] if running else 1
-    rows = ''.join(f'<tr data-f="{s["fuel"]}"><td class="rk">{i}</td><td><a href="/station/{s["slug"]}/">{esc(s["name"])}</a><span class="small"> {esc(FUEL[s["fuel"]])}</span>'
+    rows = ''.join(f'<tr data-f="{s["fuel"]}"><td class="rk">{i}</td><td><i class="dot" style="background:{station_maps.colour_of(s)}" title="{esc(FUEL[s["fuel"]])}"></i><a href="/station/{s["slug"]}/">{esc(rank_name(s))}</a>'
                    f'<div class="rbar"><i style="width:{100 * s["mw"] / top:.1f}%;background:{station_maps.colour_of(s)}"></i></div></td>'
                    f'<td class="n">{s["mw"]:,.0f}</td><td class="n">{100 * s["mw"] / s["cap"]:.0f}%</td><td class="n">{100 * s["mw"] / grid_total:.1f}%</td></tr>' for i, s in enumerate(running, 1))
     idle = ', '.join(f'<a href="/station/{s["slug"]}/">{esc(s["name"])}</a>' for s in sorted((x for x in live if x['mw'] <= 0), key=lambda x: -x['cap']))
     index = (f'<h1>Britain\'s power stations, ranked live</h1>'
              f'<p class="lead">{len(running)} of these {len(live)} big stations are sending power to the grid at {esc(stamp)}, biggest first. Updated every 30 minutes.</p>'
              + filter_buttons(running) +
-             f'<table class="rank" id="rank"><thead><tr><th>#</th><th>Station</th><th class="n">MW now</th><th class="n">Of full power</th><th class="n">Of Britain</th></tr></thead><tbody>{rows}</tbody></table>'
+             f'<p class="small">MW = making now. Full = how hard it\'s running. GB = its share of Britain\'s electricity.</p><table class="rank" id="rank"><thead><tr><th>#</th><th>Station</th><th class="n">MW</th><th class="n">Full</th><th class="n">GB</th></tr></thead><tbody>{rows}</tbody></table>'
              + FILTER_JS +
              f'<h2>Not running right now</h2><p class="small">{idle}</p>'
              f'<div class="card">{postcode_form("SW9 8AA")}</div>'
@@ -460,6 +460,12 @@ IDLE = {'gas': 'Gas stations switch on when wind and solar can\'t cover demand, 
         'wind': 'It may be too calm, or the farm is being held back.', 'nuclear': 'Reactors go offline for refuelling and repairs.'}
 
 
+def rank_name(s):
+    """Short enough for one line on a phone: 'Drax', 'Walney Offshore', 'Seagreen'."""
+    n = re.sub(r'\s+(Power Station|Wind Farm|Offshore Wind Farm|CHP)$', '', s['name'])
+    return re.sub(r'\s+Offshore$', '', n) if len(n) > 18 else n
+
+
 def filter_buttons(running):
     """All / Nuclear / Wind ... above the ranking, with how many of each are running and their MW between them."""
     n = collections.Counter(s['fuel'] for s in running)
@@ -467,7 +473,7 @@ def filter_buttons(running):
     for s in running:
         mw[s['fuel']] += s['mw']
     btn = lambda f, label, count, total: (f'<button type="button" data-f="{f}"{" aria-pressed=\"true\"" if f == "all" else " aria-pressed=\"false\""}>'
-                                          f'{label} <span>{count} &middot; {gw(total)}</span></button>')
+                                          f'{label} <span>{gw(total)}</span></button>')
     return ('<div class="filters" role="group" aria-label="Show one kind of station">' + btn('all', 'All', len(running), sum(mw.values()))
             + ''.join(btn(f, FUEL[f].capitalize(), n[f], mw[f]) for f in ('nuclear', 'wind', 'gas', 'biomass', 'hydro') if n[f]) + '</div>')
 
@@ -560,7 +566,13 @@ def page(title, description, path, body, crumbs, modified, icons):
     return html.replace('</style>', station_maps.STYLE + PAGE_CSS + '</style>', 1)
 
 
-PAGE_CSS = """  .leaf { height: 340px; border-radius: 14px; border: 1px solid var(--line); z-index: 0; } .pinicon { background: none; border: 0; }
+PAGE_CSS = """  .filters { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; margin-left: -16px !important; margin-right: -16px !important; padding: 0 16px; -webkit-overflow-scrolling: touch; } .filters::-webkit-scrollbar { display: none; }
+  .filters button { flex: none; padding: 6px 12px !important; font-size: .9rem !important; white-space: nowrap; }
+  table.rank td:nth-child(2) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 0; width: 100%; }
+  table.rank .dot { display: inline-block; width: .6em; height: .6em; border-radius: 50%; margin-right: .4em; vertical-align: .05em; }
+  table.rank td { vertical-align: middle !important; } table.rank .rbar { margin-left: 1em; }
+  table.rank th.n { white-space: nowrap; }
+  .leaf { height: 340px; border-radius: 14px; border: 1px solid var(--line); z-index: 0; } .pinicon { background: none; border: 0; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 8px; margin: 1rem 0 .4rem; }
   .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; min-width: 0; }
   .tile span { display: block; font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }

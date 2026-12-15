@@ -168,7 +168,7 @@ class Maps:
         col = colour_of(s)
         top = max((p[0] for p in points), default=1) or 1
         # zoom to where most of its power goes, with the station in view
-        keep = [P(xy(lat, lon)) for share, lat, lon, _ in points if share >= top * .2] + [P(xy(s['lat'], s['lon']))]
+        keep = [P(xy(lat, lon)) for share, lat, lon, *_ in points if share >= top * .2] + [P(xy(s['lat'], s['lon']))]
         bx0, by0 = min(p[0] for p in keep) - 25, min(p[1] for p in keep) - 25
         bx1, by1 = max(p[0] for p in keep) + 25, max(p[1] for p in keep) + 25
         w = max(bx1 - bx0, 120); hh = max(by1 - by0, w * .75)
@@ -180,20 +180,28 @@ class Maps:
         out = [f'<svg class="heat" viewBox="{bx0:.0f} {by0:.0f} {w:.0f} {hh:.0f}" role="img" aria-label="Map of where {esc(s["name"])}\'s power is most likely going">',
                f'<rect x="{bx0:.0f}" y="{by0:.0f}" width="{w:.0f}" height="{hh:.0f}" class="sea"/>',
                f'<path d="{self._gb_land}" class="land" stroke-width="{u:.2f}"/>']
-        for share, lat, lon, name in sorted(points, key=lambda p: p[0]):
-            if share < 1:
+        if not hasattr(self, '_areas'):
+            self._areas = json.load(open(D / 'area_shapes.json', encoding='utf8'))['areas']
+        shade = []
+        for share, lat, lon, name, code in sorted(points, key=lambda p: p[0]):
+            if share < .5:
                 continue
-            x, y = P(xy(lat, lon))
             t = share / top
-            out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{(5 + 11 * t) * u:.1f}" fill="{col}" fill-opacity="{.12 + .7 * t:.2f}"><title>{esc(name)}: about {share:.0f}%</title></circle>')
+            d = ''.join('M' + 'L'.join(f'{a:.1f},{b:.1f}' for a, b in map(P, ring)) + 'Z' for ring in self._areas.get(code, []))
+            if d:
+                shade.append(f'<path d="{d}" fill="{col}" fill-opacity="{.08 + .8 * t:.2f}" stroke="#fff" stroke-opacity=".7" stroke-width="{.8 * u:.2f}"><title>{esc(name)}: about {share:.0f}%</title></path>')
+        out += shade
         placed = []
-        for share, lat, lon, name in sorted(points, key=lambda p: -p[0])[:4]:
+        for share, lat, lon, name, code in sorted(points, key=lambda p: -p[0])[:4]:
             x, y = P(xy(lat, lon))
             if all(abs(y - b) > 22 * u or abs(x - a) > 120 * u for a, b in placed):
                 placed.append((x, y))
                 right = x > bx0 + w * .6
                 out.append(f'<text x="{x - 15 * u if right else x + 15 * u:.1f}" y="{y + 5 * u:.1f}" font-size="{15 * u:.1f}" class="tl"{" text-anchor=\"end\"" if right else ""}>{esc(name)} {share:.0f}%</text>')
         x, y = P(xy(s['lat'], s['lon']))
+        lx, ly = bx0 + 10 * u, by0 + hh - 16 * u  # key: light to dark
+        out.append(''.join(f'<rect x="{lx + i * 22 * u:.1f}" y="{ly:.1f}" width="{22 * u:.1f}" height="{8 * u:.1f}" fill="{col}" fill-opacity="{.08 + .8 * i / 4:.2f}"/>' for i in range(5))
+                   + f'<text x="{lx:.1f}" y="{ly - 4 * u:.1f}" font-size="{11 * u:.1f}" class="tl">less</text><text x="{lx + 110 * u:.1f}" y="{ly - 4 * u:.1f}" font-size="{11 * u:.1f}" class="tl" text-anchor="end">more</text>')
         out.append(f'<path d="M{x:.1f},{y:.1f} c{-5*u:.1f},{-10*u:.1f} {-14*u:.1f},{-15*u:.1f} {-14*u:.1f},{-25*u:.1f} a{14*u:.1f},{14*u:.1f} 0 1 1 {28*u:.1f},0 c0,{10*u:.1f} {-9*u:.1f},{15*u:.1f} {-14*u:.1f},{25*u:.1f}z" fill="{col}" stroke="#fff" stroke-width="{2*u:.1f}"/></svg>')
         return ''.join(out)
 
