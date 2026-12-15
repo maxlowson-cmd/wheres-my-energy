@@ -283,6 +283,51 @@ class Soundtrack(unittest.TestCase):
         self.assertGreater(abs(a).mean(), .02, 'not silent')
 
 
+class SoundEffects(unittest.TestCase):
+    """The real-recording effects (social/sfx, rendered with earshot) land on their moments and never drown the voice."""
+    def test_bank_has_every_role_and_files(self):
+        sounds = soundtrack.bank()
+        for role in soundtrack.LEVEL:
+            with self.subTest(role=role):
+                self.assertGreaterEqual(len(sounds.get(role, [])), 4)
+                for k in sounds[role]:
+                    self.assertTrue((soundtrack.SFX / k['file']).exists(), k['file'])
+
+    def test_each_sound_peaks_on_its_moment(self):
+        import json
+        for seed in range(6):  # different picks from the bank each Reel
+            with self.subTest(seed=seed):
+                path = TMP / f'fx{seed}.wav'
+                soundtrack.effects(path, 12, [2.0, 4.5, 7.0], reveal=9.0, seed=seed, hook=0.0, ask=11.0)
+                report = json.loads(path.with_suffix('.json').read_text())
+                self.assertEqual([s['role'] for s in report['sounds']], ['hook', 'cut', 'cut', 'cut', 'rise', 'reveal', 'ask'])
+                self.assertEqual(report['misses'], [])
+                x = soundtrack._wav(path)
+                self.assertLessEqual(abs(x).max(), .99)
+                self.assertGreater(abs(x[int(9.0 * soundtrack.RATE):int(9.3 * soundtrack.RATE)]).max(), .2, 'the payoff hit is heard')
+
+    def test_effects_sit_under_a_spoken_word(self):
+        import numpy as np, wave
+        rate = soundtrack.RATE
+        talk = TMP / 'talk.wav'  # a steady 'voice' from 1.5 s to 3.5 s
+        t = np.arange(2 * rate) / rate
+        with wave.open(str(talk), 'wb') as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate)
+            w.writeframes((np.sin(2 * np.pi * 180 * t) * .08 * 32767).astype('<i2').tobytes())
+        loud, quiet = TMP / 'loud.wav', TMP / 'quiet.wav'
+        soundtrack.effects(loud, 5, [], reveal=2.0, seed=1)
+        soundtrack.effects(quiet, 5, [], reveal=2.0, seed=1, voices=[(1.5, talk)])
+        a, b = (soundtrack._wav(p)[int(2.1 * rate):int(3.4 * rate)] for p in (loud, quiet))
+        self.assertLess(np.sqrt(np.mean(b ** 2)), np.sqrt(np.mean(a ** 2)) * .9, 'the hit is turned down under the words')
+
+    def test_without_the_bank_the_made_sounds_stand_in(self):
+        import json
+        with mock.patch.object(soundtrack, 'SFX', TMP / 'no-sfx'):
+            path = TMP / 'fx-made.wav'
+            soundtrack.effects(path, 6, [2.0], reveal=4.0, hook=0.0, ask=5.5)
+        self.assertEqual([s['role'] for s in json.loads(path.with_suffix('.json').read_text())['sounds']], ['cut', 'rise', 'reveal'])
+
+
 class WholeReel(unittest.TestCase):
     """The full pipeline the agent runs: page, every frame, music, MP4."""
     def test_make_reel_gives_an_instagram_ready_video(self):

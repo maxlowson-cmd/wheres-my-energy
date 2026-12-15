@@ -1,0 +1,420 @@
+{
+ "cut": [
+  {
+   "file": "cut-00.wav",
+   "id": "whoosh_fast/crisp",
+   "seed": 0,
+   "seconds": 0.989,
+   "peak": 0.144,
+   "lufs": -16.2
+  },
+  {
+   "file": "cut-01.wav",
+   "id": "whoosh_fast/crisp",
+   "seed": 1,
+   "seconds": 1.043,
+   "peak": 0.148,
+   "lufs": -15.1
+  },
+  {
+   "file": "cut-02.wav",
+   "id": "whoosh_fast/heavy",
+   "seed": 0,
+   "seconds": 0.725,
+   "peak": 0.141,
+   "lufs": -14.2
+  },
+  {
+   "file": "cut-03.wav",
+   "id": "whoosh_fast/heavy",
+   "seed": 1,
+   "seconds": 0.689,
+   "peak": 0.164,
+   "lufs": -14.3
+  },
+  {
+   "file": "cut-04.wav",
+   "id": "whoosh/airy",
+   "seed": 1,
+   "seconds": 0.44,
+   "peak": 0.078,
+   "lufs": -14.2
+  },
+  {
+   "file": "cut-05.wav",
+   "id": "send/swoosh",
+   "seed": 0,
+   "seconds": 0.33,
+   "peak": 0.033,
+   "lufs": -17.7
+  },
+  {
+   "file": "cut-06.wav",
+   "id": "send/swoosh",
+   "seed": 1,
+   "seconds": 0.339,
+   "peak": 0.036,
+   "lufs": -19.5
+  },
+  {
+   "file": "cut-07.wav",
+   "id": "dash/air",
+   "seed": 0,
+   "seconds": 0.545,
+   "peak": 0.15,
+   "lufs": -14.1
+  },
+  {
+   "file": "cut-08.wav",
+   "id": "dash/air",
+   "seed": 1,
+   "seconds": 0.543,
+   "peak": 0.185,
+   "lufs": -14.2
+  },
+  {
+   "file": "cut-09.wav",
+   "id": "whoosh/stick",
+   "seed": 0,
+   "seconds": 0.381,
+   "peak": 0.042,
+   "lufs": -19.6
+  },
+  {
+   "file": "cut-10.wav",
+   "id": "whoosh/stick",
+   "seed": 1,
+   "seconds": 0.316,
+   "peak": 0.034,
+   "lufs": -14.5
+  }
+ ],
+ "reveal": [
+  {
+   "file": "reveal-00.wav",
+   "id": "title/bag",
+   "seed": 0,
+   "seconds": 0.464,
+   "peak": 0.237,
+   "lufs": -14.1
+  },
+  {
+   "file": "reveal-01.wav",
+   "id": "title/bag",
+   "seed": 1,
+   "seconds": 0.463,
+   "peak": 0.241,
+   "lufs": -14.1
+  },
+  {
+   "file": "reveal-02.wav",
+   "id": "title/door",
+   "seed": 0,
+   "seconds": 0.463,
+   "peak": 0.271,
+   "lufs": -14.4
+  },
+  {
+   "file": "reveal-03.wav",
+   "id": "title/door",
+   "seed": 1,
+   "seconds": 0.462,
+   "peak": 0.263,
+   "lufs": -14.2
+  },
+  {
+   "file": "reveal-04.wav",
+   "id": "logo/bag",
+   "seed": 0,
+   "seconds": 0.472,
+   "peak": 0.296,
+   "lufs": -14.3
+  },
+  {
+   "file": "reveal-05.wav",
+   "id": "logo/bag",
+   "seed": 1,
+   "seconds": 0.471,
+   "peak": 0.296,
+   "lufs": -16.3
+  },
+  {
+   "file": "reveal-06.wav",
+   "id": "thump/door",
+   "seed": 0,
+   "seconds": 0.197,
+   "peak": 0.027,
+   "lufs": -19.7
+  },
+  {
+   "file": "reveal-07.wav",
+   "id": "thump/door",
+   "seed": 1,
+   "seconds": 0.205,
+   "peak": 0.03,
+   "lufs": -18.5
+  },
+  {
+   "file": "reveal-08.wav",
+   "id": "impact/punch",
+   "seed": 0,
+   "seconds": 1.234,
+   "peak": 0.034,
+   "lufs": -14.0
+  },
+  {
+   "file": "reveal-09.wav",
+   "id": "impact/punch",
+   "seed": 1,
+   "seconds": 1.247,
+   "peak": 0.047,
+   "lufs": -14.0
+  },
+  {
+   "file": "reveal-10.wav",
+   "id": "sub_drop/punch",
+   "seed": 0,
+   "seconds": 0.906,
+   "peak": 0.008,
+   "lufs": -14.0
+  },
+  {
+   "file": "reveal-11.wav",
+   "id": "sub_drop/punch",
+   "seed": 1,
+   "seconds": 0.906,
+   "peak": 0.008,
+   "lufs": -14.0
+  }
+ ],
+ "rise": [
+  {
+   "file": "rise-00.wav",
+   "id": "riser/build",
+   "seed": 0,
+   "seconds": 1.729,
+   "peak": 1.186,
+   "lufs": -17.9
+  },
+  {
+   "file": "rise-01.wav",
+   "id": "riser/build",
+   "seed": 1,
+   "seconds": 1.699,
+   "peak": 1.155,
+   "lufs": -20.1
+  },
+  {
+   "file": "rise-02.wav",
+   "id": "riser/snatch",
+   "seed": 0,
+   "seconds": 0.635,
+   "peak": 0.339,
+   "lufs": -14.0
+  },
+  {
+   "file": "rise-03.wav",
+   "id": "riser/snatch",
+   "seed": 1,
+   "seconds": 0.635,
+   "peak": 0.31,
+   "lufs": -14.0
+  },
+  {
+   "file": "rise-04.wav",
+   "id": "riser/dark",
+   "seed": 0,
+   "seconds": 0.95,
+   "peak": 0.736,
+   "lufs": -14.1
+  },
+  {
+   "file": "rise-05.wav",
+   "id": "riser/dark",
+   "seed": 1,
+   "seconds": 0.947,
+   "peak": 0.74,
+   "lufs": -14.1
+  },
+  {
+   "file": "rise-06.wav",
+   "id": "rise/breath",
+   "seed": 0,
+   "seconds": 1.5,
+   "peak": 1.472,
+   "lufs": -14.0
+  },
+  {
+   "file": "rise-07.wav",
+   "id": "rise/breath",
+   "seed": 1,
+   "seconds": 1.5,
+   "peak": 1.454,
+   "lufs": -14.0
+  },
+  {
+   "file": "rise-08.wav",
+   "id": "reverse_swell/cymbal",
+   "seed": 0,
+   "seconds": 0.88,
+   "peak": 0.369,
+   "lufs": -14.0
+  },
+  {
+   "file": "rise-09.wav",
+   "id": "reverse_swell/cymbal",
+   "seed": 1,
+   "seconds": 0.918,
+   "peak": 0.612,
+   "lufs": -14.4
+  },
+  {
+   "file": "rise-10.wav",
+   "id": "reverse_swell/short",
+   "seed": 0,
+   "seconds": 0.651,
+   "peak": 0.331,
+   "lufs": -14.2
+  },
+  {
+   "file": "rise-11.wav",
+   "id": "reverse_swell/short",
+   "seed": 1,
+   "seconds": 0.651,
+   "peak": 0.32,
+   "lufs": -14.1
+  }
+ ],
+ "hook": [
+  {
+   "file": "hook-00.wav",
+   "id": "switch/industrial",
+   "seed": 0,
+   "seconds": 1.227,
+   "peak": 0.027,
+   "lufs": -16.1
+  },
+  {
+   "file": "hook-01.wav",
+   "id": "switch/industrial",
+   "seed": 1,
+   "seconds": 1.233,
+   "peak": 0.033,
+   "lufs": -16.3
+  },
+  {
+   "file": "hook-02.wav",
+   "id": "switch/wall",
+   "seed": 0,
+   "seconds": 0.715,
+   "peak": 0.241,
+   "lufs": -17.1
+  },
+  {
+   "file": "hook-03.wav",
+   "id": "switch/wall",
+   "seed": 1,
+   "seconds": 0.281,
+   "peak": 0.019,
+   "lufs": -21.5
+  },
+  {
+   "file": "hook-04.wav",
+   "id": "switch/panel",
+   "seed": 0,
+   "seconds": 0.386,
+   "peak": 0.026,
+   "lufs": -20.1
+  },
+  {
+   "file": "hook-05.wav",
+   "id": "switch/panel",
+   "seed": 1,
+   "seconds": 0.46,
+   "peak": 0.056,
+   "lufs": -19.8
+  },
+  {
+   "file": "hook-06.wav",
+   "id": "toggle/rocker_on",
+   "seed": 0,
+   "seconds": 0.22,
+   "peak": 0.012,
+   "lufs": -19.2
+  },
+  {
+   "file": "hook-07.wav",
+   "id": "toggle/rocker_on",
+   "seed": 1,
+   "seconds": 0.219,
+   "peak": 0.013,
+   "lufs": -19.8
+  }
+ ],
+ "ask": [
+  {
+   "file": "ask-00.wav",
+   "id": "notify/pop",
+   "seed": 0,
+   "seconds": 0.532,
+   "peak": 0.01,
+   "lufs": -15.4
+  },
+  {
+   "file": "ask-01.wav",
+   "id": "notify/pop",
+   "seed": 1,
+   "seconds": 0.541,
+   "peak": 0.01,
+   "lufs": -15.2
+  },
+  {
+   "file": "ask-02.wav",
+   "id": "like/pop",
+   "seed": 0,
+   "seconds": 0.328,
+   "peak": 0.009,
+   "lufs": -17.4
+  },
+  {
+   "file": "ask-03.wav",
+   "id": "like/pop",
+   "seed": 1,
+   "seconds": 0.328,
+   "peak": 0.01,
+   "lufs": -16.9
+  },
+  {
+   "file": "ask-04.wav",
+   "id": "receive/cork",
+   "seed": 0,
+   "seconds": 0.41,
+   "peak": 0.03,
+   "lufs": -14.0
+  },
+  {
+   "file": "ask-05.wav",
+   "id": "receive/cork",
+   "seed": 1,
+   "seconds": 0.411,
+   "peak": 0.032,
+   "lufs": -14.0
+  },
+  {
+   "file": "ask-06.wav",
+   "id": "tick/glass",
+   "seed": 0,
+   "seconds": 0.69,
+   "peak": 0.002,
+   "lufs": -14.5
+  },
+  {
+   "file": "ask-07.wav",
+   "id": "tick/glass",
+   "seed": 1,
+   "seconds": 0.704,
+   "peak": 0.002,
+   "lufs": -14.1
+  }
+ ]
+}
