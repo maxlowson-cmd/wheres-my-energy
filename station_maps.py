@@ -156,6 +156,47 @@ class Maps:
         return ''.join(out)
 
 
+    def heat_svg(self, s, points):
+        """Britain with a circle on each postcode area this station is most likely supplying: darker and bigger for a bigger share."""
+        x0, y0 = xy(GB[1], GB[0]); x1, y1 = xy(GB[3], GB[2])
+        k = 360 / (x1 - x0)
+        h = (y1 - y0) * k
+        P = lambda p: ((p[0] - x0) * k, (y1 - p[1]) * k)
+        if not hasattr(self, '_gb_land'):
+            self._gb_land = ''.join('M' + 'L'.join(f'{a:.0f},{b:.0f}' for a, b in map(P, rdp(r, 2.5))) + 'Z' for r, bb in self.rings
+                                    if bb[2] > x0 and bb[0] < x1 and bb[3] > y0 and bb[1] < y1 and (bb[2] - bb[0]) * (bb[3] - bb[1]) > 15)
+        col = colour_of(s)
+        top = max((p[0] for p in points), default=1) or 1
+        # zoom to where most of its power goes, with the station in view
+        keep = [P(xy(lat, lon)) for share, lat, lon, _ in points if share >= top * .2] + [P(xy(s['lat'], s['lon']))]
+        bx0, by0 = min(p[0] for p in keep) - 25, min(p[1] for p in keep) - 25
+        bx1, by1 = max(p[0] for p in keep) + 25, max(p[1] for p in keep) + 25
+        w = max(bx1 - bx0, 120); hh = max(by1 - by0, w * .75)
+        if hh > w * 1.4:
+            w = hh / 1.4
+        cx, cy = (bx0 + bx1) / 2, (by0 + by1) / 2
+        bx0, by0 = cx - w / 2, cy - hh / 2
+        u = w / 360  # one screen unit at this zoom
+        out = [f'<svg class="heat" viewBox="{bx0:.0f} {by0:.0f} {w:.0f} {hh:.0f}" role="img" aria-label="Map of where {esc(s["name"])}\'s power is most likely going">',
+               f'<rect x="{bx0:.0f}" y="{by0:.0f}" width="{w:.0f}" height="{hh:.0f}" class="sea"/>',
+               f'<path d="{self._gb_land}" class="land" stroke-width="{u:.2f}"/>']
+        for share, lat, lon, name in sorted(points, key=lambda p: p[0]):
+            if share < 1:
+                continue
+            x, y = P(xy(lat, lon))
+            t = share / top
+            out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{(5 + 11 * t) * u:.1f}" fill="{col}" fill-opacity="{.12 + .7 * t:.2f}"><title>{esc(name)}: about {share:.0f}%</title></circle>')
+        placed = []
+        for share, lat, lon, name in sorted(points, key=lambda p: -p[0])[:4]:
+            x, y = P(xy(lat, lon))
+            if all(abs(y - b) > 22 * u or abs(x - a) > 120 * u for a, b in placed):
+                placed.append((x, y))
+                right = x > bx0 + w * .6
+                out.append(f'<text x="{x - 15 * u if right else x + 15 * u:.1f}" y="{y + 5 * u:.1f}" font-size="{15 * u:.1f}" class="tl"{" text-anchor=\"end\"" if right else ""}>{esc(name)} {share:.0f}%</text>')
+        x, y = P(xy(s['lat'], s['lon']))
+        out.append(f'<path d="M{x:.1f},{y:.1f} c{-5*u:.1f},{-10*u:.1f} {-14*u:.1f},{-15*u:.1f} {-14*u:.1f},{-25*u:.1f} a{14*u:.1f},{14*u:.1f} 0 1 1 {28*u:.1f},0 c0,{10*u:.1f} {-9*u:.1f},{15*u:.1f} {-14*u:.1f},{25*u:.1f}z" fill="{col}" stroke="#fff" stroke-width="{2*u:.1f}"/></svg>')
+        return ''.join(out)
+
 def esc(t):
     return str(t).replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;').replace('"', '&quot;')
 
@@ -163,7 +204,7 @@ def esc(t):
 STYLE = """
   .maps { position: relative; margin: 1rem 0 .3rem; }
   .closeup { width: 100%; height: auto; display: block; border-radius: 14px; border: 1px solid var(--line); }
-  .closeup .sea { fill: #cfe3ea; } .closeup .land { fill: #eef3ef; stroke: #9db4ab; stroke-width: 1; }
+  .closeup .sea, .heat .sea { fill: #cfe3ea; } .heat .land { fill: #eef3ef; stroke: #9db4ab; } .heat .tl { font-family: system-ui, sans-serif; font-weight: 700; fill: #10302a; paint-order: stroke; stroke: #fff; stroke-width: .25em; } .closeup .land { fill: #eef3ef; stroke: #9db4ab; stroke-width: 1; }
   .closeup .hv { fill: none; stroke: #b08fb8; stroke-width: 1.4; stroke-opacity: .75; }
   .closeup .town { fill: #4c6a62; } .closeup .tl { font: 600 21px system-ui, sans-serif; fill: #2b4740; paint-order: stroke; stroke: #eef3ef; stroke-width: 5px; }
   .closeup .pl { font: 800 24px system-ui, sans-serif; fill: #10302a; paint-order: stroke; stroke: #fff; stroke-width: 5px; }

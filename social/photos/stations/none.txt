@@ -1,10 +1,13 @@
+afton-wind-farm
 arecleoch-wind-farm
 beatrice-wind-farm
 beauly-cascade
 beinn-an-tuirc-2-wind-farm
 beinneun-wind-farm
+benbrack-wind-farm
 berry-burn-wind-farm
 bhlaraidh-wind-farm-1
+blackcraig-wind-farm
 braes-of-doune-wind-farm
 brigg-power-station
 brockloch-rig-2-wind-farm
@@ -14,12 +17,15 @@ corby-power-station
 corriemoillie-wind-farm
 cowes-power-station
 cowley-complex-stockton-on-tees-solar-farm
+creag-riabhach-wind-farm
 crystal-rig-wind-farm
 cumberhead-west-wind-farm
 dersalloch-wind-farm
+didcot-power-station
 dogger-bank-a-b-offshore-wind-farm
 dogger-bank-c-offshore-wind-farm
 douglas-west-and-dalquhandy-renewable-energy
+drax-power-station
 dudgeon-offshore-wind-farm
 dunmaglass-wind-farm
 east-anglia-3-offshore-wind-farm
@@ -29,7 +35,9 @@ fawley-cogen
 fellside-power-station
 fort-dunlop-power-station
 foyers-power-station
+galawhistle-wind-farm
 glendoe-power-station
+grain-power-station
 greater-gabbard-offshore-wind-farm
 hartlepool-power-station
 hinkley-point-c
@@ -39,6 +47,9 @@ indian-queens-power-station
 killin-cascade
 killingholme-power-station
 kype-muir-wind-farm
+lochluichart-wind-farm
+mark-hill-wind-farm
+medway-power-station
 millennium-wind-farm
 moray-east-wind-farm
 moray-west-offshore-wind-farm
@@ -48,6 +59,7 @@ moy-wind-farm
 neart-na-gaoithe-offshore-wind-farm
 north-kyle-energy-project
 oaklands-solar-farm-project-solar-farm-battery-storage
+pen-y-cymoedd-wind-farm
 race-bank-offshore-wind-farm
 rocksavage-power-station
 rothes-bio-plant-chp
@@ -63,6 +75,7 @@ sofia-offshore-wind-farm
 south-kyle-wind-farm
 strathy-north-wind-farm-1
 strathy-south-wind-farm
+stronelairg-wind-farm
 triton-knoll-wind-farm
 west-of-duddon-sands-wind-farm
 westermost-rough-wind-farm

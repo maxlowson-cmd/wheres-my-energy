@@ -147,7 +147,7 @@ def fetch_stations(redo):
     lib_file = folder / 'stations.json'
     lib = json.loads(lib_file.read_text(encoding='utf-8')) if lib_file.exists() else {}
     blocked = set((OUT / 'blocked.txt').read_text(encoding='utf-8').splitlines()) if (OUT / 'blocked.txt').exists() else set()
-    tried = set((folder / 'none.txt').read_text(encoding='utf-8').splitlines()) if (folder / 'none.txt').exists() else set()  # searched before, nothing usable
+    tried = set((folder / "none.txt").read_text(encoding="utf-8").splitlines()) if (folder / "none.txt").exists() else set()  # searched before with nothing usable, or a wrong photo taken out by hand: never fetched again
     got = 0
     for key, query, need in station_jobs():
         if (key in lib or key in tried) and key not in redo and lib.get(key, {}).get('title') not in blocked:

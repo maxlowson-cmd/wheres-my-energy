@@ -1,11 +1,4 @@
 {
- "afton-wind-farm": {
-  "file": "afton-wind-farm.jpg",
-  "credit": "Photo: Gordon Brown, CC BY-SA 2.0",
-  "licence": "CC BY-SA 2.0",
-  "page": "https://commons.wikimedia.org/wiki/File:Sheepfolds_and_timber_stacks_by_a_track_in_the_Afton_Wind_Farm_-_geograph.org.uk_-_7451307.jpg",
-  "title": "File:Sheepfolds and timber stacks by a track in the Afton Wind Farm - geograph.org.uk - 7451307.jpg"
- },
  "aikengall-2-wind-farm": {
   "file": "aikengall-2-wind-farm.jpg",
   "credit": "Photo: M J Richardson, CC BY-SA 2.0",
@@ -19,20 +12,6 @@
   "licence": "CC BY-SA 2.0",
   "page": "https://commons.wikimedia.org/wiki/File:Baglan_Bay_Power_Station_-_geograph.org.uk_-_4943194.jpg",
   "title": "File:Baglan Bay Power Station - geograph.org.uk - 4943194.jpg"
- },
- "benbrack-wind-farm": {
-  "file": "benbrack-wind-farm.jpg",
-  "credit": "Photo: Billy McCrorie, CC BY-SA 2.0",
-  "licence": "CC BY-SA 2.0",
-  "page": "https://commons.wikimedia.org/wiki/File:Benbrack_Wind_Farm_-_geograph.org.uk_-_7802065.jpg",
-  "title": "File:Benbrack Wind Farm - geograph.org.uk - 7802065.jpg"
- },
- "blackcraig-wind-farm": {
-  "file": "blackcraig-wind-farm.jpg",
-  "credit": "Photo: Steven Brown, CC BY-SA 2.0",
-  "licence": "CC BY-SA 2.0",
-  "page": "https://commons.wikimedia.org/wiki/File:Access_point_for_Blackcraig_Wind_Farm_-_geograph.org.uk_-_7991339.jpg",
-  "title": "File:Access point for Blackcraig Wind Farm - geograph.org.uk - 7991339.jpg"
  },
  "cleve-hill-solar-project": {
   "file": "cleve-hill-solar-project.jpg",
@@ -62,13 +41,6 @@
   "page": "https://commons.wikimedia.org/wiki/File:Cottam_Development_Centre_-_geograph.org.uk_-_4152838.jpg",
   "title": "File:Cottam Development Centre - geograph.org.uk - 4152838.jpg"
  },
- "creag-riabhach-wind-farm": {
-  "file": "creag-riabhach-wind-farm.jpg",
-  "credit": "Photo: Alan Reid, CC BY-SA 2.0",
-  "licence": "CC BY-SA 2.0",
-  "page": "https://commons.wikimedia.org/wiki/File:Road_construction_on_Creag_Riabhach_Wind_Farm_site_-_geograph.org.uk_-_6857935.jpg",
-  "title": "File:Road construction on Creag Riabhach Wind Farm site - geograph.org.uk - 6857935.jpg"
- },
  "cruachan-power-station": {
   "file": "cruachan-power-station.jpg",
   "credit": "Photo: Euan Nelson, CC BY-SA 2.0",
@@ -76,26 +48,12 @@
   "page": "https://commons.wikimedia.org/wiki/File:Visitor_centre,_Cruachan_Power_Station_-_geograph.org.uk_-_4680509.jpg",
   "title": "File:Visitor centre, Cruachan Power Station - geograph.org.uk - 4680509.jpg"
  },
- "didcot-power-station": {
-  "file": "didcot-power-station.jpg",
-  "credit": "Photo: Lewis Clarke, CC BY-SA 2.0",
-  "licence": "CC BY-SA 2.0",
-  "page": "https://commons.wikimedia.org/wiki/File:Didcot_,_Didcot_Power_Station_-_geograph.org.uk_-_2580996.jpg",
-  "title": "File:Didcot , Didcot Power Station - geograph.org.uk - 2580996.jpg"
- },
  "dinorwig-power-station": {
   "file": "dinorwig-power-station.jpg",
   "credit": "Photo: Takver from Australia, CC BY-SA 2.0",
   "licence": "CC BY-SA 2.0",
   "page": "https://commons.wikimedia.org/wiki/File:Dinorwig_pumped_hydro_Power_Station_at_Slate_Quarry_near_Llanberis_(21260711794).jpg",
   "title": "File:Dinorwig pumped hydro Power Station at Slate Quarry near Llanberis (21260711794).jpg"
- },
- "drax-power-station": {
-  "file": "drax-power-station.jpg",
-  "credit": "Photo: Tim Green, CC BY 2.0",
-  "licence": "CC BY 2.0",
-  "page": "https://commons.wikimedia.org/wiki/File:New_source_of_fuel_for_Drax_Power_Station%3F.jpg",
-  "title": "File:New source of fuel for Drax Power Station?.jpg"
  },
  "enfield-energy": {
   "file": "enfield-energy.jpg",
@@ -132,20 +90,6 @@
   "page": "https://commons.wikimedia.org/wiki/File:Pipeline_to_Finlarig_Power_Station_-_geograph.org.uk_-_1884995.jpg",
   "title": "File:Pipeline to Finlarig Power Station - geograph.org.uk - 1884995.jpg"
  },
- "galawhistle-wind-farm": {
-  "file": "galawhistle-wind-farm.jpg",
-  "credit": "Photo: Alan O'Dowd, CC BY-SA 2.0",
-  "licence": "CC BY-SA 2.0",
-  "page": "https://commons.wikimedia.org/wiki/File:Parking_area_at_Galawhistle_Wind_Farm_-_geograph.org.uk_-_5677901.jpg",
-  "title": "File:Parking area at Galawhistle Wind Farm - geograph.org.uk - 5677901.jpg"
- },
- "grain-power-station": {
-  "file": "grain-power-station.jpg",
-  "credit": "Photo: David Anstiss, CC BY-SA 2.0",
-  "licence": "CC BY-SA 2.0",
-  "page": "https://commons.wikimedia.org/wiki/File:Grain_Power_Station_Chimney_being_demolished_-_geograph.org.uk_-_5106960.jpg",
-  "title": "File:Grain Power Station Chimney being demolished - geograph.org.uk - 5106960.jpg"
- },
  "hadyard-hill-wind-farm": {
   "file": "hadyard-hill-wind-farm.jpg",
   "credit": "Photo: Billy McCrorie, CC BY-SA 2.0",
@@ -181,40 +125,12 @@
   "page": "https://commons.wikimedia.org/wiki/File:Little_Barford_Power_Station_-_geograph.org.uk_-_6244941.jpg",
   "title": "File:Little Barford Power Station - geograph.org.uk - 6244941.jpg"
  },
- "lochluichart-wind-farm": {
-  "file": "lochluichart-wind-farm.jpg",
-  "credit": "Photo: John Ferguson, CC BY-SA 2.0",
-  "licence": "CC BY-SA 2.0",
-  "page": "https://commons.wikimedia.org/wiki/File:Track_to_Lochluichart_Wind_Farm_-_geograph.org.uk_-_5747028.jpg",
-  "title": "File:Track to Lochluichart Wind Farm - geograph.org.uk - 5747028.jpg"
- },
  "lynemouth-power-station": {
   "file": "lynemouth-power-station.jpg",
   "credit": "Photo: No machine-readable author provided. Fin, CC BY 3.0",
   "licence": "CC BY 3.0",
   "page": "https://commons.wikimedia.org/wiki/File:Lynemouth_power_station_south.JPG",
   "title": "File:Lynemouth power station south.JPG"
- },
- "mark-hill-wind-farm": {
-  "file": "mark-hill-wind-farm.jpg",
-  "credit": "Photo: Beau's Toy Farm, CC BY 3.0",
-  "licence": "CC BY 3.0",
-  "page": "https://commons.wikimedia.org/wiki/File:Sam_Nixon_and_Mark_Rhodes_at_BAFTA_Children%27s_Academy_Awards_2015.jpg",
-  "title": "File:Sam Nixon and Mark Rhodes at BAFTA Children's Academy Awards 2015.jpg"
- },
- "medway-power-station": {
-  "file": "medway-power-station.jpg",
-  "credit": "Photo: David Anstiss, CC BY-SA 2.0",
-  "licence": "CC BY-SA 2.0",
-  "page": "https://commons.wikimedia.org/wiki/File:River_Medway_marker_buoy_and_Kingsnorth_Power_Station_-_geograph.org.uk_-_4682763.jpg",
-  "title": "File:River Medway marker buoy and Kingsnorth Power Station - geograph.org.uk - 4682763.jpg"
- },
- "pen-y-cymoedd-wind-farm": {
-  "file": "pen-y-cymoedd-wind-farm.jpg",
-  "credit": "Photo: Alan Hughes, CC BY-SA 2.0",
-  "licence": "CC BY-SA 2.0",
-  "page": "https://commons.wikimedia.org/wiki/File:Pen_y_Cymoedd_Hwb_-_geograph.org.uk_-_6234088.jpg",
-  "title": "File:Pen y Cymoedd Hwb - geograph.org.uk - 6234088.jpg"
  },
  "peterborough-power-station": {
   "file": "peterborough-power-station.jpg",
@@ -250,13 +166,6 @@
   "licence": "CC BY-SA 2.0",
   "page": "https://commons.wikimedia.org/wiki/File:Sloy_Hydro_Electric_Power_Station_Penstocks_-_geograph.org.uk_-_2611170.jpg",
   "title": "File:Sloy Hydro Electric Power Station Penstocks - geograph.org.uk - 2611170.jpg"
- },
- "stronelairg-wind-farm": {
-  "file": "stronelairg-wind-farm.jpg",
-  "credit": "Photo: Graeme Yuill, CC BY-SA 2.0",
-  "licence": "CC BY-SA 2.0",
-  "page": "https://commons.wikimedia.org/wiki/File:Stronelairg_Wind_Farm_Entrance_-_geograph.org.uk_-_6259155.jpg",
-  "title": "File:Stronelairg Wind Farm Entrance - geograph.org.uk - 6259155.jpg"
  },
  "taylors-lane-power-station": {
   "file": "taylors-lane-power-station.jpg",
