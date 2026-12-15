@@ -8,7 +8,7 @@
 Called from build.py: catalogue() first (so area pages can link here), then build()."""
 import collections, csv, datetime as dt, json, math, pathlib, re
 
-import places
+import places, shutil, station_maps
 from places import esc, mw_words, a_an, mix_bar, mix_words, clock, postcode_form, miles, slug, REGION, FUEL, NEAR_KM
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -101,7 +101,7 @@ def catalogue(facts):
             continue
         sl = unique(slug(title), used)
         by_title[title] = row = {'type': 'station', 'name': title, 'short': name, 'geo_name': model_tidy(s['raw']), 'slug': sl, 'lat': s['lat'], 'lon': s['lon'],
-                    'cap': s['cap'], 'mw': min(s['mw'], s['cap']), 'fuel': fuel, 'kind': kind(fuel, s['pumped'], s['raw']),
+                    'cap': s['cap'], 'mw': min(s['mw'], s['cap']), 'fuel': fuel, 'reel_key': 'st:' + model_tidy(s['raw']).replace(' Energy', '').replace(' Power Station', ''), 'kind': kind(fuel, s['pumped'], s['raw']),
                     'company': clean_company(s['company'].most_common(1)[0][0])}
         out.append(row)
 
@@ -236,6 +236,23 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
     out_dir = site / 'station'
     out_dir.mkdir(exist_ok=True)
     paths = []
+    maps = station_maps.Maps()
+    (out_dir / 'gb.svg').write_text(maps.gb_svg(), encoding='utf8')
+    towns = [(a['name'][0].upper() + a['name'][1:], *a['ll']) for a in area_list if not a['name'].startswith('the ') and 'London' not in a['name'][1:]]
+    photos = load_photos()
+
+    def picture(s):
+        """The map pair, and a photo of the place when there's a free-licence one."""
+        px, py = maps.pin_pos(s['lat'], s['lon'])
+        html = (f'<div class="maps">{maps.close_up(s, cat, towns)}<div class="gb"><img src="/station/gb.svg" alt="" width="220" height="387" loading="lazy">'
+                f'<i style="left:{px:.1f}%;top:{py:.1f}%;background:{station_maps.colour_of(s)}" title="{esc(s["name"])}"></i></div></div>'
+                '<p class="mapnote">High-voltage lines &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Tap a dot to open that site.</p>')
+        ph = photos.get(s['slug']) or photos.get(s.get('reel_key', ''))
+        if ph:
+            shutil.copy(ph['path'], out_dir / s['slug'] / 'photo.jpg')
+            html = (f'<figure class="photo"><img src="/station/{s["slug"]}/photo.jpg" alt="{esc(s["name"])}" loading="lazy" width="1100" height="733">'
+                    f'<figcaption>{esc(ph["credit"])} (<a href="{esc(ph["page"])}">source</a>). The photo shows the site, which may have changed since.</figcaption></figure>') + html
+        return html, bool(ph)
 
     def nearby(s, pool, n, within=None):
         d = sorted(((miles(s['lat'], s['lon'], x['lat'], x['lon']), x) for x in pool if x['slug'] != s['slug']), key=lambda t: t[0])
@@ -251,6 +268,8 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
         return f"{esc(x['kind'])}, {'making ' + mw_words(x['mw']) + ' now' if x['mw'] > 0 else 'not running now'}"
 
     for s in cat:
+        (out_dir / s['slug']).mkdir(exist_ok=True)
+        pic, has_photo = picture(s)
         area = nearest_area(s['lat'], s['lon'])
         rid = area['region']
         Area = area['name'][0].upper() + area['name'][1:]
@@ -277,7 +296,7 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
                 facts_rows.append(('Run by', s['company']))
             if on and grid_total:
                 facts_rows.append(('Share of Britain\'s power now', f"{100 * s['mw'] / grid_total:.1f}%" + ((', the biggest station running' if rank[s['slug']] == 1 else f", the {ordinal(rank[s['slug']])} biggest station running") if rank.get(s['slug'], 99) <= 30 else '')))
-            body = [f'<h1>Is {esc(s["name"])} running right now?</h1>', f'<p class="lead">{esc(lead)}</p>',
+            body = [f'<h1>Is {esc(s["name"])} running right now?</h1>', f'<p class="lead">{esc(lead)}</p>', pic,
                     '<div class="card"><dl class="facts">' + ''.join(f'<dt>{esc(k)}</dt><dd>{esc(v)}</dd>' for k, v in facts_rows) + '</dl>'
                     '<p class="small" style="margin:.6rem 0 0">Output is the station\'s own plan for this half hour, as sent to the grid. This page updates every 30 minutes.</p></div>']
             served = sorted(supply.get(s['geo_name'], []), key=lambda x: -x[0])[:6] if on else []
@@ -308,7 +327,7 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
             facts_rows = [('Size', mw_words(s['mw']) if not s['curated'] else f"{s['mw'] / 1000:.1f} GW"), ('Stage', STAGE[stage].capitalize()), ('Postcode area', f"{Area} ({area['code']}), {REGION[rid]}")]
             if s['curated'] and homes:
                 facts_rows.append(('Homes powered', f"about {homes / 1e6:.0f} million"))
-            body = [f'<h1>{esc(s["name"])}</h1>', f'<p class="lead">{esc(lead)}</p>',
+            body = [f'<h1>{esc(s["name"])}</h1>', f'<p class="lead">{esc(lead)}</p>', pic,
                     '<div class="card"><dl class="facts">' + ''.join(f'<dt>{esc(k)}</dt><dd>{esc(v)}</dd>' for k, v in facts_rows) + '</dl>'
                     + (f'<p class="small" style="margin:.6rem 0 0">Source: <a href="{esc(s["url"])}">{esc(s["source"])}</a>.</p>' if s['curated'] else
                        '<p class="small" style="margin:.6rem 0 0">From the government\'s renewable energy planning database, updated monthly. Homes figures use how often each kind of site actually runs over a year.</p>')
@@ -326,8 +345,10 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
             body.append('<h2>Power stations nearby</h2>' + link_list(near_live, live_words))
         body.append(f'<p class="small"><a href="/area/{area["slug"]}/">Where {esc(area["name"])} gets its electricity</a> &middot; <a href="/station/">Every power station, live</a> &middot; <a href="/future/">Future energy in Britain</a></p>')
         path = f"station/{s['slug']}/"
-        (out_dir / s['slug']).mkdir(exist_ok=True)
-        (out_dir / s['slug'] / 'index.html').write_text(page(title, description, path, '\n'.join(body), crumbs, modified, icons), encoding='utf8')
+        html = page(title, description, path, '\n'.join(body), crumbs, modified, icons)
+        if has_photo:  # shares of this page show the station, not the site's general picture
+            html = html.replace(f'content="{places.SITE}share.png"', f'content="{places.SITE}station/{s["slug"]}/photo.jpg"')
+        (out_dir / s['slug'] / 'index.html').write_text(html, encoding='utf8')
         paths.append(path)
 
     # every running station, biggest output first
@@ -387,6 +408,19 @@ def distance(m):
     return 'under a mile away' if m < 1 else '1 mile away' if round(m) == 1 else f'{m:.0f} miles away'
 
 
+def load_photos():
+    """Free-licence photos from Wikimedia Commons: the station pages' own (social/photos/stations, fetched by tools/fetch_photos.py
+    on GitHub, keyed by page address) and the journey Reel's (social/photos/reel, keyed st:<map name>)."""
+    out = {}
+    for folder, name in ((HERE / 'social' / 'photos' / 'reel', 'reel.json'), (HERE / 'social' / 'photos' / 'stations', 'stations.json')):
+        f = folder / name
+        if f.exists():
+            for k, v in json.loads(f.read_text(encoding='utf8')).items():
+                if (folder / v['file']).exists():
+                    out[k] = {**v, 'path': folder / v['file']}
+    return out
+
+
 def gw(mw):
     return f'{mw / 1000:.1f} GW' if mw >= 1000 else f'{mw:,.0f} MW'
 
@@ -397,4 +431,4 @@ def ordinal(n):
 
 def page(title, description, path, body, crumbs, modified, icons):
     html = places.page(title, description, path, body, crumbs, modified, icons)
-    return html.replace('</style>', '  dl.facts { display: grid; grid-template-columns: minmax(7rem, 35%) 1fr; gap: .2rem 1rem; margin: 0; } dl.facts dt { color: var(--muted); } dl.facts dd { margin: 0; font-weight: 600; }\n</style>', 1)
+    return html.replace('</style>', station_maps.STYLE + '  dl.facts { display: grid; grid-template-columns: minmax(7rem, 35%) 1fr; gap: .2rem 1rem; margin: 0; } dl.facts dt { color: var(--muted); } dl.facts dd { margin: 0; font-weight: 600; }\n</style>', 1)
