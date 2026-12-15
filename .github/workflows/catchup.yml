@@ -1,0 +1,32 @@
+name: Catch up a missed post
+
+# After a fix lands on main, post today's one failed post or Reel again (Max, 15 Dec 2026).
+# social/catchup.py does nothing if more than one run failed today, the slot already has a post, or the next post is under an hour away.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write  # to start the posting run again
+
+concurrency:
+  group: catchup
+
+jobs:
+  catchup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.48.0
+      - name: Post the missed one again, if it's safe
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SOCIAL_KEY: ${{ secrets.SOCIAL_KEY }}
+          INSTAGRAM_TOKEN: ${{ secrets.INSTAGRAM_TOKEN }}
+        run: python social/catchup.py

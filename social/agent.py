@@ -1062,7 +1062,7 @@ def footage_turn(history, slot):
         return 'after_news'
     if slot == 'pm':
         evenings = [r for r in sorted(history, key=lambda r: r.get('posted', 0), reverse=True)
-                    if str(r.get('type', '')).startswith('reel') and slot_name(dt.datetime.fromtimestamp(r['posted'] / 1000, dt.timezone.utc)) == 'pm']
+                    if str(r.get('type', '')).startswith('reel') and posted_slot(r) == 'pm']
         return not evenings or not str(evenings[0].get('type', '')).startswith('reel|footage')
     return False
 
@@ -1238,7 +1238,7 @@ def reel_post(today, slot, history=()):
         print('reel not posted:', str(e)[:300])
         relay_soft('telegram', text='Reel turned down by Instagram, posting a normal post.')
         return False
-    relay_soft('log', media_id=media, day=today, type=f"reel|{info['format']}|subj:regions" + (f"|hook:{info['format']}-{info['hook']}|hookstyle:{info.get('hookStyle')}" if info.get('hook') else '') + (f"|topic:{info['topic']}" if info.get('topic') else '') + (f"|fuel:{info['focus']}" if info.get('focus') else '') + ('|cover:headline' if cover_url else ''), caption=caption, novelty=0.5)
+    relay_soft('log', media_id=media, day=today, type=f"reel|{info['format']}|subj:regions|slot:{slot}" + (f"|hook:{info['format']}-{info['hook']}|hookstyle:{info.get('hookStyle')}" if info.get('hook') else '') + (f"|topic:{info['topic']}" if info.get('topic') else '') + (f"|fuel:{info['focus']}" if info.get('focus') else '') + ('|cover:headline' if cover_url else ''), caption=caption, novelty=0.5)
     relay_soft('telegram', text=f"Reel posted ({info['format']}): {short(caption.split(chr(10))[0], 60)}")
     print('posted reel', media)
     return True
@@ -1378,6 +1378,12 @@ def slot_name(moment):
     return 'am' if hour < 11 else 'noon' if hour < 17 else 'pm'
 
 
+def posted_slot(row):
+    """The slot a post was made for: its slot: tag (a catch-up post can go out later than its slot), else its time."""
+    tag = next((p[5:] for p in str(row.get('type', '')).split('|') if p.startswith('slot:')), None)
+    return tag or slot_name(dt.datetime.fromtimestamp(row['posted'] / 1000, dt.timezone.utc))
+
+
 def main():
     if os.environ.get('PUBLISH_REEL'):
         return post_approved_reel(os.environ['PUBLISH_REEL'])
@@ -1385,7 +1391,9 @@ def main():
     history = relay('history').get('posts', [])
     now_utc = dt.datetime.now(dt.timezone.utc)
     slot = f'x{now_utc:%H%M}' if os.environ.get('EXTRA_POST') == '1' else slot_name(now_utc)  # a post asked for by hand gets its own slot
-    same_slot = lambda r: r['day'] == today and slot_name(dt.datetime.fromtimestamp(r['posted'] / 1000, dt.timezone.utc)) == slot
+    if os.environ.get('SLOT') in ('am', 'noon', 'pm'):  # a catch-up after a fix (catchup.py): the slot that failed, not the one the clock says
+        slot = os.environ['SLOT']
+    same_slot = lambda r: r['day'] == today and posted_slot(r) == slot
     if not DRY and any(same_slot(r) for r in history):
         print('already posted in this slot')
         return
@@ -1554,7 +1562,7 @@ def main():
         urls.append(url)
         print('image bytes', size)
     media = publish_album(urls, caption) if album else publish(urls[0], caption=caption, alt=alt)
-    relay_soft('log', media_id=media, day=today, type=kind, caption=caption, novelty=pick['novelty'])
+    relay_soft('log', media_id=media, day=today, type=f'{kind}|slot:{slot}', caption=caption, novelty=pick['novelty'])
     relay_soft('telegram', text=f"Posted: {short(caption.split(chr(10))[0], 80)}")
     try:
         story_url, _ = upload(f'{today}-{slot}-story', story)

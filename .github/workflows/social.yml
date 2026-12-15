@@ -33,6 +33,9 @@ on:
       reel_voice:
         description: 'In a test, which ElevenLabs voice id reads the Reel (blank: the usual one)'
         default: ''
+      slot:
+        description: 'Post for this slot (am, noon or pm) whatever the time: used by the catch-up after a fix'
+        default: ''
       reel_topic:
         description: 'In a test of the footage Reel, which topic (an id in social/footage.json; blank takes turns)'
         default: ''
@@ -81,6 +84,7 @@ jobs:
           PUBLISH_REEL: ${{ inputs.publish_reel }}
           REEL_FORMAT: ${{ inputs.reel_format }}
           REEL_TOPIC: ${{ inputs.reel_topic }}
+          SLOT: ${{ inputs.slot }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}  # stock video for the footage Reel (free key at pixabay.com/api/docs)
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}  # stock video for the footage Reel; without it the Reel uses our own photos
           REEL_STYLE: ${{ inputs.reel_style }}
