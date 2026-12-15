@@ -160,8 +160,18 @@ def projects(facts):
         if key in seen and seen[key]['mw'] >= mw:  # phases of one site share a name: keep the biggest, never add them up
             continue
         seen[key] = row = {'name': place, 'tech': TECH[tech], 'mw': mw, 'lat': lat, 'lon': lon, 'stage': stage, 'when': when, 'homes': homes,
-                    'county': (r.get('County') or '').strip()}
+                    'county': (r.get('County') or '').strip(), 'operator': (r.get('Operator (or Applicant)') or '').strip(),
+                    'turbines': (r.get('No. of Turbines') or '').strip(), 'height': (r.get('Height of Turbines (m)') or '').strip(),
+                    'granted': day((r.get('Planning Permission  Granted') or '')[:10]), 'started': day((r.get('Under Construction') or '')[:10]),
+                    'authority': (r.get('Planning Authority') or '').strip(), 'area_sqm': (r.get('Solar Site Area (sqm)') or '').strip()}
     return list(seen.values())
+
+
+def day(text):
+    try:
+        return dt.datetime.strptime(text, '%d/%m/%Y').date()
+    except ValueError:
+        return None
 
 
 def homes_words(n):

@@ -1,0 +1,9 @@
+{
+  "note": "Facts the live data doesn't carry, by station page address. Pages show 'Unknown' for anything missing. Check closure dates when operators announce changes.",
+  "stations": {
+    "heysham-power-station": {"closure": "March 2030 (both reactors, expected)", "source": "Centrica, July 2026", "url": "https://www.centrica.com/media-centre/news/2026/further-life-extensions-for-nuclear-power-stations/"},
+    "hartlepool-power-station": {"closure": "March 2030 (expected)", "source": "Centrica, July 2026", "url": "https://www.centrica.com/media-centre/news/2026/further-life-extensions-for-nuclear-power-stations/"},
+    "torness-power-station": {"closure": "March 2030 (expected)", "source": "Centrica, July 2026", "url": "https://www.centrica.com/media-centre/news/2026/further-life-extensions-for-nuclear-power-stations/"},
+    "sizewell-power-station": {"closure": "2055 (planned 20-year extension)", "source": "Centrica, July 2026", "url": "https://www.centrica.com/media-centre/news/2026/further-life-extensions-for-nuclear-power-stations/"}
+  }
+}

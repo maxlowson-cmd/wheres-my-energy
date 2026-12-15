@@ -8,7 +8,7 @@
 Called from build.py: catalogue() first (so area pages can link here), then build()."""
 import collections, csv, datetime as dt, json, math, pathlib, re
 
-import places
+import places, shutil, station_maps
 from places import esc, mw_words, a_an, mix_bar, mix_words, clock, postcode_form, miles, slug, REGION, FUEL, NEAR_KM
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -101,10 +101,11 @@ def catalogue(facts):
             continue
         sl = unique(slug(title), used)
         by_title[title] = row = {'type': 'station', 'name': title, 'short': name, 'geo_name': model_tidy(s['raw']), 'slug': sl, 'lat': s['lat'], 'lon': s['lon'],
-                    'cap': s['cap'], 'mw': min(s['mw'], s['cap']), 'fuel': fuel, 'kind': kind(fuel, s['pumped'], s['raw']),
+                    'cap': s['cap'], 'mw': min(s['mw'], s['cap']), 'fuel': fuel, 'reel_key': 'st:' + model_tidy(s['raw']).replace(' Energy', '').replace(' Power Station', ''), 'kind': kind(fuel, s['pumped'], s['raw']),
                     'company': clean_company(s['company'].most_common(1)[0][0])}
         out.append(row)
 
+    add_years(out)
     station_words = [set(places_words(x['short'])) for x in out]
     groups = {}
     for p in places.projects(facts):
@@ -129,6 +130,37 @@ def catalogue(facts):
                     'when': g.get('when'), 'tech': g['tech'], 'county': g['county'], 'parts': g['parts'], 'curated': g.get('curated', False),
                     'summary': g.get('summary'), 'source': g.get('source'), 'url': g.get('url'), 'homes': g.get('homes') or sum(x.get('homes', 0) for x in g['parts'])})
     return out
+
+
+DUKES_TECH = {'gas': ('Fossil Fuel',), 'nuclear': ('Nuclear',), 'wind': ('Wind',), 'biomass': ('Bioenergy',), 'hydro': ('Hydro', 'Pumped Hydro')}
+
+
+def add_years(out):
+    """Year commissioned, from the government's list of power stations (data/dukes_stations.json, tools/fetch_dukes.py): the sites of the
+    same kind within a few km, or further out at sea, that share a word of the name or sit very close."""
+    f = D / 'dukes_stations.json'
+    if not f.exists():
+        return
+    sites = []
+    for d in json.loads(f.read_text(encoding='utf8'))['stations']:
+        lat, lon = places.bng_to_ll(d['x'], d['y'])
+        sites.append({**d, 'lat': lat, 'lon': lon, 'words': set(places_words(d['name']))})
+    for s in out:
+        words = set(places_words(s['short']))  # every telling word of the name must be in the list's: 'Moray East' isn't 'Moray West'
+        far = 60 if s['fuel'] == 'wind' else 30  # the list's map points can sit miles from the grid's, offshore most of all
+        hits = []
+        for d in sites:
+            if d['tech'] not in DUKES_TECH.get(s['fuel'], ()) or not d['year']:
+                continue
+            m = miles(s['lat'], s['lon'], d['lat'], d['lon'])
+            if m <= 1 or (words and m <= far and words <= d['words']):
+                hits.append(d)
+        years = sorted({d['year'] for d in hits})
+        s['years'] = years[:3]
+        if len(hits) > 1 and len(years) > 1:
+            s['years_note'] = '; '.join(f"{d['name']} {d['year']}" for d in sorted(hits, key=lambda d: d['year'])[:3])
+        elif hits and s['fuel'] == 'biomass':
+            s['years_note'] = 'as a biomass station'
 
 
 def unique(sl, used, county=''):
@@ -236,6 +268,24 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
     out_dir = site / 'station'
     out_dir.mkdir(exist_ok=True)
     paths = []
+    maps = station_maps.Maps()
+    (out_dir / 'gb.svg').write_text(maps.gb_svg(), encoding='utf8')
+    towns = [(a['name'][0].upper() + a['name'][1:], *a['ll']) for a in area_list if not a['name'].startswith('the ') and 'London' not in a['name'][1:]]
+    photos = load_photos()
+    station_facts = json.loads((D / 'station_facts.json').read_text(encoding='utf8'))['stations']
+
+    def picture(s):
+        """The map pair, and a photo of the place when there's a free-licence one."""
+        px, py = maps.pin_pos(s['lat'], s['lon'])
+        html = (f'<div class="maps">{maps.close_up(s, cat, towns)}<div class="gb"><img src="/station/gb.svg" alt="" width="220" height="387" loading="lazy">'
+                f'<i style="left:{px:.1f}%;top:{py:.1f}%;background:{station_maps.colour_of(s)}" title="{esc(s["name"])}"></i></div></div>'
+                '<p class="mapnote">High-voltage lines &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Tap a dot to open that site.</p>')
+        ph = photos.get(s['slug']) or photos.get(s.get('reel_key', ''))
+        if ph:
+            shutil.copy(ph['path'], out_dir / s['slug'] / 'photo.jpg')
+            html = (f'<figure class="photo"><img src="/station/{s["slug"]}/photo.jpg" alt="{esc(s["name"])}" loading="lazy" width="1100" height="733">'
+                    f'<figcaption>{esc(ph["credit"])} (<a href="{esc(ph["page"])}">source</a>). The photo shows the site, which may have changed since.</figcaption></figure>') + html
+        return html, bool(ph)
 
     def nearby(s, pool, n, within=None):
         d = sorted(((miles(s['lat'], s['lon'], x['lat'], x['lon']), x) for x in pool if x['slug'] != s['slug']), key=lambda t: t[0])
@@ -251,6 +301,8 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
         return f"{esc(x['kind'])}, {'making ' + mw_words(x['mw']) + ' now' if x['mw'] > 0 else 'not running now'}"
 
     for s in cat:
+        (out_dir / s['slug']).mkdir(exist_ok=True)
+        pic, has_photo = picture(s)
         area = nearest_area(s['lat'], s['lon'])
         rid = area['region']
         Area = area['name'][0].upper() + area['name'][1:]
@@ -260,65 +312,76 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
                f'<p class="small" style="margin:.6rem 0 0">Type your postcode to see the power stations most likely supplying you right now, on a map, with where your gas came from and the cleanest time to run the washing.</p></div>')
         near_live = nearby(s, live, 5)
         near_new = nearby(s, projects, 6, NEAR_KM)
+        extra = station_facts.get(s['slug'], {})
         if s['type'] == 'station':
             on = s['mw'] > 0
             pct = 100 * s['mw'] / s['cap'] if s['cap'] else 0
             homes = homes_now(s['mw'], per_home)
-            if on:
-                lead = (f"Yes. At {stamp}, {s['name']} is making about {mw_words(s['mw'])} of electricity, {pct:.0f}% of its {mw_words(s['cap'])} capacity. "
-                        f"Kept up all year, that much power would cover about {homes:,.0f} homes.")
-            else:
-                why = {'gas': 'Gas stations switch on when wind and solar can\'t cover demand, so they often sit idle.',
-                       'hydro': 'Hydro stations run in bursts, mostly when demand peaks.', 'wind': 'It may be too calm, or the farm is being held back.',
-                       'nuclear': 'Reactors go offline for refuelling and repairs.'}.get(s['fuel'], '')
-                lead = f"Not at {stamp}. {s['name']} ({mw_words(s['cap'])}) isn't sending power to the grid right now. {why}"
-            facts_rows = [('What it is', f"{a_an(mw_words(s['cap']))} {mw_words(s['cap'])} {s['kind']}"), ('Postcode area', f"{Area} ({area['code']}), {REGION[rid]}")]
-            if s['company']:
-                facts_rows.append(('Run by', s['company']))
-            if on and grid_total:
-                facts_rows.append(('Share of Britain\'s power now', f"{100 * s['mw'] / grid_total:.1f}%" + ((', the biggest station running' if rank[s['slug']] == 1 else f", the {ordinal(rank[s['slug']])} biggest station running") if rank.get(s['slug'], 99) <= 30 else '')))
-            body = [f'<h1>Is {esc(s["name"])} running right now?</h1>', f'<p class="lead">{esc(lead)}</p>',
-                    '<div class="card"><dl class="facts">' + ''.join(f'<dt>{esc(k)}</dt><dd>{esc(v)}</dd>' for k, v in facts_rows) + '</dl>'
-                    '<p class="small" style="margin:.6rem 0 0">Output is the station\'s own plan for this half hour, as sent to the grid. This page updates every 30 minutes.</p></div>']
-            served = sorted(supply.get(s['geo_name'], []), key=lambda x: -x[0])[:6] if on else []
+            g = CARBON.get(s['fuel'], 0)
+            tonnes = s['mw'] * g / 1000  # 1 MW for an hour is 1,000 kWh, so MW x g/kWh is kg an hour
+            lead = (f"Yes: {mw_words(s['mw'])} at {stamp}, {pct:.0f}% of its full power." if on else
+                    f"No: it isn't sending power to the grid at {stamp}. " + IDLE.get(s['fuel'], ''))
+            tiles = [
+                ('Live now', mw_words(s['mw']) if on else 'Off', f"{pct:.0f}% of full power" if on else 'Not running this half hour', 'live' if on else 'off'),
+                ('Rank now', f"#{rank[s['slug']]}" if on else 'Not running', f"of {len(rank)} stations running" if on else '', ''),
+                ('Full power', mw_words(s['cap']), s['kind'].capitalize(), ''),
+                ('Share of Britain now', f"{100 * s['mw'] / grid_total:.1f}%" if on and grid_total else '0%', 'of all electricity on the grid', ''),
+                ('Carbon now', f"{tonnes:,.0f} t CO2/hour" if g else '0 t CO2/hour', f"{s['fuel'].capitalize()} at {g} g per kWh" if g else 'No carbon at the chimney', ''),
+                ('Homes it covers now', f"{homes:,.0f}" if on else '0', 'at average use, if kept up all year', ''),
+                ('Year commissioned', ', '.join(str(y) for y in s.get('years', [])) or 'Unknown', s.get('years_note', ''), ''),
+                ('Expected closure', extra.get('closure', 'Unknown'), '', ''),
+                ('Build cost', extra.get('cost', 'Unknown'), '', ''),
+                ('Run by', s['company'] or 'Unknown', '', ''),
+                ('Postcode area', f"{Area} ({area['code']})", REGION[rid], ''),
+            ]
+            note = ('Live output is the station\'s own plan for this half hour, as sent to the grid; updated every 30 minutes. '
+                    'Year commissioned from the government\'s list of UK power stations (DUKES 5.11). Carbon uses standard factors per fuel.'
+                    + (f' Closure: <a href="{esc(extra["url"])}">{esc(extra["source"])}</a>.' if extra.get('url') else ''))
+            body = [f'<h1>Is {esc(s["name"])} running right now?</h1>', f'<p class="lead">{esc(lead)}</p>', tile_grid(tiles), f'<p class="small">{note}</p>', pic]
+            served = sorted(supply.get(s['geo_name'], []), key=lambda x: -x[0]) if on else []
             if served:
                 body.append(f'<h2>Where {esc(s["name"])}\'s power is most likely going</h2>'
-                            '<p>Electricity mixes once it\'s on the grid, so nobody can trace it exactly. In our best estimate right now, it makes the biggest share of the power in these areas:</p><ol class="list">'
-                            + ''.join(f'<li><a href="/area/{a["slug"]}/">{esc(a["name"][0].upper() + a["name"][1:])}</a>: about {sh:.0f}% of the area\'s electricity</li>' for sh, a in served) + '</ol>')
+                            '<p>Electricity mixes once it\'s on the grid, so nobody can trace it exactly. This is our best estimate right now: the darker the circle, the bigger this station\'s share of that area\'s electricity.</p>'
+                            + maps.heat_svg(s, [(sh, a['ll'][0], a['ll'][1], a['name'][0].upper() + a['name'][1:]) for sh, a in served if a['ll']])
+                            + '<ol class="list">' + ''.join(f'<li><a href="/area/{a["slug"]}/">{esc(a["name"][0].upper() + a["name"][1:])}</a>: about {sh:.0f}% of the area\'s electricity</li>' for sh, a in served[:6]) + '</ol>')
             body.append(region_card)
             body.append(cta)
             title = f"{s['name']}: is it running? Live output now"
-            description = f"Is {s['name']} running? Its live output, updated every 30 minutes, how big it is, and the areas most likely using its power right now."
+            description = f"Is {s['name']} running? Live output, updated every 30 minutes, with its size, year commissioned, carbon now and where its power is most likely going."
             crumbs = [('Home', ''), ('Power stations', 'station/'), (s['name'], f"station/{s['slug']}/")]
         else:
             stage = s['stage']
             homes = s['homes']
             what = ' and '.join(f"{a_an(mw_words(p['mw']))} {mw_words(p['mw'])} {p['tech']}" for p in s['parts'][:3])
             where = 'off the coast' if s['county'].lower() == 'offshore' else f"in {s['county']}" if s['county'] else f"near {area['name']}"
+            main = s['parts'][0]
             if s['curated']:
                 lead = s['summary']
-            elif stage == 'opened':
-                lead = f"{s['name']} is {what} {where}, switched on in {s['when']:%B %Y}."
-            elif stage == 'building':
-                lead = f"{s['name']} is {what} being built {where}."
             else:
-                lead = f"{s['name']} is {what} {where}. It has planning permission but isn't built yet."
-            if homes >= 500 and not s['curated']:
-                lead += f" Over a year it {'makes' if stage == 'opened' else 'could make'} enough electricity for about {places.homes_words(homes).split('about ')[1]}."
-            facts_rows = [('Size', mw_words(s['mw']) if not s['curated'] else f"{s['mw'] / 1000:.1f} GW"), ('Stage', STAGE[stage].capitalize()), ('Postcode area', f"{Area} ({area['code']}), {REGION[rid]}")]
-            if s['curated'] and homes:
-                facts_rows.append(('Homes powered', f"about {homes / 1e6:.0f} million"))
-            body = [f'<h1>{esc(s["name"])}</h1>', f'<p class="lead">{esc(lead)}</p>',
-                    '<div class="card"><dl class="facts">' + ''.join(f'<dt>{esc(k)}</dt><dd>{esc(v)}</dd>' for k, v in facts_rows) + '</dl>'
-                    + (f'<p class="small" style="margin:.6rem 0 0">Source: <a href="{esc(s["url"])}">{esc(s["source"])}</a>.</p>' if s['curated'] else
-                       '<p class="small" style="margin:.6rem 0 0">From the government\'s renewable energy planning database, updated monthly. Homes figures use how often each kind of site actually runs over a year.</p>')
-                    + '</div>']
+                lead = f"{s['name']} is {what} {where}." + {'opened': '', 'building': ' It\'s being built now.', 'approved': ' It has planning permission but isn\'t built yet.'}[stage]
+            when = (f"{s['when']:%B %Y}" if stage == 'opened' and s.get('when') else main.get('first_power') or 'Unknown')
+            size = f"{s['mw'] / 1000:.1f} GW" if s['mw'] >= 1000 else mw_words(s['mw'])
+            tiles = [('Status', STAGE[stage].capitalize(), '', 'live' if stage == 'opened' else ''),
+                     ('Full power', size, ' and '.join(p['tech'] for p in s['parts'][:3]).capitalize(), ''),
+                     ('Switched on' if stage == 'opened' else 'Expected to make power', when, '', ''),
+                     ('Homes it could power', (f"about {homes / 1e6:.0f} million" if homes >= 1e6 else f"{homes:,.0f}") if homes >= 500 else 'Unknown', 'at average use, over a year' if homes >= 500 else '', ''),
+                     ('Build cost', main.get('cost') or 'Unknown', '', ''),
+                     ('Planning permission', f"{main['granted']:%B %Y}" if main.get('granted') else 'Unknown', main.get('authority', ''), ''),
+                     ('Building started', f"{main['started']:%B %Y}" if main.get('started') else ('Not yet' if stage == 'approved' else 'Unknown'), '', '')]
+            if 'wind' in main['tech']:
+                tiles.append(('Turbines', f"{main['turbines']}" if main.get('turbines') else 'Unknown', f"{float(main['height']):.0f} m tall" if (main.get('height') or '').replace('.', '', 1).isdigit() else '', ''))
+            if 'solar' in main['tech'] and (main.get('area_sqm') or '').replace('.', '', 1).replace(',', '').isdigit():
+                ha = float(main['area_sqm'].replace(',', '')) / 10000
+                tiles.append(('Land', f"{ha:,.0f} hectares", f"about {ha / 0.714:,.0f} football pitches", ''))
+            tiles += [('Developer', main.get('operator') or 'Unknown', '', ''), ('Postcode area', f"{Area} ({area['code']})", REGION[rid], '')]
+            note = (f'Source: <a href="{esc(s["url"])}">{esc(s["source"])}</a>' + (f'; cost: <a href="{esc(main["cost_url"])}">{esc(main["cost_source"])}</a>' if main.get('cost_url') else '') + '.'
+                    if s['curated'] else 'From the government\'s renewable energy planning database, updated monthly. Homes figures use how often each kind of site actually runs over a year.')
+            body = [f'<h1>{esc(s["name"])}</h1>', f'<p class="lead">{esc(lead)}</p>', tile_grid(tiles), f'<p class="small">{note}</p>', pic]
             body.append(f'<h2>The grid {esc(s["short"])} will feed</h2>' + region_card)
             body.append(cta)
-            noun = s['tech'].split()[-1] if s['tech'] != 'battery' else 'battery'
             title = f"{s['name']}: size, status and homes powered" if not s['curated'] else f"{s['name']}: what's planned and when"
-            description = (f"{s['name']} {where}: {what}, {STAGE[stage]}. How many homes it could power, and what's running on the grid there right now."
-                           if not s['curated'] else f"{s['name']}: size, stage and when it could make power, plus what's powering the grid around it right now.")
+            description = (f"{s['name']} {where}: {what}, {STAGE[stage]}. Size, planning, when it makes power, homes it could power, and a map."
+                           if not s['curated'] else f"{s['name']}: size, stage, cost and when it could make power, with a map and what's powering the grid around it now.")
             crumbs = [('Home', ''), ('Future energy', 'future/'), (s['name'], f"station/{s['slug']}/")]
         if near_new:
             body.append(f'<h2>Other new projects near {esc(s["short"])}</h2>' + link_list(near_new, proj_words))
@@ -326,24 +389,27 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
             body.append('<h2>Power stations nearby</h2>' + link_list(near_live, live_words))
         body.append(f'<p class="small"><a href="/area/{area["slug"]}/">Where {esc(area["name"])} gets its electricity</a> &middot; <a href="/station/">Every power station, live</a> &middot; <a href="/future/">Future energy in Britain</a></p>')
         path = f"station/{s['slug']}/"
-        (out_dir / s['slug']).mkdir(exist_ok=True)
-        (out_dir / s['slug'] / 'index.html').write_text(page(title, description, path, '\n'.join(body), crumbs, modified, icons), encoding='utf8')
+        html = page(title, description, path, '\n'.join(body), crumbs, modified, icons)
+        if has_photo:  # shares of this page show the station, not the site's general picture
+            html = html.replace(f'content="{places.SITE}share.png"', f'content="{places.SITE}station/{s["slug"]}/photo.jpg"')
+        (out_dir / s['slug'] / 'index.html').write_text(html, encoding='utf8')
         paths.append(path)
 
-    # every running station, biggest output first
-    by_fuel = collections.defaultdict(list)
-    for s in live:
-        by_fuel[s['fuel']].append(s)
+    # every station ranked by what it's making right now
     running = [s for s in live if s['mw'] > 0]
-    sections = ''.join(f'<h2>{esc(FUEL[f].capitalize())}</h2><ul class="cols">'
-                       + ''.join(f'<li><a href="/station/{s["slug"]}/">{esc(s["name"])}</a> <span class="small">{mw_words(s["mw"]) if s["mw"] > 0 else "off"}</span></li>' for s in by_fuel[f])
-                       + '</ul>' for f in ('nuclear', 'wind', 'gas', 'biomass', 'hydro') if by_fuel[f])
-    index = (f'<h1>Britain\'s power stations, live</h1>'
-             f'<p class="lead">{len(running)} of these {len(live)} big stations are sending power to the grid at {esc(stamp)}. Pick one to see what it\'s making and where its power is most likely going.</p>'
-             f'<div class="card">{postcode_form("SW9 8AA")}</div>{sections}'
+    top = running[0]['mw'] if running else 1
+    rows = ''.join(f'<tr><td>{i}</td><td><a href="/station/{s["slug"]}/">{esc(s["name"])}</a><span class="small"> {esc(FUEL[s["fuel"]])}</span>'
+                   f'<div class="rbar"><i style="width:{100 * s["mw"] / top:.1f}%;background:{station_maps.colour_of(s)}"></i></div></td>'
+                   f'<td class="n">{s["mw"]:,.0f}</td><td class="n">{100 * s["mw"] / s["cap"]:.0f}%</td></tr>' for i, s in enumerate(running, 1))
+    idle = ', '.join(f'<a href="/station/{s["slug"]}/">{esc(s["name"])}</a>' for s in sorted((x for x in live if x['mw'] <= 0), key=lambda x: -x['cap']))
+    index = (f'<h1>Britain\'s power stations, ranked live</h1>'
+             f'<p class="lead">{len(running)} of these {len(live)} big stations are sending power to the grid at {esc(stamp)}, biggest first. Updated every 30 minutes.</p>'
+             f'<table class="rank"><thead><tr><th>#</th><th>Station</th><th class="n">MW now</th><th class="n">Of full power</th></tr></thead><tbody>{rows}</tbody></table>'
+             f'<h2>Not running right now</h2><p class="small">{idle}</p>'
+             f'<div class="card">{postcode_form("SW9 8AA")}</div>'
              f'<p class="small">Stations that sell power straight to the national grid, {MIN_MW} MW and up. Rooftop solar and small local sites don\'t show here. <a href="/future/">See what\'s being built</a>.</p>')
-    (out_dir / 'index.html').write_text(page("Britain's power stations live: which are running now? | Where's My Energy From?",
-                                             "Every big power station and wind farm in Great Britain with its live output, updated every 30 minutes: nuclear, wind, gas, biomass and hydro.",
+    (out_dir / 'index.html').write_text(page("Britain's power stations ranked live: which are running now? | Where's My Energy From?",
+                                             "Every big power station and wind farm in Great Britain ranked by live output, updated every 30 minutes: nuclear, wind, gas, biomass and hydro.",
                                              'station/', index, [('Home', ''), ('Power stations', 'station/')], modified, icons), encoding='utf8')
 
     # future energy: everything being built or approved
@@ -383,8 +449,31 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
     return ['station/', 'future/'] + paths
 
 
+CARBON = {'gas': 394, 'biomass': 120}  # g CO2 per kWh, the standard factors behind Britain's grid carbon figures; nuclear, wind and hydro emit none when running
+IDLE = {'gas': 'Gas stations switch on when wind and solar can\'t cover demand, so they often sit idle.', 'hydro': 'Hydro stations run in bursts, mostly when demand peaks.',
+        'wind': 'It may be too calm, or the farm is being held back.', 'nuclear': 'Reactors go offline for refuelling and repairs.'}
+
+
+def tile_grid(tiles):
+    return '<div class="tiles">' + ''.join(f'<div class="tile {cls}"><span>{esc(k)}</span><b>{esc(v)}</b>' + (f'<small>{esc(sub)}</small>' if sub else '') + '</div>'
+                                           for k, v, sub, cls in tiles) + '</div>'
+
+
 def distance(m):
     return 'under a mile away' if m < 1 else '1 mile away' if round(m) == 1 else f'{m:.0f} miles away'
+
+
+def load_photos():
+    """Free-licence photos from Wikimedia Commons: the station pages' own (social/photos/stations, fetched by tools/fetch_photos.py
+    on GitHub, keyed by page address) and the journey Reel's (social/photos/reel, keyed st:<map name>)."""
+    out = {}
+    for folder, name in ((HERE / 'social' / 'photos' / 'reel', 'reel.json'), (HERE / 'social' / 'photos' / 'stations', 'stations.json')):
+        f = folder / name
+        if f.exists():
+            for k, v in json.loads(f.read_text(encoding='utf8')).items():
+                if (folder / v['file']).exists():
+                    out[k] = {**v, 'path': folder / v['file']}
+    return out
 
 
 def gw(mw):
@@ -397,4 +486,4 @@ def ordinal(n):
 
 def page(title, description, path, body, crumbs, modified, icons):
     html = places.page(title, description, path, body, crumbs, modified, icons)
-    return html.replace('</style>', '  dl.facts { display: grid; grid-template-columns: minmax(7rem, 35%) 1fr; gap: .2rem 1rem; margin: 0; } dl.facts dt { color: var(--muted); } dl.facts dd { margin: 0; font-weight: 600; }\n</style>', 1)
+    return html.replace('</style>', station_maps.STYLE + "  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 8px; margin: 1rem 0 .4rem; }\n  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; min-width: 0; }\n  .tile span { display: block; font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }\n  .tile b { display: block; font-size: 1.2rem; line-height: 1.25; margin-top: .15rem; overflow-wrap: anywhere; }\n  .tile small { display: block; font-size: .82rem; color: var(--muted); line-height: 1.3; margin-top: .15rem; }\n  .tile.live { border-color: var(--brand); } .tile.live b::before { content: ''; display: inline-block; width: .55em; height: .55em; border-radius: 50%; background: #2fbf71; margin-right: .35em; vertical-align: .12em; animation: pulse 1.6s infinite; }\n  .tile.off b { color: var(--muted); }\n  @keyframes pulse { 50% { opacity: .35; } }\n  table.rank { width: 100%; border-collapse: collapse; font-size: .95rem; } table.rank th { text-align: left; font-size: .8rem; color: var(--muted); font-weight: 600; padding: 4px; }\n  table.rank td { padding: 6px 4px; border-top: 1px solid var(--line); vertical-align: top; } table.rank .n { text-align: right; white-space: nowrap; }\n  .rbar { height: 6px; background: var(--line); border-radius: 3px; margin-top: 4px; overflow: hidden; } .rbar i { display: block; height: 100%; }\n  .heat { width: 100%; display: block; margin: .6rem 0; border-radius: 14px; border: 1px solid var(--line); }\n" + '  dl.facts { display: grid; grid-template-columns: minmax(7rem, 35%) 1fr; gap: .2rem 1rem; margin: 0; } dl.facts dt { color: var(--muted); } dl.facts dd { margin: 0; font-weight: 600; }\n</style>', 1)

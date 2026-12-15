@@ -20,10 +20,13 @@ jobs:
       - name: Refresh the renewable sites data
         continue-on-error: true
         run: python social/update_repd.py
+      - name: Refresh the government's list of power stations (year commissioned on the station pages; new each July)
+        continue-on-error: true
+        run: pip install openpyxl && python tools/fetch_dukes.py
       - name: Save the new averages
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add year.json data/repd.csv
+          git add year.json data/repd.csv data/dukes_stations.json
           git diff --staged --quiet || git commit -m "Update 12-month averages and renewable sites"
           git push

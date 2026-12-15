@@ -77,7 +77,34 @@ def stations():
     return [(name, short, f) for name, short, f, *_ in geo.get('stations', []) if f in ('gas', 'wind')]
 
 
+def station_jobs():
+    """Photos for the station pages (/station/<slug>/): big running stations, new nuclear and big sites switched on lately.
+    Needs the live unit list, so refresh.py runs first (photos.yml). Stations the Reel library already has a photo of are left out."""
+    sys.path.insert(0, str(ROOT))
+    import stations
+    reel = json.loads((OUT / 'reel.json').read_text(encoding='utf-8')) if (OUT / 'reel.json').exists() else {}
+    cat = stations.catalogue(json.loads((ROOT / 'social' / 'facts.json').read_text(encoding='utf-8')))
+    jobs = []
+    for s in cat:
+        if s['type'] == 'station' and (s['cap'] < 50 or s['reel_key'] in reel):
+            continue
+        if s['type'] == 'project' and not s['curated'] and not (s['stage'] in ('opened', 'building') and s['mw'] >= 100 and 'battery' not in s['tech']):
+            continue
+        words = [w for w in re.findall(r"[A-Za-z']{4,}", s['short']) if w.lower() not in ('wind', 'farm', 'power', 'station', 'energy', 'offshore', 'park', 'solar', 'project')]
+        query = s['name'] + (' construction' if s['type'] == 'project' and s['stage'] == 'building' else '')
+        jobs.append((s['slug'], query, sorted(words, key=len, reverse=True)[:1] or None))  # the longest word must be in the file name, so a search can't hand back somewhere else
+    return jobs
+
+
 def main(redo):
+    reel_main(redo)
+    try:
+        fetch_stations(redo)
+    except Exception as e:
+        print('station photos skipped:', e)
+
+
+def reel_main(redo):
     OUT.mkdir(parents=True, exist_ok=True)
     lib_file = OUT / 'reel.json'
     lib = json.loads(lib_file.read_text(encoding='utf-8')) if lib_file.exists() else {}
@@ -112,6 +139,36 @@ def main(redo):
         time.sleep(.5)
     lib_file.write_text(json.dumps(dict(sorted(lib.items())), indent=1, ensure_ascii=False) + '\n', encoding='utf-8')
     print(got, 'new photos,', len(lib), 'in the library')
+
+
+def fetch_stations(redo):
+    folder = ROOT / 'social' / 'photos' / 'stations'
+    folder.mkdir(parents=True, exist_ok=True)
+    lib_file = folder / 'stations.json'
+    lib = json.loads(lib_file.read_text(encoding='utf-8')) if lib_file.exists() else {}
+    blocked = set((OUT / 'blocked.txt').read_text(encoding='utf-8').splitlines()) if (OUT / 'blocked.txt').exists() else set()
+    tried = set((folder / "none.txt").read_text(encoding="utf-8").splitlines()) if (folder / "none.txt").exists() else set()  # searched before with nothing usable, or a wrong photo taken out by hand: never fetched again
+    got = 0
+    for key, query, need in station_jobs():
+        if (key in lib or key in tried) and key not in redo and lib.get(key, {}).get('title') not in blocked:
+            continue
+        pick = next((c for c in candidates(query, need) if c['title'] not in blocked), None)
+        if not pick:
+            print('none:', key); tried.add(key); lib.pop(key, None); continue
+        try:
+            with urllib.request.urlopen(urllib.request.Request(pick['url'], headers=UA), timeout=60) as r:
+                im = Image.open(io.BytesIO(r.read())).convert('RGB')
+        except Exception as e:
+            print('download failed:', key, str(e)[:80]); continue
+        im.thumbnail((1100, 1100))
+        im.save(folder / f'{key}.jpg', quality=80, optimize=True)
+        lib[key] = {'file': f'{key}.jpg', 'credit': pick['credit'], 'licence': pick['licence'], 'page': pick['page'], 'title': pick['title']}
+        got += 1
+        print('ok:', key, '<-', pick['title'])
+        time.sleep(.5)
+    lib_file.write_text(json.dumps(dict(sorted(lib.items())), indent=1, ensure_ascii=False) + '\n', encoding='utf-8')
+    (folder / 'none.txt').write_text('\n'.join(sorted(tried)) + '\n', encoding='utf-8')
+    print(got, 'new station-page photos,', len(lib), 'in total')
 
 
 if __name__ == '__main__':
