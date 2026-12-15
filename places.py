@@ -271,7 +271,7 @@ def page(title, description, path, body, crumbs, modified, icons):
 <main>
 <nav class="crumbs" aria-label="Breadcrumb">{trail}</nav>
 {body}
-<footer><p><a href="/">Where's My Energy From?</a> &middot; <a href="/area/">All areas</a> &middot; <a href="/method.html">How the estimates work</a> &middot; <a href="/privacy.html">Privacy</a></p></footer>
+<footer><p><a href="/">Where's My Energy From?</a> &middot; <a href="/area/">All areas</a> &middot; <a href="/station/">Power stations</a> &middot; <a href="/future/">Future energy</a> &middot; <a href="/method.html">How the estimates work</a> &middot; <a href="/privacy.html">Privacy</a></p></footer>
 </main>
 <script defer src="/hit.js" data-page="area"></script>
 </body>
@@ -279,12 +279,18 @@ def page(title, description, path, body, crumbs, modified, icons):
 """
 
 
+def named(name, href):
+    return f'<a href="{href}">{esc(name)}</a>' if href else esc(name)
+
+
 def postcode_form(example):
     return f"""<form class="pc" action="/" method="get"><label class="small" for="pc" style="flex-basis:100%">See your own postcode, with your map, your gas and the cleanest times:</label>
 <input id="pc" name="pc" placeholder="e.g. {esc(example)}" autocomplete="postal-code" required><button type="submit">Show me</button></form>"""
 
 
-def build(snapshot, geo, lookup, site, icons, facts):
+def build(snapshot, geo, lookup, site, icons, facts, links=None):
+    links = links or {}
+    supply = collections.defaultdict(list)  # station name -> (share of an area's power, area), for the station pages
     outcodes = json.loads((HERE / 'data' / 'outcodes.json').read_text(encoding='utf8'))
     taken = dt.datetime.fromisoformat(snapshot['taken'].replace('Z', '+00:00'))
     start = dt.datetime.fromisoformat(snapshot['start'].replace('Z', '+00:00'))
@@ -332,7 +338,10 @@ def build(snapshot, geo, lookup, site, icons, facts):
                 else f"the {place}{'th' if 10 <= place % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(place % 10, 'th')} cleanest of Britain's 14 regions right now")
         series = intensity[rid][now_i:now_i + 48]
         best = min(range(len(series) - 3), key=lambda i: sum(series[i:i + 4])) if len(series) >= 4 else None
-        rows = [s for s in grid.likely(a['xy'], mix) if s['share'] >= 0.5][:6]
+        rows = [s for s in grid.likely(a['xy'], mix) if s['share'] >= 0.5]
+        for s in rows:
+            supply[s['name']].append((s['share'], a))
+        rows = rows[:6]
         first = a['districts'][0]
         lead = f"Right now {name}'s electricity is most likely {mix_words(mix)}."
         if renew < 30:
@@ -346,7 +355,7 @@ def build(snapshot, geo, lookup, site, icons, facts):
                 f'<p class="small" style="margin:.6rem 0 0">{esc(Name)} ({a["code"]} postcodes) is in the grid\'s {esc(REGION[rid])} region, {esc(rank)}. '
                 f'{low:.0f}% of its power is low-carbon: renewables plus nuclear. Updated every 30 minutes.</p></div>']
         if rows:
-            items = ''.join(f"<li><strong>{esc(s['name'])}</strong>, {esc(FUEL[s['f']])}: about {s['share']:.0f}% of the area's power, {s['km']:,.0f} km away along the grid</li>" for s in rows)
+            items = ''.join(f"<li><strong>{named(s['name'], links.get(s['name']))}</strong>, {esc(FUEL[s['f']])}: about {s['share']:.0f}% of the area's power, {s['km']:,.0f} km away along the grid</li>" for s in rows)
             body.append(f'<h2>Power stations near {esc(name)} most likely supplying it</h2>'
                         f'<p>Electricity mixes once it\'s on the grid, so nobody can trace it exactly. This is our best estimate: each fuel\'s share of the region is split between the stations running now, '
                         f'with bigger and closer ones along the real high-voltage lines counting for more.</p><ol class="list">{items}</ol>')
@@ -368,7 +377,7 @@ def build(snapshot, geo, lookup, site, icons, facts):
                     sites.setdefault(p['name'].lower(), (d, p, []))[2].append(f"{a_an(mw_words(p['mw']))} {mw_words(p['mw'])} {esc(p['tech'])}{homes_words(p['homes'])}")
                 mine = list(sites.values())[:6]
                 if mine:
-                    li = ''.join(f"<li><strong>{esc(p['name'])}</strong>, {' and '.join(what)}. {d:.0f} miles away"
+                    li = ''.join(f"<li><strong>{named(p['name'], links.get(p['name'].lower()))}</strong>, {' and '.join(what)}. {d:.0f} miles away"
                                  + (f", opened {p['when']:%B %Y}" if p['when'] else '') + '.</li>' for d, p, what in mine)
                     parts.append(f'<h3 style="margin:1.2rem 0 .2rem;font-size:1.05rem">{label}</h3><ul class="list">{li}</ul>')
             if parts:
@@ -407,4 +416,4 @@ def build(snapshot, geo, lookup, site, icons, facts):
     (out_dir / 'index.html').write_text(page("Where does your area get its electricity from? Every part of Great Britain | Where's My Energy From?",
                                              "Live electricity for every postcode area in Great Britain: what's powering it now, the likely power stations, the cleanest time today and what's being built nearby.",
                                              'area/', index, [('Home', ''), ('Areas', 'area/')], modified, icons), encoding='utf8')
-    return ['area/'] + paths
+    return ['area/'] + paths, areas, supply
