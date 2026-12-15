@@ -47,7 +47,25 @@ def people(tags):
     return bool({w.strip().lower() for t in str(tags).split(',') for w in t.split()} & OFF_TOPIC)
 
 
-def pixabay(query, secs, work, n):
+GENERIC = {'aerial', 'night', 'day', 'sunset', 'sunny', 'cloudy', 'evening', 'close', 'watching', 'tv', 'old', 'giant', 'tall', 'strong',
+           'at', 'on', 'over', 'the', 'of', 'in', 'a', 'and', 'rotating', 'turning', 'boiling', 'rushing', 'flowing', 'landscape', 'crowd', 'black', 'white'}
+
+
+def stem(w):
+    w = w.strip().lower()
+    return w[:-1] if len(w) > 3 and w.endswith('s') and not w.endswith('ss') else w
+
+
+def on_topic(tags, query, need=None):
+    """A clip whose tags share none of the scene's subject words is a wrong match (Max, 15 Dec: a football scene showed a
+    peacock, a power-station scene showed a bonfire). `need` (from footage.json) lists the words that count; by default
+    every word of the search except the generic ones (night, aerial, sunset...)."""
+    words = {stem(w) for t in str(tags).split(',') for w in t.split()}
+    want = {stem(w) for w in (need or [x for x in query.split() if x.lower() not in GENERIC])}
+    return bool(words & want)
+
+
+def pixabay(query, secs, work, n, need=None):
     """Pixabay video search (free key; Pexels stopped giving out new keys in Dec 2026). Returns a clip path or None."""
     key = os.environ.get('PIXABAY_API_KEY')
     if not key:
@@ -56,7 +74,7 @@ def pixabay(query, secs, work, n):
         url = 'https://pixabay.com/api/videos/?' + urllib.parse.urlencode({'key': key, 'q': query, 'per_page': 20, 'safesearch': 'true'})
         with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': UA}), timeout=30) as r:
             hits = json.loads(r.read()).get('hits', [])
-        hits = [h for h in hits if h.get('duration', 0) >= secs + .5 and not people(h.get('tags', ''))]
+        hits = [h for h in hits if h.get('duration', 0) >= secs + .5 and not people(h.get('tags', '')) and on_topic(h.get('tags', ''), query, need)]
         hits.sort(key=lambda h: -(h.get('likes', 0) + h.get('downloads', 0) / 50))
         for h in hits[:5]:
             vids = h.get('videos', {})
@@ -73,7 +91,7 @@ def pixabay(query, secs, work, n):
     return None
 
 
-def pexels(query, secs, work, n):
+def pexels(query, secs, work, n, need=None):
     """Download a portrait (or any) HD clip for the query at least `secs` long. Returns its path or None."""
     key = os.environ.get('PEXELS_API_KEY')
     if not key:
@@ -82,7 +100,7 @@ def pexels(query, secs, work, n):
         url = 'https://api.pexels.com/videos/search?' + urllib.parse.urlencode({'query': query, 'per_page': 15, 'size': 'medium'})
         with urllib.request.urlopen(urllib.request.Request(url, headers={'Authorization': key, 'User-Agent': UA}), timeout=30) as r:
             vids = json.loads(r.read()).get('videos', [])
-        vids = [v for v in vids if v.get('duration', 0) >= secs + .5]
+        vids = [v for v in vids if v.get('duration', 0) >= secs + .5 and on_topic(' '.join(str(v.get('url', '')).rstrip('/').split('/')[-1].split('-')[:-1]), query, need)]  # Pexels gives no tags; its page name describes the clip
         vids.sort(key=lambda v: (v['height'] < v['width'], -v.get('duration', 0) > -30))  # portrait first
         for v in vids[:5]:
             files = sorted((f for f in v.get('video_files', []) if f.get('file_type') == 'video/mp4' and (f.get('height') or 0) >= 720),
@@ -309,7 +327,7 @@ def make(work, ff, history=(), say=None, topic=None, insert=None, insert_after=2
             frame += insert['frames']
         start = frame
         real, label = place_photo(s.get('place'))
-        clip = None if real or s.get('map') else (pixabay(s['q'], length, work, n) or pexels(s['q'], length, work, n))
+        clip = None if real or s.get('map') else (pixabay(s['q'], length, work, n, s.get('need')) or pexels(s['q'], length, work, n, s.get('need')))
         if s.get('map'):  # where it is: our own map, no credit needed
             frame += locator_frames(s['map'], length, work, frame, accent)
             src, label = 'map', ''

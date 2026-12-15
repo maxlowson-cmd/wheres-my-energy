@@ -119,6 +119,19 @@ class Places(unittest.TestCase):
         self.assertTrue(footage.people('beach, wind turbine'))
         self.assertFalse(footage.people('wind turbine, offshore, sea'))
 
+    def test_clips_must_match_the_scene(self):  # Max, 15 Dec: a peacock for football fans, a bonfire for a power station
+        kettles = next(t for t in footage.TOPICS if t['id'] == 'kettles')
+        fans, plant = kettles['scenes'][0], kettles['scenes'][2]
+        self.assertFalse(footage.on_topic('peacock, bird, fan, feathers', fans['q'], fans.get('need')))
+        self.assertTrue(footage.on_topic('football, stadium, crowd', fans['q'], fans.get('need')))
+        self.assertFalse(footage.on_topic('fire, flames, bonfire, night', plant['q'], plant.get('need')))
+        self.assertTrue(footage.on_topic('power plant, chimney, smoke', plant['q'], plant.get('need')))
+        self.assertTrue(footage.on_topic('wind turbines, energy', 'wind turbines sea aerial'))
+        self.assertFalse(footage.on_topic('sunset, sky, clouds', 'wind farm sunset'))
+        for t in footage.TOPICS:  # every scene has a subject word to match on
+            for s in t['scenes']:
+                self.assertTrue(s.get('need') or [w for w in s['q'].split() if w.lower() not in footage.GENERIC], s['q'])
+
     def test_map_scene_draws_a_locator(self):
         with tempfile.TemporaryDirectory() as d:
             n = footage.locator_frames({'lat': 53.885, 'lon': 1.791, 'name': 'Hornsea 2', 'from': {'lat': 53.912, 'lon': -0.168}}, 1.0, pathlib.Path(d), 0, (88, 160, 220))
