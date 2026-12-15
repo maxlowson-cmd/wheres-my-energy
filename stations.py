@@ -576,8 +576,9 @@ def gauges(pct, share, colour, name):
     def ring(v, big, label, sub):
         c = 2 * 3.14159 * 42
         return (f'<div class="gauge"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" class="track"/>'
-                f'<circle cx="50" cy="50" r="42" class="val" stroke="{colour}" stroke-dasharray="{c * min(v, 100) / 100:.1f} {c:.1f}" transform="rotate(-90 50 50)"/></svg>'
-                f'<div class="gv"><b>{big}</b></div><p><strong>{esc(label)}</strong><br><span>{esc(sub)}</span></p></div>')
+                f'<circle cx="50" cy="50" r="42" class="val" stroke="{colour}" stroke-dasharray="{c * min(v, 100) / 100:.1f} {c:.1f}" transform="rotate(-90 50 50)"/>'
+                f'<text x="50" y="50" text-anchor="middle" dominant-baseline="central" class="gt">{big}</text></svg>'
+                f'<p><strong>{esc(label)}</strong><br><span>{esc(sub)}</span></p></div>')
     one_in = f'about 1 in every {round(100 / share):,} units' if share >= .2 else 'a small slice'
     return ('<div class="gauges">' + ring(pct, f'{pct:.0f}%', 'of full power', f'how hard {name} is running now')
             + ring(share, f'{share:.1f}%' if share < 10 else f'{share:.0f}%', "of Britain's electricity", one_in + ' on the grid right now') + '</div>')
@@ -718,8 +719,7 @@ PAGE_CSS = """  .filters { display: grid !important; grid-template-columns: repe
   .gauges { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 1rem 0 .2rem; }
   .gauge { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 14px 12px 12px; text-align: center; }
   .gauge svg { width: 70%; max-width: 150px; display: block; margin: 0 auto; } .gauge .track { fill: none; stroke: var(--line); stroke-width: 10; } .gauge .val { fill: none; stroke-width: 10; stroke-linecap: round; }
-  .gauge .gv { position: absolute; left: 0; right: 0; top: 14px; aspect-ratio: auto; height: calc(min(70%, 150px)); display: flex; align-items: center; justify-content: center; }
-  .gauge .gv b { font-size: clamp(1.5rem, 6vw, 2.2rem); letter-spacing: -.02em; }
+  .gauge .gt { font-size: 21px; font-weight: 800; letter-spacing: -.5px; fill: var(--ink); }
   .gauge p { margin: .5rem 0 0; font-size: .95rem; line-height: 1.3; } .gauge p span { color: var(--muted); font-size: .85rem; }
   .heat { width: 100%; display: block; margin: .6rem 0; border-radius: 14px; border: 1px solid var(--line); }
   dl.facts { display: grid; grid-template-columns: minmax(7rem, 35%) 1fr; gap: .2rem 1rem; margin: 0; } dl.facts dt { color: var(--muted); } dl.facts dd { margin: 0; font-weight: 600; }
