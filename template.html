@@ -106,6 +106,7 @@
   .nowpanel h2 { font-size: clamp(1.3rem, 4.4vw, 1.7rem); }
   .nowpanel h2 em { font-style: normal; color: var(--go); }
   .nowpanel .legend { font-size: .88rem; color: var(--muted); }
+  #nowStrip, #nowLegend { display: none !important; } /* the region league and the station/future cards below say more than the mix bar did */
   .nowpanel .eyebrow.gap { margin-top: .5rem; }
   .league { display: flex; flex-direction: column; gap: .35rem; }
   .league button { display: grid; grid-template-columns: minmax(0, 9.5rem) minmax(0, 1fr) 2.8rem; align-items: center; gap: .6rem; font: inherit; font-size: .92rem; color: var(--ink); background: none; border: 0; padding: .15rem 0; text-align: left; cursor: pointer; }
@@ -432,6 +433,7 @@
     <div class="league" id="nowLeague"></div>
     <p class="note">Tap a region to look closer, or <button class="linkbtn" id="nowFocus" type="button">check where yours ranks</button></p>
   </section>
+  <!--SHOWCASE-->
   </div>
 
   <section class="answer" id="answer" aria-live="polite" hidden>
