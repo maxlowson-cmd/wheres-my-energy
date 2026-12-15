@@ -478,7 +478,7 @@ def rank_name(s):
 ICONS = {  # small line drawings for the filter buttons, so they read at a glance and stay narrow
     'all': '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
     'nuclear': '<circle cx="12" cy="12" r="1.8" fill="currentColor"/><ellipse cx="12" cy="12" rx="10" ry="4"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(120 12 12)"/>',
-    'wind': '<path d="M12 11v11M9 22h6M12 11 12 2.5M12 11l7.5 4.3M12 11l-7.5 4.3"/><circle cx="12" cy="11" r="1.4" fill="currentColor"/>',
+    'wind': '<path d="M12 9.5 11.2 22h1.6zM8 22h8M12 9 14.6 2.2M12 9 4.9 10.4M12 9l4.7 5.6"/><circle cx="12" cy="9" r="1.3" fill="currentColor"/>',
     'gas': '<path d="M12 22c4.4 0 7-2.8 7-6.6 0-4.4-4-6.6-4.6-11.4C11 6.4 9.6 9.2 9.8 11.8 8.6 11 8 9.8 8 8.6 6 10.4 5 12.8 5 15.4 5 19.2 7.6 22 12 22z"/>',
     'biomass': '<path d="M5 19C5 10 11 4 20 4c0 9-6 15-15 15zM5 19l8-8"/>',
     'hydro': '<path d="M12 2.5S5 10.5 5 15a7 7 0 0 0 14 0c0-4.5-7-12.5-7-12.5z"/>',
@@ -633,6 +633,7 @@ def page(title, description, path, body, crumbs, modified, icons):
 PAGE_CSS = """  .filters { display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 6px !important; position: sticky; top: 0; z-index: 1001; background: var(--bg); padding: 6px 0; margin: .6rem 0 !important; }
   .filters.stuck { grid-template-columns: repeat(6, 1fr); box-shadow: 0 6px 10px -8px rgba(0,0,0,.35); }
   .filters.stuck button { display: flex !important; justify-content: center; padding: 8px 0 !important; } .filters.stuck button b, .filters.stuck button span { display: none; }
+  .filters.stuck button[data-f=all] svg { display: none; } .filters.stuck button[data-f=all] b { display: block; align-self: center; }
   table.rank { scroll-margin-top: 60px; }
   .filters button { display: grid !important; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 6px; align-items: center; text-align: left;
     padding: 6px 8px !important; border-radius: 12px !important; font-size: .88rem !important; min-width: 0; line-height: 1.15; }
