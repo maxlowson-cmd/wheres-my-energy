@@ -119,7 +119,7 @@
     "q": "lightning strike",
     "photo": "storm",
     "big": "Lightning",
-    "line": "On the 9th of August 2019, lightning hit a power line north of London."
+    "line": "On the 9th of August 2019, a million homes lost power in under a minute. It started with lightning north of London."
    },
    {
     "q": "power station",
@@ -132,19 +132,19 @@
     "q": "lightning power line",
     "photo": "pylons",
     "big": "48.8 Hz",
-    "line": "The grid's frequency fell from 50 to 48.8 hertz, and the safety system kicked in."
+    "line": "The grid has to run at 50 hertz. It fell to 48.8, so the safety system cut power on purpose."
    },
    {
     "q": "train station crowd",
     "photo": "building",
     "big": "1 million",
-    "line": "About a million homes lost power, and trains stopped, to save the rest of the grid."
+    "line": "A million homes went dark and trains stopped, to save the rest of the grid."
    }
   ],
   "ask": "Were you caught up in it?",
   "caption": "On 9 August 2019, lightning and two power plants tripping pulled the grid's frequency down to 48.8 Hz. About a million customers were cut off on purpose, to protect everyone else.",
   "source": "Ofgem / National Grid ESO report on 9 August 2019",
-  "mapfuel": "renewables"
+  "mapfuel": "none"
  },
  {
   "id": "hornsea",

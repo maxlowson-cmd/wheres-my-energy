@@ -2789,7 +2789,8 @@
           const fm = s.fm, hi = fm.bad ? DK.stop : DK.go, lo = fm.bad ? DK.go : DK.stop;
           regionsScene(c, t, 0, { ...s, regs: fm.regs, top: fm.top, low: fm.low, mapK: 1.72, mapY: 610, topCol: hi, lowCol: lo, fillRgb: fm.bad ? rgbOf(fuelDk(fm.fuel)) : null });  /* smaller, so the two names sit under the map, not over it (Max, 13 Dec) */
           if (t < 14 * B) {
-            slam(c, `${s.when.weekday}'s ${fm.word}`, M, 420, 76, DK.ink, .05, t, { out: 13.6 * B });
+            const head = `${s.when.weekday}'s ${fm.word}`; /* sized to fit: "Wednesday's renewable power" ran off the edge at 76px (16 Dec Reel) */
+            slam(c, head, M, 420, fitSize(c, head, W - 2 * M, 76 * 1.08, [76, 70, 64, 58, 52], 800, DISPLAY), DK.ink, .05, t, { out: 13.6 * B });
             slam(c, 'where you live', M, 505, 76, fm.bad ? fuelDk(fm.fuel) : DK.go, .3, t, { glow: true, out: 13.6 * B });
           } else {
             slam(c, 'Why?', M, 330, 76, DK.ink, 14 * B, t);

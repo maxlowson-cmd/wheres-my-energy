@@ -1113,8 +1113,8 @@ def footage_reel(work, ff, history, url=None):
         import footage, voice
         say = (lambda text, path: voice.say(spoken(text), path)) if REEL_VOICE_ON else None
         topic = footage.pick(history, avoid=recent_fuels(history))
-        try:
-            insert = fuel_map(topic, url)
+        try:  # a topic with no fuel story (a blackout, a TV pickup) sets "mapfuel": "none", since a regional fuel map there is a non sequitur (Max, 16 Dec)
+            insert = None if topic.get('mapfuel') == 'none' else fuel_map(topic, url)
         except Exception as e:  # the footage Reel still goes out without its map
             print('fuel map not made:', str(e)[:200])
             insert = None
