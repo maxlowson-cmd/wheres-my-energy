@@ -2819,7 +2819,7 @@
           { id: 'guesswhich', say: () => 'Two parts of Britain, same day. One ran on far cleaner power. Guess which.' },
           { id: 'postcode', say: () => 'Your postcode decides what powers your kettle. Look at this.' },
         ],
-        voice: (s) => [[0, 'Two parts of Britain. Same day. Completely different power.'], [6, 'Same grid. Same day. Same kettles.'], [12, `${s.top.name}: ${s.top.v} percent renewable. ${s.low.name}? Just ${s.low.v}.`], [17, whyOf(s.top, s.low).trim() || 'The difference is the weather where each one is.']],
+        voice: (s) => [[0, 'Two parts of Britain. Same day. Completely different power.'], [6, 'Same grid. Same day. Different power.'], [12, `${s.top.name}: ${s.top.v} percent renewable. ${s.low.name}? Just ${s.low.v}.`], [17, whyOf(s.top, s.low).trim() || 'The difference is the weather where each one is.']],
         ok: (s) => s.top.v - s.low.v >= 15,
         caption: (s) => `Same day, very different power. Across ${s.when.date}, midnight to midnight, ${s.top.name} averaged ${s.top.v}% renewable, while ${s.low.name} ran mainly on ${s.mainly}.${whyOf(s.top, s.low, '%')} Where's yours from?`,
         frame(c, t, i, s, B) {
@@ -3298,7 +3298,7 @@
           { id: 'guess', say: (s) => `Is ${s.world.name}'s electricity cleaner than Britain's? Guess before the end.` },
           { id: 'abroad', say: (s) => `What powers a kettle in ${s.world.name}? And how does Britain compare?` },
         ],
-        voice: (s) => { const w = s.world, nm = { wind: 'wind', solar: 'solar', nuclear: 'nuclear', water: 'hydro', fossil: 'fossil fuels' }; return [[0, `Britain versus ${w.name}. Whose power is cleaner?`], [4, `${w.name}'s biggest source? ${nm[w.themBig[0]]}, at ${Math.round(w.themBig[1])} percent. Ours? ${nm[w.ukBig[0]]}, at ${Math.round(w.ukBig[1])}.`], [19, `So who wins? Britain, ${w.ukClean} percent low carbon. ${w.name}, ${w.themClean}.`]]; },
+        voice: (s) => { const w = s.world, nm = { wind: 'wind', solar: 'solar', nuclear: 'nuclear', water: 'hydro', fossil: 'fossil fuels' }; return [[0, `Britain versus ${w.name}. Whose power is cleaner?`], [4, w.themBig[0] === w.ukBig[0] ? `${w.name} gets ${Math.round(w.themBig[1])} percent of its power from ${nm[w.themBig[0]]}. Britain? ${Math.round(w.ukBig[1])}.` : `${w.name}'s biggest source is ${nm[w.themBig[0]]}, at ${Math.round(w.themBig[1])} percent. Britain's is ${nm[w.ukBig[0]]}, at ${Math.round(w.ukBig[1])}.`], [19, `So who wins? Britain, ${w.ukClean} percent low carbon. ${w.name}, ${w.themClean}.`]]; },
         ok: (s) => !!s.world,
         caption: (s) => { const w = s.world, nm = { wind: 'wind', solar: 'solar', nuclear: 'nuclear', water: 'hydro and other renewables', fossil: 'fossil fuels' }; return `Britain vs ${w.name}, electricity in ${w.year}. ${w.name}'s biggest source was ${nm[w.themBig[0]]} at ${Math.round(w.themBig[1])}%; Britain's was ${nm[w.ukBig[0]]} at ${Math.round(w.ukBig[1])}%. Low-carbon power: Britain ${w.ukClean}%, ${w.name} ${w.themClean}%. Posted ${s.when.date}. Which country next?`; },
         frame(c, t, i, s, B) {

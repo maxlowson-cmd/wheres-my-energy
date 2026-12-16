@@ -120,8 +120,8 @@ class Places(unittest.TestCase):
         self.assertFalse(footage.people('wind turbine, offshore, sea'))
 
     def test_clips_must_match_the_scene(self):  # Max, 15 Dec: a peacock for football fans, a bonfire for a power station
-        kettles = next(t for t in footage.TOPICS if t['id'] == 'kettles')
-        fans, plant = kettles['scenes'][0], kettles['scenes'][2]
+        fans = {'q': 'football fans watching tv', 'need': ['football', 'soccer', 'stadium', 'television']}  # from the retired kettles topic
+        plant = {'q': 'power station night', 'need': ['power', 'plant', 'station', 'industrial', 'industry', 'chimney', 'factory', 'cooling']}
         self.assertFalse(footage.on_topic('peacock, bird, fan, feathers', fans['q'], fans.get('need')))
         self.assertTrue(footage.on_topic('football, stadium, crowd', fans['q'], fans.get('need')))
         self.assertFalse(footage.on_topic('fire, flames, bonfire, night', plant['q'], plant.get('need')))
@@ -142,8 +142,15 @@ class Places(unittest.TestCase):
         for t in footage.TOPICS:
             for s in t['scenes']:
                 for m in (s['map'].get('pins') or [s['map']]) if s.get('map') else ():
-                    self.assertTrue(49.5 < m['lat'] < 61 and -8.7 < m['lon'] < 2.6, t['id'])
+                    self.assertTrue(49.5 < m['lat'] < 61 and -8.7 < m['lon'] < (10 if s['map'].get('link') else 2.6), t['id'])
                     self.assertTrue(m['name'])
+
+    def test_no_kettles_and_no_tangent_maps(self):  # Max, 16 Dec review: no kettles; a household tip or history story gets no regional map
+        ids = {t['id']: t for t in footage.TOPICS}
+        self.assertNotIn('kettles', ids)
+        for k in ('wash30', 'led', 'heatpump', 'iceland', 'blackout2019'):
+            self.assertEqual(ids[k].get('mapfuel'), 'none', k)
+        self.assertTrue(any(s.get('map') for s in ids['viking']['scenes']))
 
     def test_two_pins_and_map_after_story(self):  # Max, 16 Dec: show both plants that tripped; the area map is no tangent mid-story
         t = next(t for t in footage.TOPICS if t['id'] == 'blackout2019')

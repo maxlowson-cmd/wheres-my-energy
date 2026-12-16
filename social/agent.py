@@ -621,7 +621,7 @@ def reel_noon(day):
 
 # at midday the day is half forecast, so the midday Reel leads with formats that don't lean on today's whole day
 NOON_FORMATS = ('news', 'clock', 'then', 'world', 'months', 'trend', 'journey')
-REEL_FORMATS = ('news', 'two', 'homes', 'journey', 'price', 'guess', 'race', 'then', 'day', 'cuppa', 'world', 'clock', 'months', 'trend', 'mystery')  # fight retired 16 Dec (Max: text-only rounds, a predictable 3-0, a why read over a still card); two-regions covers the comparison. Map and no-map formats alternate, so the feed doesn't look the same twice
+REEL_FORMATS = ('news', 'two', 'homes', 'journey', 'price', 'guess', 'then', 'world', 'clock', 'months', 'trend', 'mystery')  # retired 16 Dec after Max's review: fight (text-only rounds, a predictable 3-0), race and day (long silent stretches of bar charts, and wind again), cuppa (kettles, a 7 g difference). Their code stays, so any can come back. Map and no-map formats alternate, so the feed doesn't look the same twice
 REEL_STYLES = ('dark', 'light', 'sunrise', 'midnight', 'paper')  # the share pictures' three looks plus two Reel-only ones (neon navy, newspaper); they take turns too
 MUSIC = pathlib.Path(__file__).resolve().parent / 'music'  # royalty-free tracks the owner chose (Pixabay licence: social use, no credit needed)
 
@@ -659,7 +659,8 @@ def pick_track(history):
     return tracks[used % len(tracks)]  # take turns, so the same track never plays twice in a row
 
 
-WIND_FORMATS = ('price', 'race', 'months')  # formats that are always about wind
+RETIRED_FORMATS = ('fight', 'race', 'day', 'cuppa')
+WIND_FORMATS = ('price', 'months')  # formats that are always about wind
 
 
 def recent_fuels(history, n=2):
@@ -706,7 +707,7 @@ def reel_plan(history, slot=None):
         order = ['news'] + [f for f in order if f != 'news']  # the lunchtime Reel is yesterday's news, whenever there's a story
     elif slot == 'pm':
         order = [f for f in order if f != 'news'] + ['news']  # the evening leaves the news to lunchtime, so it isn't told twice
-    if os.environ.get('REEL_FORMAT') in REEL_FORMATS:
+    if os.environ.get('REEL_FORMAT') in REEL_FORMATS + RETIRED_FORMATS:  # a test run can still draw a retired format
         order = [os.environ['REEL_FORMAT']]
     style = os.environ.get('REEL_STYLE') if os.environ.get('REEL_STYLE') in REEL_STYLES else REEL_STYLES[(used if math.gcd(k, len(REEL_STYLES)) == 1 else used // k + used) % len(REEL_STYLES)]
     return order, style

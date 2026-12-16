@@ -182,6 +182,27 @@ def photo_frames(photo, secs, into, first, seed):
 LAND = None
 
 
+EURO = None
+
+
+def europe_rings(kx):
+    """Every country but the UK from data/world_map.json's Europe close-up (SVG paths in its own projection), back in lon/lat."""
+    global EURO
+    if EURO is None:
+        import math, re
+        eu = json.loads((HERE.parent / 'data' / 'world_map.json').read_text(encoding='utf8'))['europe']
+        k = math.cos(math.radians(53)); lon0, lon1, lat1 = -12.5, 33, 71.5  # tools/make_world_map.py EU box and eu_xy
+        sx, sy = eu['w'] / ((lon1 - lon0) * k), eu['h'] / (lat1 - 35)
+        paths = [d for n, d in eu['countries'].items() if n != 'United Kingdom'] + [eu['rest']]
+        EURO = []
+        for d in paths:
+            for part in re.split(r'[MZ]', d):
+                pts = [tuple(map(float, q.split())) for q in part.split('L') if q.strip()]
+                if len(pts) > 2:
+                    EURO.append([(x / sx / k + lon0, -(lat1 - y / sy)) for x, y in pts])
+    return [[(lo * kx, la) for lo, la in r] for r in EURO]
+
+
 def locator_frames(spot, secs, into, first, accent):
     """Where it is, on our own map: Britain, then a slow zoom in to a glowing pin with the place's name (Max, 13 Dec:
     "if you're explaining where a wind farm is, show it on a map"). spot = {'lat', 'lon', 'name'}."""
@@ -197,6 +218,8 @@ def locator_frames(spot, secs, into, first, accent):
             ring = poly[0]
             if any(-12 < lo < 10 and 48 < la < 62 for lo, la in ring):
                 rings.append([(lo * kx, -la) for lo, la in ring])
+    if spot.get('link'):  # the far end abroad (Denmark, Norway) needs their coast too, from the picture posts' Europe outlines
+        rings = rings + europe_rings(kx)
     pins = spot.get('pins') or [spot]  # several places at once, e.g. the two plants that tripped in 2019 (Max, 16 Dec)
     xy = [(q['lon'] * kx, -q['lat']) for q in pins]
     px, py = sum(x for x, _ in xy) / len(xy), sum(y for _, y in xy) / len(xy)
@@ -219,6 +242,12 @@ def locator_frames(spot, secs, into, first, accent):
             if len(pts) > 2:
                 d.polygon(pts, fill=(34, 68, 59), outline=(74, 118, 104))
         x, y = P(*xy[0])
+        if spot.get('link') and len(xy) > 1:  # a cable between its two ends (Viking Link, North Sea Link): dashed, as on the picture posts
+            (ax, ay), (bx, by) = P(*xy[0]), P(*xy[1])
+            steps = max(1, int(math.hypot(bx - ax, by - ay) / 22))
+            for q in range(0, steps, 2):
+                a0, a1 = q / steps, min(1, (q + 1) / steps)
+                d.line((ax + (bx - ax) * a0, ay + (by - ay) * a0, ax + (bx - ax) * a1, ay + (by - ay) * a1), fill=(240, 248, 245), width=5)
         if spot.get('from'):  # a dashed line from the shore, for "89 km out"
             fx, fy = P(spot['from']['lon'] * kx, -spot['from']['lat'])
             steps = max(1, int(math.hypot(x - fx, y - fy) / 22))
