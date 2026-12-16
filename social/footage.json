@@ -69,45 +69,8 @@
   ],
   "ask": "What temperature do you wash at?",
   "caption": "Washing at 30°C instead of 40°C uses around 40% less electricity, because most of a wash's power goes on heating the water.",
-  "source": "Energy Saving Trust"
- },
- {
-  "id": "kettles",
-  "cover": "The half-time kettle surge",
-  "kicker": "Britain's grid",
-  "colour": "gas",
-  "scenes": [
-   {
-    "q": "football fans watching tv",
-    "need": ["football", "soccer", "stadium", "television"],
-    "photo": "home",
-    "big": "Half time",
-    "line": "Every big match, Britain's grid gets ready for half time."
-   },
-   {
-    "q": "kettle boiling",
-    "photo": "home",
-    "big": "Kettles on",
-    "line": "Because millions of us put the kettle on at exactly the same moment."
-   },
-   {
-    "q": "power station night",
-    "need": ["power", "plant", "station", "industrial", "industry", "chimney", "factory", "cooling"],
-    "photo": "pylons",
-    "big": "2,800 MW",
-    "line": "The record is 2,800 megawatts extra, all at once."
-   },
-   {
-    "q": "football penalty",
-    "need": ["football", "soccer", "penalty", "goal", "goalkeeper"],
-    "photo": "home",
-    "big": "1990",
-    "line": "That was after England lost on penalties in the 1990 World Cup semi-final."
-   }
-  ],
-  "ask": "Kettle on at half time, or not?",
-  "caption": "The biggest kettle surge Britain's grid has ever seen: about 2,800 MW extra, all at once, straight after England lost on penalties in the 1990 World Cup semi-final. Control rooms still plan for big matches.",
-  "source": "National Grid ESO, TV pick-up record 4 July 1990"
+  "source": "Energy Saving Trust",
+  "mapfuel": "none"
  },
  {
   "id": "blackout2019",
@@ -119,31 +82,45 @@
     "q": "lightning strike",
     "photo": "storm",
     "big": "Lightning",
-    "line": "On the 9th of August 2019, lightning hit a power line north of London."
+    "line": "On the 9th of August 2019, a million homes lost power in under a minute. It started with lightning north of London."
    },
    {
     "q": "power station",
     "photo": "gas",
     "big": "Two plants trip",
-    "line": "Seconds later, a wind farm and a gas power station both dropped off the grid."
+    "line": "Seconds later, Hornsea wind farm off Yorkshire and a gas plant in Bedfordshire both dropped off the grid.",
+    "map": {
+     "pins": [
+      {
+       "lat": 53.885,
+       "lon": 1.791,
+       "name": "Hornsea wind farm"
+      },
+      {
+       "lat": 52.205,
+       "lon": -0.268,
+       "name": "Little Barford gas"
+      }
+     ]
+    }
    },
    {
     "q": "lightning power line",
     "photo": "pylons",
     "big": "48.8 Hz",
-    "line": "The grid's frequency fell from 50 to 48.8 hertz, and the safety system kicked in."
+    "line": "The grid has to run at 50 hertz. It fell to 48.8, so the safety system cut power on purpose."
    },
    {
     "q": "train station crowd",
     "photo": "building",
     "big": "1 million",
-    "line": "About a million homes lost power, and trains stopped, to save the rest of the grid."
+    "line": "A million homes went dark and trains stopped, to save the rest of the grid."
    }
   ],
   "ask": "Were you caught up in it?",
   "caption": "On 9 August 2019, lightning and two power plants tripping pulled the grid's frequency down to 48.8 Hz. About a million customers were cut off on purpose, to protect everyone else.",
   "source": "Ofgem / National Grid ESO report on 9 August 2019",
-  "mapfuel": "renewables"
+  "mapfuel": "none"
  },
  {
   "id": "hornsea",
@@ -254,7 +231,12 @@
     "photo": "gas_import",
     "big": "Wales",
     "line": "Lots of them come in to Milford Haven, in Wales.",
-    "place": "South Hook"
+    "place": "South Hook",
+    "map": {
+     "lat": 51.71,
+     "lon": -5.05,
+     "name": "Milford Haven"
+    }
    }
   ],
   "ask": "Did you know your gas might come by ship?",
@@ -299,7 +281,8 @@
   ],
   "ask": "Should Britain build more nuclear?",
   "caption": "Calder Hall in Cumbria, opened by the Queen in October 1956, was the world's first nuclear power station to supply a national grid at industrial scale. It ran until 2003.",
-  "source": "IAEA / Sellafield Ltd history"
+  "source": "IAEA / Sellafield Ltd history",
+  "mapfuel": "none"
  },
  {
   "id": "pylons",
@@ -334,7 +317,8 @@
   ],
   "ask": "Love them or hate them?",
   "caption": "About 22,000 pylons carry England and Wales's power, on a design that's barely changed since 1928. The biggest lines run at 400,000 volts, because higher voltage loses less on the way.",
-  "source": "National Grid"
+  "source": "National Grid",
+  "mapfuel": "none"
  },
  {
   "id": "led",
@@ -369,7 +353,8 @@
   ],
   "ask": "Any old bulbs left in your house?",
   "caption": "An LED bulb gives the same light as an old filament bulb with around 90% less electricity, and can last around 25 years.",
-  "source": "Energy Saving Trust"
+  "source": "Energy Saving Trust",
+  "mapfuel": "none"
  },
  {
   "id": "hinkley",
@@ -444,7 +429,8 @@
   ],
   "ask": "Have you heard it?",
   "caption": "Britain's mains power alternates 50 times a second. Transformers flex twice per cycle, so they hum at 100 Hz, close to a low G.",
-  "source": "Physics of magnetostriction; GB grid at 50 Hz"
+  "source": "Physics of magnetostriction; GB grid at 50 Hz",
+  "mapfuel": "none"
  },
  {
   "id": "viking",
@@ -456,7 +442,22 @@
     "q": "underwater cable sea",
     "photo": "interconnector",
     "big": "765 km",
-    "line": "There's a cable 765 kilometres long joining Lincolnshire to Denmark."
+    "line": "There's a cable 765 kilometres long joining Lincolnshire to Denmark.",
+    "map": {
+     "pins": [
+      {
+       "lat": 52.93,
+       "lon": -0.26,
+       "name": "Bicker Fen"
+      },
+      {
+       "lat": 55.52,
+       "lon": 9.13,
+       "name": "Revsing, Denmark"
+      }
+     ],
+     "link": true
+    }
    },
    {
     "q": "north sea waves aerial",
@@ -510,7 +511,22 @@
     "q": "northumberland coast",
     "photo": "offshore",
     "big": "2021",
-    "line": "It opened in 2021, and was the longest undersea power cable in the world."
+    "line": "It opened in 2021, and was the longest undersea power cable in the world.",
+    "map": {
+     "pins": [
+      {
+       "lat": 55.14,
+       "lon": -1.52,
+       "name": "Blyth"
+      },
+      {
+       "lat": 59.5,
+       "lon": 6.63,
+       "name": "Kvilldal, Norway"
+      }
+     ],
+     "link": true
+    }
    }
   ],
   "ask": "Which is better: Norway's water or our wind?",
@@ -545,7 +561,12 @@
     "q": "wind farm sea aerial",
     "photo": "offshore",
     "big": "Dogger Bank",
-    "line": "Turbines this big are spinning right now, off the Yorkshire coast."
+    "line": "Turbines this big are spinning right now, off the Yorkshire coast.",
+    "map": {
+     "lat": 54.0,
+     "lon": 1.6,
+     "name": "Off the Yorkshire coast"
+    }
    }
   ],
   "ask": "More or less than you guessed?",
@@ -590,7 +611,8 @@
   ],
   "ask": "Did you know it started in Surrey?",
   "caption": "In 1881 Godalming in Surrey switched on the world's first public electricity supply, lighting its streets with power from a water wheel on the River Wey.",
-  "source": "Godalming Museum"
+  "source": "Godalming Museum",
+  "mapfuel": "none"
  },
  {
   "id": "heatpump",
@@ -625,7 +647,8 @@
   ],
   "ask": "Would you get one?",
   "caption": "A heat pump turns one unit of electricity into about three units of heat, by pulling warmth out of the outside air. A gas boiler can't give more heat than the gas it burns.",
-  "source": "Energy Saving Trust, typical seasonal efficiency about 3"
+  "source": "Energy Saving Trust, typical seasonal efficiency about 3",
+  "mapfuel": "none"
  },
  {
   "id": "cloudysolar",
@@ -736,7 +759,7 @@
   "ask": "Did you know these were batteries?",
   "caption": "Grid batteries can respond to a problem on the grid in under a second, far faster than a power station, and store spare wind for later.",
   "source": "National Grid ESO dynamic services",
-  "mapfuel": "renewables"
+  "mapfuel": "none"
  },
  {
   "id": "iceland",
@@ -771,7 +794,8 @@
   ],
   "ask": "Would you swap your boiler for a volcano?",
   "caption": "Almost all of Iceland's electricity comes from hydro and geothermal power, and natural hot water heats about nine in ten homes.",
-  "source": "Orkustofnun, National Energy Authority of Iceland"
+  "source": "Orkustofnun, National Energy Authority of Iceland",
+  "mapfuel": "none"
  },
  {
   "id": "height",

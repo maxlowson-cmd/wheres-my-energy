@@ -621,7 +621,7 @@ def reel_noon(day):
 
 # at midday the day is half forecast, so the midday Reel leads with formats that don't lean on today's whole day
 NOON_FORMATS = ('news', 'clock', 'then', 'world', 'months', 'trend', 'journey')
-REEL_FORMATS = ('news', 'two', 'homes', 'journey', 'price', 'guess', 'race', 'fight', 'then', 'day', 'cuppa', 'world', 'clock', 'months', 'trend', 'mystery')  # map and no-map formats alternate, so the feed doesn't look the same twice
+REEL_FORMATS = ('news', 'area', 'homes', 'journey', 'price', 'guess', 'then', 'world', 'clock', 'months', 'trend', 'mystery')  # retired 16 Dec after Max's review: fight (text-only rounds, a predictable 3-0), race and day (long silent stretches of bar charts, and wind again), cuppa (kettles, a 7 g difference). Their code stays, so any can come back. Map and no-map formats alternate, so the feed doesn't look the same twice
 REEL_STYLES = ('dark', 'light', 'sunrise', 'midnight', 'paper')  # the share pictures' three looks plus two Reel-only ones (neon navy, newspaper); they take turns too
 MUSIC = pathlib.Path(__file__).resolve().parent / 'music'  # royalty-free tracks the owner chose (Pixabay licence: social use, no credit needed)
 
@@ -659,7 +659,10 @@ def pick_track(history):
     return tracks[used % len(tracks)]  # take turns, so the same track never plays twice in a row
 
 
-WIND_FORMATS = ('price', 'race', 'months')  # formats that are always about wind
+RETIRED_FORMATS = ('fight', 'race', 'day', 'cuppa', 'two')  # two: always the same two extremes (North Scotland vs South Wales); the area series covers every region
+EVERGREEN = ('then', 'trend', 'months')  # the same story every time (history, yearly and monthly figures barely move): once in 6 weeks, else they're reruns
+EVERGREEN_DAYS = 42
+WIND_FORMATS = ('price', 'months')  # formats that are always about wind
 
 
 def recent_fuels(history, n=2):
@@ -699,6 +702,20 @@ def reel_plan(history, slot=None):
         order = sorted(REEL_FORMATS, key=lambda f: (-last.get(f, 10 ** 6), REEL_FORMATS.index(f)))
     else:
         order = list(REEL_FORMATS[used % k:] + REEL_FORMATS[:used % k])
+    today = dt.datetime.now(ZoneInfo('Europe/London')).date()
+    def lately(f):
+        for r in history:
+            parts = str(r.get('type', '')).split('|')
+            if parts[0] == 'reel' and len(parts) > 1 and parts[1] == f:
+                try:  # rows carry 'day' (YYYY-MM-DD) and 'posted' (epoch ms)
+                    when = dt.date.fromisoformat(str(r['day'])[:10]) if r.get('day') else dt.datetime.fromtimestamp(r['posted'] / 1000, ZoneInfo('Europe/London')).date()
+                    if (today - when).days < EVERGREEN_DAYS:
+                        return True
+                except (ValueError, TypeError, KeyError):
+                    pass
+        return False
+    stale = [f for f in order if f in EVERGREEN and lately(f)]
+    order = [f for f in order if f not in stale] + stale  # a rerun only if nothing else has a story
     if 'wind' in recent_fuels(history):  # Max, 14 Dec: nearly every Reel was about wind; wind-only formats wait their turn
         order = [f for f in order if f not in WIND_FORMATS] + [f for f in order if f in WIND_FORMATS]
     if slot == 'noon':
@@ -706,7 +723,7 @@ def reel_plan(history, slot=None):
         order = ['news'] + [f for f in order if f != 'news']  # the lunchtime Reel is yesterday's news, whenever there's a story
     elif slot == 'pm':
         order = [f for f in order if f != 'news'] + ['news']  # the evening leaves the news to lunchtime, so it isn't told twice
-    if os.environ.get('REEL_FORMAT') in REEL_FORMATS:
+    if os.environ.get('REEL_FORMAT') in REEL_FORMATS + RETIRED_FORMATS:  # a test run can still draw a retired format
         order = [os.environ['REEL_FORMAT']]
     style = os.environ.get('REEL_STYLE') if os.environ.get('REEL_STYLE') in REEL_STYLES else REEL_STYLES[(used if math.gcd(k, len(REEL_STYLES)) == 1 else used // k + used) % len(REEL_STYLES)]
     return order, style
@@ -998,6 +1015,7 @@ SEND = {
     'world': 'Send this to a friend who lives abroad.',
     'cuppa': 'Send this to the tea maker in your life.',
     'fight': 'Send this to someone from the losing side.',
+    'area': 'Send this to someone who lives there.',
     'months': "Send this to someone who thinks solar doesn't work in Britain.",
     'trend': 'Send this to someone who thinks nothing ever changes.',
     'mystery': 'Send this to the detective in your life.',
@@ -1113,8 +1131,8 @@ def footage_reel(work, ff, history, url=None):
         import footage, voice
         say = (lambda text, path: voice.say(spoken(text), path)) if REEL_VOICE_ON else None
         topic = footage.pick(history, avoid=recent_fuels(history))
-        try:
-            insert = fuel_map(topic, url)
+        try:  # a topic with no fuel story (a blackout, a TV pickup) sets "mapfuel": "none", since a regional fuel map there is a non sequitur (Max, 16 Dec)
+            insert = None if topic.get('mapfuel') == 'none' else fuel_map(topic, url)
         except Exception as e:  # the footage Reel still goes out without its map
             print('fuel map not made:', str(e)[:200])
             insert = None
