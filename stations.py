@@ -669,7 +669,7 @@ SHOWCASE_CSS = '''<style>
   .sclist b { font-weight: 600; color: var(--muted); font-size: .88rem; white-space: nowrap; }
   .chips { display: flex; flex-direction: column; gap: .45rem; margin: 0; font-size: .88rem; font-weight: 600; } .chips span { display: flex; align-items: center; gap: .35rem; }
   .sc .eyebrow.small { margin: 0 0 .3rem; }
-  .scgo { color: var(--go) !important; font-weight: 700; margin-top: auto; text-decoration: none; }
+  .scgo { display: block; margin-top: auto; text-align: center; color: var(--go-ink) !important; background: var(--go); border-radius: 10px; padding: .8rem 1.1rem; font-weight: 700; text-decoration: none; }
 </style>'''
 
 
