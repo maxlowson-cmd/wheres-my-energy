@@ -80,6 +80,8 @@ def has_story(fmt):
     """Every format has a story on the fixture day, except that the price Reel needs eight hours of today's prices
     (16 half hours), so before 8am it rightly makes nothing. Reels go out in the evening."""
     import zoneinfo
+    if fmt == 'guess':  # the fixture day's wind (31%) is the yearly normal (32%): no story, so no guess Reel (16 Dec review)
+        return False
     return fmt != 'price' or dt.datetime.now(zoneinfo.ZoneInfo('Europe/London')).hour >= 8
 
 
@@ -122,7 +124,7 @@ class FormatsAndLooks(Browser, unittest.TestCase):
                 with self.subTest(fmt=fmt, style=style):
                     info = self.page.evaluate('([f, b, s]) => WMESocial.reel(f, b, s)', [fmt, .5, style])
                     if not has_story(fmt):
-                        self.assertIsNone(info, 'the price Reel waits for eight hours of today')
+                        self.assertIsNone(info, 'the price Reel waits for eight hours of today; a guess needs an answer far from normal')
                         continue
                     self.assertIsNotNone(info, 'the fixture day has a story for every format')
                     self.assertEqual(info['format'], fmt)
@@ -147,8 +149,8 @@ class FormatsAndLooks(Browser, unittest.TestCase):
             self.assertRegex(caption, r'(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day \d{1,2} [A-Z][a-z]+', 'every Reel says which day its figures are from')
 
     def test_cover_shows_the_finished_number(self):
-        """The cover (thumb) must not catch the guess reveal half-way through counting up."""
-        info = self.page.evaluate('([f, b, s]) => WMESocial.reel(f, b, s)', ['guess', .5, 'dark'])
+        """The cover (thumb) must not catch the big number half-way through counting up."""
+        info = self.page.evaluate('([f, b, s]) => WMESocial.reel(f, b, s)', ['area', .5, 'dark'])
         cover = self.frame(round(info['thumb'] / 1000 * 30))
         later = self.frame(round(info['thumb'] / 1000 * 30) + 6)
         self.assertFalse(differs(cover, later, 3), 'the reveal should be settled by the cover frame')
@@ -281,6 +283,12 @@ class Plan(unittest.TestCase):
                 if fmt != 'news':
                     self.assertNotIn(fmt, last, f'day {day} {slot}: {fmt} again soon after {last}')
                 history.append({'type': f'reel|{fmt}|x', 'posted': f'2026-12-{day:02d}T{hour}:15'})
+
+    def test_evergreen_formats_wait_six_weeks(self):  # 16 Dec review: then/trend/months tell the same story every time
+        today = agent.dt.datetime.now(agent.ZoneInfo('Europe/London')).date().isoformat()
+        order, _ = agent.reel_plan([{'type': 'reel|then', 'day': today, 'posted': 1}])
+        self.assertEqual(order[-1], 'then')
+        self.assertNotIn('two', agent.REEL_FORMATS)
 
     def test_test_inputs_pick_format_and_look(self):
         with mock.patch.dict(os.environ, {'REEL_FORMAT': 'day', 'REEL_STYLE': 'sunrise'}):

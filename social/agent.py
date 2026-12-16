@@ -621,7 +621,7 @@ def reel_noon(day):
 
 # at midday the day is half forecast, so the midday Reel leads with formats that don't lean on today's whole day
 NOON_FORMATS = ('news', 'clock', 'then', 'world', 'months', 'trend', 'journey')
-REEL_FORMATS = ('news', 'area', 'two', 'homes', 'journey', 'price', 'guess', 'then', 'world', 'clock', 'months', 'trend', 'mystery')  # retired 16 Dec after Max's review: fight (text-only rounds, a predictable 3-0), race and day (long silent stretches of bar charts, and wind again), cuppa (kettles, a 7 g difference). Their code stays, so any can come back. Map and no-map formats alternate, so the feed doesn't look the same twice
+REEL_FORMATS = ('news', 'area', 'homes', 'journey', 'price', 'guess', 'then', 'world', 'clock', 'months', 'trend', 'mystery')  # retired 16 Dec after Max's review: fight (text-only rounds, a predictable 3-0), race and day (long silent stretches of bar charts, and wind again), cuppa (kettles, a 7 g difference). Their code stays, so any can come back. Map and no-map formats alternate, so the feed doesn't look the same twice
 REEL_STYLES = ('dark', 'light', 'sunrise', 'midnight', 'paper')  # the share pictures' three looks plus two Reel-only ones (neon navy, newspaper); they take turns too
 MUSIC = pathlib.Path(__file__).resolve().parent / 'music'  # royalty-free tracks the owner chose (Pixabay licence: social use, no credit needed)
 
@@ -659,7 +659,9 @@ def pick_track(history):
     return tracks[used % len(tracks)]  # take turns, so the same track never plays twice in a row
 
 
-RETIRED_FORMATS = ('fight', 'race', 'day', 'cuppa')
+RETIRED_FORMATS = ('fight', 'race', 'day', 'cuppa', 'two')  # two: always the same two extremes (North Scotland vs South Wales); the area series covers every region
+EVERGREEN = ('then', 'trend', 'months')  # the same story every time (history, yearly and monthly figures barely move): once in 6 weeks, else they're reruns
+EVERGREEN_DAYS = 42
 WIND_FORMATS = ('price', 'months')  # formats that are always about wind
 
 
@@ -700,6 +702,20 @@ def reel_plan(history, slot=None):
         order = sorted(REEL_FORMATS, key=lambda f: (-last.get(f, 10 ** 6), REEL_FORMATS.index(f)))
     else:
         order = list(REEL_FORMATS[used % k:] + REEL_FORMATS[:used % k])
+    today = dt.datetime.now(ZoneInfo('Europe/London')).date()
+    def lately(f):
+        for r in history:
+            parts = str(r.get('type', '')).split('|')
+            if parts[0] == 'reel' and len(parts) > 1 and parts[1] == f:
+                try:  # rows carry 'day' (YYYY-MM-DD) and 'posted' (epoch ms)
+                    when = dt.date.fromisoformat(str(r['day'])[:10]) if r.get('day') else dt.datetime.fromtimestamp(r['posted'] / 1000, ZoneInfo('Europe/London')).date()
+                    if (today - when).days < EVERGREEN_DAYS:
+                        return True
+                except (ValueError, TypeError, KeyError):
+                    pass
+        return False
+    stale = [f for f in order if f in EVERGREEN and lately(f)]
+    order = [f for f in order if f not in stale] + stale  # a rerun only if nothing else has a story
     if 'wind' in recent_fuels(history):  # Max, 14 Dec: nearly every Reel was about wind; wind-only formats wait their turn
         order = [f for f in order if f not in WIND_FORMATS] + [f for f in order if f in WIND_FORMATS]
     if slot == 'noon':

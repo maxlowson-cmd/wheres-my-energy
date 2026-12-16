@@ -2814,7 +2814,7 @@
          how it compares with Britain as a whole, why in numbers, then "search your area" for the rest of the country */
       area: {
         beats: 28,
-        cover: 5,
+        cover: 11, /* the area's settled % and mix */
         end: () => 25,
         hooks: [
           { id: 'live', say: (s) => `If you live in ${s.area.r.name}, this is what powered your home on ${s.when.weekday}.` },
@@ -2930,7 +2930,7 @@
           { id: 'comment', say: (s) => `Put your guess in the comments. How much of Britain's power came from ${s.guess.word} today?` },
         ],
         voice: (s) => [[0, `How much of Britain's power came from ${s.guess.word} today? Have a guess.`], [6, 'Lock it in. Three. Two. One.'], [12, `${s.guess.v} percent! Were you close?`], ...(s.guess.year != null ? [[15, `Normally it's ${s.guess.year}.`]] : [])],
-        ok: (s) => s.guess.v >= 5,
+        ok: (s) => s.guess.v >= 5 && (s.guess.year == null || Math.abs(s.guess.v - s.guess.year) >= 6),
         caption: (s) => `Quick one: how much of Britain's electricity came from ${s.guess.word} across ${s.when.date}, midnight to midnight? Have a guess before the reveal, then see where yours comes from.`,
         frame(c, t, i, s, B) {
           const g = s.guess, col = fuelDk(g.fuel);
@@ -3141,7 +3141,7 @@
           };
           if (t < 3 * B) {
             slam(c, "When's the cleanest", M, 400, 86, DK.ink, .05, t);
-            slam(c, `time to ${k.task}?`, M, 500, 86, DK.go, B, t, { glow: true });
+            slam(c, `time to ${k.task}?`, M, 500, fitSize(c, `time to ${k.task}?`, W - 2 * M, 86 * 1.08, [86, 76, 68, 60, 54], 800, DISPLAY), DK.go, B, t, { glow: true }); /* "tumble dryer" ran off the edge (16 Dec review) */
           } else if (t < 11 * B) {
             const q = k.slots[Math.min(k.slots.length - 1, shown)];
             slam(c, 'The next 24 hours', M, 420, 64, DK.ink, 3 * B, t);
