@@ -669,7 +669,7 @@ SHOWCASE_CSS = '''<style>
   .sclist b { font-weight: 600; color: var(--muted); font-size: .88rem; white-space: nowrap; }
   .chips { display: flex; flex-direction: column; gap: .45rem; margin: 0; font-size: .88rem; font-weight: 600; } .chips span { display: flex; align-items: center; gap: .35rem; }
   .sc .eyebrow.small { margin: 0 0 .3rem; }
-  .scgo { color: var(--go) !important; font-weight: 700; margin-top: auto; text-decoration: none; }
+  .scgo { display: block; margin-top: auto; text-align: center; color: var(--go-ink) !important; background: var(--go); border-radius: 10px; padding: .8rem 1.1rem; font-weight: 700; text-decoration: none; }
 </style>'''
 
 
@@ -692,7 +692,7 @@ def showcase(maps, live, running, top, coming, next_on, due, today, stamp):
     return f"""<section class="showcase" aria-label="Power stations and future energy">
   <div class="sc">
     <p class="eyebrow">Power stations, live</p>
-    <h2>{len(running)} big stations running now</h2>
+    <h2>{len(running)} big stations making {gw(sum(x["mw"] for x in running))} right now</h2>
     <div class="scbody"><div class="scmap">{live_map}</div><ol class="sclist">{rows}</ol></div>
     <p class="note">Ranked by what they're making right now. Updated every 30 minutes.</p>
     <a class="scgo" href="/station/">See every station, live &rarr;</a>
