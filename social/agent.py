@@ -621,7 +621,7 @@ def reel_noon(day):
 
 # at midday the day is half forecast, so the midday Reel leads with formats that don't lean on today's whole day
 NOON_FORMATS = ('news', 'clock', 'then', 'world', 'months', 'trend', 'journey')
-REEL_FORMATS = ('news', 'two', 'homes', 'journey', 'price', 'guess', 'race', 'fight', 'then', 'day', 'cuppa', 'world', 'clock', 'months', 'trend', 'mystery')  # map and no-map formats alternate, so the feed doesn't look the same twice
+REEL_FORMATS = ('news', 'two', 'homes', 'journey', 'price', 'guess', 'race', 'then', 'day', 'cuppa', 'world', 'clock', 'months', 'trend', 'mystery')  # fight retired 16 Dec (Max: text-only rounds, a predictable 3-0, a why read over a still card); two-regions covers the comparison. Map and no-map formats alternate, so the feed doesn't look the same twice
 REEL_STYLES = ('dark', 'light', 'sunrise', 'midnight', 'paper')  # the share pictures' three looks plus two Reel-only ones (neon navy, newspaper); they take turns too
 MUSIC = pathlib.Path(__file__).resolve().parent / 'music'  # royalty-free tracks the owner chose (Pixabay licence: social use, no credit needed)
 
