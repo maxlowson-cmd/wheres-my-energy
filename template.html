@@ -797,8 +797,8 @@
   /* lead with a fuel that explains why the first region (the cleaner one, the winner) came out ahead: more of a clean fuel, or less gas */
   const helps = (a, b, k) => { const up = (a.mix[k] || 0) > (b.mix[k] || 0); return ['wind', 'solar', 'hydro', 'nuclear', 'biomass'].includes(k) ? Number(up) : ['gas', 'coal'].includes(k) ? Number(!up) : 0; };
   const pc = (r, k) => Math.round((r.mix || {})[k] || 0);
-  const whyOf = (a, b, u = ' percent') => {
-    const ks = whyKeys(a, b); if (!ks.length) return '';
+  const whyOf = (a, b, u = ' percent', most = 2) => {
+    const ks = whyKeys(a, b).slice(0, most); if (!ks.length) return '';
     const said = ks.map((k, n) => { const [hi, lo] = pc(a, k) >= pc(b, k) ? [a, b] : [b, a];
       return n ? `${hi.name} got ${pc(hi, k)}${u} from ${WHY_WORD[k]}, ${lo.name} ${pc(lo, k)}${u}.` : `${hi.name} got ${pc(hi, k)}${u} of its power from ${WHY_WORD[k]}. ${lo.name}? Just ${pc(lo, k)}${u}.`; });
     /* what's built there, for the region ahead on the deciding fuel, and only when the other region's note doesn't name the same fuel */
@@ -2553,7 +2553,7 @@
     function shade(c, top, bottom, a) { const g = c.createLinearGradient(0, top, 0, bottom); g.addColorStop(0, `rgba(${DK.shadeRgb},${a})`); g.addColorStop(1, `rgba(${DK.shadeRgb},0)`); c.fillStyle = g; c.fillRect(0, top, W, bottom - top); }
     /* every Reel ends on a question anyone can answer in a word or two: comments are what Instagram reads as people caring */
     const ASK = {
-      two: 'Which half are you in?', guess: 'What did you guess? Be honest.', day: 'Would you move your washing for this?',
+      two: 'Which half are you in?', area: (s) => `Does your area beat ${s.area.r.name}?`, guess: 'What did you guess? Be honest.', day: 'Would you move your washing for this?',
       homes: 'Is your area better or worse?', race: 'Who did you pick?', clock: 'Would you wait a few hours for this?',
       journey: 'How far did you think it came?', price: 'Should Britain build more wind?', then: 'Do you remember a coal power station near you?',
       world: 'Which country should we copy?', cuppa: 'How many cups have you had today?', fight: 'Who wins tomorrow?',
@@ -2810,6 +2810,66 @@
           whenStamp(c, s, t, true);
         },
       },
+      /* your area (Max chose it 16 Dec): one region per Reel, every region in turn, so sooner or later it's yours. Its day,
+         how it compares with Britain as a whole, why in numbers, then "search your area" for the rest of the country */
+      area: {
+        beats: 28,
+        cover: 5,
+        end: () => 25,
+        hooks: [
+          { id: 'live', say: (s) => `If you live in ${s.area.r.name}, this is what powered your home on ${s.when.weekday}.` },
+          { id: 'guess', say: (s) => `${s.area.r.name}. Guess how much of its power was renewable on ${s.when.weekday}.` },
+          { id: 'yours', say: (s) => `What really powered homes in ${s.area.r.name} on ${s.when.weekday}? Let's look.` },
+        ],
+        voice: (s) => {
+          const { r, gb } = s.area, rows = fuelRows(r.mix).filter(([k]) => k !== 'other').slice(0, 3), diff = r.v - gb.v;
+          return [[0, `If you live in ${r.name}, this is what powered your home on ${s.when.weekday}.`],
+            [6, `${r.v} percent renewable. The biggest share: ${rows.map(([k, v], n) => `${n === rows.length - 1 ? 'and ' : ''}${Math.round(v)} percent ${WHY_WORD[k] || k}`).join(', ')}.`],
+            [12, Math.abs(diff) < 3 ? `That's about the same as Britain as a whole, at ${gb.v} percent.` : `That's ${diff > 0 ? 'cleaner' : 'dirtier'} than Britain as a whole, at ${gb.v} percent.`],
+            [18, `${whyOf(...(r.v >= gb.v ? [r, gb] : [gb, r]), ' percent', 1).trim()}${WHY[r.id] ? ` ${r.name} ${WHY[r.id]}.` : ''}`.trim()],
+            [24, 'Every area is different. Search yours.']];
+        },
+        ok: (s) => !!s.area && !!s.area.r && !!s.area.r.mix,
+        caption: (s) => { const { r, gb } = s.area, rows = fuelRows(r.mix).filter(([k]) => k !== 'other').slice(0, 3); return `If you live in ${r.name}: on ${s.when.date}, midnight to midnight, your power was ${r.v}% renewable (Britain as a whole: ${gb.v}%). Biggest shares: ${rows.map(([k, v]) => `${WHY_WORD[k] || k} ${Math.round(v)}%`).join(', ')}.${whyOf(...(r.v >= gb.v ? [r, gb] : [gb, r]), '%')}${WHY[r.id] ? ` ${r.name} ${WHY[r.id]}.` : ''} Every area is different.`; },
+        frame(c, t, i, s, B) {
+          const { r, gb } = s.area, good = r.v >= gb.v, col = good ? DK.go : DK.stop;
+          storyFrame(c, {}, col);
+          if (t < 6 * B) { /* where: fly in to the area itself */
+            gridScene(c, t, { x: r.at[0], y: r.at[1], h: 5600 - 1800 * easeOut(t / (6 * B)) }, { sy: H * .66, flow: col, density: .75 });
+            shade(c, 0, 900, .85);
+            slam(c, 'IF YOU LIVE IN', M, 330, 40, DK.muted, .05, t, { weight: 700, fam: BODY, spacing: '4px' });
+            slam(c, r.name, M, 430, fitSize(c, r.name, W - 2 * M, 100, [96, 84, 72, 64], 800, DISPLAY), DK.ink, .25, t, { glow: true });
+            flash(c, t, 0);
+          } else if (t < 12 * B) { /* what: its mix */
+            const rows = fuelRows(r.mix), p = easeOut((t - 6 * B) / .9);
+            slam(c, `${counting(r.v, t, 6 * B, .7)}%`, M - 10, 700, 300, col, 6 * B, t, { glow: true });
+            slam(c, `renewable on ${s.when.weekday}`, M, 800, 60, DK.ink, 6 * B + .3, t);
+            c.globalAlpha = clamp01((t - 6 * B - .4) / .2); mixBar(c, rows, M, 900, W - 2 * M, 100, p); c.globalAlpha = 1;
+            rows.filter(([k]) => k !== 'other').slice(0, 3).forEach(([k, v], n) => slam(c, `${FUEL_NAME[k] || k} ${Math.round(v)}%`, M, 1160 + n * 115, 84, fuelDk(k), 6 * B + .8 + n * .35, t, { glow: true }));
+            flash(c, t, 6 * B);
+          } else if (t < 18 * B) { /* compared: the area lit on the map, Britain's figure beside it */
+            regionsScene(c, t, 12 * B, { ...s, top: r, low: r, topCol: col, lowCol: col, mapK: 1.72, mapY: 620 });
+            slam(c, `${r.name}: ${r.v}%`, M, 400, fitSize(c, `${r.name}: ${r.v}%`, W - 2 * M, 80, [72, 64, 56], 800, DISPLAY), col, 12 * B + .1, t);
+            slam(c, `Britain as a whole: ${gb.v}%`, M, 490, 60, DK.ink, 13.5 * B, t);
+            flash(c, t, 12 * B);
+          } else { /* why, in numbers: the area beside Britain on the fuels that differ most */
+            const ks = r.v >= gb.v ? whyKeys(r, gb) : whyKeys(gb, r);
+            slam(c, 'Why?', M, 460, 110, DK.ink, 18 * B, t);
+            ks.forEach((k, n) => {
+              const y = 640 + n * 420, t0 = 18 * B + .4 + n * .6, mx = Math.max(pc(r, k), pc(gb, k), 1);
+              slam(c, FUEL_NAME[k] || k, M, y, 72, fuelDk(k), t0, t, { glow: true });
+              [[r.name, pc(r, k), col], ['Britain as a whole', pc(gb, k), DK.muted]].forEach(([nm, v, cc], q) => {
+                const yy = y + 40 + q * 150, w = (W - 2 * M) * (v / mx) * easeOut((t - t0 - .2) / .6);
+                slam(c, `${nm}: ${v}%`, M, yy + 44, 44, DK.ink, t0 + .2, t, { weight: 700, fam: BODY });
+                c.fillStyle = cc; c.globalAlpha = clamp01((t - t0) / .2); c.beginPath(); c.roundRect(M, yy + 64, Math.max(8, w), 60, 14); c.fill(); c.globalAlpha = 1;
+              });
+            });
+            if (!ks.length) slam(c, 'Much the same mix as Britain.', M, 600, 60, DK.ink, 18 * B + .4, t);
+            flash(c, t, 18 * B);
+          }
+          whenStamp(c, s, t, true);
+        },
+      },
       two: {
         beats: 26,
         cover: 16,
@@ -2817,7 +2877,7 @@
         hooks: [
           { id: 'different', say: () => 'Two parts of Britain. Same day. Completely different power.' },
           { id: 'guesswhich', say: () => 'Two parts of Britain, same day. One ran on far cleaner power. Guess which.' },
-          { id: 'postcode', say: () => 'Your postcode decides what powers your kettle. Look at this.' },
+          { id: 'postcode', say: () => 'Where you live decides what powers your home. Look at this.' },
         ],
         voice: (s) => [[0, 'Two parts of Britain. Same day. Completely different power.'], [6, 'Same grid. Same day. Different power.'], [12, `${s.top.name}: ${s.top.v} percent renewable. ${s.low.name}? Just ${s.low.v}.`], [17, whyOf(s.top, s.low).trim() || 'The difference is the weather where each one is.']],
         ok: (s) => s.top.v - s.low.v >= 15,
@@ -3876,7 +3936,7 @@
         when: (() => { const n = dayNames(Date.now()), time = clock.format(new Date()); return { time, date: n.date, weekday: n.weekday, stamp: `${n.short} · ${time}`, day: `${n.short} · MIDNIGHT TO MIDNIGHT` }; })(),
         regs: regs.sort((a, b) => a.cy - b.cy), top, low, mainly: mainFuels(low.mix).map((x) => x.fuel).join(' and ') || 'gas',
         guess: { fuel, word: FUEL_WORD[fuel] || fuel, v: Math.round(gb[fuel] || 0), year: year && year[fuel] != null ? Math.round(year[fuel]) : null },
-        homes: homesOf(gb), race: raceOf(dayRows), clock: clockOf(), journey: format === 'journey' ? await journeyOf() : null, news: window.REEL_NEWS || null, price: priceOf(), cuppa: cuppaOf(), world: worldOf(), fight: fightOf(), mystery: mysteryOf(), then: { wind: gb.wind == null ? null : Math.round(gb.wind) }, months: monthsOf(), trend: trendOf(),
+        area: (() => { const order = regs.slice().sort((a, b) => a.id - b.id), r = order[Math.floor(Date.now() / 86400000) % order.length]; return { r, gb: { id: 18, name: 'Britain as a whole', mix: gb, v: renewOfMix(gb) } }; })(), homes: homesOf(gb), race: raceOf(dayRows), clock: clockOf(), journey: format === 'journey' ? await journeyOf() : null, news: window.REEL_NEWS || null, price: priceOf(), cuppa: cuppaOf(), world: worldOf(), fight: fightOf(), mystery: mysteryOf(), then: { wind: gb.wind == null ? null : Math.round(gb.wind) }, months: monthsOf(), trend: trendOf(),
         day: { ...dayNames(Date.parse(SNAPSHOT.start) + 12 * HOUR), highs: SNAPSHOT.fuels.map((k, y) => { let x = 0; dayRows.forEach((r, z) => { if (r[y] > dayRows[x][y]) x = z; }); return { k, x, v: dayRows.length ? dayRows[x][y] : 0, at: clock.format(new Date(Date.parse(SNAPSHOT.start) + x * SLOT)) }; }).filter((h) => h.v >= 1 && h.k !== 'other').sort((a, b) => b.v - a.v).slice(0, 8).sort((a, b) => a.x - b.x || b.v - a.v), rows: dayRows, now: slotNow(), peak: Math.round(peak.v), peakFuel: peak.k, peakName: FUEL_NAME[peak.k] || peak.k, peakSlot: peak.x, peakAt: clock.format(new Date(Date.parse(SNAPSHOT.start) + peak.x * SLOT)) },
       };
       s.fm = (() => { /* the fuel map: window.REEL_MAPFUEL is a fuel key, or 'renewables' */

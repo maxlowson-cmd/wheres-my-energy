@@ -621,7 +621,7 @@ def reel_noon(day):
 
 # at midday the day is half forecast, so the midday Reel leads with formats that don't lean on today's whole day
 NOON_FORMATS = ('news', 'clock', 'then', 'world', 'months', 'trend', 'journey')
-REEL_FORMATS = ('news', 'two', 'homes', 'journey', 'price', 'guess', 'then', 'world', 'clock', 'months', 'trend', 'mystery')  # retired 16 Dec after Max's review: fight (text-only rounds, a predictable 3-0), race and day (long silent stretches of bar charts, and wind again), cuppa (kettles, a 7 g difference). Their code stays, so any can come back. Map and no-map formats alternate, so the feed doesn't look the same twice
+REEL_FORMATS = ('news', 'area', 'two', 'homes', 'journey', 'price', 'guess', 'then', 'world', 'clock', 'months', 'trend', 'mystery')  # retired 16 Dec after Max's review: fight (text-only rounds, a predictable 3-0), race and day (long silent stretches of bar charts, and wind again), cuppa (kettles, a 7 g difference). Their code stays, so any can come back. Map and no-map formats alternate, so the feed doesn't look the same twice
 REEL_STYLES = ('dark', 'light', 'sunrise', 'midnight', 'paper')  # the share pictures' three looks plus two Reel-only ones (neon navy, newspaper); they take turns too
 MUSIC = pathlib.Path(__file__).resolve().parent / 'music'  # royalty-free tracks the owner chose (Pixabay licence: social use, no credit needed)
 
@@ -999,6 +999,7 @@ SEND = {
     'world': 'Send this to a friend who lives abroad.',
     'cuppa': 'Send this to the tea maker in your life.',
     'fight': 'Send this to someone from the losing side.',
+    'area': 'Send this to someone who lives there.',
     'months': "Send this to someone who thinks solar doesn't work in Britain.",
     'trend': 'Send this to someone who thinks nothing ever changes.',
     'mystery': 'Send this to the detective in your life.',

@@ -190,6 +190,19 @@ class NoStoryDays(unittest.TestCase):
                 s['prices'][start + k]['p'] = round(40 + 1.6 * s['mix'][18][k][1], 2)
         self.assertIsNone(self.reel(windy_and_dear, 'price'))
 
+    def test_area_reel_tells_one_area_against_britain(self):
+        """Max chose the "your area" series (16 Dec): one region, compared with Britain as a whole, why in numbers, ends on searching yours."""
+        def nothing(s):
+            pass
+        got = self.reel(nothing, 'area')
+        self.assertIsNotNone(got)
+        lines = [l for _, l in got['voice']]
+        self.assertTrue(lines[0].startswith('If you live in '), lines[0])
+        self.assertIn('Britain as a whole', lines[2])
+        self.assertRegex(lines[3], r'^Why\? .* \d+ percent')
+        self.assertEqual(lines[-1], 'Every area is different. Search yours.')
+        self.assertNotIn('kettle', ' '.join(lines).lower())
+
     def test_region_why_compares_numbers(self):
         """Max, 16 Dec: two regions both "had wind and nuclear" said nothing. The why compares each region's share of the fuels that differ most."""
         def nothing(s):
