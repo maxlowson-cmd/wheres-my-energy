@@ -1713,8 +1713,17 @@
     c.beginPath(); c.moveTo(ax + 40, ay + 110); c.lineTo(ax - 20, ay + 50); c.moveTo(ax - 20, ay + 50); c.lineTo(ax - 20, ay + 96); c.moveTo(ax - 20, ay + 50); c.lineTo(ax + 26, ay + 50); c.stroke(); c.restore();
   }
   /* places a slide might name, so its map can show where they are: model coordinates as model.xy() makes them */
-  const PLACE_LL = { 'St Fergus': [57.578, -1.835], Easington: [53.646, 0.117], Bacton: [52.862, 1.468], Teesside: [54.625, -1.19], 'Milford Haven': [51.7, -5.1], 'Isle of Grain': [51.445, 0.708], 'South Hook': [51.708, -5.118], 'Dragon LNG': [51.69, -5.07], Dinorwig: [53.119, -4.114], 'Hornsea': [53.885, 1.791], 'Dogger Bank': [54.83, 1.92], 'Hinkley Point': [51.207, -3.13], Sizewell: [52.214, 1.62], Heysham: [54.029, -2.916], Torness: [55.968, -2.408], Hartlepool: [54.635, -1.181], Drax: [53.736, -0.998], 'Calder Hall': [54.418, -3.495], Sellafield: [54.418, -3.495], Peterhead: [57.478, -1.79], Blyth: [55.14, -1.52], Godalming: [51.186, -0.612], MeyGen: [58.661, -3.135], 'Pentland Firth': [58.7, -3.1], 'Whitelee': [55.68, -4.27], 'Beatrice': [58.26, -2.88], 'Walney': [54.04, -3.52], 'London Array': [51.63, 1.5], 'Cruachan': [56.4, -5.11], 'Bicker Fen': [52.92, -0.18] };
+  const PLACE_LL = { 'St Fergus': [57.578, -1.835], Easington: [53.646, 0.117], Bacton: [52.862, 1.468], Teesside: [54.625, -1.19], 'Milford Haven': [51.7, -5.1], 'Isle of Grain': [51.445, 0.708], 'South Hook': [51.708, -5.118], 'Dragon LNG': [51.69, -5.07], Dinorwig: [53.119, -4.114], 'Hornsea': [53.885, 1.791], 'Dogger Bank': [54.83, 1.92], 'Hinkley Point': [51.207, -3.13], Sizewell: [52.214, 1.62], Heysham: [54.029, -2.916], Torness: [55.968, -2.408], Hartlepool: [54.635, -1.181], Drax: [53.736, -0.998], 'Calder Hall': [54.418, -3.495], Sellafield: [54.418, -3.495], Peterhead: [57.478, -1.79], Blyth: [55.14, -1.52], Godalming: [51.186, -0.612], MeyGen: [58.661, -3.135], 'Pentland Firth': [58.7, -3.1], 'Whitelee': [55.68, -4.27], 'Beatrice': [58.26, -2.88], 'Walney': [54.04, -3.52], 'London Array': [51.63, 1.5], 'Cruachan': [56.4, -5.11], 'Bicker Fen': [52.92, -0.18], Lincolnshire: [52.92, -0.18], Blyth: [55.14, -1.52], Pembroke: [51.68, -4.99], Grain: [51.445, 0.708] };
+  /* the other ends of cables and pipelines: off the edge of our map, so a slide draws a line heading their way */
+  const ABROAD_LL = { Denmark: [55.55, 8.95], Norway: [59.45, 6.6], Netherlands: [52.4, 4.6], Belgium: [51.3, 3.2], France: [50.9, 1.8], Ireland: [53.35, -6.26], Germany: [53.5, 8.1] };
   const llToXY = ([lat, lon]) => [(lon + 2) * 111.32 * Math.cos(54 * Math.PI / 180), (lat - 54) * 110.57];
+  function placesIn(text) {  /* up to two places a slide names, in the order it names them: [{ name, xy, abroad }] */
+    if (!text) return [];
+    const at = (name) => text.search(new RegExp(`\\b${name}\\b`, 'i'));
+    const away = Object.keys(ABROAD_LL).map((n) => [n, at(n), true]);
+    const first = placeIn(text), hits = [...(first ? [[first.name, Math.max(0, at(first.name)), false, first.xy]] : []), ...away.filter(([, i]) => i >= 0)].sort((a, b) => a[1] - b[1]);
+    return hits.slice(0, 2).map(([name, , abroad, xy]) => ({ name, abroad, xy: xy || llToXY((abroad ? ABROAD_LL : PLACE_LL)[name]) }));
+  }
   function placeIn(text) {
     if (!text) return null;
     const hits = Object.keys(PLACE_LL).map((name) => [name, text.search(new RegExp(`\\b${name}\\b`, 'i'))]).filter(([, at]) => at >= 0).sort((a, b) => a[1] - b[1] || b[0].length - a[0].length);
@@ -1914,18 +1923,29 @@
     fact(c, s) {
       storyFrame(c, s, s.glow || (s.cat ? accent(s) : DK.solar));
       let P;
-      if (s.overlay) P = drawBritain(c, 400, 320, 1250, { fill: DK.plainFill, noLine: true });
-      else { P = drawBritain(c, 300, 180, 1760, { fill: DK.plainFill, noLine: true }); c.fillStyle = DK.veil; c.fillRect(0, 0, W, H); }
-      const spot = placeIn(s.text);  /* a slide that names a place shows it on the map behind (Max, 14 Dec) */
-      if (spot) {
-        const [px, py] = P(spot.xy), col = s.cat ? accent(s) : DK.solar;
+      const spots = placesIn(s.text), col = s.cat ? accent(s) : DK.solar;  /* a slide that names a place shows it on the map behind (Max, 14 Dec) */
+      const away = spots.some((q) => q.abroad);  /* the other end is abroad: a smaller Britain further left, leaving sea to draw the line across */
+      if (s.overlay) P = away ? drawBritain(c, 40, 1000, 640, { fill: DK.plainFill, noLine: true }) : drawBritain(c, 400, 320, 1250, { fill: DK.plainFill, noLine: true });
+      else { P = away ? drawBritain(c, 40, 760, 860, { fill: DK.plainFill, noLine: true }) : drawBritain(c, spots.length ? 150 : 300, 180, 1760, { fill: DK.plainFill, noLine: true });  /* a pinned place keeps clear of the right edge */ c.fillStyle = DK.veil; c.fillRect(0, 0, W, H); }
+      const box = (x, y) => [Math.min(Math.max(x, 60), W - 50), Math.min(Math.max(y, 260), H - 220)];
+      const ends = spots.map((q) => P(q.xy));
+      if (spots.length === 2 && spots.some((q) => q.abroad) && !spots.every((q) => q.abroad)) {  /* abroad: along the line from the British end, stopped at the edge, so the direction stays true */
+        const h = spots.findIndex((q) => !q.abroad), a = 1 - h, [hx, hy] = ends[h], [ax, ay] = ends[a];
+        let t = 1; const dx = ax - hx, dy = ay - hy;
+        if (hx + dx * t > W - 50) t = (W - 50 - hx) / dx; if (hx + dx * t < 60) t = (60 - hx) / dx;
+        if (hy + dy * t < 260) t = (260 - hy) / dy; if (hy + dy * t > H - 220) t = (H - 220 - hy) / dy;
+        ends[a] = [hx + dx * t, hy + dy * t];
+      } else spots.forEach((q, n) => { if (q.abroad) ends[n] = box(...ends[n]); });
+      if (spots.length === 2) glowLine(c, ends, col, 7, true);  /* a cable or pipeline between two places (Max, 16 Dec): a dashed line between them */
+      spots.forEach((spot, n) => {
+        const [px, py] = ends[n];
         c.save(); c.strokeStyle = col; c.lineWidth = 5; c.shadowColor = col; c.shadowBlur = DK.blur ? 30 : 0; c.beginPath(); c.arc(px, py, 34, 0, 7); c.stroke(); c.restore();
         glowDot(c, px, py, 15, col);
         setFont(c, 38, 800, DISPLAY); const lw = c.measureText(spot.name).width, right = px + 56 + lw + 30 < W - 20;
-        const lx = right ? px + 52 : px - 52 - lw - 28;
-        c.fillStyle = 'rgba(0,0,0,.55)'; c.beginPath(); c.roundRect(lx, py - 30, lw + 28, 60, 30); c.fill();
-        c.fillStyle = col; c.fillText(spot.name, lx + 14, py + 13);
-      }
+        const lx = spot.abroad ? Math.min(px - (lw + 28) / 2, W - 24 - lw - 28) : right ? px + 52 : px - 52 - lw - 28, ly = spot.abroad ? py + 76 : py;  /* abroad sits at the edge: its name goes under the pin, clear of the words */
+        c.fillStyle = 'rgba(0,0,0,.55)'; c.beginPath(); c.roundRect(lx, ly - 30, lw + 28, 60, 30); c.fill();
+        c.fillStyle = col; c.fillText(spot.name, lx + 14, ly + 13);
+      });
       const k = 7.4, ox = M - 60, oy = 340;
       const bolt = s.cat ? accent(s) : DK.solar;
       c.save(); c.shadowColor = bolt; c.shadowBlur = DK.blur; c.fillStyle = bolt; c.beginPath(); [[18, 5], [9, 18], [15, 18], [14, 27], [23, 14], [17, 14]].forEach(([x, y], i) => (i ? c.lineTo(ox + x * k, oy + y * k) : c.moveTo(ox + x * k, oy + y * k))); c.closePath(); c.fill(); c.restore();
@@ -3833,7 +3853,7 @@
       }
       return cv.toDataURL('image/jpeg', .9);
     }
-    return { addExtras, candidates, image, facts, reel, reelFrame, reelWarp, reelCaptions, spec: (id) => cache.get(id), signoff: '\n\nSee where your power comes from: wheresmyenergyfrom.co.uk (link in bio)\n\nEstimates from the NESO Carbon Intensity forecast.\n\n#energy #renewables #uk #electricity #climate' };
+    return { addExtras, candidates, image, namesPlace: (t) => placesIn(t).length > 0, facts, reel, reelFrame, reelWarp, reelCaptions, spec: (id) => cache.get(id), signoff: '\n\nSee where your power comes from: wheresmyenergyfrom.co.uk (link in bio)\n\nEstimates from the NESO Carbon Intensity forecast.\n\n#energy #renewables #uk #electricity #climate' };
   })();
 
   function currentShare() {
