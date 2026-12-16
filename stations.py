@@ -572,6 +572,20 @@ FILTER_JS = """<script>
   }
   bs.forEach(function (b) { b.addEventListener('click', function () { var stuck = bar.classList.contains('stuck'); show(b.dataset.f); if (stuck) t.scrollIntoView(); }); });
   var h = location.hash.slice(1); if (h && document.querySelector('.filters button[data-f="' + h + '"]')) show(h);
+  // one coloured pill glides to the button you pick, instead of the colour jumping
+  if (bar) {
+    var pill = document.createElement('i'); pill.className = 'fpill'; bar.insertBefore(pill, bar.firstChild); bar.classList.add('glide');
+    var move = function (now) {
+      var b = bar.querySelector('button[aria-pressed=true]'); if (!b) { pill.style.opacity = 0; return; }
+      if (now) { pill.style.transition = 'none'; }
+      pill.style.opacity = 1; pill.style.left = b.offsetLeft + 'px'; pill.style.top = b.offsetTop + 'px';
+      pill.style.width = b.offsetWidth + 'px'; pill.style.height = b.offsetHeight + 'px';
+      if (now) { void pill.offsetWidth; pill.style.transition = ''; }
+    };
+    document.addEventListener('wme-fuel', function () { move(false); });
+    addEventListener('resize', function () { move(true); }); addEventListener('scroll', function () { if (bar.classList.contains('stuck') !== bar._s) { bar._s = bar.classList.contains('stuck'); requestAnimationFrame(function () { move(true); }); } }, { passive: true });
+    move(true);
+  }
 })();
 </script>"""
 
@@ -754,6 +768,10 @@ PAGE_CSS = """  .filters { display: grid !important; grid-template-columns: repe
   .filters button svg { grid-row: 1 / 3; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .filters button b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .filters button span { font-size: .76rem !important; white-space: nowrap; }
   .filters button[aria-pressed=true] svg { color: inherit !important; }
+  .filters.glide { position: relative; } .filters.glide.stuck { position: fixed; }
+  .filters .fpill { position: absolute; z-index: 0; border-radius: 12px; background: var(--brand); pointer-events: none; transition: left .32s cubic-bezier(.3,1.3,.5,1), top .32s cubic-bezier(.3,1.3,.5,1), width .32s, height .32s; }
+  .filters.glide button { position: relative; z-index: 1; transition: color .2s; } .filters.glide button[aria-pressed=true] { background: transparent !important; border-color: transparent !important; }
+  @media (prefers-reduced-motion: reduce) { .filters .fpill { transition: none; } }
   .allmap { height: 460px; margin: .4rem 0 .2rem; } .allmap > p { padding: 1rem; color: var(--muted); } .leaf.big { height: 100%; }
   @media (max-width: 600px) { .allmap { height: 380px; } }
   .leaf { position: relative; } .wheeltip { position: absolute; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.45);
