@@ -739,6 +739,8 @@ def ordinal(n):
 
 def page(title, description, path, body, crumbs, modified, icons):
     html = places.page(title, description, path, body, crumbs, modified, icons)
+    # count views of these pages apart from the area pages, so the numbers dashboard shows them on their own lines
+    html = html.replace('data-page="area"', f'data-page="{"future" if path.startswith("future") else "station"}"', 1)
     return html.replace('</style>', station_maps.STYLE + PAGE_CSS + '</style>', 1)
 
 
