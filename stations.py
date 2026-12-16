@@ -692,7 +692,7 @@ def showcase(maps, live, running, top, coming, next_on, due, today, stamp):
     return f"""<section class="showcase" aria-label="Power stations and future energy">
   <div class="sc">
     <p class="eyebrow">Power stations, live</p>
-    <h2>{len(running)} big stations running now</h2>
+    <h2>{len(running)} big stations making {gw(sum(x["mw"] for x in running))} right now</h2>
     <div class="scbody"><div class="scmap">{live_map}</div><ol class="sclist">{rows}</ol></div>
     <p class="note">Ranked by what they're making right now. Updated every 30 minutes.</p>
     <a class="scgo" href="/station/">See every station, live &rarr;</a>
