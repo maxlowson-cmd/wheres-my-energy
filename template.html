@@ -69,6 +69,11 @@
   #lookup input:focus { border-color: var(--go); }
   #lookup .primary { flex: 1 0 auto; box-shadow: 0 4px 14px -4px color-mix(in srgb, var(--go) 70%, transparent); }
   #lookup .hint { margin: 0; font-size: .85rem; color: var(--muted); }
+  /* while the lookup runs, the button becomes its own progress bar */
+  #lookup .primary { position: relative; overflow: hidden; }
+  #lookup .primary.busy { pointer-events: none; }
+  #lookup .primary.busy::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 0; background: rgba(255,255,255,.28); animation: fillup 4s cubic-bezier(.15,.7,.3,1) forwards; }
+  @keyframes fillup { to { width: 94%; } }
 
   .answer { display: flex; flex-direction: column; gap: .75rem; }
   .for { margin: 0; font-size: 1.05rem; color: var(--muted); overflow-wrap: anywhere; }
@@ -273,6 +278,11 @@
   .themepick input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
   .themepick label:has(input:checked) { background: var(--ink); color: var(--bg); border-color: var(--ink); }
   .themepick label:has(input:focus-visible) { outline: 2px solid var(--go); outline-offset: 2px; }
+  /* one pill slides to the colour you pick, stretching as it goes and landing round */
+  .themepick.glide { position: relative; } .themepick.glide label { z-index: 1; transition: color .25s; } .themepick.glide label:has(input:checked) { background: transparent; border-color: transparent; }
+  .themepick .tpill { position: absolute; z-index: 0; border-radius: 999px; background: var(--ink); pointer-events: none; transition: left .38s cubic-bezier(.3,1.25,.5,1), top .38s, width .38s cubic-bezier(.3,1.25,.5,1), height .38s; }
+  .themepick .tpill.squash { animation: squash .38s ease-out; } @keyframes squash { 35% { transform: scale(1.18, .78); } 70% { transform: scale(.96, 1.05); } }
+  @media (prefers-reduced-motion: reduce) { .themepick .tpill { transition: none; animation: none !important; } }
   @media (max-width: 560px) {
     .map:not(.tall) .lab { font-size: 27px; stroke-width: 6px; }
     .home { padding-block-start: 2rem; }
@@ -292,7 +302,10 @@
   }
   .stamp { margin: 0; font-size: .85rem; color: var(--muted); }
 
-  @media (prefers-reduced-motion: no-preference) { .answer.fresh { animation: rise .35s ease-out; } @keyframes rise { from { opacity: .3; transform: translateY(8px); } to { opacity: 1; transform: none; } } }
+  /* a new answer is unveiled by a soft sweep, left to right, rather than swapped in */
+  @media (prefers-reduced-motion: no-preference) { .answer.fresh { animation: rise .35s ease-out, unveil .7s ease-out; -webkit-mask-image: linear-gradient(90deg, #000 40%, rgba(0,0,0,.08) 60%); mask-image: linear-gradient(90deg, #000 40%, rgba(0,0,0,.08) 60%); -webkit-mask-size: 250% 100%; mask-size: 250% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+    @keyframes rise { from { opacity: .3; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    @keyframes unveil { from { -webkit-mask-position: 100% 0; mask-position: 100% 0; } to { -webkit-mask-position: 0 0; mask-position: 0 0; } } }
 
   /* v2 */
   .proto { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; font-size: .88rem; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: .6rem; }
@@ -4182,8 +4195,11 @@
     const a = parseAddress(raw);
     if (!a) return fail("We couldn't spot a postcode in that. Add it to the end, like SW1A 1AA.");
     if (/^(BT|JE|GY|IM)\d/.test(a.outward)) return fail('This forecast covers England, Scotland and Wales only.');
-    let f = await liveForecast(a.outward);
-    if (!f) f = storedForecast(a.outward);
+    const goBtn = $('lookup').querySelector('.primary');
+    goBtn.classList.add('busy'); goBtn.textContent = 'Finding your power…';
+    let f;
+    try { f = await liveForecast(a.outward); if (!f) f = storedForecast(a.outward); }
+    finally { goBtn.classList.remove('busy'); goBtn.textContent = 'Show me'; }
     if (f === 'unknown') return fail(`We couldn't find ${a.outward}. Check the postcode and try again.`);
     if (!f) return fail(NO_DATA);
     exploring = tapped;
@@ -4391,7 +4407,17 @@
     const root = document.documentElement, pick = $('themePick');
     const now = root.dataset.theme === 'light' || root.dataset.theme === 'dark' ? root.dataset.theme : 'auto';
     pick.querySelector(`input[value="${now}"]`).checked = true;
+    const pill = document.createElement('i'); pill.className = 'tpill'; pick.appendChild(pill); pick.classList.add('glide');
+    const slide = (instant) => {
+      const l = pick.querySelector('input:checked').parentNode;
+      if (instant) pill.style.transition = 'none';
+      Object.assign(pill.style, { left: l.offsetLeft + 'px', top: l.offsetTop + 'px', width: l.offsetWidth + 'px', height: l.offsetHeight + 'px' });
+      if (instant) { void pill.offsetWidth; pill.style.transition = ''; return; }
+      pill.classList.remove('squash'); void pill.offsetWidth; pill.classList.add('squash');
+    };
+    slide(true); addEventListener('resize', () => slide(true));
     pick.addEventListener('change', (e) => {
+      slide(false);
       const v = e.target.value;
       if (v === 'auto') delete root.dataset.theme; else root.dataset.theme = v;
       try { if (v === 'auto') localStorage.removeItem('wme-theme'); else localStorage.setItem('wme-theme', v); } catch (err) {}
