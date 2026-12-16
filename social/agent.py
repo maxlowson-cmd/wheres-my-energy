@@ -428,6 +428,14 @@ def data_cover(pick, spec, sheet):
     return None
 
 
+def cache_art(page, part_id):
+    """The art a page slide is drawn with ('fact', 'map', 'bars' ...), or None."""
+    try:
+        return (page.evaluate('id => WMESocial.spec(id)', part_id) or {}).get('art')
+    except Exception:
+        return None
+
+
 def choose_cover(pick, spec, sheet, history, is_hook, explainer, seed, explain_tags=()):
     """Picks the look least used lately, so neighbouring squares on the grid differ. Returns (cover, label, caption credit)."""
     rng = random.Random(seed)
@@ -1520,6 +1528,9 @@ def main():
         cover, label, credit = choose_cover(pick, spec, sheet, history, album, explainer, f'{today}{slot}cover', explain_tags if explainer else ())
         if pick.get('pages') and kind.endswith('|pages'):
             label, credit = (page_label, '') if page_label.startswith('scene:') and not page_credits else (page_label, ('Photos: ' if len(page_credits) > 1 else 'Photo: ') + '; '.join(page_credits) + ', cropped. All photo credits: wheresmyenergyfrom.co.uk/credits') if page_credits else (('flag-years' if pick['pages'][0].get('look', 'flag') == 'flag' else pick['pages'][0]['look']), '')
+        elif album and page.evaluate('t => WMESocial.namesPlace(t)', parts[0][1].get('text', '')) and (parts[0][1].get('art') or (cache_art(page, parts[0][0]))) == 'fact':
+            parts[0] = (parts[0][0], {**parts[0][1], 'swipe': True})  # a slide that names a place opens on our map with the place pinned (Max, 16 Dec)
+            label, credit = 'map', ''
         elif album:
             first = parts[0][1]
             parts[0] = (parts[0][0], {**first, 'cover': {**cover, 'text': first['text'], 'eyebrow': first['eyebrow'], 'swipe': True}})
@@ -1529,6 +1540,8 @@ def main():
                 words = f"{spec['big']} {words}"  # this cover style doesn't show the big figure, so the words must carry it
             if spec.get('art') in ('bars', 'day', 'clock', 'league'):  # the chart is the point (a trend, a day's curve), so it is the main image, not a photo
                 parts, label, credit = [lead_part], 'chart', ''
+            elif spec.get('art') == 'fact' and page.evaluate('t => WMESocial.namesPlace(t)', words):  # a place: our map with it pinned, not a drawing (Max, 16 Dec)
+                parts, label, credit = [(lead_part[0], {**(lead_part[1] or {}), 'text': words, 'swipe': True})], 'map', ''
             else:
                 parts = [('cover', {'cover': {**cover, 'big': spec.get('big'), 'text': words, 'eyebrow': spec.get('eyebrow', ''), 'swipe': True}})]
             parts += [('closing', {'text': "What's powering your area right now? Look it up in seconds.", 'label': 'NOW FOR YOUR AREA'})]
