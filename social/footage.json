@@ -125,7 +125,8 @@
     "q": "power station",
     "photo": "gas",
     "big": "Two plants trip",
-    "line": "Seconds later, a wind farm and a gas power station both dropped off the grid."
+    "line": "Seconds later, Hornsea wind farm off Yorkshire and a gas plant in Bedfordshire both dropped off the grid.",
+    "map": {"pins": [{"lat": 53.885, "lon": 1.791, "name": "Hornsea wind farm"}, {"lat": 52.205, "lon": -0.268, "name": "Little Barford gas"}]}
    },
    {
     "q": "lightning power line",

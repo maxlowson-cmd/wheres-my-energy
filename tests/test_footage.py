@@ -141,9 +141,17 @@ class Places(unittest.TestCase):
     def test_map_spots_are_in_britain(self):
         for t in footage.TOPICS:
             for s in t['scenes']:
-                if s.get('map'):
-                    self.assertTrue(49.5 < s['map']['lat'] < 61 and -8.7 < s['map']['lon'] < 2.6, t['id'])
-                    self.assertTrue(s['map']['name'])
+                for m in (s['map'].get('pins') or [s['map']]) if s.get('map') else ():
+                    self.assertTrue(49.5 < m['lat'] < 61 and -8.7 < m['lon'] < 2.6, t['id'])
+                    self.assertTrue(m['name'])
+
+    def test_two_pins_and_map_after_story(self):  # Max, 16 Dec: show both plants that tripped; the area map is no tangent mid-story
+        t = next(t for t in footage.TOPICS if t['id'] == 'blackout2019')
+        self.assertEqual(len(t['scenes'][1]['map']['pins']), 2)
+        import inspect
+        self.assertIsNone(inspect.signature(footage.make).parameters['insert_after'].default)
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(footage.locator_frames(t['scenes'][1]['map'], 1, pathlib.Path(d), 0, (90, 200, 150)), footage.FPS)
 
     def test_site_call_is_search_your_area(self):  # Max, 13 Dec: never ask for a postcode, it reads like we want to know where you live
         self.assertIn('Search your area', footage.CTA_LINE)

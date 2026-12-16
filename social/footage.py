@@ -197,9 +197,11 @@ def locator_frames(spot, secs, into, first, accent):
             ring = poly[0]
             if any(-12 < lo < 10 and 48 < la < 62 for lo, la in ring):
                 rings.append([(lo * kx, -la) for lo, la in ring])
-    px, py = spot['lon'] * kx, -spot['lat']
+    pins = spot.get('pins') or [spot]  # several places at once, e.g. the two plants that tripped in 2019 (Max, 16 Dec)
+    xy = [(q['lon'] * kx, -q['lat']) for q in pins]
+    px, py = sum(x for x, _ in xy) / len(xy), sum(y for _, y in xy) / len(xy)
     wide = (-8.6 * kx, -61.2, 2.6 * kx, -49.6)  # all of Britain
-    span = 6.5 * kx  # the close view: about 6.5 degrees of longitude across, so the coast stays in shot
+    span = max(6.5 * kx, (max(x for x, _ in xy) - min(x for x, _ in xy)) * 1.6, (max(y for _, y in xy) - min(y for _, y in xy)) * 1.6 * W / H / .62)  # the close view: wide enough for every pin, and the coast stays in shot
     near = (px - span / 2, py - span * H / W / 2, px + span / 2, py + span * H / W / 2)
     n = round(secs * FPS)
     font = cover.font(54, 800)
@@ -216,7 +218,7 @@ def locator_frames(spot, secs, into, first, accent):
             pts = [P(x, y) for x, y in ring]
             if len(pts) > 2:
                 d.polygon(pts, fill=(34, 68, 59), outline=(74, 118, 104))
-        x, y = P(px, py)
+        x, y = P(*xy[0])
         if spot.get('from'):  # a dashed line from the shore, for "89 km out"
             fx, fy = P(spot['from']['lon'] * kx, -spot['from']['lat'])
             steps = max(1, int(math.hypot(x - fx, y - fy) / 22))
@@ -224,18 +226,22 @@ def locator_frames(spot, secs, into, first, accent):
                 a0, a1 = q / steps, min(1, (q + 1) / steps)
                 d.line((fx + (x - fx) * a0, fy + (y - fy) * a0, fx + (x - fx) * a1, fy + (y - fy) * a1), fill=(240, 248, 245), width=5)
         pulse = .5 + .5 * math.sin(i / FPS * 6)
-        for r, a in ((46 + 14 * pulse, 60), (30, 120)):
-            glow = Image.new('L', (W, H), 0)
-            ImageDraw.Draw(glow).ellipse((x - r, y - r, x + r, y + r), fill=a)
-            img = Image.composite(Image.new('RGB', (W, H), accent), img, glow)
+        spots = [(P(*q), pin['name']) for q, pin in zip(xy, pins)]
+        for (x, y), _ in spots:
+            for r, a in ((46 + 14 * pulse, 60), (30, 120)):
+                glow = Image.new('L', (W, H), 0)
+                ImageDraw.Draw(glow).ellipse((x - r, y - r, x + r, y + r), fill=a)
+                img = Image.composite(Image.new('RGB', (W, H), accent), img, glow)
         d = ImageDraw.Draw(img)
-        d.ellipse((x - 16, y - 16, x + 16, y + 16), fill=accent, outline=(255, 255, 255), width=4)
-        if t > .45:
-            name = spot['name']
-            tw = d.textlength(name, font=font)
-            lx = min(max(40, x - tw / 2), W - 40 - tw)
-            d.rounded_rectangle((lx - 24, y + 44, lx + tw + 24, y + 124), 40, fill=(9, 26, 23), outline=accent, width=3)
-            d.text((lx, y + 52), name, font=font, fill=(240, 248, 245))
+        for (x, y), name in spots:
+            d.ellipse((x - 16, y - 16, x + 16, y + 16), fill=accent, outline=(255, 255, 255), width=4)
+            if t > .45:
+                tw = d.textlength(name, font=font)
+                lx = min(max(40, x - tw / 2), W - 40 - tw)
+                up = len(spots) > 1 and y < max(yy for (_, yy), _ in spots)  # the higher of two pins takes its name above, so names don't collide
+                ly = y - 124 if up else y + 44
+                d.rounded_rectangle((lx - 24, ly, lx + tw + 24, ly + 80), 40, fill=(9, 26, 23), outline=accent, width=3)
+                d.text((lx, ly + 8), name, font=font, fill=(240, 248, 245))
         img.save(into / f'f{first + i:04d}.jpg', quality=88)
     return n
 
@@ -302,7 +308,7 @@ def end_card(into, first, ask, accent, seconds):
     return n
 
 
-def make(work, ff, history=(), say=None, topic=None, insert=None, insert_after=2):
+def make(work, ff, history=(), say=None, topic=None, insert=None, insert_after=None):
     """Draw the footage Reel into work/f0000.jpg ... Returns info shaped like the page Reels' (format, frames, seconds, thumb,
     caption, ask, voices, cover image) or None. `say(text, path)` voices a line and returns its seconds (None: no voice)."""
     t = pick(history, topic)
@@ -354,6 +360,11 @@ def make(work, ff, history=(), say=None, topic=None, insert=None, insert_after=2
             cap = next((g for g in reversed(groups) if g[0][0] <= at), groups[0] if groups else [])
             lit = max((k for k, w in enumerate(cap) if w[0] <= at), default=-1)
             overlay(work / f'f{i:04d}.jpg', s.get('big'), accent, cap, lit, at, kicker if n == 0 else '', label)
+    if insert and insert_after is None:  # by default the map comes after the story, as "and where you live today", not a tangent mid-story (Max, 16 Dec)
+        for i in range(insert['frames']):
+            (insert['dir'] / f'f{i:04d}.jpg').replace(work / f'f{frame + i:04d}.jpg')
+        voices += [(frame / FPS + at, path) for at, path in insert['voices']]
+        frame += insert['frames']
     end_secs = END_SECONDS
     if say:
         cta = work / 'voice_cta.wav'
