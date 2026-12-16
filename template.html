@@ -1717,12 +1717,36 @@
   /* the other ends of cables and pipelines: off the edge of our map, so a slide draws a line heading their way */
   const ABROAD_LL = { Denmark: [55.55, 8.95], Norway: [59.45, 6.6], Netherlands: [52.4, 4.6], Belgium: [51.3, 3.2], France: [50.9, 1.8], Ireland: [53.35, -6.26], Germany: [53.5, 8.1] };
   const llToXY = ([lat, lon]) => [(lon + 2) * 111.32 * Math.cos(54 * Math.PI / 180), (lat - 54) * 110.57];
-  function placesIn(text) {  /* up to two places a slide names, in the order it names them: [{ name, xy, abroad }] */
+  /* cables and pipelines to other countries, with the converter station or terminal at each end (Max, 16 Dec: show the connector at the other end, not just the country) */
+  const LINKS = [
+    [/viking link|lincolnshire[^.]*denmark|denmark[^.]*lincolnshire/i, ['Bicker Fen', 52.92, -0.18], ['Revsing, Denmark', 55.5, 9.13]],
+    [/north sea link|blyth[^.]*norway|norway[^.]*blyth/i, ['Blyth', 55.14, -1.52], ['Kvilldal, Norway', 59.52, 6.63]],
+    [/langeled|easington[^.]*norway/i, ['Easington', 53.646, 0.117], ['Nyhamna, Norway', 62.85, 6.95]],
+    [/britned/i, ['Isle of Grain', 51.445, 0.708], ['Maasvlakte, Netherlands', 51.96, 4.03]],
+    [/\bbbl\b|bacton[^.]*netherlands/i, ['Bacton', 52.862, 1.468], ['Balgzand, Netherlands', 52.92, 4.78]],
+    [/nemo link|kent[^.]*belgium|belgium[^.]*kent/i, ['Richborough', 51.3, 1.34], ['Zeebrugge, Belgium', 51.33, 3.2]],
+    [/interconnector uk|bacton[^.]*belgium/i, ['Bacton', 52.862, 1.468], ['Zeebrugge, Belgium', 51.33, 3.2]],
+    [/ifa2/i, ['Chilling', 50.83, -1.27], ['Tourbe, France', 49.18, -0.1]],
+    [/eleclink|channel tunnel/i, ['Folkestone', 51.09, 1.15], ['Coquelles, France', 50.93, 1.8]],
+    [/\bifa\b/i, ['Sellindge', 51.1, 1.0], ['Bonningues, France', 50.89, 1.77]],
+    [/east.?west/i, ["Connah's Quay", 53.23, -3.08], ['Woodland, Ireland', 53.5, -6.47]],
+    [/greenlink/i, ['Pembroke', 51.68, -4.99], ['Great Island, Ireland', 52.27, -6.98]],
+    [/moyle/i, ['Auchencrosh', 55.07, -4.93], ['Ballycronan More, NI', 54.84, -5.77]],
+  ];
+  const xyToLL = ([x, y]) => [y / 110.57 + 54, x / (111.32 * Math.cos(54 * Math.PI / 180)) - 2];
+  function placesIn(text) {  /* up to two places a slide names, in the order it names them: [{ name, xy, ll, abroad }] */
     if (!text) return [];
+    const link = LINKS.find(([re]) => re.test(text));
+    if (link) return [link[1], link[2]].map(([name, lat, lon], n) => ({ name, ll: [lat, lon], xy: llToXY([lat, lon]), abroad: n === 1 }));
     const at = (name) => text.search(new RegExp(`\\b${name}\\b`, 'i'));
     const away = Object.keys(ABROAD_LL).map((n) => [n, at(n), true]);
     const first = placeIn(text), hits = [...(first ? [[first.name, Math.max(0, at(first.name)), false, first.xy]] : []), ...away.filter(([, i]) => i >= 0)].sort((a, b) => a[1] - b[1]);
-    return hits.slice(0, 2).map(([name, , abroad, xy]) => ({ name, abroad, xy: xy || llToXY((abroad ? ABROAD_LL : PLACE_LL)[name]) }));
+    return hits.slice(0, 2).map(([name, , abroad, xy]) => { const ll = xy ? xyToLL(xy) : (abroad ? ABROAD_LL : PLACE_LL)[name]; return { name, abroad, ll, xy: xy || llToXY(ll) }; });
+  }
+  let EURO = null;  /* the Europe outlines (world_map.json), for slides about a link to another country */
+  function euroShapes() {
+    if (!EURO) EURO = fetch('world_map.json').then((r) => (r.ok ? r.json() : null)).then((d) => (d && d.europe) || null).catch(() => null);
+    return EURO;
   }
   function placeIn(text) {
     if (!text) return null;
@@ -1925,6 +1949,37 @@
       let P;
       const spots = placesIn(s.text), col = s.cat ? accent(s) : DK.solar;  /* a slide that names a place shows it on the map behind (Max, 14 Dec) */
       const away = spots.some((q) => q.abroad);  /* the other end is abroad: a smaller Britain further left, leaving sea to draw the line across */
+      if (away && s.euro && spots.length === 2) {  /* both ends on a map of the countries they join: the British station and the one abroad */
+        const m = s.euro, k = Math.cos(53 * Math.PI / 180), sx = m.w / ((33 + 12.5) * k), sy = m.h / 36.5;
+        const E = ([lat, lon]) => [(lon * k + 12.5 * k) * sx, (71.5 - lat) * sy];
+        const pts = spots.map((q) => E(q.ll));
+        let [x0, y0, x1, y1] = [Math.min(pts[0][0], pts[1][0]), Math.min(pts[0][1], pts[1][1]), Math.max(pts[0][0], pts[1][0]), Math.max(pts[0][1], pts[1][1])];
+        const pad = Math.max(x1 - x0, y1 - y0) * .45 + 8; x0 -= pad; x1 += pad; y0 -= pad; y1 += pad;
+        const [bx0, by0, bx1, by1] = s.overlay ? [40, 1000, 1040, 1640] : [40, 760, 1040, 1500];
+        const sc = Math.min((bx1 - bx0) / (x1 - x0), (by1 - by0) / (y1 - y0)), ox = (bx0 + bx1) / 2 - (x0 + x1) / 2 * sc, oy = (by0 + by1) / 2 - (y0 + y1) / 2 * sc;
+        const lay = document.createElement('canvas'); lay.width = c.canvas.width; lay.height = c.canvas.height;  /* the land on its own layer, faded out at the edges so no outline is cut off square */
+        const g = lay.getContext('2d'); g.setTransform(c.getTransform()); g.translate(ox, oy); g.scale(sc, sc);
+        g.fillStyle = DK.plainFill; if (m.rest) g.fill(new Path2D(m.rest)); Object.values(m.countries).forEach((d) => g.fill(new Path2D(d)));
+        g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 2 / sc; Object.values(m.countries).forEach((d) => g.stroke(new Path2D(d)));
+        g.setTransform(c.getTransform()); g.globalCompositeOperation = 'destination-out';
+        const fade = (x0, y0, x1, y1, rx, ry, rw, rh) => { const gr = g.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,1)'); g.fillStyle = gr; g.fillRect(rx, ry, rw, rh); };
+        fade(W * .8, 0, W * .93, 0, W * .8, 0, W * .5, H); fade(W * .15, 0, 0, 0, -W * .5, 0, W * .65, H); fade(0, by0 - 380, 0, by0 - 560, 0, -H, W, H + by0 - 380); fade(0, by1 + 60, 0, by1 + 220, 0, by1 + 60, W, H);
+        c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(lay, 0, 0); c.restore();
+        if (!s.overlay) { c.fillStyle = DK.veil; c.fillRect(0, 0, W, H); }
+        P = () => [0, 0];
+        const ends = pts.map(([x, y]) => [ox + x * sc, oy + y * sc]);
+        glowLine(c, ends, col, 7, true);
+        ends.forEach(([px, py], n) => {
+          const name = spots[n].name;
+          c.save(); c.strokeStyle = col; c.lineWidth = 5; c.shadowColor = col; c.shadowBlur = DK.blur ? 30 : 0; c.beginPath(); c.arc(px, py, 30, 0, 7); c.stroke(); c.restore();
+          glowDot(c, px, py, 13, col);
+          setFont(c, 36, 800, DISPLAY); const lw = c.measureText(name).width;
+          const lx = Math.min(Math.max(20, px - (lw + 28) / 2), W - 20 - lw - 28), ly = py + (py > (by0 + by1) / 2 ? -68 : 70);
+          c.fillStyle = 'rgba(0,0,0,.6)'; c.beginPath(); c.roundRect(lx, ly - 30, lw + 28, 58, 29); c.fill();
+          c.fillStyle = col; c.fillText(name, lx + 14, ly + 12);
+        });
+        spots.length = 0;
+      } else
       if (s.overlay) P = away ? drawBritain(c, 40, 1000, 640, { fill: DK.plainFill, noLine: true }) : drawBritain(c, 400, 320, 1250, { fill: DK.plainFill, noLine: true });
       else { P = away ? drawBritain(c, 40, 760, 860, { fill: DK.plainFill, noLine: true }) : drawBritain(c, spots.length ? 150 : 300, 180, 1760, { fill: DK.plainFill, noLine: true });  /* a pinned place keeps clear of the right edge */ c.fillStyle = DK.veil; c.fillRect(0, 0, W, H); }
       const box = (x, y) => [Math.min(Math.max(x, 60), W - 50), Math.min(Math.max(y, 260), H - 220)];
@@ -2321,6 +2376,7 @@
       if (over && over.cat) s.cat = over.cat;
       if (over && over.swipe) s.swipe = true;
       if (format === 'story') s.swipe = false;
+      if (s.art === 'fact' && placesIn(s.text).some((q) => q.abroad)) s.euro = await euroShapes();
       try { await Promise.all([document.fonts.load('800 80px "Bricolage Grotesque"'), document.fonts.load('700 80px "Bricolage Grotesque"'), document.fonts.load('600 30px Figtree'), document.fonts.load('700 30px Figtree'), document.fonts.load('500 30px Figtree')]); } catch (e) {}
       const cv = document.createElement('canvas');
       cv.width = W; cv.height = H;
