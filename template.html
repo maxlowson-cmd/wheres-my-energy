@@ -58,6 +58,17 @@
   .primary:hover { filter: brightness(1.1); }
   input:focus-visible, button:focus-visible, .deck:focus-visible { outline: 3px solid var(--go); outline-offset: 2px; }
   .error { margin: 0; color: var(--stop); font-weight: 500; }
+  /* the postcode search is the page's one job: a lit green card so it never blends into the panels below */
+  #lookup { margin: .3rem 0 .2rem; padding: 1.1rem 1.1rem 1.2rem; border: 2px solid var(--go); border-radius: 16px;
+    background: color-mix(in srgb, var(--go) 9%, var(--panel)); box-shadow: 0 10px 28px -12px color-mix(in srgb, var(--go) 55%, transparent); }
+  #lookup label { font-family: var(--display); font-size: 1.2rem; font-weight: 700; display: flex; align-items: center; gap: .45rem; }
+  #lookup label::before { content: ""; flex: none; width: 1.15rem; height: 1.15rem; background: var(--go);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z'/%3E%3C/svg%3E") center/contain no-repeat;
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z'/%3E%3C/svg%3E") center/contain no-repeat; }
+  #lookup input { border-color: color-mix(in srgb, var(--go) 55%, var(--line)); background: var(--bg); font-size: 1.15rem; }
+  #lookup input:focus { border-color: var(--go); }
+  #lookup .primary { flex: 1 0 auto; box-shadow: 0 4px 14px -4px color-mix(in srgb, var(--go) 70%, transparent); }
+  #lookup .hint { margin: 0; font-size: .85rem; color: var(--muted); }
 
   .answer { display: flex; flex-direction: column; gap: .75rem; }
   .for { margin: 0; font-size: 1.05rem; color: var(--muted); overflow-wrap: anywhere; }
@@ -439,6 +450,7 @@
       <button class="primary" type="submit">Show me</button>
     </div>
     <p class="error" id="error" role="alert" hidden></p>
+    <p class="hint">Takes seconds. Only the first half of your postcode leaves your device.</p>
   </form>
   <button class="example" id="exampleBtn" type="button">See an example for Brixton, SW9</button>
   <p class="note" id="homeLine" hidden></p>
