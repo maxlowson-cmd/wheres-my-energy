@@ -105,7 +105,7 @@ class FormatsAndLooks(Browser, unittest.TestCase):
                 said = info['voice'][1][1]  # "From 65 percent in South Wales, to 17 in South Scotland."
                 for name in re.findall(r' in ([A-Z][^,.]+)', said):
                     self.assertIn(f'{name} ', why)
-                self.assertTrue(why.startswith('Why? ') and why in info['caption'], why)
+                self.assertTrue(why.startswith('Why? ') and why.replace(' percent', '%') in info['caption'], why)
                 f = self.frame(info['frames'] - 30)  # the two names at the foot of the map
                 def reddish(y0, y1):  # more red than green text in the band, so it holds whatever font the runner has
                     px = [f.getpixel((x, y)) for x in range(60, 900, 2) for y in range(y0, y1, 2)]
@@ -189,6 +189,20 @@ class NoStoryDays(unittest.TestCase):
             for k in range(48):
                 s['prices'][start + k]['p'] = round(40 + 1.6 * s['mix'][18][k][1], 2)
         self.assertIsNone(self.reel(windy_and_dear, 'price'))
+
+    def test_region_why_compares_numbers(self):
+        """Max, 16 Dec: two regions both "had wind and nuclear" said nothing. The why compares each region's share of the fuels that differ most."""
+        def nothing(s):
+            pass
+        for fmt in ('two', 'fight'):
+            got = self.reel(nothing, fmt)
+            if not got:
+                continue
+            last = got['voice'][-1][1]
+            print(fmt, '|', last)
+            if 'Why?' in last:
+                self.assertRegex(last, r'got \d+ percent')
+                self.assertNotIn(' has big wind farms on its hills, plus the Torness nuclear plant. North', last)
 
     def test_no_fight_when_nobody_wins(self):
         def same_everywhere(s):
