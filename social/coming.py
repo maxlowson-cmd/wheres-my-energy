@@ -328,7 +328,7 @@ def pick_series(history):
 
 def make(work, ff, history=(), say=None, series=None, region=None):
     """Draw one of the four data Reels into work/f0000.jpg ... Returns info shaped like footage.make's, or None."""
-    series = series or pick_series(history)
+    series = series or ('coming' if region else pick_series(history))  # a named region means its own Reel
     st = story_coming(history, region) if series == 'coming' else SERIES[series](history)
     if not st and series != 'coming':
         st = story_coming(history, region)
