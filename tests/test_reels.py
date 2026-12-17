@@ -78,9 +78,10 @@ def differs(a, b, by=4.0):
 
 def has_story(fmt):
     """Every format has a story on the fixture day, except that the price Reel needs eight hours of today's prices
-    (16 half hours), so before 8am it rightly makes nothing. Reels go out in the evening."""
+    (16 half hours), so before 8am it rightly makes nothing. Reels go out in the evening. The page clock is pinned to NOW
+    (mid-afternoon UK), so judge by that, not the real clock: between midnight and 8am the real clock wrongly expected nothing."""
     import zoneinfo
-    return fmt != 'price' or dt.datetime.now(zoneinfo.ZoneInfo('Europe/London')).hour >= 8
+    return fmt != 'price' or NOW.astimezone(zoneinfo.ZoneInfo('Europe/London')).hour >= 8
 
 
 class FormatsAndLooks(Browser, unittest.TestCase):

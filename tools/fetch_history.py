@@ -2,7 +2,7 @@
 
 Reads units_ref.json (written by refresh.py; else the grid's own unit list), asks the grid's settlement data (B1610: what each unit actually generated, per half hour)
 for the last 52 full weeks, and writes data/unit_history.json:
-  {"weeks": ["2025-12-15", ...], "units": {"T_DRAXX-1": [645, 650, ...], ...}}
+  {"weeks": ["2025-12-15", ...], "gb": [27000, ...], "units": {"T_DRAXX-1": [645, 650, ...], ...}}
 Each number is the unit's average output in MW over that week (Monday to Sunday). Pumping is not counted as output.
 Settlement data arrives a few days late, so the newest week is the last full week that has ended at least 6 days ago.
 Run weekly by .github/workflows/history.yml, or by hand: python tools/fetch_history.py
@@ -40,6 +40,23 @@ def fetch(units, start, end):
             time.sleep(5 * (attempt + 1))
 
 
+def britain(weeks, start, end, index):
+    """Britain's average total generation each week, in MW, counting every fuel and import (the same total the live gauge uses)."""
+    q = urllib.parse.urlencode({'settlementDateFrom': start.isoformat(), 'settlementDateTo': end.isoformat()})
+    req = urllib.request.Request(f'https://data.elexon.co.uk/bmrs/api/v1/datasets/FUELHH/stream?{q}', headers={'User-Agent': 'wme-history/1.0'})
+    rows = json.load(urllib.request.urlopen(req, timeout=300))
+    per = collections.defaultdict(float)
+    for r in rows:
+        per[(r['settlementDate'], r['settlementPeriod'])] += max(float(r['generation'] or 0), 0)
+    tot, n = [0.0] * len(weeks), [0] * len(weeks)
+    for (day, _), mw in per.items():
+        d = dt.date.fromisoformat(day)
+        i = index.get(d - dt.timedelta(days=d.weekday()))
+        if i is not None:
+            tot[i] += mw; n[i] += 1
+    return [round(t / c) if c else None for t, c in zip(tot, n)]
+
+
 def main():
     try:
         ref = [{'unit': u['unit'], 'fuel': u['fuel'], 'cap': u['capacity_mw']} for u in json.loads((HERE / 'units_ref.json').read_text(encoding='utf8'))]
@@ -65,9 +82,10 @@ def main():
                 i = index.get(d - dt.timedelta(days=d.weekday()))
                 if i is not None:
                     total[u][i] += max(float(r['quantity'] or 0), 0)  # MWh in the half hour
+    gb = britain(weeks, start, end, index)
     hours = 7 * 24
     out = {u: [round(v * 1.0 / hours) for v in vals] for u, vals in total.items() if any(vals)}  # MWh over a week / hours = average MW
-    (HERE / 'data' / 'unit_history.json').write_text(json.dumps({'weeks': [w.isoformat() for w in weeks], 'units': out}, separators=(',', ':')), encoding='utf8')
+    (HERE / 'data' / 'unit_history.json').write_text(json.dumps({'weeks': [w.isoformat() for w in weeks], 'gb': gb, 'units': out}, separators=(',', ':')), encoding='utf8')
     print(f'{len(out)} of {len(units)} units, weeks {weeks[0]} to {weeks[-1]}')
 
 
