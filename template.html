@@ -412,6 +412,10 @@
   .route li.done button { color: var(--ink); }
   .route li.here button i { border-color: var(--go); background: var(--panel); transform: scale(1.3); box-shadow: 0 0 0 4px color-mix(in srgb, var(--go) 25%, transparent); }
   .route li.here button { color: var(--go); }
+  .route li.pre button { cursor: default; } .route li.pre button i { position: relative; }
+  .route li.pre button i::after { content: ""; position: absolute; left: 3px; top: 0; width: 3px; height: 6px; border: solid var(--go-ink); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  @media (max-width: 440px) { .route button { font-size: .6rem; letter-spacing: 0; } .route ol { gap: 3px; } }  /* nine stops on a phone: keep the names apart */
+  .route .togo { margin: .35rem .2rem 0; text-align: right; font-size: .72rem; font-weight: 700; color: var(--go); letter-spacing: .02em; }
   .dots { display: none; }
   .nextstop { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr) auto; align-items: center; gap: .7rem; width: 100%; margin-top: .4rem; padding: .75rem .85rem; font: inherit; color: var(--ink); text-align: left; cursor: pointer; background: color-mix(in srgb, var(--go) 9%, var(--panel)); border: 1px solid color-mix(in srgb, var(--go) 45%, var(--line)); border-radius: 14px; }
   .nextstop svg { width: 2.6rem; height: 2.6rem; overflow: visible; }
@@ -517,7 +521,7 @@
       <button type="button" data-view="stations" aria-pressed="true">Power stations</button>
       <button type="button" data-view="regions" aria-pressed="false">Regions</button>
     </div>
-    <nav class="route" id="route" aria-label="Your power's journey"><ol id="routeStops"></ol></nav>
+    <nav class="route" id="route" aria-label="Your power's journey"><ol id="routeStops"></ol><p class="togo" id="routeLeft" aria-live="polite"></p></nav>
     <div class="deck" id="deck" tabindex="0" aria-label="Your results, swipe for more">
       <article class="card" data-name="Where it's from">
         <section class="block first">
@@ -1666,7 +1670,7 @@
     $('scoreLeft').textContent = got === rows.length ? '' : 'Lines fill in as you go through the cards.';
     const bar = $('scoreBar'), last = names.length - 1;
     bar.hidden = current === last;
-    bar.innerHTML = `<span class="pips">${rows.map((r) => `<i class="${r.open ? 'on' : ''}"></i>`).join('')}</span><span>${got === rows.length ? 'Your scorecard is ready' : `Your scorecard: ${got} of ${rows.length}`}</span><b>${got === rows.length ? 'Open it' : 'Skip to it'}</b>`;
+    bar.innerHTML = `<span class="pips"><i class="on"></i><i class="on"></i>${rows.map((r) => `<i class="${r.open ? 'on' : ''}"></i>`).join('')}</span><span>${got === rows.length ? 'Your scorecard is ready' : `Your scorecard: ${rows.length - got} to go`}</span><b>${got === rows.length ? 'Open it' : 'Skip to it'}</b>`;
   }
   $('scoreBar').addEventListener('click', () => { countEvent('step', 'tap-scorebar'); go(cards.length - 1); });
   $('scoreVs').addEventListener('click', () => $('shareVs').click());
@@ -4076,7 +4080,9 @@
   function setCards() {
     cards = [...deck.children].filter((c) => !c.hidden);
     $('dots').replaceChildren(...cards.map((c, i) => { const b = make('button', 'dot'); b.type = 'button'; b.setAttribute('aria-label', c.dataset.name); b.addEventListener('click', () => go(i)); return b; }));
-    $('routeStops').replaceChildren(make('span', 'fill'), ...cards.map((c, i) => {
+    /* the home page and the search count as the first two stops, already ticked, so the journey starts with progress on the board */
+    const pres = ['Home', 'Search'].map((name) => { const li = make('li', 'pre done'), pb = make('button'); pb.type = 'button'; pb.tabIndex = -1; pb.setAttribute('aria-hidden', 'true'); pb.append(make('i'), make('span', '', name)); li.append(pb); return li; });
+    $('routeStops').replaceChildren(make('span', 'fill'), ...pres, ...cards.map((c, i) => {
       const li = make('li'), b = make('button'); b.type = 'button';
       b.setAttribute('aria-label', `Stop ${i + 1}: ${c.dataset.name}`);
       b.append(make('i'), make('span', '', STOP[c.dataset.name] ? STOP[c.dataset.name].short : c.dataset.name));
@@ -4137,9 +4143,11 @@
     if (current > 0 && !reached.has(cards[current])) { reached.add(cards[current]); countEvent('step', cards[current].dataset.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')); }
     $('prev').hidden = current === 0;
     [...$('dots').children].forEach((d, i) => d.setAttribute('aria-current', String(i === current)));
-    [...$('routeStops').querySelectorAll('li')].forEach((li, i) => { li.classList.toggle('done', i < current); li.classList.toggle('here', i === current); li.querySelector('button').toggleAttribute('aria-current', i === current); });
+    [...$('routeStops').querySelectorAll('li:not(.pre)')].forEach((li, i) => { li.classList.toggle('done', i < current); li.classList.toggle('here', i === current); li.querySelector('button').toggleAttribute('aria-current', i === current); });
     const stops = $('routeStops').querySelectorAll('li');
-    if (stops.length > 1) { const a = stops[0].offsetLeft + stops[0].offsetWidth / 2, z = stops[stops.length - 1].offsetLeft + stops[stops.length - 1].offsetWidth / 2, here = stops[current]; $('routeStops').querySelector('.fill').style.width = `${here.offsetLeft + here.offsetWidth / 2 - a}px`; $('routeStops').querySelector('.fill').style.left = `${a}px`; $('routeStops').querySelector('.fill').dataset.end = z; }
+    const left = cards.length - 1 - current;
+    $('routeLeft').textContent = left ? `${left} to go` : 'Journey complete';
+    if (stops.length > 1) { const a = stops[0].offsetLeft + stops[0].offsetWidth / 2, z = stops[stops.length - 1].offsetLeft + stops[stops.length - 1].offsetWidth / 2, here = stops[current + 2]; $('routeStops').querySelector('.fill').style.width = `${here.offsetLeft + here.offsetWidth / 2 - a}px`; $('routeStops').querySelector('.fill').style.left = `${a}px`; $('routeStops').querySelector('.fill').dataset.end = z; }
     $('next').textContent = current === cards.length - 1 ? 'Back to the start' : `Next stop: ${(STOP[cards[current + 1].dataset.name] || { short: cards[current + 1].dataset.name }).short}`;
     gbFloat();
   }
