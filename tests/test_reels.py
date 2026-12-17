@@ -82,7 +82,7 @@ def has_story(fmt):
     import zoneinfo
     if fmt == 'guess':  # the fixture day's wind (31%) is the yearly normal (32%): no story, so no guess Reel (16 Dec review)
         return False
-    return fmt != 'price' or dt.datetime.now(zoneinfo.ZoneInfo('Europe/London')).hour >= 8
+    return True  # the page clock is pinned to the fixture day's 15:00 (reel_fixture.test_now), so the price Reel always has its eight hours; reading the real clock failed after midnight
 
 
 class FormatsAndLooks(Browser, unittest.TestCase):

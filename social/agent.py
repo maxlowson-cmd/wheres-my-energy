@@ -1016,6 +1016,7 @@ SEND = {
     'cuppa': 'Send this to the tea maker in your life.',
     'fight': 'Send this to someone from the losing side.',
     'area': 'Send this to someone who lives there.',
+    'coming': 'Send this to someone who lives near one of these.',
     'months': "Send this to someone who thinks solar doesn't work in Britain.",
     'trend': 'Send this to someone who thinks nothing ever changes.',
     'mystery': 'Send this to the detective in your life.',
@@ -1087,13 +1088,13 @@ def footage_turn(history, slot):
     Max chose (13 Dec): lunchtime is the news when there's a real record, else footage; evenings alternate footage and the rest."""
     want = os.environ.get('REEL_FORMAT')
     if want:
-        return want == 'footage'
+        return want in ('footage', 'coming')
     if slot == 'noon':
         return 'after_news'
     if slot == 'pm':
         evenings = [r for r in sorted(history, key=lambda r: r.get('posted', 0), reverse=True)
                     if str(r.get('type', '')).startswith('reel') and posted_slot(r) == 'pm']
-        return not evenings or not str(evenings[0].get('type', '')).startswith('reel|footage')
+        return not evenings or not str(evenings[0].get('type', '')).startswith(('reel|footage', 'reel|coming'))
     return False
 
 
@@ -1126,10 +1127,36 @@ def fuel_map(topic, url=None):
     return {'dir': work, 'frames': frames, 'voices': clips}
 
 
+def data_turn(history):
+    """The footage slot alternates footage explainers with the data series (coming to your area, just switched on, the battery
+    boom, built vs blocked; Max asked for all four, 17 Dec): whichever of the two went out longer ago goes next."""
+    want = os.environ.get('REEL_FORMAT')
+    if want in ('footage', 'coming'):
+        return want == 'coming'
+    for r in sorted(history, key=lambda r: r.get('posted', 0), reverse=True):
+        t = str(r.get('type', ''))
+        if t.startswith('reel|coming'):
+            return False
+        if t.startswith('reel|footage'):
+            return True
+    return True
+
+
 def footage_reel(work, ff, history, url=None):
     try:
         import footage, voice
         say = (lambda text, path: voice.say(spoken(text), path)) if REEL_VOICE_ON else None
+        if data_turn(history):
+            try:
+                import coming
+                want = os.environ.get('REEL_TOPIC') or None
+                got = coming.make(work, ff, history, say, *((want, None) if want in coming.SERIES else (None, want)))
+                if got:
+                    return got
+            except Exception as e:  # the slot still gets a footage Reel
+                print('data reel not made:', str(e)[:200])
+            for old in work.glob('f*.jpg'):
+                old.unlink()
         topic = footage.pick(history, avoid=recent_fuels(history))
         try:  # a topic with no fuel story (a blackout, a TV pickup) sets "mapfuel": "none", since a regional fuel map there is a non sequitur (Max, 16 Dec)
             insert = None if topic.get('mapfuel') == 'none' else fuel_map(topic, url)
@@ -1268,7 +1295,7 @@ def reel_post(today, slot, history=()):
         print('reel not posted:', str(e)[:300])
         relay_soft('telegram', text='Reel turned down by Instagram, posting a normal post.')
         return False
-    relay_soft('log', media_id=media, day=today, type=f"reel|{info['format']}|subj:regions|slot:{slot}" + (f"|hook:{info['format']}-{info['hook']}|hookstyle:{info.get('hookStyle')}" if info.get('hook') else '') + (f"|topic:{info['topic']}" if info.get('topic') else '') + (f"|fuel:{info['focus']}" if info.get('focus') else '') + ('|cover:headline' if cover_url else ''), caption=caption, novelty=0.5)
+    relay_soft('log', media_id=media, day=today, type=f"reel|{info['format']}|subj:regions|slot:{slot}" + (f"|hook:{info['format']}-{info['hook']}|hookstyle:{info.get('hookStyle')}" if info.get('hook') else '') + (f"|topic:{info['topic']}" if info.get('topic') else '') + (f"|series:{info['series']}" if info.get('series') else '') + (f"|region:{info['region']}" if info.get('region') else '') + (f"|fuel:{info['focus']}" if info.get('focus') else '') + ('|cover:headline' if cover_url else ''), caption=caption, novelty=0.5)
     relay_soft('telegram', text=f"Reel posted ({info['format']}): {short(caption.split(chr(10))[0], 60)}")
     print('posted reel', media)
     return True
