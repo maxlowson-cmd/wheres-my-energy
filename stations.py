@@ -678,7 +678,7 @@ SHOWCASE = ''
 SHOWCASE_CSS = '''<style>
   .showcase { display: grid; gap: 12px; margin-top: 1.2rem; }
   @media (min-width: 760px) { .showcase { grid-template-columns: 1fr 1fr; } }
-  .sc { display: flex; flex-direction: column; gap: .5rem; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 1.1rem 1.2rem; color: var(--ink); text-decoration: none; }
+  .sc { display: flex; flex-direction: column; gap: .5rem; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 1.1rem 1.2rem; color: var(--ink); text-decoration: none; position: relative; cursor: pointer; }
   .sc h2 { font-size: clamp(1.25rem, 4.2vw, 1.55rem); margin: 0; }
   .scbody { display: grid; grid-template-columns: 38% 1fr; gap: 14px; align-items: center; }
   .scmap svg { width: 100%; height: auto; display: block; } .gbland { fill: var(--line); stroke: none; }
@@ -689,6 +689,8 @@ SHOWCASE_CSS = '''<style>
   .chips { display: flex; flex-direction: column; gap: .45rem; margin: 0; font-size: .88rem; font-weight: 600; } .chips span { display: flex; align-items: center; gap: .35rem; }
   .sc .eyebrow.small { margin: 0 0 .3rem; }
   .scgo { display: block; margin-top: auto; text-align: center; color: var(--go-ink) !important; background: var(--go); border-radius: 10px; padding: .8rem 1.1rem; font-weight: 700; text-decoration: none; }
+  .scgo::after { content: ''; position: absolute; inset: 0; border-radius: 14px; }
+  .sclist a { position: relative; z-index: 1; }
 </style>'''
 
 
