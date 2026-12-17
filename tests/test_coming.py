@@ -3,6 +3,8 @@ built vs blocked. Stories come from data/repd.csv; drawing is checked on one sho
 import os, pathlib, sys, tempfile, unittest
 from unittest import mock
 
+os.environ.setdefault('SOCIAL_KEY', 'test-key')
+
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'social'))
 import coming  # noqa: E402
 import agent  # noqa: E402
