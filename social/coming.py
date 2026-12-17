@@ -15,12 +15,26 @@ REGIONS = {'Scotland': 'Scotland', 'Wales': 'Wales', 'North East': 'the North Ea
            'Yorkshire and Humber': 'Yorkshire and the Humber', 'East Midlands': 'the East Midlands', 'West Midlands': 'the West Midlands',
            'Eastern': 'the East of England', 'South East': 'the South East', 'South West': 'the South West', 'London': 'London'}
 KIND = {'battery': ('batteries', 'battery', (79, 214, 162)), 'solar': ('solar farms', 'solar farm', cover.FUEL['solar']),
-        'wind': ('wind farms', 'wind farm', cover.FUEL['wind']), 'other': ('other plants', 'power plant', cover.FUEL['other'])}
+        'wind': ('wind farms', 'wind farm', cover.FUEL['wind']), 'other': ('other projects', 'energy project', cover.FUEL['other'])}
 
 
 def kind(tech):
     t = tech.lower()
     return 'battery' if 'battery' in t or 'storage' in t else 'solar' if 'solar' in t else 'wind' if 'wind' in t else 'other'
+
+
+WHAT = (('hydrogen', 'hydrogen plant'), ('pumped', 'pumped hydro plant'), ('efw', 'waste-to-energy plant'), ('incinerat', 'waste-to-energy plant'),
+        ('anaerobic', 'biogas plant'), ('biomass', 'biomass plant'), ('tidal', 'tidal project'), ('wave', 'wave project'), ('hydro', 'hydro plant'),
+        ('landfill', 'landfill gas plant'), ('geothermal', 'geothermal plant'))
+
+
+def what(tech):
+    """One project in words: 'battery', 'solar farm', and for the rest what it really is (a 3 GW hydrogen plant is no power plant)."""
+    k = kind(tech)
+    if k != 'other':
+        return KIND[k][1]
+    t = tech.lower()
+    return next((w for key, w in WHAT if key in t), 'energy project')
 
 
 def size(mw, short=False, adj=False):
@@ -34,7 +48,8 @@ def size(mw, short=False, adj=False):
 
 def clean(name):
     """'West Leake Lane, Ratcliffe - Battery Energy Storage System' -> 'West Leake Lane, Ratcliffe'"""
-    return (name or '').split(' - ')[0].split(' – ')[0].strip().rstrip(',') or 'an unnamed site'
+    n = (name or '').split(' - ')[0].split(' – ')[0].strip().rstrip(',')
+    return (n[4:] if n.startswith('The ') else n) or 'an unnamed site'
 
 
 ROWS = None
@@ -63,7 +78,7 @@ def rows():
             if mw >= 1 and 49 < lat < 61.5 and -9 < lon < 2.5:
                 status = (r.get('Development Status (short)') or '').strip()
                 ROWS.append({'name': clean(r['Site Name']), 'county': (r.get('County') or '').strip(), 'region': (r.get('Region') or '').strip(), 'mw': mw,
-                             'kind': kind(r['Technology Type']), 'status': status, 'building': status == 'Under Construction', 'lat': lat, 'lon': lon,
+                             'kind': kind(r['Technology Type']), 'what': what(r['Technology Type']), 'status': status, 'building': status == 'Under Construction', 'lat': lat, 'lon': lon,
                              'on': day(r.get('Operational')), 'granted': day(r.get('Planning Permission  Granted')), 'refused': day(r.get('Planning Permission Refused')),
                              'updated': day(r.get('Record Last Updated (dd/mm/yyyy)'))})
     return ROWS
@@ -203,10 +218,10 @@ def story_coming(history, region=None):
                 (title, f"If you live in {f['say']}, look at what's about to be built near you.", (GB, reg, (0, 0), None, False)),
                 (f"{len(f['projects'])} projects", f"{len(f['projects'])} new energy projects there have permission, or are being built. {size(f['total']).capitalize()} in all.", (reg, reg, (0, 1), None, False)),
                 (f"{KIND[k1][0].capitalize()}: {size(m1, True)}", f"Most of it is {KIND[k1][0]}: {size(m1)}.{second}", (reg, reg, (1, 1), None, False)),
-                (size(big['mw'], True), f"The biggest is a {size(big['mw'], adj=True)} {KIND[big['kind']][1]} at {place(big)}.", (reg, near(big), (1, 1), big, False)),
+                (size(big['mw'], True), f"The biggest is a {size(big['mw'], adj=True)} {big['what']} at {place(big)}.", (reg, near(big), (1, 1), big, False)),
                 (f"{f['building']} being built", f"{f['building']} of them are being built right now. The rest are waiting to start.", (near(big), reg, (1, 1), None, True))],
             'caption': (f"Coming to {f['say']}: {len(f['projects'])} energy projects with permission or being built, {size(f['total'], True)} in all. "
-                        f"Most of it is {KIND[k1][0]} ({size(m1, True)}). The biggest: a {size(big['mw'], True)} {KIND[big['kind']][1]} at {place(big)}. "
+                        f"Most of it is {KIND[k1][0]} ({size(m1, True)}). The biggest: a {size(big['mw'], True)} {big['what']} at {place(big)}. "
                         f"{f['building']} are under construction now.")}
 
 
@@ -235,10 +250,10 @@ def story_switched(history=()):
             'headline': 'Just switched on', 'scenes': [
                 ('New this year', f"In the last year, Britain switched on {len(ps)} new solar farms, wind farms and batteries. Watch them appear.", (GB, GB, (0, .15), None, False)),
                 (size(total, True), f"{size(total).capitalize()} of new power. Most of it {KIND[kinds[0][0]][0]}: {size(kinds[0][1])}.", (GB, GB, (.15, 1), None, False)),
-                (size(big['mw'], True), f"The biggest: a {size(big['mw'], adj=True)} {KIND[big['kind']][1]} at {place(big)}. It went live in {month(big)}.", (GB, near(big, 1.6), (1, 1), big, False)),
-                ('The newest', f"And the newest: a {size(newest['mw'], adj=True)} {KIND[newest['kind']][1]} at {place(newest)}, in {month(newest)}.", (near(big, 1.6), near(newest, 1.6), (1, 1), newest, False))],
+                (size(big['mw'], True), f"The biggest: a {size(big['mw'], adj=True)} {big['what']} at {place(big)}. It went live in {month(big)}.", (GB, near(big, 1.6), (1, 1), big, False)),
+                ('The newest', f"And the newest: a {size(newest['mw'], adj=True)} {newest['what']} at {place(newest)}, in {month(newest)}.", (near(big, 1.6), near(newest, 1.6), (1, 1), newest, False))],
             'caption': (f"Switched on in the last year: {len(ps)} new solar farms, wind farms and batteries (10 MW and up), {size(total, True)} in all. "
-                        f"The biggest: a {size(big['mw'], True)} {KIND[big['kind']][1]} at {place(big)} ({month(big)}). The newest: {newest['name']} ({month(newest)}).")}
+                        f"The biggest: a {size(big['mw'], True)} {big['what']} at {place(big)} ({month(big)}). The newest: {newest['name']} ({month(newest)}).")}
 
 
 def story_batteries(history=()):
