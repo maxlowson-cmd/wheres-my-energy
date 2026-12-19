@@ -395,6 +395,19 @@ async function rebuild(env, file = env.GH_WORKFLOW || 'build.yml', inputs) {
   return r.ok;
 }
 
+/* start the dashboard's morning numbers fetch in the private repo at 07:30 UK. GitHub's own schedule for it ran 7 to 31
+   hours late (Dec 2026), so it stays only as a backup. */
+async function numbersFetch(env) {
+  if (!env.GITHUB_TOKEN) return false;
+  const r = await fetch(`https://api.github.com/repos/${env.ALERT_REPO || ALERT_REPO}/actions/workflows/numbers.yml/dispatches`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env.GITHUB_TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'wheres-my-energy-relay', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ref: 'main' }),
+  });
+  if (!r.ok) await alert(env, `Numbers dashboard: morning fetch could not start (GitHub ${r.status}).`);
+  return r.ok;
+}
+
 /* is the public site up to date? Every half-hourly rebuild also reads the readings baked into the live page. If they are
    over 90 minutes old (three missed builds), say so on Telegram with what GitHub's last builds did, again every 6 hours
    while it lasts, and once more when it's fixed. The rebuild that runs alongside is the automatic retry. */
@@ -647,7 +660,10 @@ export default {
       }
       return;
     }
-    if (event.cron === ALERT_CRON) return ctx.waitUntil(morningEmails(env));
+    if (event.cron === ALERT_CRON) {
+      if (Number(ukHour.format(new Date())) === 7) ctx.waitUntil(numbersFetch(env));
+      return ctx.waitUntil(morningEmails(env));
+    }
     ctx.waitUntil(rebuild(env));
     ctx.waitUntil(siteHealth(env).catch((e) => alert(env, 'Site health check failed.')));
   },

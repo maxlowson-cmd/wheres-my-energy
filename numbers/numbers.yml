@@ -8,7 +8,7 @@ name: Numbers for the dashboard
 
 on:
   schedule:
-    - cron: '41 7 * * *'  # 07:41 UTC: 07:41 UK in winter, 08:41 in summer
+    - cron: '41 7 * * *'  # backup only: GitHub ran this 7-31 hours late. The relay starts it at 07:30 UK each day.
   workflow_dispatch:
     inputs:
       code_ref:
