@@ -16,13 +16,21 @@
     "q": "dam water rushing",
     "photo": "hydro",
     "big": "Under 16 seconds",
-    "line": "When Britain needs power fast, it goes from standing still to full power in under 16 seconds."
+    "line": "When Britain needs power fast, it goes from standing still to full power in under 16 seconds.",
+    "must": [
+     "water",
+     "dam|spillway|reservoir|hydroelectric|hydropower"
+    ]
    },
    {
     "q": "water flowing pipe",
     "photo": "hydro",
     "big": "A giant battery",
-    "line": "At night it pumps water uphill. When we need it, the water drops back down through the mountain."
+    "line": "At night it pumps water uphill. When we need it, the water drops back down through the mountain.",
+    "must": [
+     "water",
+     "pipe|pipeline|tunnel|turbine|hydroelectric|hydropower|dam"
+    ]
    },
    {
     "q": "snowdonia mountains",
@@ -46,25 +54,38 @@
     "q": "washing machine",
     "photo": "home",
     "big": "30°C",
-    "line": "Here's the easiest energy saving in your house."
+    "line": "Here's the easiest energy saving in your house.",
+    "must": [
+     "washing machine|washer|laundry"
+    ]
    },
    {
     "q": "laundry clothes",
     "photo": "home",
     "big": "40% less",
-    "line": "Washing at 30 instead of 40 uses around 40% less electricity."
+    "line": "Washing at 30 instead of 40 uses around 40% less electricity.",
+    "must": [
+     "laundry|clothes|washing machine|washer"
+    ]
    },
    {
-    "q": "water heating",
+    "q": "washing machine water",
     "photo": "home",
     "big": "Heating water",
-    "line": "Most of the power a wash uses goes on heating the water, not spinning the drum."
+    "line": "Most of the power a wash uses goes on heating the water, not spinning the drum.",
+    "must": [
+     "washing machine|washer|laundry",
+     "water"
+    ]
    },
    {
-    "q": "clean clothes folded",
+    "q": "laundry detergent",
     "photo": "home",
     "big": "Just as clean",
-    "line": "And modern detergents are made to clean at low temperatures."
+    "line": "And modern detergents are made to clean at low temperatures.",
+    "must": [
+     "detergent|washing powder|washing liquid|laundry"
+    ]
    }
   ],
   "ask": "What temperature do you wash at?",
@@ -82,7 +103,10 @@
     "q": "lightning strike",
     "photo": "storm",
     "big": "Lightning",
-    "line": "On the 9th of August 2019, a million homes lost power in under a minute. It started with lightning north of London."
+    "line": "On the 9th of August 2019, a million homes lost power in under a minute. It started with lightning north of London.",
+    "must": [
+     "lightning"
+    ]
    },
    {
     "q": "power station",
@@ -105,16 +129,22 @@
     }
    },
    {
-    "q": "lightning power line",
+    "q": "power lines storm",
     "photo": "pylons",
     "big": "48.8 Hz",
-    "line": "The grid has to run at 50 hertz. It fell to 48.8, so the safety system cut power on purpose."
+    "line": "The grid has to run at 50 hertz. It fell to 48.8, so the safety system cut power on purpose.",
+    "must": [
+     "pylon|pylons|power line|power lines|transmission tower|high voltage|electricity tower|power pole"
+    ]
    },
    {
-    "q": "train station crowd",
+    "q": "train station",
     "photo": "building",
     "big": "1 million",
-    "line": "A million homes went dark and trains stopped, to save the rest of the grid."
+    "line": "A million homes went dark and trains stopped, to save the rest of the grid.",
+    "must": [
+     "train|trains|railway|railroad|subway|underground|tube|metro"
+    ]
    }
   ],
   "ask": "Were you caught up in it?",
@@ -147,7 +177,11 @@
     "q": "wind turbine blade close",
     "photo": "offshore",
     "big": "81 m blades",
-    "line": "Each blade is 81 metres long. Longer than a football pitch is wide."
+    "line": "Each blade is 81 metres long. Longer than a football pitch is wide.",
+    "must": [
+     "wind turbine|windmill|turbine blade|wind farm",
+     "blade|blades|close|closeup|rotor|turning|rotating|spinning"
+    ]
    },
    {
     "q": "offshore wind turbines sea",
@@ -160,7 +194,11 @@
     "q": "offshore wind farm",
     "photo": "offshore",
     "big": "Hornsea 2",
-    "line": "It's called Hornsea 2, and it's one of the biggest wind farms on Earth."
+    "line": "It's called Hornsea 2, and it's one of the biggest wind farms on Earth.",
+    "must": [
+     "wind turbine|wind turbines|windmill|wind farm|wind power",
+     "sea|ocean|offshore|coast|water"
+    ]
    }
   ],
   "ask": "Would you swap your view for one of these?",
@@ -177,25 +215,40 @@
     "q": "storm sea waves",
     "photo": "storm",
     "big": "Too windy?",
-    "line": "Can it be too windy for wind turbines?"
+    "line": "Can it be too windy for wind turbines?",
+    "must": [
+     "storm|stormy|gale|rough",
+     "sea|ocean|wave|waves"
+    ]
    },
    {
     "q": "wind turbine storm",
     "photo": "onshore",
     "big": "55 mph",
-    "line": "Yes. Most turbines shut down when the wind goes over about 55 miles an hour."
+    "line": "Yes. Most turbines shut down when the wind goes over about 55 miles an hour.",
+    "must": [
+     "wind turbine|wind turbines|windmill|wind farm|wind power",
+     "storm|stormy|cloud|clouds|dark|dramatic|weather|rain"
+    ]
    },
    {
     "q": "wind turbine blades turning",
     "photo": "offshore",
     "big": "Blades feathered",
-    "line": "They turn their blades edge-on to the wind and stop, to protect themselves."
+    "line": "They turn their blades edge-on to the wind and stop, to protect themselves.",
+    "must": [
+     "wind turbine|wind turbines|windmill|wind farm|wind power"
+    ]
    },
    {
     "q": "offshore wind farm",
     "photo": "offshore",
     "big": "Back in minutes",
-    "line": "Once the storm eases, they start up again on their own."
+    "line": "Once the storm eases, they start up again on their own.",
+    "must": [
+     "wind turbine|wind turbines|windmill|wind farm|wind power",
+     "sea|ocean|offshore|coast|water"
+    ]
    }
   ],
   "ask": "Did you know they could do that?",
@@ -212,19 +265,29 @@
     "q": "lng tanker ship",
     "photo": "gas_import",
     "big": "-162°C",
-    "line": "These ships carry gas chilled to minus 162 degrees."
+    "line": "These ships carry gas chilled to minus 162 degrees.",
+    "must": [
+     "tanker|lng|gas carrier|gas tanker"
+    ]
    },
    {
-    "q": "cargo ship ocean aerial",
+    "q": "ship ocean aerial",
     "photo": "gas_import",
     "big": "600 x smaller",
-    "line": "That cold, it turns liquid and shrinks about 600 times."
+    "line": "That cold, it turns liquid and shrinks about 600 times.",
+    "must": [
+     "ship|tanker|vessel|freighter|cargo ship",
+     "sea|ocean"
+    ]
    },
    {
     "q": "tanker ship port",
     "photo": "gas_import",
     "big": "145,000 homes",
-    "line": "One of the biggest tankers carries enough for about 145,000 British homes for a whole year."
+    "line": "One of the biggest tankers carries enough for about 145,000 British homes for a whole year.",
+    "must": [
+     "tanker|lng|gas carrier|gas tanker"
+    ]
    },
    {
     "q": "ship harbour sunset",
@@ -253,7 +316,10 @@
     "q": "old black white film",
     "photo": "nuclear",
     "big": "1956",
-    "line": "In October 1956, the Queen switched on a power station in Cumbria."
+    "line": "In October 1956, the Queen switched on a power station in Cumbria.",
+    "must": [
+     "vintage|retro|old film|film grain|film reel|projector|black and white|film strip|countdown"
+    ]
    },
    {
     "q": "nuclear power plant",
@@ -270,13 +336,19 @@
     "q": "cooling towers",
     "photo": "nuclear",
     "big": "47 years",
-    "line": "It kept running for 47 years, until 2003."
+    "line": "It kept running for 47 years, until 2003.",
+    "must": [
+     "cooling tower|cooling towers|power plant|power station|nuclear"
+    ]
    },
    {
-    "q": "city lights night aerial",
+    "q": "london night aerial",
     "photo": "nuclear",
     "big": "Britain first",
-    "line": "Britain was the first country on Earth to light its homes with nuclear power."
+    "line": "Britain was the first country on Earth to light its homes with nuclear power.",
+    "must": [
+     "london|england|britain|british|uk|united kingdom|scotland|wales"
+    ]
    }
   ],
   "ask": "Should Britain build more nuclear?",
@@ -294,25 +366,37 @@
     "q": "electricity pylons field",
     "photo": "pylons",
     "big": "1928",
-    "line": "Britain's pylons have barely changed since a design competition in 1928."
+    "line": "Britain's pylons have barely changed since a design competition in 1928.",
+    "must": [
+     "pylon|pylons|power line|power lines|transmission tower|high voltage|electricity tower|power pole"
+    ]
    },
    {
     "q": "power lines sunset",
     "photo": "pylons",
     "big": "22,000",
-    "line": "There are about 22,000 of them in England and Wales."
+    "line": "There are about 22,000 of them in England and Wales.",
+    "must": [
+     "pylon|pylons|power line|power lines|transmission tower|high voltage|electricity tower|power pole"
+    ]
    },
    {
     "q": "high voltage power line",
     "photo": "pylons",
     "big": "400,000 volts",
-    "line": "The big ones carry 400,000 volts. The higher the voltage, the less power is lost on the way."
+    "line": "The big ones carry 400,000 volts. The higher the voltage, the less power is lost on the way.",
+    "must": [
+     "pylon|pylons|power line|power lines|transmission tower|high voltage|electricity tower|power pole"
+    ]
    },
    {
-    "q": "pylons aerial landscape",
+    "q": "electricity substation",
     "photo": "pylons",
     "big": "Your plug",
-    "line": "Then substations step it down, again and again, until it's safe for your plug."
+    "line": "Then substations step it down, again and again, until it's safe for your plug.",
+    "must": [
+     "substation|transformer|switchyard"
+    ]
    }
   ],
   "ask": "Love them or hate them?",
@@ -330,25 +414,39 @@
     "q": "old light bulb",
     "photo": "home",
     "big": "Old bulbs",
-    "line": "The old bulbs we grew up with turned most of their power into heat, not light."
+    "line": "The old bulbs we grew up with turned most of their power into heat, not light.",
+    "must": [
+     "light bulb|lightbulb|incandescent|filament|bulb"
+    ]
    },
    {
     "q": "led light bulb",
     "photo": "home",
     "big": "90% less",
-    "line": "An LED makes the same light with around 90% less electricity."
+    "line": "An LED makes the same light with around 90% less electricity.",
+    "must": [
+     "led",
+     "bulb|lamp|light|lights|lighting"
+    ]
    },
    {
     "q": "cosy living room lamp",
     "photo": "home",
     "big": "25 years",
-    "line": "And it can last around 25 years."
+    "line": "And it can last around 25 years.",
+    "must": [
+     "lamp|living room|cosy|cozy|interior|home"
+    ]
    },
    {
     "q": "house lights night",
     "photo": "home",
     "big": "Every room",
-    "line": "Swap every bulb in a house, and the saving adds up every single evening."
+    "line": "Swap every bulb in a house, and the saving adds up every single evening.",
+    "must": [
+     "house|home|houses|street|window|windows|village|town",
+     "light|lights|lit|night|evening"
+    ]
    }
   ],
   "ask": "Any old bulbs left in your house?",
@@ -377,19 +475,28 @@
     "q": "nuclear power plant",
     "photo": "nuclear",
     "big": "7%",
-    "line": "Hinkley Point C will make about 7% of Britain's electricity."
+    "line": "Hinkley Point C will make about 7% of Britain's electricity.",
+    "must": [
+     "power plant|power station|cooling tower|cooling towers|nuclear|reactor|chimney|smokestack"
+    ]
    },
    {
-    "q": "city lights night aerial",
+    "q": "london night aerial",
     "photo": "nuclear",
     "big": "6 million homes",
-    "line": "That's enough for around 6 million homes."
+    "line": "That's enough for around 6 million homes.",
+    "must": [
+     "london|england|britain|british|uk|united kingdom|scotland|wales"
+    ]
    },
    {
     "q": "power plant steam",
     "photo": "nuclear",
     "big": "No burning",
-    "line": "Day and night, wind or no wind, without burning anything."
+    "line": "Day and night, wind or no wind, without burning anything.",
+    "must": [
+     "power plant|power station|cooling tower|cooling towers|nuclear|reactor|chimney|smokestack"
+    ]
    }
   ],
   "ask": "Should Britain build more of these?",
@@ -406,25 +513,38 @@
     "q": "electricity substation",
     "photo": "pylons",
     "big": "That hum",
-    "line": "Ever stood near a substation and heard that low hum?"
+    "line": "Ever stood near a substation and heard that low hum?",
+    "must": [
+     "substation|transformer|switchyard|high voltage"
+    ]
    },
    {
     "q": "high voltage power line",
     "photo": "pylons",
     "big": "50 Hz",
-    "line": "Britain's power flows back and forth 50 times a second."
+    "line": "Britain's power flows back and forth 50 times a second.",
+    "must": [
+     "pylon|pylons|power line|power lines|transmission tower|high voltage|electricity tower|power pole"
+    ]
    },
    {
-    "q": "transformer",
+    "q": "electrical transformer",
     "photo": "pylons",
     "big": "100 Hz",
-    "line": "Transformers squeeze and stretch twice on every swing, so they hum at 100 times a second."
+    "line": "Transformers squeeze and stretch twice on every swing, so they hum at 100 times a second.",
+    "must": [
+     "transformer|transformers|substation",
+     "electric|electrical|electricity|power|voltage|substation|energy"
+    ]
    },
    {
     "q": "power lines sunset",
     "photo": "pylons",
     "big": "Low G",
-    "line": "That's close to a low G. The whole grid is singing the same note."
+    "line": "That's close to a low G. The whole grid is singing the same note.",
+    "must": [
+     "pylon|pylons|power line|power lines|transmission tower|high voltage|electricity tower|power pole"
+    ]
    }
   ],
   "ask": "Have you heard it?",
@@ -463,24 +583,36 @@
     "q": "north sea waves aerial",
     "photo": "offshore",
     "big": "World record",
-    "line": "When it opened in 2023, it was the longest land and sea power link in the world."
+    "line": "When it opened in 2023, it was the longest land and sea power link in the world.",
+    "must": [
+     "sea|ocean|waves|wave"
+    ]
    },
    {
     "q": "wind turbines denmark",
     "photo": "onshore",
     "big": "Swap the wind",
-    "line": "When Denmark's windy, we can buy its wind power. When we're windy, they buy ours."
+    "line": "When Denmark's windy, we can buy its wind power. When we're windy, they buy ours.",
+    "must": [
+     "wind turbine|wind turbines|windmill|wind farm|wind power"
+    ]
    },
    {
     "q": "electricity cable",
     "photo": "pylons",
     "big": "Viking Link",
-    "line": "It's called Viking Link."
+    "line": "It's called Viking Link.",
+    "must": [
+     "cable|cables|wire|wires|power line"
+    ]
    }
   ],
   "ask": "Which country should we plug into next?",
   "caption": "Viking Link runs 765 km from Lincolnshire to Denmark, mostly under the North Sea. When one side is windy, the other can buy its power.",
-  "source": "National Grid, Viking Link"
+  "source": "National Grid, Viking Link",
+  "abroad": [
+   "denmark"
+  ]
  },
  {
   "id": "northsealink",
@@ -499,13 +631,21 @@
     "q": "mountain dam lake",
     "photo": "hydro",
     "big": "Hydro power",
-    "line": "When we need power, it brings us electricity from Norway's mountain lakes."
+    "line": "When we need power, it brings us electricity from Norway's mountain lakes.",
+    "must": [
+     "dam|reservoir|lake|fjord",
+     "mountain|mountains|norway|fjord"
+    ]
    },
    {
     "q": "wind turbines sea",
     "photo": "offshore",
     "big": "Two way",
-    "line": "When Britain is windy, the power goes the other way, and Norway saves its water."
+    "line": "When Britain is windy, the power goes the other way, and Norway saves its water.",
+    "must": [
+     "wind turbine|wind turbines|windmill|wind farm|wind power",
+     "sea|ocean|offshore|coast|water"
+    ]
    },
    {
     "q": "northumberland coast",
@@ -531,7 +671,10 @@
   ],
   "ask": "Which is better: Norway's water or our wind?",
   "caption": "North Sea Link runs 720 km under the sea from Northumberland to Norway. When it opened in 2021 it was the world's longest subsea power cable.",
-  "source": "National Grid, North Sea Link"
+  "source": "National Grid, North Sea Link",
+  "abroad": [
+   "norway"
+  ]
  },
  {
   "id": "spin",
@@ -543,19 +686,28 @@
     "q": "wind turbine rotating close",
     "photo": "offshore",
     "big": "One turn",
-    "line": "How much power is in one turn of a wind turbine?"
+    "line": "How much power is in one turn of a wind turbine?",
+    "must": [
+     "wind turbine|wind turbines|windmill|wind farm|wind power"
+    ]
    },
    {
     "q": "giant wind turbine blade",
     "photo": "offshore",
     "big": "107 m blades",
-    "line": "The biggest offshore turbines have blades over 100 metres long."
+    "line": "The biggest offshore turbines have blades over 100 metres long.",
+    "must": [
+     "wind turbine|wind turbines|windmill|wind farm|wind power"
+    ]
    },
    {
     "q": "cosy living room evening",
     "photo": "home",
     "big": "2 days",
-    "line": "One turn can make enough electricity for a British home for about two days."
+    "line": "One turn can make enough electricity for a British home for about two days.",
+    "must": [
+     "living room|home|house|interior|cosy|cozy|lamp|fireplace"
+    ]
    },
    {
     "q": "wind farm sea aerial",
@@ -583,7 +735,11 @@
     "q": "old town street night",
     "photo": "building",
     "big": "1881",
-    "line": "In 1881, a small town in Surrey did something no town had done before."
+    "line": "In 1881, a small town in Surrey did something no town had done before.",
+    "must": [
+     "street|town|village|cobbled|old town|lane",
+     "night|evening|lamp|lamps|lights|lantern"
+    ]
    },
    {
     "q": "river water wheel",
@@ -600,13 +756,20 @@
     "q": "street lamps",
     "photo": "building",
     "big": "Street lights",
-    "line": "A water wheel on the River Wey powered the town's street lights."
+    "line": "A water wheel on the River Wey powered the town's street lights.",
+    "must": [
+     "street lamp|street lamps|street light|street lights|streetlight|lamppost|lamp post|gas lamp|lantern"
+    ]
    },
    {
     "q": "city lights aerial",
     "photo": "pylons",
     "big": "Everything since",
-    "line": "Every plug in the world since started with ideas like that one."
+    "line": "Every plug in the world since started with ideas like that one.",
+    "must": [
+     "city|town",
+     "light|lights|night|evening"
+    ]
    }
   ],
   "ask": "Did you know it started in Surrey?",
@@ -624,25 +787,39 @@
     "q": "heat pump house",
     "photo": "home",
     "big": "3 for 1",
-    "line": "This box makes about three units of heat for every one unit of electricity it uses."
+    "line": "This box makes about three units of heat for every one unit of electricity it uses.",
+    "must": [
+     "heat pump|air conditioner|air conditioning|condenser|hvac|outdoor unit|air source"
+    ]
    },
    {
     "q": "frost winter garden",
     "photo": "home",
     "big": "Even at 0°C",
-    "line": "It's a heat pump. It pulls warmth out of the outside air, even when it's freezing."
+    "line": "It's a heat pump. It pulls warmth out of the outside air, even when it's freezing.",
+    "must": [
+     "frost|frosty|snow|winter|ice|icy|freezing"
+    ]
    },
    {
     "q": "gas boiler flame",
     "photo": "gas",
     "big": "Under 100%",
-    "line": "A gas boiler can never give you more heat than the gas you burn."
+    "line": "A gas boiler can never give you more heat than the gas you burn.",
+    "must": [
+     "gas|boiler|burner|stove",
+     "flame|flames|fire|burner|blue flame"
+    ]
    },
    {
-    "q": "warm home family",
+    "q": "cosy home fireplace",
     "photo": "home",
     "big": "300%",
-    "line": "A heat pump gives you around 300%."
+    "line": "A heat pump gives you around 300%.",
+    "must": [
+     "home|house|living room|fireplace|cosy|cozy|interior",
+     "warm|warmth|fireplace|cosy|cozy|fire|heating|radiator"
+    ]
    }
   ],
   "ask": "Would you get one?",
@@ -660,25 +837,38 @@
     "q": "rain clouds sky",
     "photo": "storm",
     "big": "Clouds?",
-    "line": "Do solar panels work under British clouds?"
+    "line": "Do solar panels work under British clouds?",
+    "must": [
+     "cloud|clouds|cloudy|rain|overcast|grey sky"
+    ]
    },
    {
     "q": "solar panels cloudy",
     "photo": "solar",
     "big": "Still working",
-    "line": "Yes. On a cloudy day they still make power, just less."
+    "line": "Yes. On a cloudy day they still make power, just less.",
+    "must": [
+     "solar panel|solar panels|photovoltaic|solar farm|solar power|solar energy|solar"
+    ]
    },
    {
     "q": "solar farm",
     "photo": "solar",
     "big": "Cool = good",
-    "line": "And panels like the cold. Heat actually makes them less efficient."
+    "line": "And panels like the cold. Heat actually makes them less efficient.",
+    "must": [
+     "solar panel|solar panels|photovoltaic|solar farm|solar power|solar energy|solar"
+    ]
    },
    {
     "q": "solar panels roof sunny",
     "photo": "solar",
     "big": "April to September",
-    "line": "Most of their year's power comes from April to September, when the days are long."
+    "line": "Most of their year's power comes from April to September, when the days are long.",
+    "must": [
+     "solar panel|solar panels|photovoltaic|solar",
+     "roof|rooftop|house|home"
+    ]
    }
   ],
   "ask": "Would you put panels on your roof?",
@@ -695,19 +885,29 @@
     "q": "ocean current waves",
     "photo": "hydro",
     "big": "Under the sea",
-    "line": "Off the north tip of Scotland, there are turbines on the seabed."
+    "line": "Off the north tip of Scotland, there are turbines on the seabed.",
+    "must": [
+     "sea|ocean|waves|coast|tide|current"
+    ]
    },
    {
     "q": "strong sea current",
     "photo": "hydro",
     "big": "The tide",
-    "line": "They're turned by the tide, racing between the mainland and Orkney."
+    "line": "They're turned by the tide, racing between the mainland and Orkney.",
+    "must": [
+     "tide|tidal|current|currents|whirlpool|rapids|sea"
+    ]
    },
    {
     "q": "moon over sea",
     "photo": "hydro",
     "big": "Years ahead",
-    "line": "And unlike wind, we know the tides years in advance, down to the minute."
+    "line": "And unlike wind, we know the tides years in advance, down to the minute.",
+    "must": [
+     "moon",
+     "sea|ocean|water|waves|coast"
+    ]
    },
    {
     "q": "scotland coast cliffs",
@@ -735,25 +935,37 @@
     "q": "battery storage containers",
     "photo": "battery",
     "big": "Big batteries",
-    "line": "Those rows of containers are batteries, and they're popping up all over Britain."
+    "line": "Those rows of containers are batteries, and they're popping up all over Britain.",
+    "must": [
+     "battery|batteries|energy storage"
+    ]
    },
    {
     "q": "electricity sparks",
     "photo": "battery",
     "big": "Under 1 second",
-    "line": "When something trips on the grid, they can respond in under a second."
+    "line": "When something trips on the grid, they can respond in under a second.",
+    "must": [
+     "electricity|electric|electrical|voltage|lightning|plasma|tesla coil"
+    ]
    },
    {
     "q": "power station",
     "photo": "gas",
     "big": "Minutes",
-    "line": "A gas power station can take minutes to ramp up."
+    "line": "A gas power station can take minutes to ramp up.",
+    "must": [
+     "power plant|power station|cooling tower|cooling towers|nuclear|reactor|chimney|smokestack"
+    ]
    },
    {
     "q": "wind farm sunset",
     "photo": "offshore",
     "big": "Save the wind",
-    "line": "And they soak up spare wind power at night, to use when we need it."
+    "line": "And they soak up spare wind power at night, to use when we need it.",
+    "must": [
+     "wind turbine|wind turbines|windmill|wind farm|wind power"
+    ]
    }
   ],
   "ask": "Did you know these were batteries?",
@@ -771,31 +983,47 @@
     "q": "iceland waterfall",
     "photo": "hydro",
     "big": "Almost 100%",
-    "line": "Almost all of Iceland's electricity comes from waterfalls and volcanoes."
+    "line": "Almost all of Iceland's electricity comes from waterfalls and volcanoes.",
+    "must": [
+     "waterfall",
+     "iceland|icelandic"
+    ]
    },
    {
     "q": "geothermal steam",
     "photo": "hydro",
     "big": "Geothermal",
-    "line": "Steam from deep underground drives turbines."
+    "line": "Steam from deep underground drives turbines.",
+    "must": [
+     "geothermal|geyser|hot spring|steam vent|fumarole|volcanic"
+    ]
    },
    {
     "q": "hot springs iceland",
     "photo": "hydro",
     "big": "9 in 10 homes",
-    "line": "And natural hot water heats about nine in ten homes."
+    "line": "And natural hot water heats about nine in ten homes.",
+    "must": [
+     "hot spring|hot springs|geothermal|geyser|blue lagoon|thermal"
+    ]
    },
    {
     "q": "reykjavik city",
     "photo": "hydro",
     "big": "No gas boilers",
-    "line": "So most Icelanders have never needed a gas boiler."
+    "line": "So most Icelanders have never needed a gas boiler.",
+    "must": [
+     "reykjavik|iceland"
+    ]
    }
   ],
   "ask": "Would you swap your boiler for a volcano?",
   "caption": "Almost all of Iceland's electricity comes from hydro and geothermal power, and natural hot water heats about nine in ten homes.",
   "source": "Orkustofnun, National Energy Authority of Iceland",
-  "mapfuel": "none"
+  "mapfuel": "none",
+  "abroad": [
+   "iceland"
+  ]
  },
  {
   "id": "height",
@@ -807,19 +1035,29 @@
     "q": "tall wind turbine",
     "photo": "offshore",
     "big": "260 m",
-    "line": "The newest turbines off Yorkshire stand 260 metres to the tip of the blade."
+    "line": "The newest turbines off Yorkshire stand 260 metres to the tip of the blade.",
+    "must": [
+     "wind turbine|wind turbines|windmill|wind farm|wind power"
+    ]
    },
    {
     "q": "london skyline gherkin",
     "photo": "building",
     "big": "The Gherkin",
-    "line": "That's taller than London's Gherkin."
+    "line": "That's taller than London's Gherkin.",
+    "must": [
+     "london"
+    ]
    },
    {
     "q": "ship at sea aerial",
     "photo": "offshore",
     "big": "Built at sea",
-    "line": "They're put together far out at sea, by ships with legs that stand on the seabed."
+    "line": "They're put together far out at sea, by ships with legs that stand on the seabed.",
+    "must": [
+     "ship|vessel|boat",
+     "sea|ocean|offshore"
+    ]
    },
    {
     "q": "wind farm sea aerial",

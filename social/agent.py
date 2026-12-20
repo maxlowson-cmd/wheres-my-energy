@@ -1357,7 +1357,7 @@ def reel_post(today, slot, history=()):
         print('reel not posted:', str(e)[:300])
         relay_soft('telegram', text='Reel turned down by Instagram, posting a normal post.')
         return False
-    relay_soft('log', media_id=media, day=today, type=f"reel|{info['format']}|subj:regions|slot:{slot}" + (f"|hook:{info['format']}-{info['hook']}|hookstyle:{info.get('hookStyle')}" if info.get('hook') else '') + (f"|topic:{info['topic']}" if info.get('topic') else '') + (f"|series:{info['series']}" if info.get('series') else '') + (f"|region:{info['region']}" if info.get('region') else '') + (f"|fuel:{info['focus']}" if info.get('focus') else '') + ('|cover:headline' if cover_url else ''), caption=caption, novelty=0.5)
+    relay_soft('log', media_id=media, day=today, type=f"reel|{info['format']}|subj:regions|slot:{slot}" + (f"|hook:{info['format']}-{info['hook']}|hookstyle:{info.get('hookStyle')}" if info.get('hook') else '') + (f"|topic:{info['topic']}" if info.get('topic') else '') + (f"|series:{info['series']}" if info.get('series') else '') + (f"|region:{info['region']}" if info.get('region') else '') + (f"|fuel:{info['focus']}" if info.get('focus') else '') + (f"|clips:{','.join(info['clips'])}" if info.get('clips') else '') + ('|cover:headline' if cover_url else ''), caption=caption, novelty=0.5)
     relay_soft('telegram', text=f"Reel posted ({info['format']}): {short(caption.split(chr(10))[0], 60)}")
     print('posted reel', media)
     return True

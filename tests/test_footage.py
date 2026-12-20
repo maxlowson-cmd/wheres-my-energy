@@ -131,11 +131,35 @@ class Places(unittest.TestCase):
         self.assertTrue(footage.on_topic('football, stadium, crowd', fans['q'], fans.get('need')))
         self.assertFalse(footage.on_topic('fire, flames, bonfire, night', plant['q'], plant.get('need')))
         self.assertTrue(footage.on_topic('power plant, chimney, smoke', plant['q'], plant.get('need')))
-        self.assertTrue(footage.on_topic('wind turbines, energy', 'wind turbines sea aerial'))
+        self.assertTrue(footage.on_topic('wind turbines, sea, energy', 'wind turbines sea aerial'))
+        self.assertFalse(footage.on_topic('wind turbines, energy', 'wind turbines sea aerial'), 'without a must list, every subject word')
         self.assertFalse(footage.on_topic('sunset, sky, clouds', 'wind farm sunset'))
         for t in footage.TOPICS:  # every scene has a subject word to match on
             for s in t['scenes']:
                 self.assertTrue(s.get('need') or [w for w in s['q'].split() if w.lower() not in footage.GENERIC], s['q'])
+
+    def test_wrong_clips_the_audit_found_are_turned_down(self):  # 20 Dec: about half the posted stock clips were wrong
+        scene = {(t['id'], n): s for t in footage.TOPICS for n, s in enumerate(t['scenes'])}
+        fits = lambda tags, key, abroad=(): footage.on_topic(tags, scene[key]['q'], scene[key].get('need'), scene[key].get('must'), abroad)
+        self.assertFalse(fits('coffee, hot-drink, coffee machine, espresso', ('wash30', 0)))
+        self.assertTrue(fits('laundry, washing machine, front-loading washer', ('wash30', 0)))
+        self.assertFalse(fits('crocodile, reptile, wildlife, water', ('wash30', 2)))
+        self.assertFalse(fits('wind turbine, wind farm, renewable energy, clean', ('wash30', 3)))
+        self.assertFalse(fits('storm, thunderstorm, ocean, sky, rain, waves, wind', ('hornsea', 3)))
+        self.assertTrue(fits('wind farm, offshore, wind turbines, sea', ('hornsea', 3)))
+        self.assertFalse(fits('storm, thunderstorm, ocean, sky, rain, waves, wind', ('cutout', 1)))
+        self.assertFalse(fits('cathedral, gothic, architecture, tower', ('calderhall', 2)))
+        self.assertFalse(fits('Seoul, South Korea, city, night, aerial view', ('calderhall', 3)))
+        self.assertFalse(fits('chernobyl, nuclear, power plant, abandoned', ('hinkley', 1)))
+        self.assertFalse(fits('river, ship, evening, ferry, sunset', ('lng', 0)))
+        self.assertTrue(fits('geothermal, steam, iceland', ('iceland', 1), ['iceland']), 'a topic abroad can show its own country')
+        self.assertFalse(fits('wind turbines, denmark, sea', ('hornsea', 3)), 'but not for a British place')
+
+    def test_every_stock_scene_says_what_its_clip_must_show(self):
+        for t in footage.TOPICS:
+            for s in t['scenes']:
+                if not (s.get('map') or footage.place_photo(s.get('place'))[0]):
+                    self.assertTrue(s.get('must'), (t['id'], s['q']))
 
     def test_map_scene_draws_a_locator(self):
         with tempfile.TemporaryDirectory() as d:
@@ -169,6 +193,37 @@ class Places(unittest.TestCase):
         self.assertIn('Search your area', footage.CTA_LINE)
         self.assertNotIn('postcode', footage.CTA_LINE.lower())
         self.assertNotIn('postcode', agent.SITE_CTA.lower())
+
+class FreshClips(unittest.TestCase):  # Max, 20 Dec: the most popular match won every time, so clips came back
+    def search(self, avoid):
+        mk = lambda i, likes: {'id': i, 'duration': 20, 'tags': 'wind turbine, wind farm', 'likes': likes, 'downloads': 0,
+                               'videos': {'large': {'url': f'https://x/{i}.mp4', 'height': 1080}}}
+        calls = []
+
+        class Reply(io.BytesIO):
+            def __enter__(self):
+                return self
+
+        def opener(req, timeout=0):
+            calls.append(req.full_url)
+            return Reply(json.dumps({'hits': [mk(1, 900), mk(2, 500), mk(3, 100)]}).encode() if 'api/videos' in req.full_url else b'v' * 60_000)
+        with mock.patch.dict(os.environ, {'PIXABAY_API_KEY': 'k'}), mock.patch.object(footage.urllib.request, 'urlopen', opener):
+            return footage.pixabay('wind turbine', 4, pathlib.Path(tempfile.mkdtemp()), 0, None, avoid), calls
+
+    def test_most_popular_clip_first(self):
+        (path, cid), calls = self.search(set())
+        self.assertEqual(cid, '1')
+        self.assertIn('per_page=80', calls[0])
+
+    def test_skips_clips_recent_reels_showed(self):
+        (path, cid), _ = self.search({'1'})
+        self.assertEqual(cid, '2')
+
+    def test_clips_used_reads_the_tags_and_the_old_list(self):
+        used = footage.clips_used([{'type': 'reel|footage|topic:x|clips:11,12'}, {'type': 'picture|x'}])
+        self.assertTrue({'11', '12'} <= used)
+        self.assertTrue({str(c) for c in json.loads(footage.USED_BEFORE.read_text())} <= used)
+
 
 class FairGo(unittest.TestCase):  # Max, 20 Dec: retire weak Reels, but barely tested ones get a few goes first
     DAY = 86400 * 1000

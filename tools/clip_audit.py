@@ -4,9 +4,10 @@ I'm seeing repeats, we need more content"). Runs in Actions, since the cloud san
 Until 20 Dec the Reels took the most popular match for each search every time, so the same search, or two searches whose
 best match is the same clip, showed the same clip again. That rule was deterministic, so searching again now finds the
 clips the posted Reels used (barring a change in Pixabay's likes). Prints:
-  - the clip each posted scene used, and every clip that more than one scene used
-  - for every scene in footage.json, how many clips pass the Reel's checks (not people, on the subject, long enough, HD)
-  - a contact sheet of the posted clips, as base64 JPEG lines between CONTACT SHEET markers, to look at them
+  - the clip each posted scene used (by the old rule), and every clip that more than one scene used
+  - the clip the next Reel of each topic will use, by today's rule (every `must` group matched, nothing grim or abroad,
+    no clip a Reel has shown), and how many fresh clips each scene has left
+  - contact sheets of both, as base64 JPEG lines between CONTACT SHEET markers, to look at them
 """
 import base64, io, json, os, pathlib, sys, time, urllib.parse, urllib.request
 
@@ -39,13 +40,16 @@ def search(q):
     return _cache[q]
 
 
-def need_of(q):
-    return next((s.get('need') for t in footage.TOPICS for s in t['scenes'] if s.get('q') == q), None)
+def old_on_topic(tags, q):
+    """The rule before 20 Dec: one shared subject word was enough."""
+    words = {footage.stem(w) for x in str(tags).split(',') for w in x.split()}
+    return bool(words & {footage.stem(w) for w in q.split() if w.lower() not in footage.GENERIC})
 
 
-def usable(hits, q, secs, need):
-    """The Reel's own checks, in its own order (footage.pixabay before 20 Dec)."""
-    ok = [h for h in hits if h.get('duration', 0) >= secs + .5 and not footage.people(h.get('tags', '')) and footage.on_topic(h.get('tags', ''), q, need)]
+def usable(hits, q, secs, need=None, must=None, abroad=(), old=False):
+    """The Reel's own checks, in its own order (footage.pixabay; old=True: as it was before 20 Dec)."""
+    match = (lambda tags: old_on_topic(tags, q)) if old else (lambda tags: footage.on_topic(tags, q, need, must, abroad))
+    ok = [h for h in hits if h.get('duration', 0) >= secs + .5 and not footage.people(h.get('tags', '')) and match(h.get('tags', ''))]
     ok.sort(key=lambda h: -(h.get('likes', 0) + h.get('downloads', 0) / 50))
     return [h for h in ok if any((h.get('videos', {}).get(k, {}).get('height') or 0) >= 720 for k in ('large', 'medium', 'small'))]
 
@@ -65,7 +69,7 @@ def main():
     print('POSTED SCENES (when, topic, search -> clip id, tags)')
     for when, topic, scenes in POSTED:
         for q, secs in scenes:
-            pool = usable(search(q)[:20], q, secs, need_of(q))
+            pool = usable(search(q)[:20], q, secs, old=True)
             if not pool:
                 print(f'  {when:12} {topic:13} {q!r:32} -> none (a stand-in photo)')
                 continue
@@ -77,19 +81,31 @@ def main():
     for cid, where in used.items():
         if len(where) > 1:
             print(f'  {cid}: ' + '; '.join(f'{w} {t} {q!r}' for w, t, q in where))
-    print('\nPOOL DEPTH (every stock scene in footage.json: usable clips of 80, and how many the posted Reels already used)')
-    shallow = []
+    print(f"CLIP IDS USED: {json.dumps(sorted(used))}")
+    sheet('POSTED', used, hits_by_id)
+    print('\nNEXT (the next Reel of each topic, by the rule from 20 Dec: clip, fresh clips left, tags)')
+    avoid, nxt, shallow = footage.clips_used([]) | {str(c) for c in used}, {}, []
     for t in footage.TOPICS:
         for n, s in enumerate(t['scenes']):
             if s.get('map') or footage.place_photo(s.get('place'))[0]:
                 continue
-            pool = usable(search(s['q']), s['q'], 4.5, s.get('need'))
-            fresh = [h for h in pool if h['id'] not in used]
-            print(f"  {t['id']:13} {n} {s['q']!r:32} usable {len(pool):2}  fresh {len(fresh):2}")
-            if len(fresh) < 3:
-                shallow.append((t['id'], n, s['q'], len(fresh)))
-    print('\nSHALLOW SCENES (fewer than 3 fresh clips):', shallow or 'none')
-    print(f"CLIP IDS USED: {json.dumps(sorted(used))}")
+            pool = [h for h in usable(search(s['q']), s['q'], 4.5, s.get('need'), s.get('must'), t.get('abroad', ())) if str(h['id']) not in avoid]
+            if not pool:
+                print(f"  {t['id']:13} {n} {s['q']!r:30} -> none: a stand-in photo ({s.get('photo', 'offshore')})")
+                shallow.append((t['id'], n, s['q'], 0))
+                continue
+            h = pool[0]
+            avoid.add(str(h['id']))
+            hits_by_id[h['id']] = h
+            nxt[h['id']] = [('next', t['id'], s['q'])]
+            print(f"  {t['id']:13} {n} {s['q']!r:30} -> {h['id']}  left {len(pool) - 1:2}  {h.get('tags', '')[:60]}")
+            if len(pool) < 4:
+                shallow.append((t['id'], n, s['q'], len(pool) - 1))
+    print('\nSHALLOW SCENES (fewer than 3 fresh clips left after the next Reel):', shallow or 'none')
+    sheet('NEXT', nxt, hits_by_id)
+
+
+def sheet(name, used, hits_by_id):
     cells = []
     for cid, where in used.items():
         try:
@@ -112,10 +128,10 @@ def main():
     buf = io.BytesIO()
     sheet.save(buf, 'JPEG', quality=72)
     data = base64.b64encode(buf.getvalue()).decode()
-    print('CONTACT SHEET START')
+    print(f'CONTACT SHEET {name} START')
     for i in range(0, len(data), 8000):
         print(data[i:i + 8000])
-    print('CONTACT SHEET END')
+    print(f'CONTACT SHEET {name} END')
 
 
 if __name__ == '__main__':

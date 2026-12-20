@@ -571,6 +571,12 @@ class PostStraightAway(unittest.TestCase):
         self.assertEqual(logged[0]['type'], 'reel|race|subj:regions|slot:pm')  # the slot it was for, so a late catch-up post doesn't block the next slot
         self.assertTrue(any(isinstance(c, tuple) and c[0] == 'telegram' and c[1]['text'].startswith('Reel posted') for c in calls))
 
+    def test_logs_the_stock_clips_it_showed(self):  # so the next Reels skip them (Max, 20 Dec: repeats)
+        self.made = (self.made[0], self.made[1], {**self.made[2], 'clips': ['5', '6']})
+        ok, calls = self.run_post([(200, {'id': 'box'}), (200, {'status_code': 'FINISHED'}), (200, {'id': 'media1'})])
+        logged = [c[1] for c in calls if isinstance(c, tuple) and c[0] == 'log']
+        self.assertIn('|clips:5,6', logged[0]['type'])
+
     def test_instagram_saying_no_falls_back_to_a_picture_post(self):
         ok, calls = self.run_post([(400, {'error': {'message': 'bad'}}), (400, {'error': {'message': 'bad'}})])
         self.assertFalse(ok, 'False makes main() post a normal picture post instead')
