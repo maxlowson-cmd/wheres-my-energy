@@ -171,6 +171,11 @@ if CATALOGUE:
         STATION_PAGES = stations.build(CATALOGUE, AREAS, SUPPLY, snapshot, HERE / 'site', ICONS, FACTS, sum(x['mw'] for x in grid['mix_now'] if x['mw'] > 0))
     except Exception as e:
         print('station pages skipped:', repr(e))
+import datacentres
+try:  # planned data centres on a map, from data/data_centres.json
+    STATION_PAGES += datacentres.build(HERE / 'site', ICONS, FACTS, sum(x['mw'] for x in grid['mix_now'] if x['mw'] > 0), snapshot['taken'])
+except Exception as e:
+    print('data centre page skipped:', repr(e))
 # let search engines find every page
 if stations.SHOWCASE:  # the home page shows off the station and future pages, under the search
     home = HERE / 'site' / 'index.html'
