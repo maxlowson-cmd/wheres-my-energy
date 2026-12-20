@@ -32,6 +32,13 @@ class Extend(unittest.TestCase):
         with self.assertRaises(ValueError):
             fb.extend(stored(slots=20), dt.datetime(2026, 12, 19, tzinfo=UTC), dt.datetime(2026, 12, 20, tzinfo=UTC))
 
+    def test_part_day_holds_latest_value(self):
+        # the last good build only had 36 slots (00:00 to 17:30); the evening holds 17:30's value
+        start = dt.datetime(2026, 12, 20, 0, tzinfo=UTC)
+        regions, _ = fb.extend(stored(slots=36), start, start + dt.timedelta(days=1))
+        self.assertEqual(regions[1][:36], list(range(36)))
+        self.assertEqual(regions[1][36:], [35] * 12)
+
     def test_reads_page_snapshot(self):
         page = '<script>const SNAPSHOT = ' + json.dumps({**stored(), 'fuels': ['gas'], 'prices': []}) + ';\nconst X = 1;</script>'
         self.assertEqual(fb.from_page(page)['start'], '2026-12-19T00:00Z')

@@ -43,10 +43,11 @@ def parse_t(s):
 
 
 def extend(src, start, end):
-    """Stored per-slot lists, laid out from start to end; each slot repeats the latest stored day for that time of day."""
+    """Stored per-slot lists, laid out from start to end; each slot repeats the latest stored day for that time of day
+    (a time of day not stored at all holds the latest stored value)."""
     s0 = parse_t(src['start'])
     n = min(len(v) for v in src['regions'].values())
-    if n < 48:
+    if n < 24:  # under half a day is too little to estimate from
         raise ValueError(f'backup forecast too short ({n} slots)')
     count = -(-(end - start) // SLOT)
     idx = []
@@ -54,7 +55,9 @@ def extend(src, start, end):
         j = (start + k * SLOT - s0) // SLOT
         if j >= n:
             j -= -(-(j - n + 1) // 48) * 48  # step back whole days until inside the stored range
-        idx.append(max(j, 0))
+        if j < 0:
+            j = n - 1  # a time of day the stored part-day doesn't reach: hold its latest value
+        idx.append(j)
     regions = {int(i): [v[j] for j in idx] for i, v in src['regions'].items()}
     mix = {int(i): [v[j] for j in idx] for i, v in src['mix'].items()}
     return regions, mix
