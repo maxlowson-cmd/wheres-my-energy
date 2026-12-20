@@ -23,7 +23,8 @@
     ],
     "clips": [
      122894,
-     172575
+     172575,
+     237979
     ]
    },
    {
@@ -102,6 +103,10 @@
     "line": "And modern detergents are made to clean at low temperatures.",
     "must": [
      "laundry|detergent|washing powder|clothes|towels|washing machine"
+    ],
+    "clips": [
+     27178,
+     165820
     ]
    }
   ],
@@ -126,7 +131,9 @@
     ],
     "clips": [
      31342,
-     166697
+     166697,
+     88491,
+     3128
     ]
    },
    {
@@ -172,7 +179,8 @@
     ],
     "clips": [
      2213,
-     2299
+     2299,
+     3639
     ]
    }
   ],
@@ -263,7 +271,8 @@
     ],
     "clips": [
      71122,
-     200244
+     200244,
+     172148
     ]
    },
    {
@@ -276,7 +285,9 @@
      "storm|stormy|cloud|clouds|dark|dramatic|weather|rain"
     ],
     "clips": [
-     32750
+     32750,
+     215988,
+     53616
     ]
    },
    {
@@ -326,6 +337,9 @@
     "must": [
      "tanker|lng|gas carrier|gas tanker",
      "ship|vessel|sea|ocean|port|harbour|harbor|boat"
+    ],
+    "clips": [
+     63189
     ]
    },
    {
@@ -338,7 +352,9 @@
      "sea|ocean"
     ],
     "clips": [
-     2945
+     2945,
+     48347,
+     48345
     ]
    },
    {
@@ -386,7 +402,9 @@
      "vintage|retro|old film|film grain|film reel|projector|black and white|film strip|countdown"
     ],
     "clips": [
-     2637
+     2637,
+     9615,
+     144961
     ]
    },
    {
@@ -447,6 +465,9 @@
     "line": "Britain's pylons have barely changed since a design competition in 1928.",
     "must": [
      "pylon|pylons|power line|power lines|transmission tower|electricity tower|power pole|overhead line"
+    ],
+    "clips": [
+     29461
     ]
    },
    {
@@ -458,7 +479,8 @@
      "pylon|pylons|power line|power lines|transmission tower|electricity tower|power pole|overhead line"
     ],
     "clips": [
-     53364
+     53364,
+     49996
     ]
    },
    {
@@ -470,7 +492,9 @@
      "pylon|pylons|power line|power lines|transmission tower|electricity tower|power pole|overhead line"
     ],
     "clips": [
-     10749
+     10749,
+     110023,
+     173133
     ]
    },
    {
@@ -507,7 +531,10 @@
     ],
     "clips": [
      122,
-     113
+     113,
+     102,
+     5164,
+     31600
     ]
    },
    {
@@ -520,7 +547,8 @@
      "bulb|lightbulb|light bulb|lamp"
     ],
     "clips": [
-     2714
+     2714,
+     144414
     ]
    },
    {
@@ -587,7 +615,8 @@
      "house|houses|homes|street|town|city|village|aerial|skyline|night"
     ],
     "clips": [
-     145582
+     145582,
+     189845
     ]
    },
    {
@@ -636,7 +665,8 @@
      "pylon|pylons|power line|power lines|transmission tower|electricity tower|power pole|overhead line"
     ],
     "clips": [
-     23470
+     23470,
+     108006
     ]
    },
    {
@@ -719,7 +749,9 @@
     ],
     "clips": [
      318540,
-     124208
+     124208,
+     62922,
+     230545
     ]
    },
    {
@@ -856,7 +888,8 @@
      "!fire|fireplace|flame|flames|candle|candles"
     ],
     "clips": [
-     201968
+     201968,
+     375252
     ]
    },
    {
@@ -891,7 +924,9 @@
      "night|evening|lamp|lamps|lantern|lights"
     ],
     "clips": [
-     63970
+     63970,
+     26583,
+     180894
     ]
    },
    {
@@ -915,7 +950,9 @@
     ],
     "clips": [
      134919,
-     110238
+     110238,
+     153958,
+     105247
     ]
    },
    {
@@ -953,6 +990,9 @@
     "line": "This box makes about three units of heat for every one unit of electricity it uses.",
     "must": [
      "heat pump|air conditioner|air conditioning|condenser|hvac|outdoor unit|air source|compressor"
+    ],
+    "clips": [
+     235032
     ]
    },
    {
@@ -981,7 +1021,8 @@
     ],
     "clips": [
      11016,
-     11166
+     11166,
+     23757
     ]
    },
    {
@@ -995,7 +1036,8 @@
      "!fire|fireplace|flame|flames|candle|candles"
     ],
     "clips": [
-     201968
+     201968,
+     375252
     ]
    }
   ],
@@ -1021,7 +1063,10 @@
     ],
     "clips": [
      168447,
-     9451
+     9451,
+     173330,
+     212725,
+     215347
     ]
    },
    {
@@ -1084,7 +1129,9 @@
      "sea|ocean|waves|coast|tide|current"
     ],
     "clips": [
-     218177
+     218177,
+     23089,
+     228088
     ]
    },
    {
@@ -1098,7 +1145,8 @@
     ],
     "clips": [
      13864,
-     225284
+     225284,
+     51150
     ]
    },
    {
@@ -1209,7 +1257,9 @@
      "iceland|icelandic"
     ],
     "clips": [
-     6998
+     6998,
+     47620,
+     2083
     ]
    },
    {
@@ -1221,7 +1271,9 @@
      "geothermal|geyser|hot spring|steam vent|fumarole|volcanic"
     ],
     "clips": [
-     348057
+     348057,
+     3957,
+     168670
     ]
    },
    {
@@ -1233,7 +1285,10 @@
      "hot spring|hot springs|geothermal|geyser|blue lagoon|thermal"
     ],
     "clips": [
-     4433
+     4433,
+     184332,
+     104002,
+     39751
     ]
    },
    {
@@ -1272,7 +1327,9 @@
      "wind turbine|wind turbines|wind farm|wind power|wind energy|turbine"
     ],
     "clips": [
-     6558
+     6558,
+     236179,
+     119902
     ]
    },
    {
@@ -1283,6 +1340,10 @@
     "must": [
      "london",
      "skyline|cityscape|skyscraper|skyscrapers|gherkin|city"
+    ],
+    "clips": [
+     3376,
+     21439
     ]
    },
    {
@@ -1293,6 +1354,9 @@
     "must": [
      "ship|vessel|boat",
      "sea|ocean|offshore"
+    ],
+    "clips": [
+     237249
     ]
    },
    {
