@@ -13,11 +13,16 @@
   if (nav && nav.type === 'reload') return;
   var host = '';
   try { host = new URL(document.referrer).hostname.replace(/^www\./, ''); } catch (e) {}
-  var ua = navigator.userAgent, from = '';
+  var ua = navigator.userAgent, from = '', utm = '';
+  try { utm = (new URLSearchParams(location.search).get('utm_source') || '').toLowerCase(); } catch (e) {}
   if (host !== home && !(nav && nav.type === 'back_forward')) {
-    from = /Instagram/.test(ua) || /instagram\.com$/.test(host) ? 'instagram'
+    // AI assistants first: gemini.google.com would otherwise count as Google. ChatGPT often sends no referrer, only utm_source.
+    from = /(^|\.)(chatgpt\.com|openai\.com|perplexity\.ai|claude\.ai|gemini\.google\.com|copilot\.microsoft\.com|^copilot\.|you\.com|phind\.com|meta\.ai|deepseek\.com|grok\.com)$/.test(host) || /chatgpt|openai|perplexity|claude|gemini|copilot/.test(utm) ? 'ai'
+      : /Instagram/.test(ua) || /instagram\.com$/.test(host) ? 'instagram'
       : /FBAN|FBAV/.test(ua) || /(facebook\.com|fb\.me)$/.test(host) ? 'facebook'
-      : /(google|bing|duckduckgo|yahoo|ecosia|brave)\./.test(host) ? 'search'
+      : /(^|\.)google\./.test(host) ? 'google'
+      : /(^|\.)bing\.com$/.test(host) ? 'bing'
+      : /(duckduckgo|yahoo|ecosia|brave|yandex|qwant|startpage)\./.test(host) ? 'search'
       : /(^t\.co|twitter\.com|^x\.com)$/.test(host) ? 'x'
       : /whatsapp/.test(host) ? 'whatsapp'
       : /(^t\.me|telegram)/.test(host) ? 'telegram'
