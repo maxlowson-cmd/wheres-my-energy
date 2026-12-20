@@ -116,7 +116,7 @@ async function stats(url, env) {
 
 /* plain daily totals of page opens, where visits came from, and how far through the slides people get; nothing about any one person is kept */
 const HIT_STEPS = new Set(['britain', 'the-world', 'your-scorecard', 'tap-scorebar', 'your-gas', 'the-whole-country', 'across-britain', 'cost-and-next-24-hours', 'your-area-s-history', 'best-times', 'free-alerts', 'could-you-pay-less', 'where-next', 'tap-next-place', 'tap-share-story', 'tap-welcome-back', 'tap-remind', 'tap-challenge', 'challenge-open', 'tap-moment-share', 'tap-install', 'tap-alerts', 'tap-cleanest-time', 'tap-journey', 'tap-next-stop', 'tap-home-league']);
-const HIT_SOURCES = new Set(['direct', 'instagram', 'facebook', 'search', 'x', 'whatsapp', 'telegram', 'reddit', 'tiktok', 'linkedin', 'other']);
+const HIT_SOURCES = new Set(['direct', 'ai', 'google', 'bing', 'instagram', 'facebook', 'search', 'x', 'whatsapp', 'telegram', 'reddit', 'tiktok', 'linkedin', 'other']);
 const HIT_SQL = 'INSERT INTO hits (day, name, detail, n) VALUES (?1, ?2, ?3, 1) ON CONFLICT (day, name, detail) DO UPDATE SET n = n + 1';
 async function hit(request, env, headers) {
   if (/bot|crawl|spider|slurp|headless|lighthouse|preview/i.test(request.headers.get('User-Agent') || '')) return reply(204, headers);
@@ -186,7 +186,7 @@ async function dashboard(url, env) {
 }
 
 /* a Telegram message at each posting time saying what has changed since the last one, so nobody has to go and look. Silent if nothing changed. */
-const SOURCE_NAMES = { instagram: 'Instagram', facebook: 'Facebook', search: 'search engines', x: 'X', whatsapp: 'WhatsApp', telegram: 'Telegram', reddit: 'Reddit', tiktok: 'TikTok', linkedin: 'LinkedIn', other: 'other sites', direct: 'direct' };
+const SOURCE_NAMES = { ai: 'AI assistants', google: 'Google', bing: 'Bing', instagram: 'Instagram', facebook: 'Facebook', search: 'other search engines', x: 'X', whatsapp: 'WhatsApp', telegram: 'Telegram', reddit: 'Reddit', tiktok: 'TikTok', linkedin: 'LinkedIn', other: 'other sites', direct: 'direct' };
 const signed = (n, word) => `${n > 0 ? '+' : ''}${n} ${word}${Math.abs(n) === 1 ? '' : 's'}`;
 const tally = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 async function numbersUpdate(env, preview) {
