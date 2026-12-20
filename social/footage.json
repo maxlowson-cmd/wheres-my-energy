@@ -23,13 +23,13 @@
     ]
    },
    {
-    "q": "water flowing pipe",
+    "q": "hydroelectric dam water",
     "photo": "hydro",
     "big": "A giant battery",
     "line": "At night it pumps water uphill. When we need it, the water drops back down through the mountain.",
     "must": [
      "water",
-     "pipe|pipeline|tunnel|turbine|hydroelectric|hydropower|dam"
+     "hydroelectric|hydropower|hydro|dam|turbine|penstock|power station|power plant"
     ]
    },
    {
@@ -56,7 +56,7 @@
     "big": "30°C",
     "line": "Here's the easiest energy saving in your house.",
     "must": [
-     "washing machine|washer|laundry"
+     "washing machine|washer"
     ]
    },
    {
@@ -79,12 +79,13 @@
     ]
    },
    {
-    "q": "laundry detergent",
+    "q": "folded laundry",
     "photo": "home",
     "big": "Just as clean",
     "line": "And modern detergents are made to clean at low temperatures.",
     "must": [
-     "detergent|washing powder|washing liquid|laundry"
+     "laundry|clothes|towel|towels|garment|clothing",
+     "fold|folded|folding|stack|pile|neat"
     ]
    }
   ],
@@ -179,7 +180,7 @@
     "big": "81 m blades",
     "line": "Each blade is 81 metres long. Longer than a football pitch is wide.",
     "must": [
-     "wind turbine|windmill|turbine blade|wind farm",
+     "wind turbine|turbine blade|wind farm|turbine",
      "blade|blades|close|closeup|rotor|turning|rotating|spinning"
     ]
    },
@@ -196,7 +197,7 @@
     "big": "Hornsea 2",
     "line": "It's called Hornsea 2, and it's one of the biggest wind farms on Earth.",
     "must": [
-     "wind turbine|wind turbines|windmill|wind farm|wind power",
+     "wind turbine|wind turbines|wind farm|wind power|wind energy|turbine",
      "sea|ocean|offshore|coast|water"
     ]
    }
@@ -227,7 +228,7 @@
     "big": "55 mph",
     "line": "Yes. Most turbines shut down when the wind goes over about 55 miles an hour.",
     "must": [
-     "wind turbine|wind turbines|windmill|wind farm|wind power",
+     "wind turbine|wind turbines|wind farm|wind power|wind energy|turbine",
      "storm|stormy|cloud|clouds|dark|dramatic|weather|rain"
     ]
    },
@@ -237,7 +238,7 @@
     "big": "Blades feathered",
     "line": "They turn their blades edge-on to the wind and stop, to protect themselves.",
     "must": [
-     "wind turbine|wind turbines|windmill|wind farm|wind power"
+     "wind turbine|wind turbines|wind farm|wind power|wind energy|turbine"
     ]
    },
    {
@@ -246,7 +247,7 @@
     "big": "Back in minutes",
     "line": "Once the storm eases, they start up again on their own.",
     "must": [
-     "wind turbine|wind turbines|windmill|wind farm|wind power",
+     "wind turbine|wind turbines|wind farm|wind power|wind energy|turbine",
      "sea|ocean|offshore|coast|water"
     ]
    }
@@ -267,7 +268,8 @@
     "big": "-162°C",
     "line": "These ships carry gas chilled to minus 162 degrees.",
     "must": [
-     "tanker|lng|gas carrier|gas tanker"
+     "tanker|lng|gas carrier|gas tanker",
+     "ship|vessel|sea|ocean|port|harbour|harbor|boat"
     ]
    },
    {
@@ -286,7 +288,8 @@
     "big": "145,000 homes",
     "line": "One of the biggest tankers carries enough for about 145,000 British homes for a whole year.",
     "must": [
-     "tanker|lng|gas carrier|gas tanker"
+     "tanker|lng|gas carrier|gas tanker",
+     "ship|vessel|sea|ocean|port|harbour|harbor|boat"
     ]
    },
    {
@@ -347,7 +350,8 @@
     "big": "Britain first",
     "line": "Britain was the first country on Earth to light its homes with nuclear power.",
     "must": [
-     "london|england|britain|british|uk|united kingdom|scotland|wales"
+     "london|england|britain|british|uk|united kingdom|scotland|wales",
+     "night|lights|evening|illuminated|city lights|dusk"
     ]
    }
   ],
@@ -368,7 +372,7 @@
     "big": "1928",
     "line": "Britain's pylons have barely changed since a design competition in 1928.",
     "must": [
-     "pylon|pylons|power line|power lines|transmission tower|high voltage|electricity tower|power pole"
+     "pylon|pylons|power line|power lines|transmission tower|electricity tower|power pole|overhead line"
     ]
    },
    {
@@ -377,7 +381,7 @@
     "big": "22,000",
     "line": "There are about 22,000 of them in England and Wales.",
     "must": [
-     "pylon|pylons|power line|power lines|transmission tower|high voltage|electricity tower|power pole"
+     "pylon|pylons|power line|power lines|transmission tower|electricity tower|power pole|overhead line"
     ]
    },
    {
@@ -386,7 +390,7 @@
     "big": "400,000 volts",
     "line": "The big ones carry 400,000 volts. The higher the voltage, the less power is lost on the way.",
     "must": [
-     "pylon|pylons|power line|power lines|transmission tower|high voltage|electricity tower|power pole"
+     "pylon|pylons|power line|power lines|transmission tower|electricity tower|power pole|overhead line"
     ]
    },
    {
@@ -426,16 +430,16 @@
     "line": "An LED makes the same light with around 90% less electricity.",
     "must": [
      "led",
-     "bulb|lamp|light|lights|lighting"
+     "bulb|lightbulb|light bulb|lamp"
     ]
    },
    {
-    "q": "cosy living room lamp",
+    "q": "table lamp living room",
     "photo": "home",
     "big": "25 years",
     "line": "And it can last around 25 years.",
     "must": [
-     "lamp|living room|cosy|cozy|interior|home"
+     "lamp|lamps|light bulb|lightbulb|bulb"
     ]
    },
    {
@@ -477,7 +481,7 @@
     "big": "7%",
     "line": "Hinkley Point C will make about 7% of Britain's electricity.",
     "must": [
-     "power plant|power station|cooling tower|cooling towers|nuclear|reactor|chimney|smokestack"
+     "nuclear|reactor|cooling tower|cooling towers"
     ]
    },
    {
@@ -486,7 +490,8 @@
     "big": "6 million homes",
     "line": "That's enough for around 6 million homes.",
     "must": [
-     "london|england|britain|british|uk|united kingdom|scotland|wales"
+     "london|england|britain|british|uk|united kingdom|scotland|wales",
+     "night|lights|evening|illuminated|city lights|dusk"
     ]
    },
    {
@@ -495,7 +500,8 @@
     "big": "No burning",
     "line": "Day and night, wind or no wind, without burning anything.",
     "must": [
-     "power plant|power station|cooling tower|cooling towers|nuclear|reactor|chimney|smokestack"
+     "nuclear|reactor|cooling tower|cooling towers",
+     "steam|vapour|vapor|cooling tower|cooling towers|smoke"
     ]
    }
   ],
@@ -515,7 +521,7 @@
     "big": "That hum",
     "line": "Ever stood near a substation and heard that low hum?",
     "must": [
-     "substation|transformer|switchyard|high voltage"
+     "substation|transformer|switchyard|electrical substation"
     ]
    },
    {
@@ -524,7 +530,7 @@
     "big": "50 Hz",
     "line": "Britain's power flows back and forth 50 times a second.",
     "must": [
-     "pylon|pylons|power line|power lines|transmission tower|high voltage|electricity tower|power pole"
+     "pylon|pylons|power line|power lines|transmission tower|electricity tower|power pole|overhead line"
     ]
    },
    {
@@ -543,7 +549,7 @@
     "big": "Low G",
     "line": "That's close to a low G. The whole grid is singing the same note.",
     "must": [
-     "pylon|pylons|power line|power lines|transmission tower|high voltage|electricity tower|power pole"
+     "pylon|pylons|power line|power lines|transmission tower|electricity tower|power pole|overhead line"
     ]
    }
   ],
@@ -594,7 +600,7 @@
     "big": "Swap the wind",
     "line": "When Denmark's windy, we can buy its wind power. When we're windy, they buy ours.",
     "must": [
-     "wind turbine|wind turbines|windmill|wind farm|wind power"
+     "wind turbine|wind turbines|wind farm|wind power|wind energy|turbine"
     ]
    },
    {
@@ -643,7 +649,7 @@
     "big": "Two way",
     "line": "When Britain is windy, the power goes the other way, and Norway saves its water.",
     "must": [
-     "wind turbine|wind turbines|windmill|wind farm|wind power",
+     "wind turbine|wind turbines|wind farm|wind power|wind energy|turbine",
      "sea|ocean|offshore|coast|water"
     ]
    },
@@ -688,7 +694,7 @@
     "big": "One turn",
     "line": "How much power is in one turn of a wind turbine?",
     "must": [
-     "wind turbine|wind turbines|windmill|wind farm|wind power"
+     "wind turbine|wind turbines|wind farm|wind power|wind energy|turbine"
     ]
    },
    {
@@ -697,7 +703,7 @@
     "big": "107 m blades",
     "line": "The biggest offshore turbines have blades over 100 metres long.",
     "must": [
-     "wind turbine|wind turbines|windmill|wind farm|wind power"
+     "wind turbine|wind turbines|wind farm|wind power|wind energy|turbine"
     ]
    },
    {
@@ -737,8 +743,8 @@
     "big": "1881",
     "line": "In 1881, a small town in Surrey did something no town had done before.",
     "must": [
-     "street|town|village|cobbled|old town|lane",
-     "night|evening|lamp|lamps|lights|lantern"
+     "old town|cobbled|cobblestone|village|historic|medieval|old street|lane|alley",
+     "night|evening|lamp|lamps|lantern|lights"
     ]
    },
    {
@@ -758,7 +764,7 @@
     "big": "Street lights",
     "line": "A water wheel on the River Wey powered the town's street lights.",
     "must": [
-     "street lamp|street lamps|street light|street lights|streetlight|lamppost|lamp post|gas lamp|lantern"
+     "street lamp|street lamps|street light|street lights|streetlight|streetlights|lamppost|lamp post|gas lamp|street lantern"
     ]
    },
    {
@@ -839,7 +845,7 @@
     "big": "Clouds?",
     "line": "Do solar panels work under British clouds?",
     "must": [
-     "cloud|clouds|cloudy|rain|overcast|grey sky"
+     "rain|rainy|overcast|grey sky|gray sky|storm clouds|dark clouds|cloudy"
     ]
    },
    {
@@ -848,7 +854,7 @@
     "big": "Still working",
     "line": "Yes. On a cloudy day they still make power, just less.",
     "must": [
-     "solar panel|solar panels|photovoltaic|solar farm|solar power|solar energy|solar"
+     "solar panel|solar panels|photovoltaic|solar farm|solar energy|solar cell|solar cells|solar module|solar park"
     ]
    },
    {
@@ -857,7 +863,7 @@
     "big": "Cool = good",
     "line": "And panels like the cold. Heat actually makes them less efficient.",
     "must": [
-     "solar panel|solar panels|photovoltaic|solar farm|solar power|solar energy|solar"
+     "solar panel|solar panels|photovoltaic|solar farm|solar energy|solar cell|solar cells|solar module|solar park"
     ]
    },
    {
@@ -866,7 +872,7 @@
     "big": "April to September",
     "line": "Most of their year's power comes from April to September, when the days are long.",
     "must": [
-     "solar panel|solar panels|photovoltaic|solar",
+     "solar panel|solar panels|photovoltaic|solar farm|solar energy|solar cell|solar cells|solar module|solar park",
      "roof|rooftop|house|home"
     ]
    }
@@ -896,7 +902,8 @@
     "big": "The tide",
     "line": "They're turned by the tide, racing between the mainland and Orkney.",
     "must": [
-     "tide|tidal|current|currents|whirlpool|rapids|sea"
+     "sea|ocean|tide|tidal|strait|firth",
+     "current|currents|tide|tidal|whirlpool|rough|waves|surge"
     ]
    },
    {
@@ -906,7 +913,7 @@
     "line": "And unlike wind, we know the tides years in advance, down to the minute.",
     "must": [
      "moon",
-     "sea|ocean|water|waves|coast"
+     "sea|ocean|waves|coast|seascape"
     ]
    },
    {
@@ -937,7 +944,7 @@
     "big": "Big batteries",
     "line": "Those rows of containers are batteries, and they're popping up all over Britain.",
     "must": [
-     "battery|batteries|energy storage"
+     "battery storage|energy storage|battery system|grid battery|grid storage|battery energy"
     ]
    },
    {
@@ -964,7 +971,7 @@
     "big": "Save the wind",
     "line": "And they soak up spare wind power at night, to use when we need it.",
     "must": [
-     "wind turbine|wind turbines|windmill|wind farm|wind power"
+     "wind turbine|wind turbines|wind farm|wind power|wind energy|turbine"
     ]
    }
   ],
@@ -1037,7 +1044,7 @@
     "big": "260 m",
     "line": "The newest turbines off Yorkshire stand 260 metres to the tip of the blade.",
     "must": [
-     "wind turbine|wind turbines|windmill|wind farm|wind power"
+     "wind turbine|wind turbines|wind farm|wind power|wind energy|turbine"
     ]
    },
    {

@@ -8,6 +8,7 @@ clips the posted Reels used (barring a change in Pixabay's likes). Prints:
   - the clip the next Reel of each topic will use, by today's rule (every `must` group matched, nothing grim or abroad,
     no clip a Reel has shown), and how many fresh clips each scene has left
   - contact sheets of both, as base64 JPEG lines between CONTACT SHEET markers, to look at them
+Run it again after changing a scene's search or must list, and look at the NEXT sheet before the Reels use them.
 """
 import base64, io, json, os, pathlib, sys, time, urllib.parse, urllib.request
 

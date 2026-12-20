@@ -59,7 +59,7 @@ def stem(w):
 # Never in a Reel, whatever the search: disasters and decay (a Chernobyl ruin stood in for a power station, 20 Dec audit)
 GRIM = {'chernobyl', 'fukushima', 'pripyat', 'radiation', 'radioactive', 'accident', 'disaster', 'explosion', 'war', 'military',
         'army', 'soldier', 'bomb', 'weapon', 'gun', 'abandoned', 'ruin', 'ruins', 'decay', 'apocalypse', 'zombie', 'horror', 'scary',
-        'creepy', 'halloween', 'death', 'skull'}
+        'creepy', 'halloween', 'death', 'skull', 'derelict', 'wreck', 'shipwreck'}
 # Places abroad, unless the scene is about them (Max, 13 Dec: no footage from around the world for a British story; the
 # 20 Dec audit found Seoul standing in for Britain at night)
 ABROAD = {'seoul', 'korea', 'tokyo', 'japan', 'china', 'shanghai', 'beijing', 'hong kong', 'taiwan', 'singapore', 'bangkok',
