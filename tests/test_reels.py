@@ -268,10 +268,11 @@ class Plan(unittest.TestCase):
             self.assertEqual(sorted(order), sorted(agent.REEL_FORMATS), 'every format stays as a fallback')
         self.assertEqual(len(seen), len(agent.REEL_FORMATS) * len(agent.REEL_STYLES))
 
-    def test_daily_reels_for_two_weeks_then_tuesday_and_friday(self):
+    def test_daily_reels_until_mid_january_then_tuesday_and_friday(self):
         import datetime as dt
-        self.assertTrue(all(agent.reel_evening(dt.date(2026, 12, d)) for d in range(7, 23)))  # extended to 22 Dec (Max, 8 Dec)
-        self.assertEqual([d for d in range(23, 30) if agent.reel_evening(dt.date(2026, 12, d))], [25, 29])  # Fri 25, Tue 29
+        days = [dt.date(2026, 12, 7) + dt.timedelta(days=n) for n in range(42)]  # 7 Dec to 17 Jan (Max, 8 Dec, extended 20 Dec)
+        self.assertTrue(all(agent.reel_evening(d) for d in days))
+        self.assertEqual([d for d in range(18, 25) if agent.reel_evening(dt.date(2027, 1, d))], [19, 22])  # Tue 19, Fri 22
 
     def test_never_the_same_reel_twice_running(self):
         """Read from what was really posted: on 9 Dec a changed format list made a turn counter repeat the night before's Reel."""
@@ -302,12 +303,13 @@ class NoonReel(unittest.TestCase):
             self.assertIn(order[0], agent.NOON_FORMATS)
             self.assertEqual(sorted(order), sorted(agent.REEL_FORMATS), 'the rest still follow, in case none has a story')
 
-    def test_two_reels_a_day_for_two_weeks(self):
+    def test_two_reels_a_day_until_mid_january(self):
         self.assertFalse(agent.reel_noon(dt.date(2026, 12, 8)))
         self.assertTrue(agent.reel_noon(dt.date(2026, 12, 9)))
-        self.assertTrue(agent.reel_noon(dt.date(2026, 12, 22)))
-        self.assertFalse(agent.reel_noon(dt.date(2026, 12, 23)))
-        self.assertTrue(agent.reel_evening(dt.date(2026, 12, 22)))
+        self.assertTrue(agent.reel_noon(dt.date(2026, 12, 23)))
+        self.assertTrue(agent.reel_noon(dt.date(2027, 1, 17)))
+        self.assertFalse(agent.reel_noon(dt.date(2027, 1, 18)))
+        self.assertTrue(agent.reel_evening(dt.date(2027, 1, 17)))
 
 
 class Soundtrack(unittest.TestCase):

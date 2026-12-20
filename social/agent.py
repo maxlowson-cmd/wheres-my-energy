@@ -607,7 +607,7 @@ def publish(image_url, caption=None, story=False, alt=None):
 
 REEL_DAYS = (1, 4)  # Tuesday and Friday: the evening post is a Reel
 REEL_APPROVAL = False  # Max (6 Dec 2026): post Reels straight away; True brings back the Telegram Post it step
-REEL_DAILY_UNTIL = dt.date(2026, 12, 22)  # Max's test: every evening is a Reel; from 9 Dec (his call, 8 Dec) a midday Reel too, so 2 Reels + 1 picture post a day
+REEL_DAILY_UNTIL = dt.date(2027, 1, 17)  # Max's test: every evening is a Reel; from 9 Dec (his call, 8 Dec) a midday Reel too, so 2 Reels + 1 picture post a day. Max (20 Dec): keep it up about 4 more weeks, so every Reel format gets its fair go (FAIR_GO)
 REEL_NOON_FROM = dt.date(2026, 12, 9)
 
 
