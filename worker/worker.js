@@ -158,7 +158,7 @@ async function dashboard(url, env) {
   const [hits, searches, areas, alerts, posts] = await Promise.all([
     all('SELECT day, name, detail, n FROM hits WHERE day >= ?1', since),
     all(`SELECT day, SUM(n) AS n FROM counts WHERE day >= ?1 AND ${CLEAN(2, 3)} GROUP BY day`, since, ...tests),
-    all(`SELECT district, SUM(n) AS n FROM counts WHERE day >= ?1 AND ${CLEAN(2, 3)} GROUP BY district ORDER BY n DESC LIMIT 3000`, month, ...tests),
+    all(`SELECT district, SUM(n) AS n, COUNT(DISTINCT day) AS days, MAX(n) AS peak FROM counts WHERE day >= ?1 AND ${CLEAN(2, 3)} GROUP BY district ORDER BY n DESC LIMIT 3000`, month, ...tests),
     all('SELECT COUNT(*) AS n FROM subscribers WHERE confirmed = 1'),
     all('SELECT media_id, day, type, caption, posted, stats FROM social_posts ORDER BY posted DESC LIMIT 60'),
   ]);
@@ -174,7 +174,8 @@ async function dashboard(url, env) {
   grouped('visit').forEach(([source, n]) => rows.push({ table: 'source', source, visits: n }));
   grouped('view').forEach(([page, n]) => rows.push({ table: 'page', page, views: n }));
   grouped('step').forEach(([step, n]) => rows.push({ table: 'step', step, people: n }));
-  areas.forEach((a) => rows.push({ table: 'area', district: a.district, searches: a.n }));
+  // days: how many different days it was searched on; peak: most searches in one day. Nothing says who searched.
+  areas.forEach((a) => rows.push({ table: 'area', district: a.district, searches: a.n, days: a.days, peak: a.peak }));
   const live = new Map(ig ? ig.media.map((m) => [m.id, m]) : []);
   posts.forEach((p) => {
     const now = live.get(p.media_id), saved = p.stats ? JSON.parse(p.stats) : {};
