@@ -288,7 +288,7 @@ class Plan(unittest.TestCase):
         today = agent.dt.datetime.now(agent.ZoneInfo('Europe/London')).date().isoformat()
         order, _ = agent.reel_plan([{'type': 'reel|then', 'day': today, 'posted': 1}])
         self.assertEqual(order[-1], 'then')
-        self.assertNotIn('two', agent.REEL_FORMATS)
+        self.assertNotIn('cuppa', agent.REEL_FORMATS)  # no kettles (Max, 13 Dec): banned, not judged on its numbers
 
     def test_test_inputs_pick_format_and_look(self):
         with mock.patch.dict(os.environ, {'REEL_FORMAT': 'day', 'REEL_STYLE': 'sunrise'}):

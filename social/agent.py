@@ -621,7 +621,7 @@ def reel_noon(day):
 
 # at midday the day is half forecast, so the midday Reel leads with formats that don't lean on today's whole day
 NOON_FORMATS = ('news', 'clock', 'then', 'world', 'months', 'trend', 'journey')
-REEL_FORMATS = ('news', 'area', 'homes', 'journey', 'price', 'guess', 'then', 'world', 'clock', 'months', 'trend', 'mystery')  # retired 16 Dec after Max's review: fight (text-only rounds, a predictable 3-0), race and day (long silent stretches of bar charts, and wind again), cuppa (kettles, a 7 g difference). Their code stays, so any can come back. Map and no-map formats alternate, so the feed doesn't look the same twice
+REEL_FORMATS = ('news', 'area', 'homes', 'journey', 'price', 'guess', 'race', 'fight', 'then', 'day', 'two', 'world', 'clock', 'months', 'trend', 'mystery')  # map and no-map formats alternate, so the feed doesn't look the same twice. Max, 20 Dec: a format retires on its numbers once it has had a fair go (weak_formats), not after one Reel
 REEL_STYLES = ('dark', 'light', 'sunrise', 'midnight', 'paper')  # the share pictures' three looks plus two Reel-only ones (neon navy, newspaper); they take turns too
 MUSIC = pathlib.Path(__file__).resolve().parent / 'music'  # royalty-free tracks the owner chose (Pixabay licence: social use, no credit needed)
 
@@ -659,10 +659,73 @@ def pick_track(history):
     return tracks[used % len(tracks)]  # take turns, so the same track never plays twice in a row
 
 
-RETIRED_FORMATS = ('fight', 'race', 'day', 'cuppa', 'two')  # two: always the same two extremes (North Scotland vs South Wales); the area series covers every region
+BANNED_FORMATS = ('cuppa',)  # Max's rule, not the numbers: no kettles (13 Dec). A test run can still draw it
+FAIR_GO = 3  # Max, 20 Dec: retire weak Reels, but a barely tested one gets a few goes first. A format is judged after this many
+SETTLED_DAYS = 3  # Trial Reels are tried on non-followers and pushed further (or not) within about 72 hours: judge views after that
+RECENT_REELS = 6  # a format posted in the last 6 Reels never goes first, so a format still on trial doesn't run twice in a row
+
+
+def reel_kind(row):
+    parts = str(row.get('type', '')).split('|')
+    return parts[1] if parts[0] == 'reel' and len(parts) > 1 else None
+
+
+def reel_scores(history):
+    """How each Reel format has done: {format: [views of each Reel old enough to judge]}, and the bar a Reel must beat to
+    count as a hit, twice the typical (median) Reel. Every Reel is a Trial Reel, shown to about 100 non-followers first;
+    one with twice the typical views was pushed past them. No bar until 6 Reels can be judged."""
+    now, scores = time.time() * 1000, {}
+    for r in history:
+        kind, views = reel_kind(r), (r.get('stats') or {}).get('views')
+        try:
+            settled = now - float(r.get('posted')) >= SETTLED_DAYS * 86400 * 1000
+        except (TypeError, ValueError):
+            settled = False
+        if kind and isinstance(views, (int, float)) and settled:
+            scores.setdefault(kind, []).append(views)
+    pool = sorted(v for vs in scores.values() for v in vs)
+    bar = 2 * pool[len(pool) // 2] if len(pool) >= 6 else None
+    return scores, bar
+
+
+def weak_formats(history):
+    """Formats that have had a fair go (FAIR_GO judged Reels) and never once beat the bar: retired until their Reels drop out of
+    the history the relay keeps (the last 200 posts, about two months), when they get a fresh go."""
+    scores, bar = reel_scores(history)
+    return {f for f, views in scores.items() if bar and len(views) >= FAIR_GO and max(views) < bar}
+
+
+def told_lately(history, f, days=None):
+    """Whether format f went out within the evergreen wait (rows carry 'day' YYYY-MM-DD, or 'posted' in epoch ms)."""
+    today = dt.datetime.now(ZoneInfo('Europe/London')).date()
+    for r in history:
+        if reel_kind(r) == f:
+            try:
+                when = dt.date.fromisoformat(str(r['day'])[:10]) if r.get('day') else dt.datetime.fromtimestamp(r['posted'] / 1000, ZoneInfo('Europe/London')).date()
+                if (today - when).days < (days or EVERGREEN_DAYS):
+                    return True
+            except (ValueError, TypeError, KeyError):
+                pass
+    return False
+
+
+def testing(history):
+    """Page formats still on trial that could go out now (an evergreen told in the last six weeks has to wait): while there
+    are any, evenings test them and lunchtime keeps the proven Reels (record news, else footage or the data series)."""
+    return {f for f in on_trial(history) & set(REEL_FORMATS) - {'news'} if not (f in EVERGREEN and told_lately(history, f))}
+
+
+def on_trial(history):
+    """Formats posted fewer than FAIR_GO times: they go first, so each gets its few goes quickly (Max, 20 Dec)."""
+    goes = {}
+    for r in history:
+        kind = reel_kind(r)
+        if kind:
+            goes[kind] = goes.get(kind, 0) + 1
+    return {f for f in REEL_FORMATS + ('footage', 'coming') if goes.get(f, 0) < FAIR_GO}
 EVERGREEN = ('then', 'trend', 'months')  # the same story every time (history, yearly and monthly figures barely move): once in 6 weeks, else they're reruns
 EVERGREEN_DAYS = 42
-WIND_FORMATS = ('price', 'months')  # formats that are always about wind
+WIND_FORMATS = ('price', 'race', 'months')  # formats that are always about wind
 
 
 def recent_fuels(history, n=2):
@@ -702,19 +765,11 @@ def reel_plan(history, slot=None):
         order = sorted(REEL_FORMATS, key=lambda f: (-last.get(f, 10 ** 6), REEL_FORMATS.index(f)))
     else:
         order = list(REEL_FORMATS[used % k:] + REEL_FORMATS[:used % k])
-    today = dt.datetime.now(ZoneInfo('Europe/London')).date()
-    def lately(f):
-        for r in history:
-            parts = str(r.get('type', '')).split('|')
-            if parts[0] == 'reel' and len(parts) > 1 and parts[1] == f:
-                try:  # rows carry 'day' (YYYY-MM-DD) and 'posted' (epoch ms)
-                    when = dt.date.fromisoformat(str(r['day'])[:10]) if r.get('day') else dt.datetime.fromtimestamp(r['posted'] / 1000, ZoneInfo('Europe/London')).date()
-                    if (today - when).days < EVERGREEN_DAYS:
-                        return True
-                except (ValueError, TypeError, KeyError):
-                    pass
-        return False
-    stale = [f for f in order if f in EVERGREEN and lately(f)]
+    recent = {reel_kind(r) for r in [r for r in sorted(history, key=lambda r: str(r.get('posted', '')), reverse=True) if reel_kind(r)][:RECENT_REELS]}
+    fresh = lambda f: f not in recent  # not one of the last few Reels
+    trial = on_trial(history)
+    order = [f for f in order if f in trial and fresh(f)] + [f for f in order if not (f in trial and fresh(f))]  # still on trial: goes first
+    stale = [f for f in order if f in EVERGREEN and told_lately(history, f)]
     order = [f for f in order if f not in stale] + stale  # a rerun only if nothing else has a story
     if 'wind' in recent_fuels(history):  # Max, 14 Dec: nearly every Reel was about wind; wind-only formats wait their turn
         order = [f for f in order if f not in WIND_FORMATS] + [f for f in order if f in WIND_FORMATS]
@@ -723,7 +778,9 @@ def reel_plan(history, slot=None):
         order = ['news'] + [f for f in order if f != 'news']  # the lunchtime Reel is yesterday's news, whenever there's a story
     elif slot == 'pm':
         order = [f for f in order if f != 'news'] + ['news']  # the evening leaves the news to lunchtime, so it isn't told twice
-    if os.environ.get('REEL_FORMAT') in REEL_FORMATS + RETIRED_FORMATS:  # a test run can still draw a retired format
+    weak = weak_formats(history)
+    order = [f for f in order if f not in weak] + [f for f in order if f in weak]  # retired: only if nothing else has a story
+    if os.environ.get('REEL_FORMAT') in REEL_FORMATS + BANNED_FORMATS:  # a test run can still draw a banned format
         order = [os.environ['REEL_FORMAT']]
     style = os.environ.get('REEL_STYLE') if os.environ.get('REEL_STYLE') in REEL_STYLES else REEL_STYLES[(used if math.gcd(k, len(REEL_STYLES)) == 1 else used // k + used) % len(REEL_STYLES)]
     return order, style
@@ -1090,8 +1147,10 @@ def footage_turn(history, slot):
     if want:
         return want in ('footage', 'coming')
     if slot == 'noon':
-        return 'after_news'
+        return True if 'news' in weak_formats(history) else 'after_news'
     if slot == 'pm':
+        if testing(history):  # Max, 20 Dec: untried formats get their few goes; evenings are theirs until each has had them
+            return False
         evenings = [r for r in sorted(history, key=lambda r: r.get('posted', 0), reverse=True)
                     if str(r.get('type', '')).startswith('reel') and posted_slot(r) == 'pm']
         return not evenings or not str(evenings[0].get('type', '')).startswith(('reel|footage', 'reel|coming'))
@@ -1133,6 +1192,9 @@ def data_turn(history):
     want = os.environ.get('REEL_FORMAT')
     if want in ('footage', 'coming'):
         return want == 'coming'
+    weak = weak_formats(history) & {'footage', 'coming'}
+    if len(weak) == 1:  # one side has had its fair go and never got past the trial audience: the other takes its turns
+        return 'footage' in weak
     for r in sorted(history, key=lambda r: r.get('posted', 0), reverse=True):
         t = str(r.get('type', ''))
         if t.startswith('reel|coming'):

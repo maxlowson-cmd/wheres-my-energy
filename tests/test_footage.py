@@ -2,7 +2,7 @@
 
 Run: python -m unittest discover -s tests -v
 """
-import datetime as dt, io, json, os, pathlib, re, sys, tempfile, unittest
+import datetime as dt, io, json, os, pathlib, re, sys, tempfile, time, unittest
 from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -87,10 +87,15 @@ class Turns(unittest.TestCase):
     def test_noon_tries_news_first(self):
         self.assertEqual(agent.footage_turn([], 'noon'), 'after_news')
 
-    def test_evenings_alternate(self):
-        self.assertTrue(agent.footage_turn([], 'pm'))
-        self.assertFalse(agent.footage_turn([posted(20, 'reel|footage|topic:x')], 'pm'))
-        self.assertTrue(agent.footage_turn([posted(20, 'reel|race', 2), posted(20, 'reel|footage|topic:x', 1)], 'pm'))
+    def test_evenings_alternate(self):  # once every format has had its fair go
+        tried = [{'type': f'reel|{f}', 'posted': 1000 + n} for f in agent.REEL_FORMATS for n in range(agent.FAIR_GO)]
+        self.assertTrue(agent.footage_turn(tried, 'pm'))
+        self.assertFalse(agent.footage_turn(tried + [posted(20, 'reel|footage|topic:x')], 'pm'))
+        self.assertTrue(agent.footage_turn(tried + [posted(20, 'reel|race', 2), posted(20, 'reel|footage|topic:x', 1)], 'pm'))
+
+    def test_evenings_test_untried_formats_first(self):  # Max, 20 Dec: barely tested Reels get a few goes
+        self.assertFalse(agent.footage_turn([], 'pm'))
+        self.assertEqual(agent.footage_turn([], 'noon'), 'after_news', 'lunchtime keeps the proven Reels')
 
     def test_test_input_wins(self):
         with mock.patch.dict(os.environ, {'REEL_FORMAT': 'footage'}):
@@ -164,6 +169,45 @@ class Places(unittest.TestCase):
         self.assertIn('Search your area', footage.CTA_LINE)
         self.assertNotIn('postcode', footage.CTA_LINE.lower())
         self.assertNotIn('postcode', agent.SITE_CTA.lower())
+
+class FairGo(unittest.TestCase):  # Max, 20 Dec: retire weak Reels, but barely tested ones get a few goes first
+    DAY = 86400 * 1000
+
+    def reel(self, kind, views=None, days_ago=10):
+        return {'type': f'reel|{kind}', 'posted': int(time.time() * 1000 - days_ago * self.DAY), 'stats': {'views': views} if views is not None else None}
+
+    def typical(self):  # six ordinary Reels of other kinds, about 200 views each: the bar is twice that
+        return [self.reel(f'other{n}', v) for n, v in enumerate((150, 180, 200, 200, 220, 250))]
+
+    def test_three_flops_retire_a_format(self):
+        h = self.typical() + [self.reel('race', v) for v in (120, 130, 150)]
+        self.assertIn('race', agent.weak_formats(h))
+        self.assertEqual(agent.reel_plan(h, 'pm')[0][-1], 'race', 'retired: only if nothing else has a story')
+
+    def test_two_flops_are_not_a_fair_go(self):
+        self.assertNotIn('race', agent.weak_formats(self.typical() + [self.reel('race', v) for v in (120, 130)]))
+
+    def test_one_hit_in_three_keeps_a_format(self):
+        self.assertNotIn('race', agent.weak_formats(self.typical() + [self.reel('race', v) for v in (120, 900, 130)]))
+
+    def test_a_reel_is_judged_after_its_trial_days(self):
+        h = self.typical() + [self.reel('race', v) for v in (120, 130)] + [self.reel('race', 100, days_ago=1)]
+        self.assertNotIn('race', agent.weak_formats(h))
+
+    def test_no_judging_without_enough_reels(self):
+        self.assertFalse(agent.weak_formats([self.reel('race', v) for v in (10, 20, 30)]))
+
+    def test_untried_formats_go_first_but_never_twice_running(self):
+        tried = [self.reel(f, days_ago=20 + n) for f in agent.REEL_FORMATS if f != 'mystery' for n in range(agent.FAIR_GO)]
+        self.assertEqual(agent.reel_plan(tried + [self.reel('mystery', days_ago=30)], 'pm')[0][0], 'mystery')
+        self.assertNotEqual(agent.reel_plan(tried + [self.reel('mystery', days_ago=0)], 'pm')[0][0], 'mystery')
+
+    def test_a_weak_side_gives_its_turns_away(self):
+        h = self.typical() + [self.reel('coming', v) for v in (100, 110, 120)] + [self.reel('footage', days_ago=0)]
+        self.assertFalse(agent.data_turn(h), 'the data series flopped three times: footage keeps the slot')
+        h = self.typical() + [self.reel('news', v) for v in (100, 110, 120)]
+        self.assertIs(agent.footage_turn(h, 'noon'), True, 'a news Reel that never got past its trial audience stops leading lunchtime')
+
 
 class Variety(unittest.TestCase):  # Max, 14 Dec: nearly every Reel was about wind
     def test_recent_fuels(self):
