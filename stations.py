@@ -82,7 +82,8 @@ def catalogue(facts):
             if not hit:
                 continue
             key, raw, lat, lon = hit
-        s = found.setdefault(key, {'raw': raw, 'lat': lat, 'lon': lon, 'cap': 0, 'mw': 0, 'fuels': collections.Counter(), 'company': collections.Counter(), 'pumped': False})
+        s = found.setdefault(key, {'raw': raw, 'lat': lat, 'lon': lon, 'cap': 0, 'mw': 0, 'fuels': collections.Counter(), 'company': collections.Counter(), 'pumped': False, 'units': []})
+        s['units'].append(u['unit'])
         s['cap'] += u['capacity_mw']; s['mw'] += running.get(u['unit'], 0)
         s['fuels'][f] += u['capacity_mw']; s['company'][u['company']] += u['capacity_mw']
         s['pumped'] |= u['fuel'] == 'PS'
@@ -95,14 +96,14 @@ def catalogue(facts):
         title = display(name, fuel, s['pumped'])
         if title in by_title:  # one farm listed twice (the dictionary and the renewables database): one page, both parts added
             t = by_title[title]
-            t['cap'] += s['cap']; t['mw'] = min(t['mw'] + s['mw'], t['cap'])
+            t['cap'] += s['cap']; t['mw'] = min(t['mw'] + s['mw'], t['cap']); t['units'] += s['units']
             continue
         if s['cap'] < MIN_MW:
             continue
         sl = unique(slug(title), used)
         by_title[title] = row = {'type': 'station', 'name': title, 'short': name, 'geo_name': model_tidy(s['raw']), 'slug': sl, 'lat': s['lat'], 'lon': s['lon'],
                     'cap': s['cap'], 'mw': min(s['mw'], s['cap']), 'fuel': fuel, 'reel_key': 'st:' + model_tidy(s['raw']).replace(' Energy', '').replace(' Power Station', ''), 'kind': kind(fuel, s['pumped'], s['raw']),
-                    'company': clean_company(s['company'].most_common(1)[0][0])}
+                    'company': clean_company(s['company'].most_common(1)[0][0]), 'units': list(s['units'])}
         out.append(row)
 
     add_years(out)
@@ -264,6 +265,7 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
 
     live = sorted((s for s in cat if s['type'] == 'station'), key=lambda s: -s['mw'])
     rank = {s['slug']: i + 1 for i, s in enumerate(x for x in live if x['mw'] > 0)}
+    hist = load_history(live)
     projects = [s for s in cat if s['type'] == 'project']
     out_dir = site / 'station'
     out_dir.mkdir(exist_ok=True)
@@ -326,12 +328,13 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
             tonnes = s['mw'] * g / 1000  # 1 MW for an hour is 1,000 kWh, so MW x g/kWh is kg an hour
             lead = (f"Yes: {mw_words(s['mw'])} at {stamp}, {pct:.0f}% of its full power." if on else
                     f"No: it isn't sending power to the grid at {stamp}. " + IDLE.get(s['fuel'], ''))
+            trends, sheet = trend_sheet(s, hist, per_home, g)
             tiles = [
-                ('Live now', mw_words(s['mw']) if on else 'Off', 'updated every 30 minutes' if on else 'Not running this half hour', 'live' if on else 'off'),
-                ('Rank now', f"#{rank[s['slug']]}" if on else 'Not running', f"of {len(rank)} stations running" if on else '', ''),
+                ('Live now', mw_words(s['mw']) if on else 'Off', 'updated every 30 minutes' if on else 'Not running this half hour', 'live' if on else 'off', trends.get('out')),
+                ('Rank now', f"#{rank[s['slug']]}" if on else 'Not running', f"of {len(rank)} stations running" if on else '', '', trends.get('rank')),
                 ('Full power', mw_words(s['cap']), s['kind'].capitalize(), ''),
-                ('Carbon now', f"{tonnes:,.0f} t CO2/hour" if g else '0 t CO2/hour', f"{s['fuel'].capitalize()} at {g} g per kWh" if g else 'No carbon at the chimney', ''),
-                ('Homes it covers now', f"{homes:,.0f}" if on else '0', 'at average use, if kept up all year', ''),
+                ('Carbon now', f"{tonnes:,.0f} t CO2/hour" if g else '0 t CO2/hour', f"{s['fuel'].capitalize()} at {g} g per kWh" if g else 'No carbon at the chimney', '', trends.get('co2')),
+                ('Homes it covers now', f"{homes:,.0f}" if on else '0', 'at average use, if kept up all year', '', trends.get('homes')),
                 ('Year commissioned', ', '.join(str(y) for y in s.get('years', [])) or 'Unknown', s.get('years_note', ''), ''),
                 ('Expected closure', extra.get('closure', 'Unknown'), '', ''),
                 ('Build cost', extra.get('cost', 'Unknown'), '', ''),
@@ -341,7 +344,7 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
             note = ('Live output is the station\'s own plan for this half hour, as sent to the grid; updated every 30 minutes. '
                     'Year commissioned from the government\'s list of UK power stations (DUKES 5.11). Carbon uses standard factors per fuel.'
                     + (f' Closure: <a href="{esc(extra["url"])}">{esc(extra["source"])}</a>.' if extra.get('url') else ''))
-            body = [f'<h1>Is {esc(s["name"])} running right now?</h1>', f'<p class="lead">{esc(lead)}</p>', gauges(pct, 100 * s['mw'] / grid_total if grid_total else 0, station_maps.colour_of(s), s['short']) + tile_grid(tiles), f'<p class="small">{note}</p>', pic]
+            body = [f'<h1>Is {esc(s["name"])} running right now?</h1>', f'<p class="lead">{esc(lead)}</p>', gauges(pct, 100 * s['mw'] / grid_total if grid_total else 0, station_maps.colour_of(s), s['short'], trends) + tile_grid(tiles) + sheet, f'<p class="small">{note}</p>', pic]
             served = sorted(supply.get(s['geo_name'], []), key=lambda x: -x[0]) if on else []
             if served:
                 body.append(f'<h2>Where {esc(s["name"])}\'s power is most likely going</h2>'
@@ -572,21 +575,37 @@ FILTER_JS = """<script>
   }
   bs.forEach(function (b) { b.addEventListener('click', function () { var stuck = bar.classList.contains('stuck'); show(b.dataset.f); if (stuck) t.scrollIntoView(); }); });
   var h = location.hash.slice(1); if (h && document.querySelector('.filters button[data-f="' + h + '"]')) show(h);
+  // one coloured pill glides to the button you pick, instead of the colour jumping
+  if (bar) {
+    var pill = document.createElement('i'); pill.className = 'fpill'; bar.insertBefore(pill, bar.firstChild); bar.classList.add('glide');
+    var move = function (now) {
+      var b = bar.querySelector('button[aria-pressed=true]'); if (!b) { pill.style.opacity = 0; return; }
+      if (now) { pill.style.transition = 'none'; }
+      pill.style.opacity = 1; pill.style.left = b.offsetLeft + 'px'; pill.style.top = b.offsetTop + 'px';
+      pill.style.width = b.offsetWidth + 'px'; pill.style.height = b.offsetHeight + 'px';
+      if (now) { void pill.offsetWidth; pill.style.transition = ''; }
+    };
+    document.addEventListener('wme-fuel', function () { move(false); });
+    addEventListener('resize', function () { move(true); }); addEventListener('scroll', function () { if (bar.classList.contains('stuck') !== bar._s) { bar._s = bar.classList.contains('stuck'); requestAnimationFrame(function () { move(true); }); } }, { passive: true });
+    move(true);
+  }
 })();
 </script>"""
 
 
-def gauges(pct, share, colour, name):
-    """Two big rings: how hard the station is running, and how much of Britain's electricity it makes right now."""
-    def ring(v, big, label, sub):
+def gauges(pct, share, colour, name, trends=None):
+    """Two big rings: how hard the station is running, and how much of Britain's electricity it makes right now. With trends, each opens its 12-month chart."""
+    trends = trends or {}
+    def ring(v, big, label, sub, key):
         c = 2 * 3.14159 * 42
-        return (f'<div class="gauge"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" class="track"/>'
+        tag = (f'<button type="button" class="gauge trend" data-trend="{key}" aria-haspopup="dialog">' if trends.get(key) else '<div class="gauge">')
+        return (f'{tag}<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" class="track"/>'
                 f'<circle cx="50" cy="50" r="42" class="val" stroke="{colour}" stroke-dasharray="{c * min(v, 100) / 100:.1f} {c:.1f}" transform="rotate(-90 50 50)"/>'
                 f'<text x="50" y="50" text-anchor="middle" dominant-baseline="central" class="gt">{big}</text></svg>'
-                f'<p><strong>{esc(label)}</strong><br><span>{esc(sub)}</span></p></div>')
+                f'<p><strong>{esc(label)}</strong><br><span>{esc(sub)}</span></p>' + ('<em>12-month trend &rsaquo;</em></button>' if trends.get(key) else '</div>'))
     one_in = f'about 1 in every {round(100 / share):,} units' if share >= .2 else 'a small slice'
-    return ('<div class="gauges">' + ring(pct, f'{pct:.0f}%', 'of full power', f'how hard {name} is running now')
-            + ring(share, f'{share:.1f}%' if share < 10 else f'{share:.0f}%', "of Britain's electricity", one_in + ' on the grid right now') + '</div>')
+    return ('<div class="gauges">' + ring(pct, f'{pct:.0f}%', 'of full power', f'how hard {name} is running now', 'pct')
+            + ring(share, f'{share:.1f}%' if share < 10 else f'{share:.0f}%', "of Britain's electricity", one_in + ' on the grid right now', 'share') + '</div>')
 
 
 WHEEL_JS = """
@@ -659,7 +678,7 @@ SHOWCASE = ''
 SHOWCASE_CSS = '''<style>
   .showcase { display: grid; gap: 12px; margin-top: 1.2rem; }
   @media (min-width: 760px) { .showcase { grid-template-columns: 1fr 1fr; } }
-  .sc { display: flex; flex-direction: column; gap: .5rem; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 1.1rem 1.2rem; color: var(--ink); text-decoration: none; }
+  .sc { display: flex; flex-direction: column; gap: .5rem; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 1.1rem 1.2rem; color: var(--ink); text-decoration: none; position: relative; cursor: pointer; }
   .sc h2 { font-size: clamp(1.25rem, 4.2vw, 1.55rem); margin: 0; }
   .scbody { display: grid; grid-template-columns: 38% 1fr; gap: 14px; align-items: center; }
   .scmap svg { width: 100%; height: auto; display: block; } .gbland { fill: var(--line); stroke: none; }
@@ -670,6 +689,8 @@ SHOWCASE_CSS = '''<style>
   .chips { display: flex; flex-direction: column; gap: .45rem; margin: 0; font-size: .88rem; font-weight: 600; } .chips span { display: flex; align-items: center; gap: .35rem; }
   .sc .eyebrow.small { margin: 0 0 .3rem; }
   .scgo { display: block; margin-top: auto; text-align: center; color: var(--go-ink) !important; background: var(--go); border-radius: 10px; padding: .8rem 1.1rem; font-weight: 700; text-decoration: none; }
+  .scgo::after { content: ''; position: absolute; inset: 0; border-radius: 14px; }
+  .sclist a { position: relative; z-index: 1; }
 </style>'''
 
 
@@ -708,8 +729,118 @@ def showcase(maps, live, running, top, coming, next_on, due, today, stamp):
 
 
 def tile_grid(tiles):
-    return '<div class="tiles">' + ''.join(f'<div class="tile {cls}"><span>{esc(k)}</span><b>{esc(v)}</b>' + (f'<small>{esc(sub)}</small>' if sub else '') + '</div>'
-                                           for k, v, sub, cls in tiles) + '</div>'
+    """Fact cards. A card with a trend key is a button that opens its 12-month chart."""
+    def one(k, v, sub, cls, trend=None):
+        inner = f'<span>{esc(k)}</span><b>{esc(v)}</b>' + (f'<small>{esc(sub)}</small>' if sub else '')
+        if trend:
+            return f'<button type="button" class="tile {cls} trend" data-trend="{trend}" aria-haspopup="dialog">{inner}<em>12-month trend &rsaquo;</em></button>'
+        return f'<div class="tile {cls}">{inner}</div>'
+    return '<div class="tiles">' + ''.join(one(*t) for t in tiles) + '</div>'
+
+
+def load_history(live):
+    """Weekly average output for the last 52 weeks per station (data/unit_history.json, from tools/fetch_history.py), and each week's rank."""
+    try:
+        h = json.loads((D / 'unit_history.json').read_text(encoding='utf8'))
+    except (OSError, ValueError):
+        return None
+    weeks, units = h['weeks'], h['units']
+    series = {}
+    for s in live:
+        rows = [units[u] for u in s.get('units', []) if u in units]
+        if rows:
+            series[s['slug']] = [min(sum(r[i] for r in rows), s['cap']) for i in range(len(weeks))]
+    ranks = {k: [None] * len(weeks) for k in series}
+    for i in range(len(weeks)):
+        order = sorted((k for k in series if series[k][i] > 0), key=lambda k: -series[k][i])
+        for n, k in enumerate(order):
+            ranks[k][i] = n + 1
+    return {'weeks': [dt.date.fromisoformat(w) for w in weeks], 'out': series, 'rank': ranks, 'gb': h.get('gb') or []}
+
+
+def line_chart(weeks, vals, colour, fmt, label, invert=False):
+    """A 12-month line with a dashed, labelled average, month names along the bottom. invert puts the smallest number at the top (for ranks)."""
+    W, H, L, R, T, B = 340, 180, 52, 8, 14, 24
+    pts = [(i, v) for i, v in enumerate(vals) if v is not None]
+    if len(pts) < 2:
+        return ''
+    lo, hi = min(v for _, v in pts), max(v for _, v in pts)
+    if invert:
+        lo, hi = 1, max(hi, 2)
+    else:
+        lo = 0
+        hi = hi or 1
+    pad = (hi - lo) * .12 or 1
+    top = hi + pad
+    x = lambda i: L + (W - L - R) * i / (len(vals) - 1)
+    y = (lambda v: T + (H - T - B) * (v - lo) / (top - lo)) if invert else (lambda v: H - B - (H - T - B) * (v - lo) / (top - lo))
+    line = ' '.join(f'{x(i):.1f},{y(v):.1f}' for i, v in pts)
+    base = T if invert else H - B
+    area = f'M{x(pts[0][0]):.1f},{base} L' + ' L'.join(f'{x(i):.1f},{y(v):.1f}' for i, v in pts) + f' L{x(pts[-1][0]):.1f},{base}Z'
+    avg = sum(v for _, v in pts) / len(pts)
+    ticks = ''.join(f'<text x="{x(i):.1f}" y="{H - 6}" text-anchor="middle">{w:%b}</text>' for i, w in enumerate(weeks)
+                    if (i == 0 or weeks[i - 1].month != w.month) and w.month % 3 == 1 and 0 < i < len(weeks) - 2)
+    ya = y(avg)
+    return (f'<svg class="tchart" viewBox="0 0 {W} {H}" role="img" aria-label="{esc(label)}">'
+            f'<path d="{area}" fill="{colour}" opacity=".14"/><polyline points="{line}" fill="none" stroke="{colour}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>'
+            f'<line x1="{L}" x2="{W - R}" y1="{ya:.1f}" y2="{ya:.1f}" class="avg"/>'
+            f'<text x="{W - R}" y="{ya - 5:.1f}" text-anchor="end" class="avgl">Average {esc(fmt(avg))}</text>'
+            f'<line x1="{L}" x2="{W - R}" y1="{H - B}" y2="{H - B}" class="axis"/>{ticks}'
+            f'<text x="{L - 6}" y="{y(hi) + 3:.1f}" text-anchor="end">{esc(fmt(hi))}</text><text x="{L - 6}" y="{y(lo) + 3:.1f}" text-anchor="end">{esc(fmt(lo))}</text></svg>')
+
+
+def trend_sheet(s, hist, per_home, g):
+    """The 12-month charts behind the live fact cards, in one pop-up sheet. Returns ({card: key}, html)."""
+    if not hist or s['slug'] not in hist['out']:
+        return {}, ''
+    weeks, mw, rk = hist['weeks'], hist['out'][s['slug']], hist['rank'][s['slug']]
+    if not any(mw):
+        return {}, ''
+    colour = station_maps.colour_of(s)
+    span = f"{weeks[0]:%B %Y} to {(weeks[-1] + dt.timedelta(days=6)):%B %Y}"
+    busiest, quietest = max(range(len(mw)), key=lambda i: mw[i]), min(range(len(mw)), key=lambda i: mw[i])
+    wk = lambda i: f"week of {weeks[i].day} {weeks[i]:%B}"
+    off = sum(1 for v in mw if v == 0)
+    charts = {
+        'out': ('Output, week by week', line_chart(weeks, mw, colour, lambda v: f'{v / 1000:.1f} GW' if v >= 1000 else f'{v:,.0f} MW', f'{s["short"]} average output each week'),
+                f"Busiest: {wk(busiest)}, averaging {mw_words(mw[busiest])}. Quietest: {wk(quietest)}, {mw_words(mw[quietest]) if mw[quietest] else 'off'}."
+                + (f" It was off for {off} of the {len(mw)} weeks." if off else '')),
+        'rank': ('Rank among Britain\'s big stations, week by week', line_chart(weeks, rk, colour, lambda v: f'#{v:.0f}', f'{s["short"]} rank each week', invert=True),
+                 f"Its best week ranked #{min(r for r in rk if r)}. Weeks it didn't run aren't ranked." if any(rk) else ''),
+        'homes': ('Homes its output would cover, week by week', line_chart(weeks, [homes_now(v, per_home) for v in mw], colour, lambda v: f'{v:,.0f}', f'{s["short"]} homes covered each week'),
+                  'At average home use, if that week\'s output were kept up all year.'),
+    }
+    charts['pct'] = ('How hard it ran, % of full power, week by week', line_chart(weeks, [100 * v / s['cap'] for v in mw], colour, lambda v: f'{v:.0f}%', f'{s["short"]} % of full power each week'),
+                     f"Across the year it ran at {100 * sum(mw) / len(mw) / s['cap']:.0f}% of its full power on average.")
+    gb = hist['gb']
+    if len(gb) == len(mw) and any(gb):
+        share = [100 * v / t if t else None for v, t in zip(mw, gb)]
+        charts['share'] = ("Its share of Britain's electricity, week by week", line_chart(weeks, share, colour, lambda v: f'{v:.1f}%' if v < 10 else f'{v:.0f}%', f'{s["short"]} share of Britain each week'),
+                           f"About {100 * sum(mw) / sum(t for t in gb if t):.1f}% of all the electricity on Britain's grid over the year.")
+    if g:
+        charts['co2'] = ('Carbon, tonnes an hour, week by week', line_chart(weeks, [v * g / 1000 for v in mw], '#c0563f', lambda v: f'{v:,.0f} t', f'{s["short"]} carbon each week'),
+                         f"About {sum(mw) * g / 1000 * 168 / 1e6:,.1f} million tonnes of CO2 over the year, at {g} g per kWh." if sum(mw) * g / 1000 * 168 >= 1e6 else
+                         f"About {sum(mw) * g / 1000 * 168:,.0f} tonnes of CO2 over the year, at {g} g per kWh.")
+    keys = {k: k for k, (_, c, _) in charts.items() if c}
+    panes = ''.join(f'<section data-pane="{k}" hidden><h2>{esc(t)}</h2>{c}<p class="small">{esc(note)}</p></section>' for k, (t, c, note) in charts.items() if c)
+    return keys, (f'<dialog class="tsheet" id="tsheet"><button type="button" class="tclose" aria-label="Close">&times;</button>'
+                  f'<p class="eyebrow">{esc(s["name"])} &middot; {esc(span)}</p>{panes}'
+                  f'<p class="small">Weekly averages of what the station actually sent to the grid, from the grid\'s settlement data. Dashed line: the 12-month average.</p></dialog>' + TREND_JS)
+
+
+TREND_JS = """<script>
+(function () {
+  var d = document.getElementById('tsheet'); if (!d || !d.showModal) return;
+  document.querySelectorAll('.tile.trend, .gauge.trend').forEach(function (b) {
+    b.addEventListener('click', function () {
+      d.querySelectorAll('[data-pane]').forEach(function (p) { p.hidden = p.dataset.pane !== b.dataset.trend; });
+      d.showModal();
+    });
+  });
+  d.querySelector('.tclose').addEventListener('click', function () { d.close(); });
+  d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
+})();
+</script>"""
 
 
 def distance(m):
@@ -754,6 +885,10 @@ PAGE_CSS = """  .filters { display: grid !important; grid-template-columns: repe
   .filters button svg { grid-row: 1 / 3; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .filters button b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .filters button span { font-size: .76rem !important; white-space: nowrap; }
   .filters button[aria-pressed=true] svg { color: inherit !important; }
+  .filters.glide { position: relative; } .filters.glide.stuck { position: fixed; }
+  .filters .fpill { position: absolute; z-index: 0; border-radius: 12px; background: var(--brand); pointer-events: none; transition: left .32s cubic-bezier(.3,1.3,.5,1), top .32s cubic-bezier(.3,1.3,.5,1), width .32s, height .32s; }
+  .filters.glide button { position: relative; z-index: 1; transition: color .2s; } .filters.glide button[aria-pressed=true] { background: transparent !important; border-color: transparent !important; }
+  @media (prefers-reduced-motion: reduce) { .filters .fpill { transition: none; } }
   .allmap { height: 460px; margin: .4rem 0 .2rem; } .allmap > p { padding: 1rem; color: var(--muted); } .leaf.big { height: 100%; }
   @media (max-width: 600px) { .allmap { height: 380px; } }
   .leaf { position: relative; } .wheeltip { position: absolute; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.45);
@@ -770,6 +905,18 @@ PAGE_CSS = """  .filters { display: grid !important; grid-template-columns: repe
   .tile small { display: block; font-size: .82rem; color: var(--muted); line-height: 1.3; margin-top: .15rem; }
   .tile.live { border-color: var(--brand); } .tile.live b::before { content: ''; display: inline-block; width: .55em; height: .55em; border-radius: 50%; background: #2fbf71; margin-right: .35em; vertical-align: .12em; animation: pulse 1.6s infinite; }
   .tile.off b { color: var(--muted); }
+  button.gauge.trend { font: inherit; color: inherit; cursor: pointer; width: 100%; transition: transform .15s, border-color .15s; } button.gauge.trend:hover { border-color: var(--brand); } button.gauge.trend:active { transform: scale(.97); }
+  .gauge.trend em { display: block; font-style: normal; font-size: .76rem; font-weight: 700; color: var(--brand); margin-top: .35rem; }
+  button.tile.trend { font: inherit; color: inherit; text-align: left; cursor: pointer; display: block; width: 100%; transition: transform .15s, border-color .15s; }
+  button.tile.trend:hover { border-color: var(--brand); } button.tile.trend:active { transform: scale(.97); }
+  .tile.trend em { display: block; font-style: normal; font-size: .76rem; font-weight: 700; color: var(--brand); margin-top: .35rem; }
+  .tsheet { border: 0; border-radius: 18px; padding: 1.1rem 1.1rem 1rem; width: min(560px, 94vw); background: var(--bg); color: var(--ink); box-shadow: 0 20px 50px rgba(0,0,0,.35); }
+  .tsheet::backdrop { background: rgba(0,0,0,.45); }
+  .tsheet h2 { margin: .2rem 0 .5rem; font-size: 1.15rem; } .tsheet .eyebrow { margin: 0 2rem 0 0; font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .tclose { position: absolute; top: .5rem; right: .6rem; font: inherit; font-size: 1.6rem; line-height: 1; background: none; border: 0; color: var(--muted); cursor: pointer; padding: .2rem .45rem; }
+  .tchart { width: 100%; height: auto; display: block; } .tchart text { font-size: 10px; fill: var(--muted); } .tchart .avg { stroke: var(--muted); stroke-dasharray: 4 4; stroke-width: 1.2; }
+  .tchart .avgl { font-weight: 700; fill: var(--ink); paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; } .tchart .axis { stroke: var(--line); }
+  @media (prefers-reduced-motion: no-preference) { .tsheet[open] { animation: sheetup .28s cubic-bezier(.2,.9,.3,1.1); } @keyframes sheetup { from { opacity: 0; transform: translateY(24px) scale(.97); } } }
   @keyframes pulse { 50% { opacity: .35; } }
   table.rank { width: 100%; border-collapse: collapse; font-size: .95rem; } table.rank th { text-align: left; font-size: .8rem; color: var(--muted); font-weight: 600; padding: 4px; }
   table.rank td { padding: 6px 4px; border-top: 1px solid var(--line); vertical-align: top; } table.rank .n { text-align: right; white-space: nowrap; }
