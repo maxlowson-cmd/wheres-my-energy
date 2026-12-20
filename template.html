@@ -865,11 +865,13 @@
     } catch (e) { return null; } finally { clearTimeout(t); }
   }
 
-  /* never pass old readings off as current: past STALE_NOTE say how old they are, past STALE_STOP stop showing them */
+  /* never pass old readings off as current: past STALE_NOTE show a warning with how old they are. Old figures are still shown
+     (Max's call, 20 Dec 2026) until the last stored forecast runs out; only then is there nothing to show */
   const HOUR = 3600000, STALE_NOTE = 2 * HOUR, STALE_STOP = 12 * HOUR;
-  const NO_DATA = "We can't get a current forecast at the moment, and we won't show you old figures. Please try again in a few minutes.";
+  const NO_DATA = "We can't get a forecast at the moment. Please try again in a few minutes.";
   const dataAge = () => Date.now() - Date.parse(SNAPSHOT.taken);
-  const tooOld = () => dataAge() > STALE_STOP;
+  const forecastEnd = () => Date.parse(SNAPSHOT.start) + Math.max(0, ...Object.values(SNAPSHOT.regions).map((v) => v.length)) * 1800000;
+  const tooOld = () => Date.now() > forecastEnd() - 6 * HOUR;  // leave enough forecast for the best-times windows
 
   /* a tab left open, or brought back by the phone, keeps the readings it was opened with. When they're over
      45 minutes old and the tab comes back into view, load the page again for the latest. Once per set of
@@ -1454,7 +1456,7 @@
   }
   function freshnessText(f) {
     const when = whenText(Date.parse(SNAPSHOT.taken));
-    if (f.stored) return dataAge() > STALE_NOTE ? `The latest forecast didn't load, so these figures come from our last update, ${when}.` : '';
+    if (f.stored) return dataAge() > STALE_NOTE ? `\u26a0 Our live data feed isn't updating, so these figures are from our last update, ${when}. They'll refresh by themselves once it's back.` : '';
     if (tooOld()) return `The station map, gas flows and prices are paused because our last update was ${when}. Your power mix and best times are current.`;
     return dataAge() > STALE_NOTE ? `Your power mix and best times are current. The station map, gas flows and prices are from our last update, ${when}.` : '';
   }
