@@ -1456,6 +1456,7 @@
   }
   function freshnessText(f) {
     const when = whenText(Date.parse(SNAPSHOT.taken));
+    if (f.stored && SNAPSHOT.backup) return `\u26a0 Our live data feed is down, so these are estimates based on our last update, ${when}. They'll refresh by themselves once it's back.`;
     if (f.stored) return dataAge() > STALE_NOTE ? `\u26a0 Our live data feed isn't updating, so these figures are from our last update, ${when}. They'll refresh by themselves once it's back.` : '';
     if (tooOld()) return `The station map, gas flows and prices are paused because our last update was ${when}. Your power mix and best times are current.`;
     return dataAge() > STALE_NOTE ? `Your power mix and best times are current. The station map, gas flows and prices are from our last update, ${when}.` : '';
@@ -4373,7 +4374,7 @@
     if (second) heads.push(`<em>${FUEL_NAME[top[0]]}</em> ${pct(top[1])}%, ${FUEL_NAME[second[0]].toLowerCase()} ${pct(second[1])}%: that's Britain's power right now.`);
     $('nowHead').innerHTML = heads[i % heads.length];  // a different angle each half hour
     const t = new Date(Date.parse(SNAPSHOT.start) + i * SLOT);
-    $('nowTime').textContent = ` · ${t.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' })}`;
+    $('nowTime').textContent = ` · ${t.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' })}${SNAPSHOT.backup ? ' · estimate, live feed down' : ''}`;  // never pass a backup estimate off as live
     $('nowStrip').replaceChildren(...mix.map(([k, v]) => { const d = make('div'); d.style.flex = `${v} 1 0`; d.style.background = `var(--${k})`; return d; }));
     $('nowLegend').replaceChildren(...mix.slice(0, 5).map(([k, v]) => { const li = make('li'), c = make('i'); c.style.background = `var(--${k})`; li.append(c, `${FUEL_NAME[k]} ${pct(v)}%`); return li; }));
     const cityIn = (id) => CITIES.find(([, code]) => String(regionFor(code)) === String(id));

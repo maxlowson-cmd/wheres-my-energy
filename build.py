@@ -41,8 +41,12 @@ def fetch(req):
 
 url = f'https://api.carbonintensity.org.uk/regional/intensity/{midnight:%Y-%m-%dT%H:%MZ}/fw48h'
 req = urllib.request.Request(url, headers={'Accept': 'application/json', 'User-Agent': 'when-to-run/1.0'})
-with fetch(req) as r:
-    rows = [x for x in json.load(r)['data'] if x['from'] >= midnight.strftime('%Y-%m-%dT%H:%MZ')]
+try:
+    with fetch(req) as r:
+        rows = [x for x in json.load(r)['data'] if x['from'] >= midnight.strftime('%Y-%m-%dT%H:%MZ')]
+except Exception as e:  # noqa: BLE001  the feed has gone down or sent back nothing ({} or an empty list)
+    print('regional forecast unavailable:', repr(e)[:200])
+    rows = []
 regions = {i: [] for i in range(1, 15)}
 mix = {i: [] for i in [*range(1, 15), 18]}  # 18 is the whole of Great Britain
 for row in rows:
@@ -53,6 +57,14 @@ for row in rows:
         if i in mix:
             perc = {m['fuel']: m['perc'] for m in reg['generationmix']}
             mix[i].append([round(perc.get(f, 0)) for f in FUELS])
+backup = None
+if not rows or len(rows) < 48 or not all(regions.values()):
+    # Backup: the feed is down, so carry on from the last good forecast we published (forecast.json, else the page itself),
+    # repeating its most recent day for each time of day. The page keeps the old 'taken' and labels the figures an estimate.
+    import forecast_backup
+    backup = forecast_backup.estimate(midnight, now)
+    regions, mix = backup['regions'], backup['mix']
+    print('BACKUP: regional forecast estimated from our last good update', backup['taken'], 'via', backup['via'])
 
 # 2. GB-wide stations, imports and prices, from refresh.py
 subprocess.run([sys.executable, str(HERE / 'refresh.py')], check=True, stdout=subprocess.DEVNULL)
@@ -71,7 +83,7 @@ market = {x['startTime']: x['price'] for x in get(f"{B}/datasets/MID?from={yeste
 first = yesterday.strftime('%Y-%m-%dT%H:%M:00Z')
 prices = [{'t': t, 'p': round(market.get(t, system[t]), 2)} for t in sorted(system) if t >= first]
 
-snapshot = {'taken': now.strftime('%Y-%m-%dT%H:%M:00Z'), 'start': rows[0]['from'], 'regions': regions, 'mix': mix, 'fuels': FUELS,
+snapshot = {'taken': backup['taken'] if backup else now.strftime('%Y-%m-%dT%H:%M:00Z'), 'start': backup['start'] if backup else rows[0]['from'], 'regions': regions, 'mix': mix, 'fuels': FUELS,
             'topImport': top_import, 'prices': prices, 'year': json.loads((HERE / 'year.json').read_text(encoding='utf8')),
             'annual': {y: v['mix'] for y, v in json.loads((HERE / 'social' / 'annual_mix.json').read_text(encoding='utf8'))['years'].items()},  # Britain year by year, for the seven-years Reel
             'world': json.loads((HERE / 'social' / 'world.json').read_text(encoding='utf8'))}  # Britain and the world, refreshed by tools/fetch_world.py
@@ -79,6 +91,8 @@ snapshot = {'taken': now.strftime('%Y-%m-%dT%H:%M:00Z'), 'start': rows[0]['from'
 lookup = json.loads((HERE / 'lookup.json').read_text())
 lookup['areas'].update({'EC': 13, 'WC': 13})  # central London; the API only accepts these with a letter suffix (EC1A)
 
+if backup:
+    snapshot['backup'] = True  # the page says these are estimates, never current figures
 subprocess.run([sys.executable, '-I', str(HERE / 'model.py')], check=True, stdout=subprocess.DEVNULL)
 subprocess.run([sys.executable, '-I', str(HERE / 'regions.py')], check=True, stdout=subprocess.DEVNULL)
 m = json.loads((HERE / 'map.json').read_text(encoding='utf8'))
@@ -199,5 +213,8 @@ credits_page = credits_page[:credits_page.index('<main>')] + f'''<main>
 </html>
 '''
 (HERE / 'site' / 'credits.html').write_text(credits_page.replace("How it works | Where's My Energy From?", "Photo credits | Where's My Energy From?").replace('</title>', '</title>\n' + ICONS, 1), encoding='utf8')
+# the last good regional forecast, so a later build can carry on if the feed goes down (a backup build passes the original on)
+(HERE / 'site' / 'forecast.json').write_text(json.dumps(backup['source'] if backup else {'taken': snapshot['taken'], 'start': snapshot['start'], 'regions': regions, 'mix': mix},
+                                                        separators=(',', ':')), encoding='utf8')
 (HERE / 'site' / 'build-info.json').write_text(json.dumps({'taken': snapshot['taken'], 'built': now.isoformat()}), encoding='utf8')  # an outage banner says how old the figures are
-print('OK', snapshot['taken'], 'slots', len(rows), 'bytes', len(page.encode('utf8')), 'top import', top_import)
+print('OK' + (' (BACKUP estimate)' if backup else ''), snapshot['taken'], 'slots', len(rows) or len(regions[1]), 'bytes', len(page.encode('utf8')), 'top import', top_import)

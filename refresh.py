@@ -63,8 +63,17 @@ for back in range(7):
 if pn and pn_sp != sp_now:
     print(f'station plans: using settlement period {pn_sp}, {sp_now - pn_sp} behind')
 bmu_list = get(f'{B}/reference/bmunits/all')
-ci_now = get(f'{CI}/regional/postcode/{POSTCODE}')
-ci_fw = get(f'{CI}/regional/intensity/{iso(half)}/fw24h/postcode/{POSTCODE}')
+def get_optional(url):
+    """The London sample is extra detail; an outage of that feed must not stop the build."""
+    try:
+        return get(url)
+    except Exception as e:  # noqa: BLE001
+        print('optional feed failed:', url, e)
+        return {}
+
+
+ci_now = get_optional(f'{CI}/regional/postcode/{POSTCODE}')
+ci_fw = get_optional(f'{CI}/regional/intensity/{iso(half)}/fw24h/postcode/{POSTCODE}')
 
 NAMES = {'CCGT': 'Gas', 'OCGT': 'Gas peakers', 'NUCLEAR': 'Nuclear', 'WIND': 'Wind', 'BIOMASS': 'Biomass',
          'NPSHYD': 'Hydro', 'PS': 'Pumped storage', 'COAL': 'Coal', 'OIL': 'Oil', 'OTHER': 'Other'}
@@ -123,16 +132,22 @@ for u in units:
     comp[u['company']] += u['mw']
 companies = [{'company': c, 'mw': round(v)} for c, v in sorted(comp.items(), key=lambda x: -x[1])[:12]]
 
-ci = ci_now['data'][0]['data'][0]
-london_now = [{'fuel': m['fuel'].title(), 'share': round(m['perc'] / 100, 4)} for m in ci['generationmix'] if m['perc'] > 0]
-london_fw = [{'time': r['from'].replace('Z', ':00Z') if len(r['from']) == 17 else r['from'],
-              'intensity': r['intensity']['forecast'], 'index': r['intensity']['index']}
-             for r in ci_fw['data']['data']]
+try:
+    ci = ci_now['data'][0]['data'][0]
+    london_now = [{'fuel': m['fuel'].title(), 'share': round(m['perc'] / 100, 4)} for m in ci['generationmix'] if m['perc'] > 0]
+except (KeyError, IndexError, TypeError):
+    ci, london_now = None, []
+try:
+    london_fw = [{'time': r['from'].replace('Z', ':00Z') if len(r['from']) == 17 else r['from'],
+                  'intensity': r['intensity']['forecast'], 'index': r['intensity']['index']}
+                 for r in ci_fw['data']['data']]
+except (KeyError, IndexError, TypeError):
+    london_fw = []
 
 out = {'mix_now': mix_now, 'mix_hh': mix_hh, 'prices': prices, 'units_now': units[:30],
        'companies_now': companies, 'london_now': london_now, 'london_forecast': london_fw,
        'snapshot_at': now.strftime('%Y-%m-%dT%H:%M:00Z')}
-empty = [k for k, v in out.items() if not v]
+empty = [k for k, v in out.items() if not v and not k.startswith('london_')]  # London sample is optional
 if empty:
     sys.exit(f'FAILED: empty sections {empty}')
 (HERE / 'units_ref.json').write_text(json.dumps([{'unit': b['elexonBmUnit'], 'name': b.get('bmUnitName') or '', 'fuel': b.get('fuelType'), 'company': b.get('leadPartyName') or '',
@@ -141,4 +156,4 @@ if empty:
 (HERE / 'grid_snapshot.json').write_text(json.dumps(out, separators=(',', ':')), encoding='utf8')
 gas = sum(r['share'] for r in mix_now if r['group'] == 'Gas')
 print(f"OK snapshot_at={out['snapshot_at']} SP{sp_now} gas={gas:.0%} units={len(units)} "
-      f"last_price={prices[-1]['system_price'] if prices else None} sw9={ci['intensity']['forecast']}")
+      f"last_price={prices[-1]['system_price'] if prices else None} sw9={ci['intensity']['forecast'] if ci else None}")
