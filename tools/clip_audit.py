@@ -86,7 +86,8 @@ def main():
         if len(where) > 1:
             print(f'  {cid}: ' + '; '.join(f'{w} {t} {q!r}' for w, t, q in where))
     print(f"CLIP IDS USED: {json.dumps(sorted(used))}")
-    sheet('POSTED', used, hits_by_id)
+    if os.environ.get('POSTED_SHEET'):  # looked at on 20 Dec; set it to see the posted clips again
+        sheet('POSTED', used, hits_by_id)
     blocked = {str(c) for c in json.loads((footage.HERE / 'clips_blocked.json').read_text())} if (footage.HERE / 'clips_blocked.json').exists() else set()
     approved = {str(c) for t in footage.TOPICS for s in t['scenes'] for c in s.get('clips', [])}
     avoid = footage.clips_used([]) | {str(c) for c in used} | blocked | approved
@@ -120,7 +121,7 @@ def sheet(name, used, hits_by_id):
             print('no thumbnail', cid, str(e)[:80])
             img = None
         cells.append((cid, where, img))
-    w, h, cols = 320, 180, 4
+    w, h, cols = 288, 162, 4  # small enough that the whole sheet survives the job log
     sheet = Image.new('RGB', (cols * w, ((len(cells) + cols - 1) // cols) * (h + 46)), (20, 20, 20))
     d = ImageDraw.Draw(sheet)
     for i, (cid, where, img) in enumerate(cells):
@@ -132,7 +133,7 @@ def sheet(name, used, hits_by_id):
         d.text((x + 4, y + h + 16), (where[0][0] if name == 'NEXT' else ', '.join(sorted({t for _, t, _ in where})))[:48], fill=(180, 180, 180))
         d.text((x + 4, y + h + 30), where[0][2][:48], fill=(140, 140, 140))
     buf = io.BytesIO()
-    sheet.save(buf, 'JPEG', quality=72)
+    sheet.save(buf, 'JPEG', quality=64)
     data = base64.b64encode(buf.getvalue()).decode()
     print(f'CONTACT SHEET {name} START')
     for i in range(0, len(data), 8000):

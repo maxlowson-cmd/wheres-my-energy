@@ -22,7 +22,8 @@
      "dam|spillway|reservoir|hydroelectric|hydropower"
     ],
     "clips": [
-     122894
+     122894,
+     172575
     ]
    },
    {
@@ -35,7 +36,10 @@
      "hydroelectric|hydropower|hydro|dam|turbine|penstock|power station|power plant"
     ],
     "clips": [
-     60529
+     60529,
+     79303,
+     89833,
+     29440
     ]
    },
    {
@@ -77,27 +81,27 @@
      "laundry|clothes|washing machine|washer"
     ],
     "clips": [
-     192138
+     192138,
+     192141,
+     192139
     ]
    },
    {
-    "q": "washing machine water",
+    "q": "washing machine",
     "photo": "home",
     "big": "Heating water",
     "line": "Most of the power a wash uses goes on heating the water, not spinning the drum.",
     "must": [
-     "washing machine|washer|laundry",
-     "water"
+     "washing machine|washer|laundromat"
     ]
    },
    {
-    "q": "folded laundry",
+    "q": "laundry detergent",
     "photo": "home",
     "big": "Just as clean",
     "line": "And modern detergents are made to clean at low temperatures.",
     "must": [
-     "laundry|clothes|towel|towels|garment|clothing",
-     "fold|folded|folding|stack|pile|neat"
+     "laundry|detergent|washing powder|clothes|towels|washing machine"
     ]
    }
   ],
@@ -119,6 +123,10 @@
     "line": "On the 9th of August 2019, a million homes lost power in under a minute. It started with lightning north of London.",
     "must": [
      "lightning"
+    ],
+    "clips": [
+     31342,
+     166697
     ]
    },
    {
@@ -150,7 +158,8 @@
      "pylon|pylons|power line|power lines|transmission tower|high voltage|electricity tower|power pole"
     ],
     "clips": [
-     205625
+     205625,
+     85824
     ]
    },
    {
@@ -160,6 +169,10 @@
     "line": "A million homes went dark and trains stopped, to save the rest of the grid.",
     "must": [
      "train|trains|railway|railroad|subway|underground|tube|metro"
+    ],
+    "clips": [
+     2213,
+     2299
     ]
    }
   ],
@@ -199,7 +212,10 @@
      "blade|blades|close|closeup|rotor|turning|rotating|spinning"
     ],
     "clips": [
-     112957
+     112957,
+     7949,
+     6644,
+     164870
     ]
    },
    {
@@ -219,7 +235,10 @@
      "sea|ocean|offshore|coast|water"
     ],
     "clips": [
-     117843
+     117843,
+     179744,
+     286037,
+     285985
     ]
    }
   ],
@@ -243,7 +262,8 @@
      "sea|ocean|wave|waves"
     ],
     "clips": [
-     71122
+     71122,
+     200244
     ]
    },
    {
@@ -254,6 +274,9 @@
     "must": [
      "wind turbine|wind turbines|wind farm|wind power|wind energy|turbine",
      "storm|stormy|cloud|clouds|dark|dramatic|weather|rain"
+    ],
+    "clips": [
+     32750
     ]
    },
    {
@@ -265,7 +288,10 @@
      "wind turbine|wind turbines|wind farm|wind power|wind energy|turbine"
     ],
     "clips": [
-     84625
+     84625,
+     211989,
+     8017,
+     209180
     ]
    },
    {
@@ -293,7 +319,7 @@
   "colour": "gas",
   "scenes": [
    {
-    "q": "lng tanker ship",
+    "q": "tanker",
     "photo": "gas_import",
     "big": "-162°C",
     "line": "These ships carry gas chilled to minus 162 degrees.",
@@ -383,7 +409,10 @@
      "cooling tower|cooling towers|power plant|power station|nuclear"
     ],
     "clips": [
-     25608
+     25608,
+     45462,
+     37758,
+     28444
     ]
    },
    {
@@ -427,6 +456,9 @@
     "line": "There are about 22,000 of them in England and Wales.",
     "must": [
      "pylon|pylons|power line|power lines|transmission tower|electricity tower|power pole|overhead line"
+    ],
+    "clips": [
+     53364
     ]
    },
    {
@@ -448,6 +480,9 @@
     "line": "Then substations step it down, again and again, until it's safe for your plug.",
     "must": [
      "substation|transformer|switchyard"
+    ],
+    "clips": [
+     379790
     ]
    }
   ],
@@ -471,7 +506,8 @@
      "light bulb|lightbulb|incandescent|filament|bulb"
     ],
     "clips": [
-     122
+     122,
+     113
     ]
    },
    {
@@ -482,6 +518,9 @@
     "must": [
      "led",
      "bulb|lightbulb|light bulb|lamp"
+    ],
+    "clips": [
+     2714
     ]
    },
    {
@@ -539,13 +578,13 @@
     ]
    },
    {
-    "q": "london night aerial",
+    "q": "england town aerial",
     "photo": "nuclear",
     "big": "6 million homes",
     "line": "That's enough for around 6 million homes.",
     "must": [
-     "london|england|britain|british|uk|united kingdom|scotland|wales",
-     "night|lights|evening|illuminated|city lights|dusk"
+     "london|england|britain|british|uk|united kingdom|scotland|wales|english",
+     "house|houses|homes|street|town|city|village|aerial|skyline|night"
     ],
     "clips": [
      145582
@@ -561,7 +600,8 @@
      "steam|vapour|vapor|cooling tower|cooling towers|smoke"
     ],
     "clips": [
-     91262
+     91262,
+     198039
     ]
    }
   ],
@@ -582,6 +622,9 @@
     "line": "Ever stood near a substation and heard that low hum?",
     "must": [
      "substation|transformer|switchyard|electrical substation"
+    ],
+    "clips": [
+     379790
     ]
    },
    {
@@ -591,6 +634,9 @@
     "line": "Britain's power flows back and forth 50 times a second.",
     "must": [
      "pylon|pylons|power line|power lines|transmission tower|electricity tower|power pole|overhead line"
+    ],
+    "clips": [
+     23470
     ]
    },
    {
@@ -610,6 +656,10 @@
     "line": "That's close to a low G. The whole grid is singing the same note.",
     "must": [
      "pylon|pylons|power line|power lines|transmission tower|electricity tower|power pole|overhead line"
+    ],
+    "clips": [
+     105939,
+     2151
     ]
    }
   ],
@@ -654,7 +704,9 @@
      "sea|ocean|waves|wave"
     ],
     "clips": [
-     2119
+     2119,
+     233867,
+     2946
     ]
    },
    {
@@ -666,7 +718,8 @@
      "wind turbine|wind turbines|wind farm|wind power|wind energy|turbine"
     ],
     "clips": [
-     318540
+     318540,
+     124208
     ]
    },
    {
@@ -709,7 +762,9 @@
      "mountain|mountains|norway|fjord"
     ],
     "clips": [
-     14205
+     14205,
+     1700,
+     28745
     ]
    },
    {
@@ -722,7 +777,9 @@
      "sea|ocean|offshore|coast|water"
     ],
     "clips": [
-     100235
+     100235,
+     100236,
+     347640
     ]
    },
    {
@@ -769,7 +826,9 @@
      "wind turbine|wind turbines|wind farm|wind power|wind energy|turbine"
     ],
     "clips": [
-     84669
+     84669,
+     73569,
+     166822
     ]
    },
    {
@@ -781,7 +840,9 @@
      "wind turbine|wind turbines|wind farm|wind power|wind energy|turbine"
     ],
     "clips": [
-     84623
+     84623,
+     26658,
+     133443
     ]
    },
    {
@@ -793,6 +854,9 @@
      "living room|interior|lounge|home",
      "lamp|lamps|light|lights|cosy|cozy|evening",
      "!fire|fireplace|flame|flames|candle|candles"
+    ],
+    "clips": [
+     201968
     ]
    },
    {
@@ -848,6 +912,10 @@
     "line": "A water wheel on the River Wey powered the town's street lights.",
     "must": [
      "street lamp|street lamps|street light|street lights|streetlight|streetlights|lamppost|lamp post|gas lamp|street lantern"
+    ],
+    "clips": [
+     134919,
+     110238
     ]
    },
    {
@@ -860,7 +928,10 @@
      "light|lights|night|evening"
     ],
     "clips": [
-     13441
+     13441,
+     230248,
+     210592,
+     2611
     ]
    }
   ],
@@ -876,12 +947,12 @@
   "colour": "green",
   "scenes": [
    {
-    "q": "heat pump house",
+    "q": "air conditioner",
     "photo": "home",
     "big": "3 for 1",
     "line": "This box makes about three units of heat for every one unit of electricity it uses.",
     "must": [
-     "heat pump|air conditioner|air conditioning|condenser|hvac|outdoor unit|air source"
+     "heat pump|air conditioner|air conditioning|condenser|hvac|outdoor unit|air source|compressor"
     ]
    },
    {
@@ -893,7 +964,10 @@
      "frost|frosty|snow|winter|ice|icy|freezing"
     ],
     "clips": [
-     7328
+     7328,
+     192357,
+     142579,
+     29314
     ]
    },
    {
@@ -906,7 +980,8 @@
      "flame|flames|fire|burner|blue flame"
     ],
     "clips": [
-     11016
+     11016,
+     11166
     ]
    },
    {
@@ -918,6 +993,9 @@
      "living room|interior|lounge|home|house|bedroom",
      "cosy|cozy|warm|warmth|radiator|heating",
      "!fire|fireplace|flame|flames|candle|candles"
+    ],
+    "clips": [
+     201968
     ]
    }
   ],
@@ -940,6 +1018,10 @@
     "must": [
      "rain|rainy|overcast|grey sky|gray sky|storm clouds|dark clouds|cloudy",
      "!sunset|sunrise|sunny|sunshine"
+    ],
+    "clips": [
+     168447,
+     9451
     ]
    },
    {
@@ -949,6 +1031,9 @@
     "line": "Yes. On a cloudy day they still make power, just less.",
     "must": [
      "solar panel|solar panels|photovoltaic|solar farm|solar energy|solar cell|solar cells|solar module|solar park"
+    ],
+    "clips": [
+     922
     ]
    },
    {
@@ -960,7 +1045,9 @@
      "solar panel|solar panels|photovoltaic|solar farm|solar energy|solar cell|solar cells|solar module|solar park"
     ],
     "clips": [
-     156444
+     156444,
+     72837,
+     5858
     ]
    },
    {
@@ -973,7 +1060,8 @@
      "roof|rooftop|house|home"
     ],
     "clips": [
-     39991
+     39991,
+     168801
     ]
    }
   ],
@@ -994,6 +1082,9 @@
     "line": "Off the north tip of Scotland, there are turbines on the seabed.",
     "must": [
      "sea|ocean|waves|coast|tide|current"
+    ],
+    "clips": [
+     218177
     ]
    },
    {
@@ -1006,7 +1097,8 @@
      "current|currents|tide|tidal|whirlpool|rough|waves|surge"
     ],
     "clips": [
-     13864
+     13864,
+     225284
     ]
    },
    {
@@ -1019,7 +1111,9 @@
      "sea|ocean|waves|coast|seascape"
     ],
     "clips": [
-     108302
+     108302,
+     174033,
+     186545
     ]
    },
    {
@@ -1045,12 +1139,12 @@
   "colour": "imports",
   "scenes": [
    {
-    "q": "battery storage containers",
+    "q": "battery energy storage",
     "photo": "battery",
     "big": "Big batteries",
     "line": "Those rows of containers are batteries, and they're popping up all over Britain.",
     "must": [
-     "battery storage|energy storage|battery system|grid battery|grid storage|battery energy"
+     "battery storage|energy storage|battery system|grid battery|grid storage|battery energy|battery park|bess"
     ]
    },
    {
@@ -1060,6 +1154,9 @@
     "line": "When something trips on the grid, they can respond in under a second.",
     "must": [
      "electricity|electric|electrical|voltage|lightning|plasma|tesla coil"
+    ],
+    "clips": [
+     777
     ]
    },
    {
@@ -1071,7 +1168,9 @@
      "power plant|power station|cooling tower|cooling towers|nuclear|reactor|chimney|smokestack"
     ],
     "clips": [
-     10000
+     10000,
+     128310,
+     140018
     ]
    },
    {
@@ -1083,7 +1182,9 @@
      "wind turbine|wind turbines|wind farm|wind power|wind energy|turbine"
     ],
     "clips": [
-     171180
+     171180,
+     217954,
+     92268
     ]
    }
   ],

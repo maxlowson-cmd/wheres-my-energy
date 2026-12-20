@@ -224,7 +224,10 @@ class FreshClips(unittest.TestCase):  # Max, 20 Dec: the most popular match won 
         with mock.patch.object(footage, 'pixabay_id', side_effect=lambda c, *a: asked.append(str(c)) or (None, None)), \
                 mock.patch.object(footage, 'pixabay', side_effect=AssertionError('no searching at post time')):
             footage.make(pathlib.Path(tempfile.mkdtemp()), imageio_ffmpeg.get_ffmpeg_exe(), [{'type': 'reel|footage|topic:cutout|clips:71122'}], None, 'cutout')
-        self.assertEqual(asked, ['84625', '78394'], 'the approved clips in scene order, skipping one a Reel showed')
+        scenes = next(t for t in footage.TOPICS if t['id'] == 'cutout')['scenes']
+        want = [str(c) for s in scenes for c in s.get('clips', []) if str(c) != '71122']
+        self.assertGreater(len(want), 2)
+        self.assertEqual(asked, want, 'the approved clips in scene order, skipping one a Reel showed')
 
     def test_clips_used_reads_the_tags_and_the_old_list(self):
         used = footage.clips_used([{'type': 'reel|footage|topic:x|clips:11,12'}, {'type': 'picture|x'}])
