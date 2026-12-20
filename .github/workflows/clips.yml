@@ -1,0 +1,25 @@
+name: Clip audit
+
+# Lists the stock clips the footage Reels have used, any clip used twice, and how many fresh clips each scene can still
+# get (tools/clip_audit.py). Runs when the audit changes, or by hand. Reads only; posts nothing.
+on:
+  push:
+    paths: ['tools/clip_audit.py']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pillow
+      - run: python tools/clip_audit.py
+        env:
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}

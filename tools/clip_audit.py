@@ -1,0 +1,122 @@
+"""Which stock clips the footage Reels have used, and how many fresh ones each scene can still get (Max, 20 Dec: "I think
+I'm seeing repeats, we need more content"). Runs in Actions, since the cloud sandbox can't reach Pixabay (clips.yml).
+
+Until 20 Dec the Reels took the most popular match for each search every time, so the same search, or two searches whose
+best match is the same clip, showed the same clip again. That rule was deterministic, so searching again now finds the
+clips the posted Reels used (barring a change in Pixabay's likes). Prints:
+  - the clip each posted scene used, and every clip that more than one scene used
+  - for every scene in footage.json, how many clips pass the Reel's checks (not people, on the subject, long enough, HD)
+  - a contact sheet of the posted clips, as base64 JPEG lines between CONTACT SHEET markers, to look at them
+"""
+import base64, io, json, os, pathlib, sys, time, urllib.parse, urllib.request
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'social'))
+import footage
+from PIL import Image, ImageDraw
+
+# The footage Reels posted to 19 Dec and their stock scenes (query, seconds), from the social.yml run logs. Scenes drawn
+# from our own maps or place photos are left out: they use no stock.
+POSTED = [
+    ('13 Dec test', 'blackout2019', [('lightning storm', 4.8), ('power station', 4.5), ('city lights night', 5.5), ('train station crowd', 4.7)]),
+    ('15 Dec', 'wash30', [('washing machine', 2.8), ('laundry clothes', 4.8), ('water heating', 4.5), ('clean clothes folded', 3.3)]),
+    ('15 Dec', 'kettles', [('football fans watching tv', 3.3), ('kettle boiling', 3.8), ('power station night', 3.9), ('football penalty', 4.9)]),
+    ('16 Dec', 'blackout2019', [('lightning strike', 4.9), ('power station', 4.4), ('lightning power line', 5.6), ('train station crowd', 4.9)]),
+    ('17 Dec', 'hornsea', [('wind turbine blade close', 4.2), ('offshore wind farm', 4.1)]),
+    ('18 Dec', 'lng', [('lng tanker ship', 3.6), ('cargo ship ocean aerial', 3.7), ('tanker ship port', 5.7)]),
+    ('19 Dec', 'calderhall', [('old black white film', 4.3), ('cooling towers', 3.5), ('city lights night aerial', 4.0)]),
+    ('19 Dec', 'cutout', [('storm sea waves', 2.4), ('wind turbine storm', 4.8), ('wind turbine blades turning', 4.0), ('offshore wind farm', 3.3)]),
+]
+_cache = {}
+
+
+def search(q):
+    """Pixabay's first 80 hits for q, most popular first (its default order, so the first 20 are what the Reels saw)."""
+    if q not in _cache:
+        url = 'https://pixabay.com/api/videos/?' + urllib.parse.urlencode({'key': os.environ['PIXABAY_API_KEY'], 'q': q, 'per_page': 80, 'safesearch': 'true'})
+        with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': footage.UA}), timeout=30) as r:
+            _cache[q] = json.loads(r.read()).get('hits', [])
+        time.sleep(.8)  # Pixabay allows 100 searches a minute
+    return _cache[q]
+
+
+def need_of(q):
+    return next((s.get('need') for t in footage.TOPICS for s in t['scenes'] if s.get('q') == q), None)
+
+
+def usable(hits, q, secs, need):
+    """The Reel's own checks, in its own order (footage.pixabay before 20 Dec)."""
+    ok = [h for h in hits if h.get('duration', 0) >= secs + .5 and not footage.people(h.get('tags', '')) and footage.on_topic(h.get('tags', ''), q, need)]
+    ok.sort(key=lambda h: -(h.get('likes', 0) + h.get('downloads', 0) / 50))
+    return [h for h in ok if any((h.get('videos', {}).get(k, {}).get('height') or 0) >= 720 for k in ('large', 'medium', 'small'))]
+
+
+def thumb(h):
+    v = h.get('videos', {})
+    url = next((v[k].get('thumbnail') for k in ('medium', 'small', 'large', 'tiny') if v.get(k, {}).get('thumbnail')), None)
+    if not url:
+        return None
+    with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': footage.UA}), timeout=30) as r:
+        return Image.open(io.BytesIO(r.read())).convert('RGB')
+
+
+def main():
+    used = {}  # clip id -> [(when, topic, query)]
+    hits_by_id = {}
+    print('POSTED SCENES (when, topic, search -> clip id, tags)')
+    for when, topic, scenes in POSTED:
+        for q, secs in scenes:
+            pool = usable(search(q)[:20], q, secs, need_of(q))
+            if not pool:
+                print(f'  {when:12} {topic:13} {q!r:32} -> none (a stand-in photo)')
+                continue
+            h = pool[0]
+            hits_by_id[h['id']] = h
+            used.setdefault(h['id'], []).append((when, topic, q))
+            print(f"  {when:12} {topic:13} {q!r:32} -> {h['id']}  {h.get('tags', '')[:60]}")
+    print('\nREPEATS (one clip in more than one scene)')
+    for cid, where in used.items():
+        if len(where) > 1:
+            print(f'  {cid}: ' + '; '.join(f'{w} {t} {q!r}' for w, t, q in where))
+    print('\nPOOL DEPTH (every stock scene in footage.json: usable clips of 80, and how many the posted Reels already used)')
+    shallow = []
+    for t in footage.TOPICS:
+        for n, s in enumerate(t['scenes']):
+            if s.get('map') or footage.place_photo(s.get('place'))[0]:
+                continue
+            pool = usable(search(s['q']), s['q'], 4.5, s.get('need'))
+            fresh = [h for h in pool if h['id'] not in used]
+            print(f"  {t['id']:13} {n} {s['q']!r:32} usable {len(pool):2}  fresh {len(fresh):2}")
+            if len(fresh) < 3:
+                shallow.append((t['id'], n, s['q'], len(fresh)))
+    print('\nSHALLOW SCENES (fewer than 3 fresh clips):', shallow or 'none')
+    print(f"CLIP IDS USED: {json.dumps(sorted(used))}")
+    cells = []
+    for cid, where in used.items():
+        try:
+            img = thumb(hits_by_id[cid])
+        except Exception as e:
+            print('no thumbnail', cid, str(e)[:80])
+            img = None
+        cells.append((cid, where, img))
+    w, h, cols = 320, 180, 4
+    sheet = Image.new('RGB', (cols * w, ((len(cells) + cols - 1) // cols) * (h + 46)), (20, 20, 20))
+    d = ImageDraw.Draw(sheet)
+    for i, (cid, where, img) in enumerate(cells):
+        x, y = (i % cols) * w, (i // cols) * (h + 46)
+        if img:
+            img.thumbnail((w, h))
+            sheet.paste(img, (x, y))
+        d.text((x + 4, y + h + 2), f"{cid}{'  x' + str(len(where)) if len(where) > 1 else ''}", fill=(255, 220, 90) if len(where) > 1 else (230, 230, 230))
+        d.text((x + 4, y + h + 16), ', '.join(sorted({t for _, t, _ in where}))[:48], fill=(180, 180, 180))
+        d.text((x + 4, y + h + 30), where[0][2][:48], fill=(140, 140, 140))
+    buf = io.BytesIO()
+    sheet.save(buf, 'JPEG', quality=72)
+    data = base64.b64encode(buf.getvalue()).decode()
+    print('CONTACT SHEET START')
+    for i in range(0, len(data), 8000):
+        print(data[i:i + 8000])
+    print('CONTACT SHEET END')
+
+
+if __name__ == '__main__':
+    main()
