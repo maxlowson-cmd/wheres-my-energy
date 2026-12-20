@@ -8,7 +8,10 @@ clips the posted Reels used (barring a change in Pixabay's likes). Prints:
   - the clip the next Reel of each topic will use, by today's rule (every `must` group matched, nothing grim or abroad,
     no clip a Reel has shown), and how many fresh clips each scene has left
   - contact sheets of both, as base64 JPEG lines between CONTACT SHEET markers, to look at them
-Run it again after changing a scene's search or must list, and look at the NEXT sheet before the Reels use them.
+Since 20 Dec the Reels only use clips someone has looked at: each scene's "clips" in footage.json. So the NEXT part lists,
+for every scene with fewer than 3 approved clips left, its top fresh candidates by the rule (not used, approved or turned
+down in social/clips_blocked.json), with a contact sheet labelled topic/scene/id: look, then add the good ids to the
+scene's "clips" and the bad ones to clips_blocked.json, and run it again.
 """
 import base64, io, json, os, pathlib, sys, time, urllib.parse, urllib.request
 
@@ -84,25 +87,27 @@ def main():
             print(f'  {cid}: ' + '; '.join(f'{w} {t} {q!r}' for w, t, q in where))
     print(f"CLIP IDS USED: {json.dumps(sorted(used))}")
     sheet('POSTED', used, hits_by_id)
-    print('\nNEXT (the next Reel of each topic, by the rule from 20 Dec: clip, fresh clips left, tags)')
-    avoid, nxt, shallow = footage.clips_used([]) | {str(c) for c in used}, {}, []
+    blocked = {str(c) for c in json.loads((footage.HERE / 'clips_blocked.json').read_text())} if (footage.HERE / 'clips_blocked.json').exists() else set()
+    approved = {str(c) for t in footage.TOPICS for s in t['scenes'] for c in s.get('clips', [])}
+    avoid = footage.clips_used([]) | {str(c) for c in used} | blocked | approved
+    print(f'\nNEXT (candidates for scenes with under 3 approved clips left; {len(approved)} approved, {len(blocked)} turned down)')
+    nxt, empty = {}, []
     for t in footage.TOPICS:
         for n, s in enumerate(t['scenes']):
             if s.get('map') or footage.place_photo(s.get('place'))[0]:
                 continue
-            pool = [h for h in usable(search(s['q']), s['q'], 4.5, s.get('need'), s.get('must'), t.get('abroad', ())) if str(h['id']) not in avoid]
-            if not pool:
-                print(f"  {t['id']:13} {n} {s['q']!r:30} -> none: a stand-in photo ({s.get('photo', 'offshore')})")
-                shallow.append((t['id'], n, s['q'], 0))
+            left = [c for c in s.get('clips', []) if str(c) not in {str(k) for k in used}]
+            if len(left) >= 3:
                 continue
-            h = pool[0]
-            avoid.add(str(h['id']))
-            hits_by_id[h['id']] = h
-            nxt[h['id']] = [('next', t['id'], s['q'])]
-            print(f"  {t['id']:13} {n} {s['q']!r:30} -> {h['id']}  left {len(pool) - 1:2}  {h.get('tags', '')[:60]}")
-            if len(pool) < 4:
-                shallow.append((t['id'], n, s['q'], len(pool) - 1))
-    print('\nSHALLOW SCENES (fewer than 3 fresh clips left after the next Reel):', shallow or 'none')
+            pool = [h for h in usable(search(s['q']), s['q'], 4.5, s.get('need'), s.get('must'), t.get('abroad', ())) if str(h['id']) not in avoid][:3]
+            print(f"  {t['id']:13} {n} {s['q']!r:30} approved {len(left)}  candidates " + (', '.join(str(h['id']) for h in pool) or 'none'))
+            if not left and not pool:
+                empty.append((t['id'], n, s['q']))
+            for h in pool:
+                avoid.add(str(h['id']))
+                hits_by_id[h['id']] = h
+                nxt[h['id']] = [(f"{t['id']} {n}", t['id'], s['q'])]
+    print('\nNO CLIP AT ALL (a typical photo until one is approved):', empty or 'none')
     sheet('NEXT', nxt, hits_by_id)
 
 
@@ -124,7 +129,7 @@ def sheet(name, used, hits_by_id):
             img.thumbnail((w, h))
             sheet.paste(img, (x, y))
         d.text((x + 4, y + h + 2), f"{cid}{'  x' + str(len(where)) if len(where) > 1 else ''}", fill=(255, 220, 90) if len(where) > 1 else (230, 230, 230))
-        d.text((x + 4, y + h + 16), ', '.join(sorted({t for _, t, _ in where}))[:48], fill=(180, 180, 180))
+        d.text((x + 4, y + h + 16), (where[0][0] if name == 'NEXT' else ', '.join(sorted({t for _, t, _ in where})))[:48], fill=(180, 180, 180))
         d.text((x + 4, y + h + 30), where[0][2][:48], fill=(140, 140, 140))
     buf = io.BytesIO()
     sheet.save(buf, 'JPEG', quality=72)

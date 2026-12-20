@@ -39,7 +39,8 @@ def pick(history, topic=None, avoid=()):
 
 
 OFF_TOPIC = {'surf', 'surfer', 'surfers', 'surfing', 'surfboard', 'beach', 'swim', 'swimming', 'swimmer', 'bikini', 'people', 'person',
-             'man', 'woman', 'girl', 'boy', 'child', 'children', 'kids', 'couple', 'family', 'tourist', 'tourists', 'dog', 'yoga'}
+             'man', 'woman', 'girl', 'boy', 'child', 'children', 'kids', 'couple', 'family', 'tourist', 'tourists', 'dog', 'yoga',
+             'hand', 'hands', 'worker', 'workers', 'engineer', 'engineers'}
 
 
 def people(tags):
@@ -60,6 +61,9 @@ def stem(w):
 GRIM = {'chernobyl', 'fukushima', 'pripyat', 'radiation', 'radioactive', 'accident', 'disaster', 'explosion', 'war', 'military',
         'army', 'soldier', 'bomb', 'weapon', 'gun', 'abandoned', 'ruin', 'ruins', 'decay', 'apocalypse', 'zombie', 'horror', 'scary',
         'creepy', 'halloween', 'death', 'skull', 'derelict', 'wreck', 'shipwreck'}
+# Drawn, not filmed: the 20 Dec review turned down cartoons, renders and screensavers standing in for real things
+FAKE = {'animation', 'animated', 'cartoon', 'illustration', '3d', 'render', 'rendering', 'cgi', 'wallpaper', 'live wallpaper',
+        'graphic', 'graphics', 'vector', 'digital art', 'ai generated', 'ai-generated', 'motion graphics'}
 # Places abroad, unless the scene is about them (Max, 13 Dec: no footage from around the world for a British story; the
 # 20 Dec audit found Seoul standing in for Britain at night)
 ABROAD = {'seoul', 'korea', 'tokyo', 'japan', 'china', 'shanghai', 'beijing', 'hong kong', 'taiwan', 'singapore', 'bangkok',
@@ -82,16 +86,16 @@ def on_topic(tags, query, need=None, must=None, abroad=()):
     """Whether a clip shows what the scene says. Max, 15 Dec: a football scene showed a peacock, a power-station scene a
     bonfire. The 20 Dec audit found one shared word wasn't enough (a coffee machine for a washing machine, a crocodile
     for heating water, a cathedral tower for cooling towers), so each scene's `must` (footage.json) lists word groups,
-    "a|b|two words", and the tags need one from every group. Without one, every subject word of the search is needed;
+    "a|b|two words", and the tags need one from every group ("!a|b": none of these). Without one, every subject word of the search is needed;
     `need` (older scenes) is any one of its words. Grim subjects never pass, nor places abroad the scene doesn't name
     (`abroad`: the places its topic is about, such as Iceland)."""
     text = ', '.join(x.strip().lower() for x in str(tags).split(','))
     words = {stem(w) for w in text.replace(',', ' ').split()}
     named = ' '.join([query.lower()] + [str(g).lower().replace('|', ' ') for g in (must or need or [])] + [str(a).lower() for a in abroad])
-    if words & GRIM or any(has(text, words, a) and a not in named for a in ABROAD):
+    if words & GRIM or any(has(text, words, a) for a in FAKE) or any(has(text, words, a) and a not in named for a in ABROAD):
         return False
     if must:
-        return all(any(has(text, words, alt) for alt in str(group).split('|')) for group in must)
+        return all(any(has(text, words, alt) for alt in str(group).lstrip('!').split('|')) != str(group).startswith('!') for group in must)
     if need:
         return bool(words & {stem(w) for w in need})
     return all(stem(w) in words for w in query.split() if w.lower() not in GENERIC)
@@ -136,6 +140,30 @@ def pixabay(query, secs, work, n, need=None, avoid=(), must=None, abroad=()):
                 return out, str(h['id'])
     except Exception as e:
         print('pixabay search failed:', query, str(e)[:120])
+    return None, None
+
+
+def pixabay_id(cid, secs, work, n):
+    """One approved clip, by its Pixabay id: (path, id), or (None, None) if it has gone, is too short or won't download."""
+    key = os.environ.get('PIXABAY_API_KEY')
+    if not key:
+        return None, None
+    try:
+        url = 'https://pixabay.com/api/videos/?' + urllib.parse.urlencode({'key': key, 'id': cid})
+        with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': UA}), timeout=30) as r:
+            hits = json.loads(r.read()).get('hits', [])
+        for h in hits:
+            vids = h.get('videos', {})
+            f = next((vids[k] for k in ('large', 'medium', 'small') if vids.get(k, {}).get('url') and (vids[k].get('height') or 0) >= 720), None)
+            if not f or h.get('duration', 0) < min(secs + .5, 3):  # a little short is fine: the last frame holds
+                continue
+            out = work / f'clip{n}.mp4'
+            with urllib.request.urlopen(urllib.request.Request(f['url'], headers={'User-Agent': UA}), timeout=90) as r:
+                out.write_bytes(r.read())
+            if out.stat().st_size > 50_000:
+                return out, str(h['id'])
+    except Exception as e:
+        print('pixabay clip failed:', cid, str(e)[:120])
     return None, None
 
 
@@ -411,12 +439,15 @@ def make(work, ff, history=(), say=None, topic=None, insert=None, insert_after=N
             frame += insert['frames']
         start = frame
         real, label = place_photo(s.get('place'))
-        clip, cid = (None, None) if real or s.get('map') else pixabay(s['q'], length, work, n, s.get('need'), avoid, s.get('must'), t.get('abroad', ()))
-        if cid:
-            avoid.add(cid)
-            shown.append(cid)
-        elif not (real or s.get('map')):
-            clip = pexels(s['q'], length, work, n, s.get('need'), s.get('must'))
+        clip, cid = None, None
+        if not (real or s.get('map')):  # Max, 20 Dec: only clips that were looked at and approved (the scene's "clips", from
+            for c in s.get('clips', []):  # tools/clip_audit.py), never one a recent Reel showed; none left: a typical photo
+                if str(c) not in avoid:
+                    clip, cid = pixabay_id(c, length, work, n)
+                    if clip:
+                        avoid.add(cid)
+                        shown.append(cid)
+                        break
         if s.get('map'):  # where it is: our own map, no credit needed
             frame += locator_frames(s['map'], length, work, frame, accent)
             src, label = 'map', ''

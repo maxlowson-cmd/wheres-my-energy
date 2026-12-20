@@ -20,6 +20,9 @@
     "must": [
      "water",
      "dam|spillway|reservoir|hydroelectric|hydropower"
+    ],
+    "clips": [
+     122894
     ]
    },
    {
@@ -30,6 +33,9 @@
     "must": [
      "water",
      "hydroelectric|hydropower|hydro|dam|turbine|penstock|power station|power plant"
+    ],
+    "clips": [
+     60529
     ]
    },
    {
@@ -57,6 +63,9 @@
     "line": "Here's the easiest energy saving in your house.",
     "must": [
      "washing machine|washer"
+    ],
+    "clips": [
+     233903
     ]
    },
    {
@@ -66,6 +75,9 @@
     "line": "Washing at 30 instead of 40 uses around 40% less electricity.",
     "must": [
      "laundry|clothes|washing machine|washer"
+    ],
+    "clips": [
+     192138
     ]
    },
    {
@@ -136,6 +148,9 @@
     "line": "The grid has to run at 50 hertz. It fell to 48.8, so the safety system cut power on purpose.",
     "must": [
      "pylon|pylons|power line|power lines|transmission tower|high voltage|electricity tower|power pole"
+    ],
+    "clips": [
+     205625
     ]
    },
    {
@@ -182,6 +197,9 @@
     "must": [
      "wind turbine|turbine blade|wind farm|turbine",
      "blade|blades|close|closeup|rotor|turning|rotating|spinning"
+    ],
+    "clips": [
+     112957
     ]
    },
    {
@@ -199,6 +217,9 @@
     "must": [
      "wind turbine|wind turbines|wind farm|wind power|wind energy|turbine",
      "sea|ocean|offshore|coast|water"
+    ],
+    "clips": [
+     117843
     ]
    }
   ],
@@ -220,6 +241,9 @@
     "must": [
      "storm|stormy|gale|rough",
      "sea|ocean|wave|waves"
+    ],
+    "clips": [
+     71122
     ]
    },
    {
@@ -239,6 +263,9 @@
     "line": "They turn their blades edge-on to the wind and stop, to protect themselves.",
     "must": [
      "wind turbine|wind turbines|wind farm|wind power|wind energy|turbine"
+    ],
+    "clips": [
+     84625
     ]
    },
    {
@@ -249,6 +276,9 @@
     "must": [
      "wind turbine|wind turbines|wind farm|wind power|wind energy|turbine",
      "sea|ocean|offshore|coast|water"
+    ],
+    "clips": [
+     78394
     ]
    }
   ],
@@ -280,6 +310,9 @@
     "must": [
      "ship|tanker|vessel|freighter|cargo ship",
      "sea|ocean"
+    ],
+    "clips": [
+     2945
     ]
    },
    {
@@ -290,6 +323,9 @@
     "must": [
      "tanker|lng|gas carrier|gas tanker",
      "ship|vessel|sea|ocean|port|harbour|harbor|boat"
+    ],
+    "clips": [
+     230840
     ]
    },
    {
@@ -322,6 +358,9 @@
     "line": "In October 1956, the Queen switched on a power station in Cumbria.",
     "must": [
      "vintage|retro|old film|film grain|film reel|projector|black and white|film strip|countdown"
+    ],
+    "clips": [
+     2637
     ]
    },
    {
@@ -342,6 +381,9 @@
     "line": "It kept running for 47 years, until 2003.",
     "must": [
      "cooling tower|cooling towers|power plant|power station|nuclear"
+    ],
+    "clips": [
+     25608
     ]
    },
    {
@@ -352,6 +394,9 @@
     "must": [
      "london|england|britain|british|uk|united kingdom|scotland|wales",
      "night|lights|evening|illuminated|city lights|dusk"
+    ],
+    "clips": [
+     202368
     ]
    }
   ],
@@ -391,6 +436,9 @@
     "line": "The big ones carry 400,000 volts. The higher the voltage, the less power is lost on the way.",
     "must": [
      "pylon|pylons|power line|power lines|transmission tower|electricity tower|power pole|overhead line"
+    ],
+    "clips": [
+     10749
     ]
    },
    {
@@ -421,6 +469,9 @@
     "line": "The old bulbs we grew up with turned most of their power into heat, not light.",
     "must": [
      "light bulb|lightbulb|incandescent|filament|bulb"
+    ],
+    "clips": [
+     122
     ]
    },
    {
@@ -450,6 +501,9 @@
     "must": [
      "house|home|houses|street|window|windows|village|town",
      "light|lights|lit|night|evening"
+    ],
+    "clips": [
+     113732
     ]
    }
   ],
@@ -492,6 +546,9 @@
     "must": [
      "london|england|britain|british|uk|united kingdom|scotland|wales",
      "night|lights|evening|illuminated|city lights|dusk"
+    ],
+    "clips": [
+     145582
     ]
    },
    {
@@ -502,6 +559,9 @@
     "must": [
      "nuclear|reactor|cooling tower|cooling towers",
      "steam|vapour|vapor|cooling tower|cooling towers|smoke"
+    ],
+    "clips": [
+     91262
     ]
    }
   ],
@@ -592,6 +652,9 @@
     "line": "When it opened in 2023, it was the longest land and sea power link in the world.",
     "must": [
      "sea|ocean|waves|wave"
+    ],
+    "clips": [
+     2119
     ]
    },
    {
@@ -601,6 +664,9 @@
     "line": "When Denmark's windy, we can buy its wind power. When we're windy, they buy ours.",
     "must": [
      "wind turbine|wind turbines|wind farm|wind power|wind energy|turbine"
+    ],
+    "clips": [
+     318540
     ]
    },
    {
@@ -641,6 +707,9 @@
     "must": [
      "dam|reservoir|lake|fjord",
      "mountain|mountains|norway|fjord"
+    ],
+    "clips": [
+     14205
     ]
    },
    {
@@ -651,6 +720,9 @@
     "must": [
      "wind turbine|wind turbines|wind farm|wind power|wind energy|turbine",
      "sea|ocean|offshore|coast|water"
+    ],
+    "clips": [
+     100235
     ]
    },
    {
@@ -695,6 +767,9 @@
     "line": "How much power is in one turn of a wind turbine?",
     "must": [
      "wind turbine|wind turbines|wind farm|wind power|wind energy|turbine"
+    ],
+    "clips": [
+     84669
     ]
    },
    {
@@ -704,6 +779,9 @@
     "line": "The biggest offshore turbines have blades over 100 metres long.",
     "must": [
      "wind turbine|wind turbines|wind farm|wind power|wind energy|turbine"
+    ],
+    "clips": [
+     84623
     ]
    },
    {
@@ -712,7 +790,9 @@
     "big": "2 days",
     "line": "One turn can make enough electricity for a British home for about two days.",
     "must": [
-     "living room|home|house|interior|cosy|cozy|lamp|fireplace"
+     "living room|interior|lounge|home",
+     "lamp|lamps|light|lights|cosy|cozy|evening",
+     "!fire|fireplace|flame|flames|candle|candles"
     ]
    },
    {
@@ -745,6 +825,9 @@
     "must": [
      "old town|cobbled|cobblestone|village|historic|medieval|old street|lane|alley",
      "night|evening|lamp|lamps|lantern|lights"
+    ],
+    "clips": [
+     63970
     ]
    },
    {
@@ -775,6 +858,9 @@
     "must": [
      "city|town",
      "light|lights|night|evening"
+    ],
+    "clips": [
+     13441
     ]
    }
   ],
@@ -805,6 +891,9 @@
     "line": "It's a heat pump. It pulls warmth out of the outside air, even when it's freezing.",
     "must": [
      "frost|frosty|snow|winter|ice|icy|freezing"
+    ],
+    "clips": [
+     7328
     ]
    },
    {
@@ -815,6 +904,9 @@
     "must": [
      "gas|boiler|burner|stove",
      "flame|flames|fire|burner|blue flame"
+    ],
+    "clips": [
+     11016
     ]
    },
    {
@@ -823,8 +915,9 @@
     "big": "300%",
     "line": "A heat pump gives you around 300%.",
     "must": [
-     "home|house|living room|fireplace|cosy|cozy|interior",
-     "warm|warmth|fireplace|cosy|cozy|fire|heating|radiator"
+     "living room|interior|lounge|home|house|bedroom",
+     "cosy|cozy|warm|warmth|radiator|heating",
+     "!fire|fireplace|flame|flames|candle|candles"
     ]
    }
   ],
@@ -845,7 +938,8 @@
     "big": "Clouds?",
     "line": "Do solar panels work under British clouds?",
     "must": [
-     "rain|rainy|overcast|grey sky|gray sky|storm clouds|dark clouds|cloudy"
+     "rain|rainy|overcast|grey sky|gray sky|storm clouds|dark clouds|cloudy",
+     "!sunset|sunrise|sunny|sunshine"
     ]
    },
    {
@@ -864,6 +958,9 @@
     "line": "And panels like the cold. Heat actually makes them less efficient.",
     "must": [
      "solar panel|solar panels|photovoltaic|solar farm|solar energy|solar cell|solar cells|solar module|solar park"
+    ],
+    "clips": [
+     156444
     ]
    },
    {
@@ -874,6 +971,9 @@
     "must": [
      "solar panel|solar panels|photovoltaic|solar farm|solar energy|solar cell|solar cells|solar module|solar park",
      "roof|rooftop|house|home"
+    ],
+    "clips": [
+     39991
     ]
    }
   ],
@@ -904,6 +1004,9 @@
     "must": [
      "sea|ocean|tide|tidal|strait|firth",
      "current|currents|tide|tidal|whirlpool|rough|waves|surge"
+    ],
+    "clips": [
+     13864
     ]
    },
    {
@@ -914,6 +1017,9 @@
     "must": [
      "moon",
      "sea|ocean|waves|coast|seascape"
+    ],
+    "clips": [
+     108302
     ]
    },
    {
@@ -963,6 +1069,9 @@
     "line": "A gas power station can take minutes to ramp up.",
     "must": [
      "power plant|power station|cooling tower|cooling towers|nuclear|reactor|chimney|smokestack"
+    ],
+    "clips": [
+     10000
     ]
    },
    {
@@ -972,6 +1081,9 @@
     "line": "And they soak up spare wind power at night, to use when we need it.",
     "must": [
      "wind turbine|wind turbines|wind farm|wind power|wind energy|turbine"
+    ],
+    "clips": [
+     171180
     ]
    }
   ],
@@ -994,6 +1106,9 @@
     "must": [
      "waterfall",
      "iceland|icelandic"
+    ],
+    "clips": [
+     6998
     ]
    },
    {
@@ -1003,6 +1118,9 @@
     "line": "Steam from deep underground drives turbines.",
     "must": [
      "geothermal|geyser|hot spring|steam vent|fumarole|volcanic"
+    ],
+    "clips": [
+     348057
     ]
    },
    {
@@ -1012,6 +1130,9 @@
     "line": "And natural hot water heats about nine in ten homes.",
     "must": [
      "hot spring|hot springs|geothermal|geyser|blue lagoon|thermal"
+    ],
+    "clips": [
+     4433
     ]
    },
    {
@@ -1021,6 +1142,9 @@
     "line": "So most Icelanders have never needed a gas boiler.",
     "must": [
      "reykjavik|iceland"
+    ],
+    "clips": [
+     91362
     ]
    }
   ],
@@ -1045,15 +1169,19 @@
     "line": "The newest turbines off Yorkshire stand 260 metres to the tip of the blade.",
     "must": [
      "wind turbine|wind turbines|wind farm|wind power|wind energy|turbine"
+    ],
+    "clips": [
+     6558
     ]
    },
    {
-    "q": "london skyline gherkin",
+    "q": "london skyline",
     "photo": "building",
     "big": "The Gherkin",
     "line": "That's taller than London's Gherkin.",
     "must": [
-     "london"
+     "london",
+     "skyline|cityscape|skyscraper|skyscrapers|gherkin|city"
     ]
    },
    {
