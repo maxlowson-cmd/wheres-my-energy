@@ -489,7 +489,8 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
             f'<div class="card">{postcode_form("SW9 8AA")}<p class="small" style="margin:.6rem 0 0">See what\'s powering your postcode today, and what\'s being built near you.</p></div>'
             + regions + '</div></div>' + FILTER_JS + ALL_MAP_JS +
             f'<p class="small">Large-scale wind, solar, hydro, tidal and biomass sites from {PROJECT_MIN_DEFAULT} MW and batteries from {PROJECT_MIN["battery"]} MW, from the government\'s renewable energy planning database (updated monthly), '
-            'plus new nuclear. Approvals more than five years old are left out, as many of those never get built. Sites switched on in the last two years are listed too.</p>')
+            'plus new nuclear. Approvals more than five years old are left out, as many of those never get built. Sites switched on in the last two years are listed too.</p>'
+            '<p>Who\'ll use all this power? <a href="/data-centres/">See the big data centres being planned</a>.</p>')
     (fut / 'index.html').write_text(page("Future energy in Britain: every wind, solar and nuclear project being built | Where's My Energy From?",
                                          "Every big wind farm, solar farm, battery and nuclear power station being built or approved in Great Britain, by region, with size and homes powered.",
                                          'future/', body, [('Home', ''), ('Future energy', 'future/')], modified, icons), encoding='utf8')
@@ -662,7 +663,7 @@ ALL_MAP_JS = """<script>""" + WHEEL_JS + """
     wmeWheel(map, el);
     d.forEach(function (p) {  // lat, lon, name, slug, colour, MW for the dot size, faded?, kind, pop-up line (already escaped)
       var on = !p[6], m = L.circleMarker([p[0], p[1]], { radius: p[5] > 0 ? 4 + 14 * Math.sqrt(p[5] / d.top) : 4, color: on ? '#fff' : p[4], weight: on ? 1.5 : 2,
-        fillColor: p[4], fillOpacity: on ? .9 : .2 }).bindPopup('<a href="/station/' + p[3] + '/"><b>' + p[2].replace(/</g, '&lt;') + '</b></a><br>' + p[8]);
+        fillColor: p[4], fillOpacity: on ? .9 : .2 }).bindPopup((p[3] ? '<a href="/station/' + p[3] + '/"><b>' : '<b>') + p[2].replace(/</g, '&lt;') + (p[3] ? '</b></a><br>' : '</b><br>') + p[8]);
       m.fuel = p[7]; dots.push(m); m.addTo(map); if (on) m.bringToFront();
     });
     function fuel() { var f = window.wmeFuel || 'all'; dots.forEach(function (m) { var show = f === 'all' || m.fuel === f; if (show && !map.hasLayer(m)) m.addTo(map); if (!show && map.hasLayer(m)) map.removeLayer(m); }); }

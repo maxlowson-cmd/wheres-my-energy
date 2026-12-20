@@ -298,7 +298,7 @@ def page(title, description, path, body, crumbs, modified, icons):
 <a class="brandbar" href="/"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#06704b"/><path d="M18 5 9 18h6l-1 9 9-13h-6z" fill="#f2fbf7"/></svg><span>Where's My Energy From?</span></a>
 <nav class="crumbs" aria-label="Breadcrumb">{trail}</nav>
 {body}
-<footer><p><a href="/">Where's My Energy From?</a> &middot; <a href="/area/">All areas</a> &middot; <a href="/station/">Power stations</a> &middot; <a href="/future/">Future energy</a> &middot; <a href="/method.html">How the estimates work</a> &middot; <a href="/privacy.html">Privacy</a></p></footer>
+<footer><p><a href="/">Where's My Energy From?</a> &middot; <a href="/area/">All areas</a> &middot; <a href="/station/">Power stations</a> &middot; <a href="/future/">Future energy</a> &middot; <a href="/data-centres/">Data centres</a> &middot; <a href="/method.html">How the estimates work</a> &middot; <a href="/privacy.html">Privacy</a></p></footer>
 </main>
 {FLOAT_SEARCH}<script defer src="/hit.js" data-page="area"></script>
 </body>
