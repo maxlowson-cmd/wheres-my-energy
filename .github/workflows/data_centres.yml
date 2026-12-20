@@ -1,0 +1,27 @@
+name: Find new data centres
+
+on:
+  schedule:
+    - cron: '20 5 1 * *'  # monthly; the two-monthly Claude check reads the candidates it leaves
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  find:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python tools/find_data_centres.py
+      - name: Save the candidates
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/data_centre_candidates.json
+          git diff --staged --quiet || git commit -m "Data centre candidates from planning records and permits"
+          git pull --rebase --quiet && git push
