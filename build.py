@@ -199,4 +199,5 @@ credits_page = credits_page[:credits_page.index('<main>')] + f'''<main>
 </html>
 '''
 (HERE / 'site' / 'credits.html').write_text(credits_page.replace("How it works | Where's My Energy From?", "Photo credits | Where's My Energy From?").replace('</title>', '</title>\n' + ICONS, 1), encoding='utf8')
+(HERE / 'site' / 'build-info.json').write_text(json.dumps({'taken': snapshot['taken'], 'built': now.isoformat()}), encoding='utf8')  # an outage banner says how old the figures are
 print('OK', snapshot['taken'], 'slots', len(rows), 'bytes', len(page.encode('utf8')), 'top import', top_import)

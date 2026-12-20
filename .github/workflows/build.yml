@@ -26,13 +26,54 @@ jobs:
         with:
           python-version: '3.12'
       - name: Fetch fresh data and build the page
-        run: python build.py
+        shell: bash  # with pipefail, so the step still fails when build.py does
+        run: python build.py 2>&1 | tee build.log
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - name: Keep this build, so a failed build can republish it with a warning
+        uses: actions/cache/save@v4
+        with:
+          path: site
+          key: site-${{ github.run_id }}
+      - name: Keep the error for the warning banner
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          retention-days: 1
+
+  fallback:  # the build failed (usually a data feed is down): republish the last good build with a banner saying when and why
+    needs: build
+    if: failure() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: build-log
+      - name: Get the last good build
+        uses: actions/cache/restore@v4
+        with:
+          path: site
+          key: site-none
+          restore-keys: site-
+          fail-on-cache-miss: true
+      - run: python tools/outage_banner.py site build.log
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
 
   deploy:
-    needs: build
+    needs: [build, fallback]
+    if: always() && (needs.build.result == 'success' || needs.fallback.result == 'success')
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -43,7 +84,7 @@ jobs:
 
   alert:  # Telegram when building starts failing, every 6 hours while it lasts, and when it's fixed
     needs: [build, deploy]
-    if: always() && github.ref == 'refs/heads/main'
+    if: always() && github.ref == 'refs/heads/main'  # judged on the build: a republished old build with a banner still counts as failing
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
