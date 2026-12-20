@@ -8,7 +8,7 @@ import stations
 from places import esc, mw_words, postcode_form
 
 HERE = pathlib.Path(__file__).resolve().parent
-COLOUR = '#d0457a'  # data centres get their own colour, apart from the fuels
+COLOURS = {'building': '#e4572e', 'approved': '#2aa952', 'planning': '#e0a91b', 'proposed': '#8a8fa3'}  # one colour per stage, so the map reads at a glance
 STAGES = ('building', 'approved', 'planning', 'proposed')
 NAMES = {'building': 'Building', 'approved': 'Agreed', 'planning': 'Planning', 'proposed': 'Proposed'}
 LONG = {'building': 'Being built now', 'approved': 'Approved, not built yet', 'planning': 'Waiting for a planning decision', 'proposed': 'Proposed, no planning decision yet'}
@@ -33,7 +33,7 @@ def buttons(projects):
         mw[p['stage']] += p['mw'] or 0
     def btn(f, label, total):
         return (f'<button type="button" data-f="{f}" title="{label}" aria-pressed="{"true" if f == "all" else "false"}">'
-                f'<svg viewBox="0 0 24 24" aria-hidden="true" style="color:{"currentColor" if f == "all" else COLOUR}">{ICONS[f]}</svg><b>{label}</b><span>{stations.gw(total)}</span></button>')
+                f'<svg viewBox="0 0 24 24" aria-hidden="true" style="color:{"currentColor" if f == "all" else COLOURS[f]}">{ICONS[f]}</svg><b>{label}</b><span>{stations.gw(total)}</span></button>')
     return ('<div class="filters" role="group" aria-label="Show one stage">' + btn('all', 'All', sum(mw.values()))
             + ''.join(btn(f, NAMES[f], mw[f]) for f in STAGES if any(p['stage'] == f for p in projects)) + '</div>')
 
@@ -58,17 +58,18 @@ def build(site, icons, facts, grid_total, modified):
             bits.append(p['who'])
         return ', '.join(bits)
 
-    pts = [[p['lat'], p['lon'], p['name'], '', COLOUR, p['mw'] or 0, 0 if p['stage'] == 'building' else 1, p['stage'],
-            esc(line(p)) + (f"<br>Would use as much power as {homes(p['mw'], per_home)} homes, running flat out" if p['mw'] else '<br>How much power it needs: Unknown')]
+    pts = [[p['lat'], p['lon'], p['name'], '', COLOURS[p['stage']], p['mw'] or 0, 0, p['stage'],
+            esc(line(p)) + f"<br>{esc(p['address'])}" + (f"<br>Would use as much power as {homes(p['mw'], per_home)} homes, running flat out" if p['mw'] else '<br>How much power it needs: Unknown')]
            for p in by_size]
     dmap = (f'<div id="allmap" class="allmap" data-top="{top:.0f}" data-map="{esc(json.dumps(pts, ensure_ascii=False))}"><p>Loading the map&hellip;</p></div>'
-            '<p class="mapnote">Bigger dot = more power. Solid = being built, faded = approved or planned. Pins mark the nearest town. Map &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>')
+            '<p class="mapnote">' + ' '.join(f'<span style="white-space:nowrap"><i style="display:inline-block;width:.7em;height:.7em;border-radius:50%;background:{COLOURS[s]};vertical-align:-.05em"></i> {NAMES[s]}</span>' for s in STAGES)
+            + '. Bigger dot = more power. Pins sit on each site. Map &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>')
     share = 100 * total / grid_total if grid_total else 0
     lead = (f'Data centres being built or planned in Britain would need about <b>{stations.gw(total)}</b> of power: as much as {homes(total, per_home)} homes'
             + (f', or {share:.0f}% of the {stations.gw(grid_total)} Britain is using right now' if share >= 1 else '') + '.')
     sections = ''.join(
         f'<section><h2>{LONG[s]}</h2><ul class="list">'
-        + ''.join(f'<li data-f="{s}"><b>{esc(p["name"])}</b> <span class="small">{esc(line(p))}'
+        + ''.join(f'<li data-f="{s}"><b>{esc(p["name"])}</b> <span class="small">{esc(line(p))}. {esc(p["address"])}'
                   + (f'. {esc(p["note"])}' if p['note'] else '') + f' <a href="{esc(p["source"])}" rel="nofollow">source</a></span></li>'
                   for p in by_size if p['stage'] == s)
         + '</ul></section>' for s in STAGES if any(p['stage'] == s for p in ps))
