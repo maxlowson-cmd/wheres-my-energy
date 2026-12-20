@@ -12,6 +12,9 @@ class DataCentres(unittest.TestCase):
             self.assertIn(p['stage'], datacentres.STAGES, p['name'])
             self.assertTrue(49.8 < p['lat'] < 61 and -8.7 < p['lon'] < 2, p['name'])  # inside Great Britain
             self.assertTrue(p['source'].startswith('https://'), p['name'])
+            self.assertNotEqual(p['source'], 'https://datacentrewatch.uk/', p['name'])  # the licence asks for a link to the record used
+        names = [p['name'] for p in d['projects']]
+        self.assertEqual(len(names), len(set(names)))
 
     def test_page_builds(self):
         facts = json.loads((ROOT / 'social' / 'facts.json').read_text(encoding='utf8'))
@@ -21,6 +24,8 @@ class DataCentres(unittest.TestCase):
         self.assertIn('id="allmap"', html)
         self.assertIn('Size not published', html)  # unknown sizes are shown openly
         self.assertIn('data-page="future"', html)  # the relay only counts known page names
+        self.assertIn('Data Centre Watch</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0', html)  # credit the licence needs
+        self.assertIn('in the queue to connect to the grid', html)  # says how much is still hidden
 
     def test_homes(self):
         self.assertEqual(datacentres.homes(1000, 2500), '3.5 million')
