@@ -636,7 +636,7 @@ OSM_JS = """<script>
     wmeWheel(map, el);
     d.pts.forEach(function (p) {
       L.circleMarker([p[0], p[1]], { radius: 7, color: '#fff', weight: 2, fillColor: p[4], fillOpacity: .95 }).addTo(map)
-        .bindPopup('<a href="/station/' + p[3] + '/"><b>' + p[2].replace(/</g, '&lt;') + '</b></a><br>' + p[5]);
+        .bindPopup('<a href="' + (p[3].charAt(0) == '/' ? p[3] : '/station/' + p[3] + '/') + '"><b>' + p[2].replace(/</g, '&lt;') + '</b></a><br>' + p[5]);  // a slug, or a whole path
     });
     var pin = L.divIcon({ className: 'pinicon', iconSize: [30, 40], iconAnchor: [15, 40],
       html: '<svg viewBox="0 0 30 40" width="30" height="40"><path d="M15 39C10 29 1 24 1 14a14 14 0 1 1 28 0c0 10-9 15-14 25z" fill="' + d.c + '" stroke="#fff" stroke-width="2.5"/><circle cx="15" cy="14" r="5" fill="#fff"/></svg>' });
@@ -663,7 +663,7 @@ ALL_MAP_JS = """<script>""" + WHEEL_JS + """
     wmeWheel(map, el);
     d.forEach(function (p) {  // lat, lon, name, slug, colour, MW for the dot size, faded?, kind, pop-up line (already escaped)
       var on = !p[6], m = L.circleMarker([p[0], p[1]], { radius: p[5] > 0 ? 4 + 14 * Math.sqrt(p[5] / d.top) : 4, color: on ? '#fff' : p[4], weight: on ? 1.5 : 2,
-        fillColor: p[4], fillOpacity: on ? .9 : .2 }).bindPopup((p[3] ? '<a href="/station/' + p[3] + '/"><b>' : '<b>') + p[2].replace(/</g, '&lt;') + (p[3] ? '</b></a><br>' : '</b><br>') + p[8]);
+        fillColor: p[4], fillOpacity: on ? .9 : .2 }).bindPopup((p[3] ? '<a href="' + (p[3].charAt(0) == '/' ? p[3] : '/station/' + p[3] + '/') + '"><b>' : '<b>') + p[2].replace(/</g, '&lt;') + (p[3] ? '</b></a><br>' : '</b><br>') + p[8]);
       m.fuel = p[7]; dots.push(m); m.addTo(map); if (on) m.bringToFront();
     });
     function fuel() { var f = window.wmeFuel || 'all'; dots.forEach(function (m) { var show = f === 'all' || m.fuel === f; if (show && !map.hasLayer(m)) m.addTo(map); if (!show && map.hasLayer(m)) map.removeLayer(m); }); }
