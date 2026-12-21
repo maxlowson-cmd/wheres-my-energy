@@ -1047,6 +1047,9 @@ def make_reel(history=(), url=None, slot=None):
                 info = render_reel(page, order, beat, style, work, history)
             finally:
                 browser.close()
+    if not info and use_footage is False:  # every data format refused (old site data in a feed outage): footage needs no live figures
+        print('no data Reel today: trying footage')
+        info = footage_reel(work, ff, history, url)
     if not info:
         return None
     video = encode_reel(work, info['seconds'], ff, track, first, info.pop('voices', ()), info.pop('fx', None))
@@ -1436,19 +1439,19 @@ def main():
     with sync_playwright() as p:
         browser, page = open_site(p)
         page.add_script_tag(path=str(pathlib.Path(__file__).resolve().parent / 'covers.js'))
-        ideas = page.evaluate('WMESocial.candidates()')
-        if ideas:
-            signoff = page.evaluate('WMESocial.signoff')
-            uk = dt.datetime.now(ZoneInfo('Europe/London'))
-            cap_until = page.evaluate('typeof CAP_UNTIL === "number" ? CAP_UNTIL : null')
-            if cap_until and time.time() * 1000 >= cap_until and uk.hour < 11 and not DRY:
-                relay('telegram', text="Price cap figure expired. Ask Claude to update.")
-            more = extras.build(uk, [r.get('caption', '') for r in history])
-            page.evaluate('(x) => WMESocial.addExtras(x)', more)
-            for x in more:
-                x['caption'] += signoff.replace('Estimates from the NESO Carbon Intensity forecast.', f"Figures: {x['source']}.") if x.get('source') else signoff
-                x.pop('spec')
-            ideas += more
+        ideas = page.evaluate('WMESocial.candidates()')  # live-figure posts: none while the site's data is old (a feed outage)
+        # ready-made posts don't use live figures, so they still go out during an outage
+        signoff = page.evaluate('WMESocial.signoff')
+        uk = dt.datetime.now(ZoneInfo('Europe/London'))
+        cap_until = page.evaluate('typeof CAP_UNTIL === "number" ? CAP_UNTIL : null')
+        if cap_until and time.time() * 1000 >= cap_until and uk.hour < 11 and not DRY:
+            relay('telegram', text="Price cap figure expired. Ask Claude to update.")
+        more = extras.build(uk, [r.get('caption', '') for r in history])
+        page.evaluate('(x) => WMESocial.addExtras(x)', more)
+        for x in more:
+            x['caption'] += signoff.replace('Estimates from the NESO Carbon Intensity forecast.', f"Figures: {x['source']}.") if x.get('source') else signoff
+            x.pop('spec')
+        ideas += more
         used = {part for r in history if r['posted'] >= repeat_cutoff() for part in r['type'].split('|')}
         ideas = [i for i in ideas if i['id'] != 'fact' or fact_tag(i) not in used]
         lately = {s for r in history if r['posted'] >= (time.time() - SUBJECT_DAYS * 86400) * 1000 for part in r['type'].split('|') if part.startswith('subj:') for s in part[5:].split(',')}
