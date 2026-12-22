@@ -228,7 +228,65 @@ def summer_compare(gw):
     return f'{round(r * 100)}% of a summer day', f"That's {round(r * 100)}% of what all of Britain's big power stations make on an average summer day."
 
 
-DIGS = {'coal-to-ai': coal_to_ai}  # researched deep dives: each told once, at most one a week (the plan's "once a week" investigations)
+def share_words(x):
+    """0.75 -> 'three quarters'; otherwise a whole percentage."""
+    for lo, hi, words in ((.72, .78, 'three quarters'), (.63, .70, 'two thirds'), (.47, .53, 'half'), (.31, .36, 'a third'), (.23, .27, 'a quarter')):
+        if lo <= x <= hi:
+            return words
+    return f'{round(x * 100)}%'
+
+
+def gas_backup():
+    """Deep dive: gas has become Britain's backup. From our 52-week history of every grid unit (data/unit_history.json,
+    the station pages' trends) and the grid's own list of units (fuel and size)."""
+    h = json.loads((DATA / 'unit_history.json').read_text(encoding='utf8'))
+    ref = {u['elexonBmUnit']: u for u in get('/reference/bmunits/all') if u.get('elexonBmUnit')}
+    weeks, gb, U = h['weeks'], h['gb'], h['units']
+    fuel = lambda u: (ref.get(u) or {}).get('fuelType')
+    size = lambda u: float((ref.get(u) or {}).get('generationCapacity') or 0)
+    gas = [u for u in U if fuel(u) in ('CCGT', 'OCGT')]
+    wind = [u for u in U if fuel(u) == 'WIND']
+    fleet = sum(size(u) for u in gas)
+    share = [sum(U[u][i] for u in gas) / gb[i] for i in range(len(weeks))]
+    windy = [sum(U[u][i] for u in wind) / gb[i] for i in range(len(weeks))]
+    used = sum(sum(U[u]) / len(weeks) for u in gas) / fleet
+    hi, lo = max(range(len(weeks)), key=share.__getitem__), min(range(len(weeks)), key=share.__getitem__)
+    usual_wind = sorted(windy)[len(windy) // 2]
+    plants = collections.defaultdict(lambda: [0.0, 0.0, None])
+    for u in gas:
+        p = place(u)
+        if p:
+            short = short_name(p[0])
+            plants[short][0] += size(u)
+            plants[short][1] += sum(U[u]) / len(weeks)
+            plants[short][2] = p
+    idle_use, idle, (_, lat, lon) = min((v[1] / v[0], k, v[2]) for k, v in plants.items() if v[0] >= 400)
+    pct = lambda x: 'under 1%' if x < .01 else f'{round(x * 100)}%'
+    week = lambda i: f"{dt.date.fromisoformat(weeks[i]):%-d %B}"
+    chart = {'values': [round(x, 4) for x in share], 'weeks': weeks, 'fmt': '{:.0%}'}
+    calm = windy[hi] < usual_wind * .8
+    breezy = windy[lo] > usual_wind * 1.15
+    scenes = [
+        {'q': 'gas power station', 'photo': 'gas', 'near': 'Uskmouth', 'big': f'{round((1 - used) * 100)}% unused',
+         'line': f"Britain has {round(fleet / 1000)} gigawatts of gas power stations. Over the last year, {share_words(1 - used)} of that power sat unused."},
+        {'q': idle, 'big': f'{idle}: {pct(idle_use)}', **({'place': idle} if has_photo(idle) else {'map': {'pins': [{'lat': lat, 'lon': lon, 'name': idle}], 'name': ''}}),
+         'line': f"{idle} ran at {'less than 1%' if idle_use < .01 else 'just ' + pct(idle_use)} of its full power all year."},
+        {'q': 'chart', 'big': f'{share[hi]:.0%} gas', 'chart': dict(chart, mark=[[hi, f'{share[hi]:.0%}']]),
+         'line': f"So why keep them? Look at the week of {week(hi)}{', when the wind dropped' if calm else ''}. Gas made {share[hi]:.0%} of our electricity."},
+        {'q': 'chart', 'big': f'{share[lo]:.0%} gas', 'chart': dict(chart, drawn=True, mark=[[hi, f'{share[hi]:.0%}'], [lo, f'{share[lo]:.0%}']]),
+         'line': f"In the week of {week(lo)}{', with plenty of wind' if breezy else ''}, it made just {share[lo]:.0%}."},
+        {'q': 'gas power station', 'photo': 'gas', 'near': 'Peterhead', 'big': 'The backup',
+         'line': "That's gas's job now: Britain's backup, kept ready for the weeks the wind drops."},
+        {'q': 'battery', 'photo': 'battery', 'big': 'Hours, not weeks',
+         'line': "Batteries can cover a few hours. A whole still week is the next big problem to solve."},
+    ]
+    return {'id': 'story-gas-backup', 'format': 'story', 'story': 'gas-backup', 'cover': 'Gas has become Britain\'s backup',
+            'kicker_full': 'Deep dive', 'colour': 'gas', 'mapfuel': 'none', 'ask': 'What should take over from gas on still winter weeks?', 'scenes': scenes,
+            'caption': f"Britain has about {round(fleet / 1000)} GW of gas power stations, but over the last year they used only {round(used * 100)}% of that power. "
+                       f"Gas made {share[hi]:.0%} of our electricity in the week of {week(hi)} and {share[lo]:.0%} in the week of {week(lo)}. It has become the backup for still weeks."}
+
+
+DIGS = {'coal-to-ai': coal_to_ai, 'gas-backup': gas_backup}  # researched deep dives: each told once, at most one a week (the plan's "once a week" investigations)
 DIG_EVERY_DAYS = 6
 
 

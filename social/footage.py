@@ -372,6 +372,63 @@ def locator_frames(spot, secs, into, first, accent):
 KEEP_CLEAR = ((0, 280, W, 470), (0, 1236, W, 1372))  # the big title and the spoken caption
 
 
+def chart_frames(spec, secs, into, first, accent):
+    """A 12-month line drawn on screen while the voice explains it (Max, 16 Dec: explain graphs out loud), with the dashed,
+    labelled average the station pages use. spec = {'values': [...], 'weeks': ['2026-01-05', ...], 'avg': x,
+    'mark': [[index, '49%'], ...], 'fmt': '{:.0%}', 'drawn': False}. The marked weeks light up once the line reaches them."""
+    import datetime as dt, math
+    vals, weeks, fmt = spec['values'], [dt.date.fromisoformat(w) for w in spec['weeks']], spec.get('fmt', '{:.0%}')
+    L, R, T, B = 150, 990, 640, 1170
+    top = max(vals) * 1.18 or 1
+    X = lambda i: L + (R - L) * i / max(1, len(vals) - 1)
+    Y = lambda v: B - (B - T) * v / top
+    small, label = cover.font(40, 700, 'Figtree.ttf'), cover.font(58, 800)
+    base = Image.new('RGB', (W, H), (9, 26, 23))
+    d = ImageDraw.Draw(base)
+    d.line((L, B, R, B), fill=(74, 118, 104), width=3)
+    for i, w in enumerate(weeks):
+        if (i == 0 or weeks[i - 1].month != w.month) and w.month % 3 == 1 and 0 < i < len(weeks) - 2:
+            d.text((X(i), B + 18), f'{w:%b}', font=small, fill=(170, 196, 186), anchor='mt')
+    for v in (0, max(vals)):
+        d.text((L - 20, Y(v)), fmt.format(v), font=small, fill=(170, 196, 186), anchor='rm')
+    n = round(secs * FPS)
+    avg = spec.get('avg', sum(vals) / len(vals))
+    for i in range(n):
+        t = 1 if spec.get('drawn') else min(1, i / max(1, n * .55))  # drawn: the same chart again, already on screen
+        img = base.copy()
+        d = ImageDraw.Draw(img)
+        upto = t * (len(vals) - 1)
+        k = int(upto)
+        pts = [(X(j), Y(vals[j])) for j in range(k + 1)]
+        if k < len(vals) - 1:
+            f = upto - k
+            pts.append((X(k) + (X(k + 1) - X(k)) * f, Y(vals[k]) + (Y(vals[k + 1]) - Y(vals[k])) * f))
+        if len(pts) > 1:
+            shade = Image.new('L', (W, H), 0)
+            ImageDraw.Draw(shade).polygon(pts + [(pts[-1][0], B), (pts[0][0], B)], fill=48)
+            img = Image.composite(Image.new('RGB', (W, H), accent), img, shade)
+            d = ImageDraw.Draw(img)
+            d.line(pts, fill=accent, width=9, joint='curve')
+        if t >= 1:  # the average, dashed and labelled, once the whole year is drawn
+            ya = Y(avg)
+            for x in range(L, R, 34):
+                d.line((x, ya, min(x + 18, R), ya), fill=(240, 248, 245), width=4)
+            d.text((R, ya - 14), f"Average {fmt.format(avg)}", font=small, fill=(240, 248, 245), anchor='rb')
+        for j, text in spec.get('mark', ()):
+            if upto >= j:
+                x, y = X(j), Y(vals[j])
+                pulse = .5 + .5 * math.sin(i / FPS * 6)
+                d.ellipse((x - 20 - 6 * pulse, y - 20 - 6 * pulse, x + 20 + 6 * pulse, y + 20 + 6 * pulse), outline=accent, width=4)
+                d.ellipse((x - 13, y - 13, x + 13, y + 13), fill=accent, outline=(255, 255, 255), width=4)
+                tw = d.textlength(text, font=label)
+                lx = min(max(40, x - tw / 2), W - 40 - tw)
+                ly = y - 130 if y - 130 > 480 else y + 50
+                d.rounded_rectangle((lx - 24, ly, lx + tw + 24, ly + 84), 42, fill=(9, 26, 23), outline=accent, width=3)
+                d.text((lx, ly + 8), text, font=label, fill=(240, 248, 245))
+        img.save(into / f'f{first + i:04d}.jpg', quality=88)
+    return n
+
+
 def label_sides(pins, xy, view, font):
     """For each pin, whether its name goes above it (True) or below. Decided once, where the pins end up after the zoom.
     The higher of two pins takes its name above; a name moves to the other side if it would sit on another name or on the
@@ -483,7 +540,7 @@ def make(work, ff, history=(), say=None, topic=None, insert=None, insert_after=N
         start = frame
         real, label = place_photo(s.get('place'))
         clip, cid = None, None
-        if not (real or s.get('map')):  # Max, 20 Dec: only clips that were looked at and approved (the scene's "clips", from
+        if not (real or s.get('map') or s.get('chart')):  # Max, 20 Dec: only clips that were looked at and approved (the scene's "clips", from
             for c in s.get('clips', []):  # tools/clip_audit.py), never one a recent Reel showed; none left: a typical photo
                 if str(c) not in avoid:
                     clip, cid = pixabay_id(c, length, work, n)
@@ -494,6 +551,9 @@ def make(work, ff, history=(), say=None, topic=None, insert=None, insert_after=N
         if s.get('map'):  # where it is: our own map, no credit needed
             frame += locator_frames(s['map'], length, work, frame, accent)
             src, label = 'map', ''
+        elif s.get('chart'):  # our own figures, drawn while the voice explains them
+            frame += chart_frames(s['chart'], length, work, frame, accent)
+            src, label = 'chart', ''
         elif real:
             frame += photo_frames(real, length, work, frame, seed + n)
             src = 'place'

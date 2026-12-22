@@ -87,9 +87,11 @@ class DeepDive(unittest.TestCase):
         self.assertFalse(any(kinds[i:i + 3] == ['map'] * 3 for i in range(len(kinds))), kinds)
 
     def test_one_dive_a_week_each_told_once(self):
-        self.assertEqual(story.dig([])['story'], 'coal-to-ai')
-        self.assertIsNone(story.dig([posted(3, 'reel|story|story:coal-to-ai')]), 'one a week')
-        self.assertIsNone(story.dig([posted(30, 'reel|story|story:coal-to-ai')]), 'never twice')
+        with mock.patch.dict(story.DIGS, {'gas-backup': lambda: {'story': 'gas-backup'}}):  # no grid unit list fetched in a test
+            self.assertEqual(story.dig([])['story'], 'coal-to-ai')
+            self.assertIsNone(story.dig([posted(3, 'reel|story|story:coal-to-ai')]), 'one a week')
+            self.assertEqual(story.dig([posted(30, 'reel|story|story:coal-to-ai')])['story'], 'gas-backup', 'the next one, never the same twice')
+            self.assertIsNone(story.dig([posted(30, 'reel|story|story:coal-to-ai'), posted(20, 'reel|story|story:gas-backup')]), 'all told')
 
     def test_yesterdays_story_comes_first(self):
         with mock.patch.object(story, 'switch_off', return_value=WINDY):
@@ -104,6 +106,39 @@ class DeepDive(unittest.TestCase):
             self.assertEqual(story.pick(told)['story'], 'coal-to-ai')
         with mock.patch.dict(os.environ, {'REEL_TOPIC': 'switchoff'}), mock.patch.object(story, 'switch_off', return_value=WINDY):
             self.assertEqual(story.pick(told)['story'], 'switchoff')
+
+    def test_gas_backup_comes_from_our_weekly_history(self):
+        weeks = [str(dt.date(2025, 12, 15) + dt.timedelta(weeks=i)) for i in range(52)]
+        gas = [6000.0] * 52
+        wind = [8000.0] * 52
+        gas[46], wind[46] = 14000.0, 3000.0  # week of 2 Nov 2026: still, so gas carried the load
+        gas[16], wind[16] = 3000.0, 14000.0  # week of 6 Apr 2026: windy
+        hist = {'weeks': weeks, 'gb': [30000.0] * 52,
+                'units': {'T_PEMB-21': gas, 'T_MEDP-1': [0.0] * 50 + [300.0, 300.0], 'T_MOWEO-1': wind}}
+        ref = [{'elexonBmUnit': 'T_PEMB-21', 'fuelType': 'CCGT', 'generationCapacity': '20000'},
+               {'elexonBmUnit': 'T_MEDP-1', 'fuelType': 'CCGT', 'generationCapacity': '750'},
+               {'elexonBmUnit': 'T_MOWEO-1', 'fuelType': 'WIND', 'generationCapacity': '950'}]
+        with tempfile.TemporaryDirectory() as d:
+            (pathlib.Path(d) / 'unit_history.json').write_text(json.dumps(hist), encoding='utf8')
+            with mock.patch.object(story, 'DATA', pathlib.Path(d)), mock.patch.object(story, 'get', return_value=ref), \
+                    mock.patch.object(story, 'place', side_effect=lambda u, name='': {'T_PEMB-21': ('Pembroke', 51.68, -4.99), 'T_MEDP-1': ('Medway', 51.38, 0.89)}.get(u)):
+                t = story.gas_backup()
+        said = ' '.join(s['line'] for s in t['scenes'])
+        self.assertIn('Britain has 21 gigawatts of gas power stations', said)
+        self.assertIn('Medway ran at just 2% of its full power all year', said)
+        self.assertIn('week of 2 November, when the wind dropped. Gas made 47%', said)
+        self.assertIn('week of 6 April, with plenty of wind, it made just 10%', said)
+        charts = [s['chart'] for s in t['scenes'] if s.get('chart')]
+        self.assertEqual([c['mark'][0][0] for c in charts], [46, 46])
+        self.assertTrue(charts[1]['drawn'], 'the second look at the chart starts already drawn')
+        for s in t['scenes']:
+            self.assertTrue(s['q'] and s['line'] and s['big'])
+            self.assertNotIn('clips', s)
+
+    def test_chart_scene_draws(self):
+        with tempfile.TemporaryDirectory() as d:
+            spec = {'values': [.3, .5, .2, .4], 'weeks': ['2026-01-05', '2026-04-06', '2026-07-06', '2026-10-05'], 'mark': [[1, '50%']]}
+            self.assertEqual(footage.chart_frames(spec, .5, pathlib.Path(d), 0, (224, 115, 92)), 15)
 
     def test_station_photos_count_as_real_places(self):
         path, credit = footage.place_photo('Cottam')
