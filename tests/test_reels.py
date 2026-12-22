@@ -78,10 +78,11 @@ def differs(a, b, by=4.0):
 
 def has_story(fmt):
     """Every format has a story on the fixture day, except that the price Reel needs eight hours of today's prices
-    (16 half hours), so before 8am it rightly makes nothing. Reels go out in the evening. The page clock is pinned to NOW
-    (mid-afternoon UK), so judge by that, not the real clock: between midnight and 8am the real clock wrongly expected nothing."""
+    (16 half hours), so before 8am it rightly makes nothing. Reels go out in the evening."""
     import zoneinfo
-    return fmt != 'price' or NOW.astimezone(zoneinfo.ZoneInfo('Europe/London')).hour >= 8
+    if fmt == 'guess':  # the fixture day's wind (31%) is the yearly normal (32%): no story, so no guess Reel (16 Dec review)
+        return False
+    return True  # the page clock is pinned to the fixture day's 15:00 (reel_fixture.test_now), so the price Reel always has its eight hours; reading the real clock failed after midnight
 
 
 class FormatsAndLooks(Browser, unittest.TestCase):
@@ -106,7 +107,7 @@ class FormatsAndLooks(Browser, unittest.TestCase):
                 said = info['voice'][1][1]  # "From 65 percent in South Wales, to 17 in South Scotland."
                 for name in re.findall(r' in ([A-Z][^,.]+)', said):
                     self.assertIn(f'{name} ', why)
-                self.assertTrue(why.startswith('Why? ') and why in info['caption'], why)
+                self.assertTrue(why.startswith('Why? ') and why.replace(' percent', '%') in info['caption'], why)
                 f = self.frame(info['frames'] - 30)  # the two names at the foot of the map
                 def reddish(y0, y1):  # more red than green text in the band, so it holds whatever font the runner has
                     px = [f.getpixel((x, y)) for x in range(60, 900, 2) for y in range(y0, y1, 2)]
@@ -123,7 +124,7 @@ class FormatsAndLooks(Browser, unittest.TestCase):
                 with self.subTest(fmt=fmt, style=style):
                     info = self.page.evaluate('([f, b, s]) => WMESocial.reel(f, b, s)', [fmt, .5, style])
                     if not has_story(fmt):
-                        self.assertIsNone(info, 'the price Reel waits for eight hours of today')
+                        self.assertIsNone(info, 'the price Reel waits for eight hours of today; a guess needs an answer far from normal')
                         continue
                     self.assertIsNotNone(info, 'the fixture day has a story for every format')
                     self.assertEqual(info['format'], fmt)
@@ -148,8 +149,8 @@ class FormatsAndLooks(Browser, unittest.TestCase):
             self.assertRegex(caption, r'(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day \d{1,2} [A-Z][a-z]+', 'every Reel says which day its figures are from')
 
     def test_cover_shows_the_finished_number(self):
-        """The cover (thumb) must not catch the guess reveal half-way through counting up."""
-        info = self.page.evaluate('([f, b, s]) => WMESocial.reel(f, b, s)', ['guess', .5, 'dark'])
+        """The cover (thumb) must not catch the big number half-way through counting up."""
+        info = self.page.evaluate('([f, b, s]) => WMESocial.reel(f, b, s)', ['area', .5, 'dark'])
         cover = self.frame(round(info['thumb'] / 1000 * 30))
         later = self.frame(round(info['thumb'] / 1000 * 30) + 6)
         self.assertFalse(differs(cover, later, 3), 'the reveal should be settled by the cover frame')
@@ -190,6 +191,33 @@ class NoStoryDays(unittest.TestCase):
             for k in range(48):
                 s['prices'][start + k]['p'] = round(40 + 1.6 * s['mix'][18][k][1], 2)
         self.assertIsNone(self.reel(windy_and_dear, 'price'))
+
+    def test_area_reel_tells_one_area_against_britain(self):
+        """Max chose the "your area" series (16 Dec): one region, compared with Britain as a whole, why in numbers, ends on searching yours."""
+        def nothing(s):
+            pass
+        got = self.reel(nothing, 'area')
+        self.assertIsNotNone(got)
+        lines = [l for _, l in got['voice']]
+        self.assertTrue(lines[0].startswith('If you live in '), lines[0])
+        self.assertIn('Britain as a whole', lines[2])
+        self.assertRegex(lines[3], r'^Why\? .* \d+ percent')
+        self.assertEqual(lines[-1], 'Every area is different. Search yours.')
+        self.assertNotIn('kettle', ' '.join(lines).lower())
+
+    def test_region_why_compares_numbers(self):
+        """Max, 16 Dec: two regions both "had wind and nuclear" said nothing. The why compares each region's share of the fuels that differ most."""
+        def nothing(s):
+            pass
+        for fmt in ('two', 'fight'):
+            got = self.reel(nothing, fmt)
+            if not got:
+                continue
+            last = got['voice'][-1][1]
+            print(fmt, '|', last)
+            if 'Why?' in last:
+                self.assertRegex(last, r'got \d+ percent')
+                self.assertNotIn(' has big wind farms on its hills, plus the Torness nuclear plant. North', last)
 
     def test_no_fight_when_nobody_wins(self):
         def same_everywhere(s):
@@ -240,10 +268,11 @@ class Plan(unittest.TestCase):
             self.assertEqual(sorted(order), sorted(agent.REEL_FORMATS), 'every format stays as a fallback')
         self.assertEqual(len(seen), len(agent.REEL_FORMATS) * len(agent.REEL_STYLES))
 
-    def test_daily_reels_for_two_weeks_then_tuesday_and_friday(self):
+    def test_daily_reels_until_mid_january_then_tuesday_and_friday(self):
         import datetime as dt
-        self.assertTrue(all(agent.reel_evening(dt.date(2026, 12, d)) for d in range(7, 23)))  # extended to 22 Dec (Max, 8 Dec)
-        self.assertEqual([d for d in range(23, 30) if agent.reel_evening(dt.date(2026, 12, d))], [25, 29])  # Fri 25, Tue 29
+        days = [dt.date(2026, 12, 7) + dt.timedelta(days=n) for n in range(42)]  # 7 Dec to 17 Jan (Max, 8 Dec, extended 20 Dec)
+        self.assertTrue(all(agent.reel_evening(d) for d in days))
+        self.assertEqual([d for d in range(18, 25) if agent.reel_evening(dt.date(2027, 1, d))], [19, 22])  # Tue 19, Fri 22
 
     def test_never_the_same_reel_twice_running(self):
         """Read from what was really posted: on 9 Dec a changed format list made a turn counter repeat the night before's Reel."""
@@ -255,6 +284,12 @@ class Plan(unittest.TestCase):
                 if fmt != 'news':
                     self.assertNotIn(fmt, last, f'day {day} {slot}: {fmt} again soon after {last}')
                 history.append({'type': f'reel|{fmt}|x', 'posted': f'2026-12-{day:02d}T{hour}:15'})
+
+    def test_evergreen_formats_wait_six_weeks(self):  # 16 Dec review: then/trend/months tell the same story every time
+        today = agent.dt.datetime.now(agent.ZoneInfo('Europe/London')).date().isoformat()
+        order, _ = agent.reel_plan([{'type': 'reel|then', 'day': today, 'posted': 1}])
+        self.assertEqual(order[-1], 'then')
+        self.assertNotIn('cuppa', agent.REEL_FORMATS)  # no kettles (Max, 13 Dec): banned, not judged on its numbers
 
     def test_test_inputs_pick_format_and_look(self):
         with mock.patch.dict(os.environ, {'REEL_FORMAT': 'day', 'REEL_STYLE': 'sunrise'}):
@@ -268,12 +303,13 @@ class NoonReel(unittest.TestCase):
             self.assertIn(order[0], agent.NOON_FORMATS)
             self.assertEqual(sorted(order), sorted(agent.REEL_FORMATS), 'the rest still follow, in case none has a story')
 
-    def test_two_reels_a_day_for_two_weeks(self):
+    def test_two_reels_a_day_until_mid_january(self):
         self.assertFalse(agent.reel_noon(dt.date(2026, 12, 8)))
         self.assertTrue(agent.reel_noon(dt.date(2026, 12, 9)))
-        self.assertTrue(agent.reel_noon(dt.date(2026, 12, 22)))
-        self.assertFalse(agent.reel_noon(dt.date(2026, 12, 23)))
-        self.assertTrue(agent.reel_evening(dt.date(2026, 12, 22)))
+        self.assertTrue(agent.reel_noon(dt.date(2026, 12, 23)))
+        self.assertTrue(agent.reel_noon(dt.date(2027, 1, 17)))
+        self.assertFalse(agent.reel_noon(dt.date(2027, 1, 18)))
+        self.assertTrue(agent.reel_evening(dt.date(2027, 1, 17)))
 
 
 class Soundtrack(unittest.TestCase):
@@ -534,6 +570,12 @@ class PostStraightAway(unittest.TestCase):
         self.assertEqual(len(logged), 1)
         self.assertEqual(logged[0]['type'], 'reel|race|subj:regions|slot:pm')  # the slot it was for, so a late catch-up post doesn't block the next slot
         self.assertTrue(any(isinstance(c, tuple) and c[0] == 'telegram' and c[1]['text'].startswith('Reel posted') for c in calls))
+
+    def test_logs_the_stock_clips_it_showed(self):  # so the next Reels skip them (Max, 20 Dec: repeats)
+        self.made = (self.made[0], self.made[1], {**self.made[2], 'clips': ['5', '6']})
+        ok, calls = self.run_post([(200, {'id': 'box'}), (200, {'status_code': 'FINISHED'}), (200, {'id': 'media1'})])
+        logged = [c[1] for c in calls if isinstance(c, tuple) and c[0] == 'log']
+        self.assertIn('|clips:5,6', logged[0]['type'])
 
     def test_instagram_saying_no_falls_back_to_a_picture_post(self):
         ok, calls = self.run_post([(400, {'error': {'message': 'bad'}}), (400, {'error': {'message': 'bad'}})])

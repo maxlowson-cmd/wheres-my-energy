@@ -457,7 +457,7 @@ const RELAY_URL = 'https://wheres-my-energy-relay.wheresmyenergy.workers.dev';
 const ALERT_CRON = '30 6,7 * * *'; // Cloudflare's clock is UTC, so this covers 07:30 UK time in winter and summer
 const SOCIAL_CRON = '15 7,8,11,12,19,20 * * *'; // covers each posting time in UK winter and summer; socialDue picks the real ones
 const THREE_A_DAY_UNTIL = '2026-11-24'; // 08:15, 12:15 and 20:15 until then, afterwards 08:15 and 20:15
-const NOON_REELS = ['2026-12-09', '2026-12-22']; // Max (8 Dec): 2 Reels + 1 post a day for two weeks, so 12:15 runs again (a Reel)
+const NOON_REELS = ['2026-12-09', '2027-01-17']; // Max (8 Dec): 2 Reels + 1 post a day, so 12:15 runs again (a Reel); Max (20 Dec): until 17 Jan, so every Reel format gets 3 goes
 function socialDue(now) {
   const [d, m, y] = ukDay.format(now).split('/'), hour = Number(ukHour.format(now)), day = `${y}-${m}-${d}`;
   return hour === 8 || hour === 20 || (hour === 12 && (day <= THREE_A_DAY_UNTIL || (day >= NOON_REELS[0] && day <= NOON_REELS[1])));

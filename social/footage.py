@@ -39,7 +39,8 @@ def pick(history, topic=None, avoid=()):
 
 
 OFF_TOPIC = {'surf', 'surfer', 'surfers', 'surfing', 'surfboard', 'beach', 'swim', 'swimming', 'swimmer', 'bikini', 'people', 'person',
-             'man', 'woman', 'girl', 'boy', 'child', 'children', 'kids', 'couple', 'family', 'tourist', 'tourists', 'dog', 'yoga'}
+             'man', 'woman', 'girl', 'boy', 'child', 'children', 'kids', 'couple', 'family', 'tourist', 'tourists', 'dog', 'yoga',
+             'hand', 'hands', 'worker', 'workers', 'engineer', 'engineers'}
 
 
 def people(tags):
@@ -56,25 +57,76 @@ def stem(w):
     return w[:-1] if len(w) > 3 and w.endswith('s') and not w.endswith('ss') else w
 
 
-def on_topic(tags, query, need=None):
-    """A clip whose tags share none of the scene's subject words is a wrong match (Max, 15 Dec: a football scene showed a
-    peacock, a power-station scene showed a bonfire). `need` (from footage.json) lists the words that count; by default
-    every word of the search except the generic ones (night, aerial, sunset...)."""
-    words = {stem(w) for t in str(tags).split(',') for w in t.split()}
-    want = {stem(w) for w in (need or [x for x in query.split() if x.lower() not in GENERIC])}
-    return bool(words & want)
+# Never in a Reel, whatever the search: disasters and decay (a Chernobyl ruin stood in for a power station, 20 Dec audit)
+GRIM = {'chernobyl', 'fukushima', 'pripyat', 'radiation', 'radioactive', 'accident', 'disaster', 'explosion', 'war', 'military',
+        'army', 'soldier', 'bomb', 'weapon', 'gun', 'abandoned', 'ruin', 'ruins', 'decay', 'apocalypse', 'zombie', 'horror', 'scary',
+        'creepy', 'halloween', 'death', 'skull', 'derelict', 'wreck', 'shipwreck'}
+# Drawn, not filmed: the 20 Dec review turned down cartoons, renders and screensavers standing in for real things
+FAKE = {'animation', 'animated', 'cartoon', 'illustration', '3d', 'render', 'rendering', 'cgi', 'wallpaper', 'live wallpaper',
+        'graphic', 'graphics', 'vector', 'digital art', 'ai generated', 'ai-generated', 'motion graphics'}
+# Places abroad, unless the scene is about them (Max, 13 Dec: no footage from around the world for a British story; the
+# 20 Dec audit found Seoul standing in for Britain at night)
+ABROAD = {'seoul', 'korea', 'tokyo', 'japan', 'china', 'shanghai', 'beijing', 'hong kong', 'taiwan', 'singapore', 'bangkok',
+          'thailand', 'vietnam', 'india', 'mumbai', 'dubai', 'qatar', 'new york', 'manhattan', 'usa', 'america', 'chicago',
+          'los angeles', 'las vegas', 'san francisco', 'miami', 'texas', 'california', 'canada', 'toronto', 'mexico', 'brazil',
+          'australia', 'sydney', 'russia', 'moscow', 'ukraine', 'istanbul', 'turkey', 'egypt', 'africa', 'paris', 'france',
+          'germany', 'berlin', 'spain', 'barcelona', 'madrid', 'italy', 'rome', 'venice', 'prague', 'budapest', 'vienna',
+          'amsterdam', 'netherlands', 'holland', 'belgium', 'switzerland', 'poland', 'portugal', 'lisbon', 'greece', 'croatia',
+          'denmark', 'norway', 'sweden', 'finland', 'iceland', 'austria', 'czech', 'hungary', 'malaysia', 'indonesia', 'bali',
+          'philippines'}
 
 
-def pixabay(query, secs, work, n, need=None):
-    """Pixabay video search (free key; Pexels stopped giving out new keys in Dec 2026). Returns a clip path or None."""
+def has(text, words, alt):
+    """One alternative of a must group: a phrase in the tags (\"power line\"), or a single word, plural or not."""
+    alt = alt.strip().lower()
+    return alt in text if ' ' in alt else stem(alt) in words
+
+
+def on_topic(tags, query, need=None, must=None, abroad=()):
+    """Whether a clip shows what the scene says. Max, 15 Dec: a football scene showed a peacock, a power-station scene a
+    bonfire. The 20 Dec audit found one shared word wasn't enough (a coffee machine for a washing machine, a crocodile
+    for heating water, a cathedral tower for cooling towers), so each scene's `must` (footage.json) lists word groups,
+    "a|b|two words", and the tags need one from every group ("!a|b": none of these). Without one, every subject word of the search is needed;
+    `need` (older scenes) is any one of its words. Grim subjects never pass, nor places abroad the scene doesn't name
+    (`abroad`: the places its topic is about, such as Iceland)."""
+    text = ', '.join(x.strip().lower() for x in str(tags).split(','))
+    words = {stem(w) for w in text.replace(',', ' ').split()}
+    named = ' '.join([query.lower()] + [str(g).lower().replace('|', ' ') for g in (must or need or [])] + [str(a).lower() for a in abroad])
+    if words & GRIM or any(has(text, words, a) for a in FAKE) or any(has(text, words, a) and a not in named for a in ABROAD):
+        return False
+    if must:
+        return all(any(has(text, words, alt) for alt in str(group).lstrip('!').split('|')) != str(group).startswith('!') for group in must)
+    if need:
+        return bool(words & {stem(w) for w in need})
+    return all(stem(w) in words for w in query.split() if w.lower() not in GENERIC)
+
+
+USED_BEFORE = HERE / 'clips_used.json'  # clips posted before the Reels logged theirs (20 Dec), found by tools/clip_audit.py
+
+
+def clips_used(history):
+    """Every stock clip a Reel in the history has shown (its |clips: tag), plus the ones posted before the tags existed.
+    The relay keeps the last 200 posts, about two months, so a clip can come back after that."""
+    used = set(json.loads(USED_BEFORE.read_text(encoding='utf8'))) if USED_BEFORE.exists() else set()
+    for r in history:
+        for part in str(r.get('type', '')).split('|'):
+            if part.startswith('clips:'):
+                used |= {c for c in part[6:].split(',') if c}
+    return {str(c) for c in used}
+
+
+def pixabay(query, secs, work, n, need=None, avoid=(), must=None, abroad=()):
+    """Pixabay video search (free key; Pexels stopped giving out new keys in Dec 2026). Returns (clip path, clip id) or
+    (None, None). Max, 20 Dec: he was seeing repeats, because the most popular match won every time, so a clip any recent
+    Reel showed (`avoid`) is skipped, from the first 80 matches rather than 20."""
     key = os.environ.get('PIXABAY_API_KEY')
     if not key:
-        return None
+        return None, None
     try:
-        url = 'https://pixabay.com/api/videos/?' + urllib.parse.urlencode({'key': key, 'q': query, 'per_page': 20, 'safesearch': 'true'})
+        url = 'https://pixabay.com/api/videos/?' + urllib.parse.urlencode({'key': key, 'q': query, 'per_page': 80, 'safesearch': 'true'})
         with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': UA}), timeout=30) as r:
             hits = json.loads(r.read()).get('hits', [])
-        hits = [h for h in hits if h.get('duration', 0) >= secs + .5 and not people(h.get('tags', '')) and on_topic(h.get('tags', ''), query, need)]
+        hits = [h for h in hits if str(h.get('id')) not in avoid and h.get('duration', 0) >= secs + .5 and not people(h.get('tags', '')) and on_topic(h.get('tags', ''), query, need, must, abroad)]
         hits.sort(key=lambda h: -(h.get('likes', 0) + h.get('downloads', 0) / 50))
         for h in hits[:5]:
             vids = h.get('videos', {})
@@ -85,13 +137,37 @@ def pixabay(query, secs, work, n, need=None):
             with urllib.request.urlopen(urllib.request.Request(f['url'], headers={'User-Agent': UA}), timeout=90) as r:
                 out.write_bytes(r.read())
             if out.stat().st_size > 50_000:
-                return out
+                return out, str(h['id'])
     except Exception as e:
         print('pixabay search failed:', query, str(e)[:120])
-    return None
+    return None, None
 
 
-def pexels(query, secs, work, n, need=None):
+def pixabay_id(cid, secs, work, n):
+    """One approved clip, by its Pixabay id: (path, id), or (None, None) if it has gone, is too short or won't download."""
+    key = os.environ.get('PIXABAY_API_KEY')
+    if not key:
+        return None, None
+    try:
+        url = 'https://pixabay.com/api/videos/?' + urllib.parse.urlencode({'key': key, 'id': cid})
+        with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': UA}), timeout=30) as r:
+            hits = json.loads(r.read()).get('hits', [])
+        for h in hits:
+            vids = h.get('videos', {})
+            f = next((vids[k] for k in ('large', 'medium', 'small') if vids.get(k, {}).get('url') and (vids[k].get('height') or 0) >= 720), None)
+            if not f or h.get('duration', 0) < min(secs + .5, 3):  # a little short is fine: the last frame holds
+                continue
+            out = work / f'clip{n}.mp4'
+            with urllib.request.urlopen(urllib.request.Request(f['url'], headers={'User-Agent': UA}), timeout=90) as r:
+                out.write_bytes(r.read())
+            if out.stat().st_size > 50_000:
+                return out, str(h['id'])
+    except Exception as e:
+        print('pixabay clip failed:', cid, str(e)[:120])
+    return None, None
+
+
+def pexels(query, secs, work, n, need=None, must=None):
     """Download a portrait (or any) HD clip for the query at least `secs` long. Returns its path or None."""
     key = os.environ.get('PEXELS_API_KEY')
     if not key:
@@ -100,7 +176,7 @@ def pexels(query, secs, work, n, need=None):
         url = 'https://api.pexels.com/videos/search?' + urllib.parse.urlencode({'query': query, 'per_page': 15, 'size': 'medium'})
         with urllib.request.urlopen(urllib.request.Request(url, headers={'Authorization': key, 'User-Agent': UA}), timeout=30) as r:
             vids = json.loads(r.read()).get('videos', [])
-        vids = [v for v in vids if v.get('duration', 0) >= secs + .5 and on_topic(' '.join(str(v.get('url', '')).rstrip('/').split('/')[-1].split('-')[:-1]), query, need)]  # Pexels gives no tags; its page name describes the clip
+        vids = [v for v in vids if v.get('duration', 0) >= secs + .5 and on_topic(', '.join(str(v.get('url', '')).rstrip('/').split('/')[-1].split('-')[:-1]), query, need, must)]  # Pexels gives no tags; its page name describes the clip
         vids.sort(key=lambda v: (v['height'] < v['width'], -v.get('duration', 0) > -30))  # portrait first
         for v in vids[:5]:
             files = sorted((f for f in v.get('video_files', []) if f.get('file_type') == 'video/mp4' and (f.get('height') or 0) >= 720),
@@ -182,6 +258,27 @@ def photo_frames(photo, secs, into, first, seed):
 LAND = None
 
 
+EURO = None
+
+
+def europe_rings(kx):
+    """Every country but the UK from data/world_map.json's Europe close-up (SVG paths in its own projection), back in lon/lat."""
+    global EURO
+    if EURO is None:
+        import math, re
+        eu = json.loads((HERE.parent / 'data' / 'world_map.json').read_text(encoding='utf8'))['europe']
+        k = math.cos(math.radians(53)); lon0, lon1, lat1 = -12.5, 33, 71.5  # tools/make_world_map.py EU box and eu_xy
+        sx, sy = eu['w'] / ((lon1 - lon0) * k), eu['h'] / (lat1 - 35)
+        paths = [d for n, d in eu['countries'].items() if n != 'United Kingdom'] + [eu['rest']]
+        EURO = []
+        for d in paths:
+            for part in re.split(r'[MZ]', d):
+                pts = [tuple(map(float, q.split())) for q in part.split('L') if q.strip()]
+                if len(pts) > 2:
+                    EURO.append([(x / sx / k + lon0, -(lat1 - y / sy)) for x, y in pts])
+    return [[(lo * kx, la) for lo, la in r] for r in EURO]
+
+
 def locator_frames(spot, secs, into, first, accent):
     """Where it is, on our own map: Britain, then a slow zoom in to a glowing pin with the place's name (Max, 13 Dec:
     "if you're explaining where a wind farm is, show it on a map"). spot = {'lat', 'lon', 'name'}."""
@@ -197,9 +294,13 @@ def locator_frames(spot, secs, into, first, accent):
             ring = poly[0]
             if any(-12 < lo < 10 and 48 < la < 62 for lo, la in ring):
                 rings.append([(lo * kx, -la) for lo, la in ring])
-    px, py = spot['lon'] * kx, -spot['lat']
+    if spot.get('link'):  # the far end abroad (Denmark, Norway) needs their coast too, from the picture posts' Europe outlines
+        rings = rings + europe_rings(kx)
+    pins = spot.get('pins') or [spot]  # several places at once, e.g. the two plants that tripped in 2019 (Max, 16 Dec)
+    xy = [(q['lon'] * kx, -q['lat']) for q in pins]
+    px, py = sum(x for x, _ in xy) / len(xy), sum(y for _, y in xy) / len(xy)
     wide = (-8.6 * kx, -61.2, 2.6 * kx, -49.6)  # all of Britain
-    span = 6.5 * kx  # the close view: about 6.5 degrees of longitude across, so the coast stays in shot
+    span = max(6.5 * kx, (max(x for x, _ in xy) - min(x for x, _ in xy)) * 1.6, (max(y for _, y in xy) - min(y for _, y in xy)) * 1.6 * W / H / .62)  # the close view: wide enough for every pin, and the coast stays in shot
     near = (px - span / 2, py - span * H / W / 2, px + span / 2, py + span * H / W / 2)
     n = round(secs * FPS)
     font = cover.font(54, 800)
@@ -216,7 +317,13 @@ def locator_frames(spot, secs, into, first, accent):
             pts = [P(x, y) for x, y in ring]
             if len(pts) > 2:
                 d.polygon(pts, fill=(34, 68, 59), outline=(74, 118, 104))
-        x, y = P(px, py)
+        x, y = P(*xy[0])
+        if spot.get('link') and len(xy) > 1:  # a cable between its two ends (Viking Link, North Sea Link): dashed, as on the picture posts
+            (ax, ay), (bx, by) = P(*xy[0]), P(*xy[1])
+            steps = max(1, int(math.hypot(bx - ax, by - ay) / 22))
+            for q in range(0, steps, 2):
+                a0, a1 = q / steps, min(1, (q + 1) / steps)
+                d.line((ax + (bx - ax) * a0, ay + (by - ay) * a0, ax + (bx - ax) * a1, ay + (by - ay) * a1), fill=(240, 248, 245), width=5)
         if spot.get('from'):  # a dashed line from the shore, for "89 km out"
             fx, fy = P(spot['from']['lon'] * kx, -spot['from']['lat'])
             steps = max(1, int(math.hypot(x - fx, y - fy) / 22))
@@ -224,18 +331,22 @@ def locator_frames(spot, secs, into, first, accent):
                 a0, a1 = q / steps, min(1, (q + 1) / steps)
                 d.line((fx + (x - fx) * a0, fy + (y - fy) * a0, fx + (x - fx) * a1, fy + (y - fy) * a1), fill=(240, 248, 245), width=5)
         pulse = .5 + .5 * math.sin(i / FPS * 6)
-        for r, a in ((46 + 14 * pulse, 60), (30, 120)):
-            glow = Image.new('L', (W, H), 0)
-            ImageDraw.Draw(glow).ellipse((x - r, y - r, x + r, y + r), fill=a)
-            img = Image.composite(Image.new('RGB', (W, H), accent), img, glow)
+        spots = [(P(*q), pin['name']) for q, pin in zip(xy, pins)]
+        for (x, y), _ in spots:
+            for r, a in ((46 + 14 * pulse, 60), (30, 120)):
+                glow = Image.new('L', (W, H), 0)
+                ImageDraw.Draw(glow).ellipse((x - r, y - r, x + r, y + r), fill=a)
+                img = Image.composite(Image.new('RGB', (W, H), accent), img, glow)
         d = ImageDraw.Draw(img)
-        d.ellipse((x - 16, y - 16, x + 16, y + 16), fill=accent, outline=(255, 255, 255), width=4)
-        if t > .45:
-            name = spot['name']
-            tw = d.textlength(name, font=font)
-            lx = min(max(40, x - tw / 2), W - 40 - tw)
-            d.rounded_rectangle((lx - 24, y + 44, lx + tw + 24, y + 124), 40, fill=(9, 26, 23), outline=accent, width=3)
-            d.text((lx, y + 52), name, font=font, fill=(240, 248, 245))
+        for (x, y), name in spots:
+            d.ellipse((x - 16, y - 16, x + 16, y + 16), fill=accent, outline=(255, 255, 255), width=4)
+            if t > .45:
+                tw = d.textlength(name, font=font)
+                lx = min(max(40, x - tw / 2), W - 40 - tw)
+                up = len(spots) > 1 and y < max(yy for (_, yy), _ in spots)  # the higher of two pins takes its name above, so names don't collide
+                ly = y - 124 if up else y + 44
+                d.rounded_rectangle((lx - 24, ly, lx + tw + 24, ly + 80), 40, fill=(9, 26, 23), outline=accent, width=3)
+                d.text((lx, ly + 8), name, font=font, fill=(240, 248, 245))
         img.save(into / f'f{first + i:04d}.jpg', quality=88)
     return n
 
@@ -302,7 +413,7 @@ def end_card(into, first, ask, accent, seconds):
     return n
 
 
-def make(work, ff, history=(), say=None, topic=None, insert=None, insert_after=2):
+def make(work, ff, history=(), say=None, topic=None, insert=None, insert_after=None):
     """Draw the footage Reel into work/f0000.jpg ... Returns info shaped like the page Reels' (format, frames, seconds, thumb,
     caption, ask, voices, cover image) or None. `say(text, path)` voices a line and returns its seconds (None: no voice)."""
     t = pick(history, topic)
@@ -319,6 +430,7 @@ def make(work, ff, history=(), say=None, topic=None, insert=None, insert_after=2
         plan.append((s, length, words, secs))
     seed = sum(map(ord, t['id']))
     first_frame = None
+    avoid, shown = clips_used(history), []  # no clip twice in one Reel, nor one a recent Reel showed
     for n, (s, length, words, secs) in enumerate(plan):
         if insert and n == insert_after:  # the site's own map, cut in between the footage
             for i in range(insert['frames']):
@@ -327,7 +439,15 @@ def make(work, ff, history=(), say=None, topic=None, insert=None, insert_after=2
             frame += insert['frames']
         start = frame
         real, label = place_photo(s.get('place'))
-        clip = None if real or s.get('map') else (pixabay(s['q'], length, work, n, s.get('need')) or pexels(s['q'], length, work, n, s.get('need')))
+        clip, cid = None, None
+        if not (real or s.get('map')):  # Max, 20 Dec: only clips that were looked at and approved (the scene's "clips", from
+            for c in s.get('clips', []):  # tools/clip_audit.py), never one a recent Reel showed; none left: a typical photo
+                if str(c) not in avoid:
+                    clip, cid = pixabay_id(c, length, work, n)
+                    if clip:
+                        avoid.add(cid)
+                        shown.append(cid)
+                        break
         if s.get('map'):  # where it is: our own map, no credit needed
             frame += locator_frames(s['map'], length, work, frame, accent)
             src, label = 'map', ''
@@ -343,7 +463,7 @@ def make(work, ff, history=(), say=None, topic=None, insert=None, insert_after=2
                 return None
             frame += photo_frames(photo, length, work, frame, seed + n)
             src = 'photo'
-        print('footage scene', n, src, f'{length:.1f}s', s['q'])
+        print('footage scene', n, src, f'{length:.1f}s', s['q'], f'clip {cid}' if src == 'video' and cid else '')
         if first_frame is None:
             first_frame = Image.open(work / f'f{start + 8:04d}.jpg').copy()
         if secs:
@@ -354,6 +474,11 @@ def make(work, ff, history=(), say=None, topic=None, insert=None, insert_after=2
             cap = next((g for g in reversed(groups) if g[0][0] <= at), groups[0] if groups else [])
             lit = max((k for k, w in enumerate(cap) if w[0] <= at), default=-1)
             overlay(work / f'f{i:04d}.jpg', s.get('big'), accent, cap, lit, at, kicker if n == 0 else '', label)
+    if insert and insert_after is None:  # by default the map comes after the story, as "and where you live today", not a tangent mid-story (Max, 16 Dec)
+        for i in range(insert['frames']):
+            (insert['dir'] / f'f{i:04d}.jpg').replace(work / f'f{frame + i:04d}.jpg')
+        voices += [(frame / FPS + at, path) for at, path in insert['voices']]
+        frame += insert['frames']
     end_secs = END_SECONDS
     if say:
         cta = work / 'voice_cta.wav'
@@ -364,4 +489,4 @@ def make(work, ff, history=(), say=None, topic=None, insert=None, insert_after=2
     frame += end_card(work, frame, t['ask'], accent, end_secs)
     return {'format': 'footage', 'topic': t['id'], 'frames': frame, 'seconds': frame / FPS, 'thumb': 300, 'caption': t['caption'], 'ask': t['ask'],
             'voices': voices, 'headline': t['cover'], 'kicker': kicker, 'number': number, 'colour': t.get('colour', 'green'), 'cover_frame': first_frame,
-            'hook': t['id'], 'hookStyle': 'footage', 'focus': t.get('colour'), 'signoff': '\n\nSee where your power comes from: wheresmyenergyfrom.co.uk (link in bio)\n\n#energy #renewables #uk #electricity'}
+            'hook': t['id'], 'hookStyle': 'footage', 'focus': t.get('colour'), 'clips': shown, 'signoff': '\n\nSee where your power comes from: wheresmyenergyfrom.co.uk (link in bio)\n\n#energy #renewables #uk #electricity'}
