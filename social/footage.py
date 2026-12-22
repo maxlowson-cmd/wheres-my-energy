@@ -479,10 +479,15 @@ def overlay(path, big, accent, caption, lit, t, kicker='', label=''):
     if kicker:
         d.text((80, 230), kicker.upper(), font=cover.font(40, 700, 'Figtree.ttf'), fill=(255, 255, 255))
     if caption:
-        f = cover.font(74, 800)
+        size = 74
+        f = cover.font(size, 800)
         text = ' '.join(w for _, _, w in caption)
         width = d.textlength(text, font=f)
-        x, y = (W - width) / 2, 1280
+        while width > W - 100 and size > 44:  # long names ("Ratcliffe-on-Soar in Nottinghamshire") ran off both edges (22 Dec render)
+            size -= 4
+            f = cover.font(size, 800)
+            width = d.textlength(text, font=f)
+        x, y = (W - width) / 2, 1280 + (74 - size) // 2
         for n, (_, _, w) in enumerate(caption):
             d.text((x, y), w, font=f, fill=accent if n == lit else (255, 255, 255), stroke_width=6, stroke_fill=(0, 0, 0))
             x += d.textlength(w + ' ', font=f)

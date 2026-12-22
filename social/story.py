@@ -193,7 +193,7 @@ def coal_to_ai():
         {'q': 'map', 'big': f'{len(old)} old sites', 'map': {'dots': [{'lat': p['lat'], 'lon': p['lon']} for p in old], 'name': ''},
          'line': f"We've found {len(old)} with plans, from {site(north)} in the north to {site(south)} in the south."},
         {'q': 'map', 'big': f"{rat['mw']:,} MW {rat['stage']}", 'map': {'pins': [pin(rat, 'Ratcliffe-on-Soar')], 'name': ''},
-         'line': f"The last coal station to close, Ratcliffe-on-Soar in Nottinghamshire, shut in September 2024. A {rat['mw']:,} megawatt data centre {STAGE[rat['stage']]} on the site."},
+         'line': f"Ratcliffe-on-Soar, Britain's last coal power station, shut in 2024. Now a {rat['mw']:,} megawatt data centre {STAGE[rat['stage']]} there."},
         {'q': 'Blyth', 'place': 'Blyth harbour', 'big': 'AI campus' + (', being built' if blyth['stage'] == 'building' else ''),
          'line': f"At Blyth in Northumberland, an AI campus{f' worth up to {money[1]} billion pounds' if money else ''} {STAGE[blyth['stage']]} where a coal station once stood."},
         {'q': 'map', 'big': 'Amazon and Microsoft', 'map': {'pins': [pin(did, 'Didcot A'), pin(egg, 'Eggborough')], 'name': ''},
