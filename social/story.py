@@ -170,13 +170,84 @@ def topic(facts, when='Yesterday'):
                        f"Scotland's power south were full. The biggest cuts were at {names(f['wind_scot'])}. A new 2 GW cable under the sea is due in 2029."}
 
 
-def pick(history, day=None):
-    """Yesterday's story, or None when there isn't one worth telling (then the slot takes its usual Reel)."""
-    day = day or dt.date.today() - dt.timedelta(days=1)
-    if told(history, 'switchoff', SWITCH_OFF_EVERY_DAYS):
+STAGE = {'building': 'is being built', 'approved': 'is approved', 'planning': 'is in planning', 'proposed': 'is proposed'}
+OLD_STATION = re.compile(r'former\b.*power station', re.I)
+
+
+def coal_to_ai():
+    """Deep dive: Britain's old power stations are becoming data centres. Every number and name comes from our list of
+    planned data centres (data/data_centres.json, the same list as the /data-centres/ page), so it stays current."""
+    P = json.loads((DATA / 'data_centres.json').read_text(encoding='utf8'))['projects']
+    find = lambda word: next(p for p in P if word in p['name'].lower())
+    old = [p for p in P if OLD_STATION.search(p.get('address') or '')]
+    rat, blyth, cot, did, egg = find('ratcliffe'), find('cambois'), find('cottam'), find('didcot a'), find('eggborough')
+    pin = lambda p, name: {'lat': p['lat'], 'lon': p['lon'], 'name': name}
+    sized = sum(p['mw'] for p in P if p.get('mw')) / 1000
+    compare = summer_compare(sized)
+    money = re.search(r'£(\d+)bn', blyth.get('note') or '')
+    north, south = max(old, key=lambda p: p['lat']), min(old, key=lambda p: p['lat'])
+    site = lambda p: re.sub(r'\s+power station.*$', '', p['name'], flags=re.I)
+    scenes = [
+        {'q': 'power station', 'photo': 'gas', 'near': 'Saltend', 'big': 'Coal to data centres',
+         'line': "Britain's old power stations are being lined up for data centres."},
+        {'q': 'map', 'big': f'{len(old)} old sites', 'map': {'dots': [{'lat': p['lat'], 'lon': p['lon']} for p in old], 'name': ''},
+         'line': f"We've found {len(old)} with plans, from {site(north)} in the north to {site(south)} in the south."},
+        {'q': 'map', 'big': f"{rat['mw']:,} MW {rat['stage']}", 'map': {'pins': [pin(rat, 'Ratcliffe-on-Soar')], 'name': ''},
+         'line': f"The last coal station to close, Ratcliffe-on-Soar in Nottinghamshire, shut in September 2024. A {rat['mw']:,} megawatt data centre {STAGE[rat['stage']]} on the site."},
+        {'q': 'Blyth', 'place': 'Blyth harbour', 'big': 'AI campus' + (', being built' if blyth['stage'] == 'building' else ''),
+         'line': f"At Blyth in Northumberland, an AI campus{f' worth up to {money[1]} billion pounds' if money else ''} {STAGE[blyth['stage']]} where a coal station once stood."},
+        {'q': 'map', 'big': 'Amazon and Microsoft', 'map': {'pins': [pin(did, 'Didcot A'), pin(egg, 'Eggborough')], 'name': ''},
+         'line': "Amazon has approval for the old Didcot A site in Oxfordshire, and Microsoft for Eggborough in Yorkshire."
+         if (did['stage'], egg['stage']) == ('approved', 'approved') else "Amazon has plans for the old Didcot A site, and Microsoft for Eggborough in Yorkshire."},
+    ]
+    if 'nuclear' in (cot.get('note') or '').lower():
+        scenes.append({'q': 'Cottam', 'big': 'Nuclear powered?', **({'place': 'Cottam'} if has_photo('Cottam') else {'map': {'pins': [pin(cot, 'Cottam')], 'name': ''}}),
+                       'line': f"And at Cottam, a {cot['mw']:,} megawatt one {STAGE[cot['stage']]} to run on its own small nuclear reactors."})
+    scenes += [
+        {'q': 'pylons', 'photo': 'pylons', 'big': 'Ready-made grid link', 'line': "Why old power stations? They already have big connections to the grid, and new sites can wait years for one."},
+        {'q': 'map', 'big': f'{len(P)} planned', 'map': {'dots': [{'lat': p['lat'], 'lon': p['lon']} for p in sorted(P, key=lambda p: -p['lat'])], 'name': ''},
+         'line': f"Across Britain we track {len(P)} planned data centres. Where a size is published, they add up to {'almost ' if sized % 1 > .5 else 'about '}{math.ceil(sized) if sized % 1 > .5 else round(sized)} gigawatts."},
+        {'q': 'power station', 'photo': 'gas', 'near': 'Staythorpe', 'big': compare[0], 'line': f"{compare[1]} Only {sum(p['stage'] == 'building' for p in P)} are being built so far."},
+    ]
+    return {'id': 'story-coal-to-ai', 'format': 'story', 'story': 'coal-to-ai', 'cover': "Britain's old power stations are becoming data centres",
+            'kicker_full': 'Deep dive', 'colour': 'gas', 'mapfuel': 'none', 'ask': 'Would you want one where your old power station was?', 'scenes': scenes,
+            'caption': f"Britain's old power stations are being turned into data centres: Ratcliffe-on-Soar, Blyth, Didcot A, Eggborough, Cottam and more. "
+                       f"We track {len(P)} planned data centres across Britain, about {round(sized)} GW where a size is published. See every one on our map."}
+
+
+def summer_compare(gw):
+    """(big caption, line) comparing gw with what Britain's big power stations make on an average summer day, from our
+    52-week history (25 GW in June to August 2026)."""
+    h = json.loads((DATA / 'unit_history.json').read_text(encoding='utf8'))
+    summer = [mw for week, mw in zip(h['weeks'], h['gb']) if week[5:7] in ('06', '07', '08')]
+    r = gw * 1000 / (sum(summer) / len(summer))
+    if r > 1.2:
+        return 'More than a summer day', "That's more power than all of Britain's big power stations make on an average summer day."
+    if r >= .85:
+        return 'A whole summer day', "That's about as much power as all of Britain's big power stations make on an average summer day."
+    return f'{round(r * 100)}% of a summer day', f"That's {round(r * 100)}% of what all of Britain's big power stations make on an average summer day."
+
+
+DIGS = {'coal-to-ai': coal_to_ai}  # researched deep dives: each told once, at most one a week (the plan's "once a week" investigations)
+DIG_EVERY_DAYS = 6
+
+
+def dig(history):
+    """The next deep dive not yet told, or None (told them all, or one went out this week)."""
+    if any(told(history, k, DIG_EVERY_DAYS) for k in DIGS):
         return None
-    when = 'Yesterday' if day == dt.date.today() - dt.timedelta(days=1) else f'On {day:%A}'
-    return topic(switch_off(day), when)
+    return next((make() for k, make in DIGS.items() if not told(history, k, 3650)), None)
+
+
+def pick(history, day=None):
+    """Yesterday's story; else a deep dive; else None (then the slot takes its usual Reel)."""
+    day = day or dt.date.today() - dt.timedelta(days=1)
+    if not told(history, 'switchoff', SWITCH_OFF_EVERY_DAYS):
+        when = 'Yesterday' if day == dt.date.today() - dt.timedelta(days=1) else f'On {day:%A}'
+        t = topic(switch_off(day), when)
+        if t:
+            return t
+    return dig(history)
 
 
 if __name__ == '__main__':

@@ -7,7 +7,7 @@ credit needed, when one of those secrets is set.
 Without it, or when a search finds nothing, the scene uses a photo from our own library with a slow push-in, so the Reel
 always gets made. Topics and their facts live in footage.json, each with where the fact comes from (never said in a post).
 """
-import json, os, pathlib, random, subprocess, urllib.parse, urllib.request
+import json, os, pathlib, random, re, subprocess, urllib.parse, urllib.request
 from PIL import Image, ImageDraw
 
 import cover
@@ -224,6 +224,14 @@ def place_photo(place):
     for k, v in lib.items():
         if want in k.lower() and (HERE / 'photos' / 'reel' / v['file']).exists():
             return HERE / 'photos' / 'reel' / v['file'], v.get('credit', '')
+    try:  # the station pages' own photos (social/photos/stations), matched on whole words of the station's name
+        stations = json.loads((HERE / 'photos' / 'stations' / 'stations.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        stations = {}
+    word = re.sub(r'[^a-z0-9]+', '-', want).strip('-')
+    for k, v in stations.items():
+        if re.search(rf'(^|-){re.escape(word)}(-|$)', k) and (HERE / 'photos' / 'stations' / v['file']).exists():
+            return HERE / 'photos' / 'stations' / v['file'], v.get('credit', '')
     return None, ''
 
 
@@ -299,12 +307,15 @@ def locator_frames(spot, secs, into, first, accent):
                 rings.append([(lo * kx, -la) for lo, la in ring])
     if spot.get('link'):  # the far end abroad (Denmark, Norway) needs their coast too, from the picture posts' Europe outlines
         rings = rings + europe_rings(kx)
-    pins = spot.get('pins') or [spot]  # several places at once, e.g. the two plants that tripped in 2019 (Max, 16 Dec)
+    pins = spot.get('pins') or ([spot] if 'lat' in spot else [])  # several places at once, e.g. the two plants that tripped in 2019 (Max, 16 Dec)
     xy = [(q['lon'] * kx, -q['lat']) for q in pins]
-    px, py = sum(x for x, _ in xy) / len(xy), sum(y for _, y in xy) / len(xy)
     wide = (-8.6 * kx, -61.2, 2.6 * kx, -49.6)  # all of Britain
-    span = max(6.5 * kx, (max(x for x, _ in xy) - min(x for x, _ in xy)) * 1.6, (max(y for _, y in xy) - min(y for _, y in xy)) * 1.6 * W / H / .62)  # the close view: wide enough for every pin, and the coast stays in shot
-    near = (px - span / 2, py - span * H / W / 2, px + span / 2, py + span * H / W / 2)
+    near = wide  # dots alone (every planned data centre) keep the whole of Britain in shot
+    if xy:
+        px, py = sum(x for x, _ in xy) / len(xy), sum(y for _, y in xy) / len(xy)
+        span = max(6.5 * kx, (max(x for x, _ in xy) - min(x for x, _ in xy)) * 1.6, (max(y for _, y in xy) - min(y for _, y in xy)) * 1.6 * W / H / .62)  # the close view: wide enough for every pin, and the coast stays in shot
+        near = (px - span / 2, py - span * H / W / 2, px + span / 2, py + span * H / W / 2)
+    dots = [(q['lon'] * kx, -q['lat']) for q in spot.get('dots', ())]  # many places, unnamed: they light up one by one
     n = round(secs * FPS)
     font = cover.font(54, 800)
     above = label_sides(pins, xy, near, font)
@@ -321,7 +332,7 @@ def locator_frames(spot, secs, into, first, accent):
             pts = [P(x, y) for x, y in ring]
             if len(pts) > 2:
                 d.polygon(pts, fill=(34, 68, 59), outline=(74, 118, 104))
-        x, y = P(*xy[0])
+        x, y = P(*xy[0]) if xy else (0, 0)
         if spot.get('link') and len(xy) > 1:  # a cable between its two ends (Viking Link, North Sea Link): dashed, as on the picture posts
             (ax, ay), (bx, by) = P(*xy[0]), P(*xy[1])
             steps = max(1, int(math.hypot(bx - ax, by - ay) / 22))
@@ -335,6 +346,10 @@ def locator_frames(spot, secs, into, first, accent):
                 a0, a1 = q / steps, min(1, (q + 1) / steps)
                 d.line((fx + (x - fx) * a0, fy + (y - fy) * a0, fx + (x - fx) * a1, fy + (y - fy) * a1), fill=(240, 248, 245), width=5)
         pulse = .5 + .5 * math.sin(i / FPS * 6)
+        lit = int(len(dots) * min(1, i / max(1, n * .6)))
+        for q in dots[:lit]:
+            x, y = P(*q)
+            d.ellipse((x - 11, y - 11, x + 11, y + 11), fill=accent, outline=(240, 248, 245), width=2)
         spots = [(P(*q), pin['name']) for q, pin in zip(xy, pins)]
         for (x, y), _ in spots:
             for r, a in ((46 + 14 * pulse, 60), (30, 120)):

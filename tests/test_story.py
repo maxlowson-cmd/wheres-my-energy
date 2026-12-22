@@ -3,7 +3,7 @@ facts are made up here, so nothing is fetched from the grid.
 
 Run: python -m unittest discover -s tests -v
 """
-import datetime as dt, os, pathlib, sys, tempfile, unittest
+import datetime as dt, json, os, pathlib, sys, tempfile, unittest
 from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -66,10 +66,54 @@ class Script(unittest.TestCase):
         self.assertEqual(story.homes(3000), '406,000')
 
 
+class DeepDive(unittest.TestCase):
+    def test_coal_to_data_centres_comes_from_our_list(self):  # the same list as the /data-centres/ page, so the numbers stay current
+        P = json.loads((ROOT / 'data' / 'data_centres.json').read_text(encoding='utf8'))['projects']
+        t = story.coal_to_ai()
+        said = ' '.join(s['line'] for s in t['scenes'])
+        self.assertEqual((t['format'], t['story'], t['kicker_full']), ('story', 'coal-to-ai', 'Deep dive'))
+        self.assertIn(f'track {len(P)} planned data centres', said)
+        self.assertIn(f"Only {sum(p['stage'] == 'building' for p in P)} are being built", said)
+        for name in ('Ratcliffe-on-Soar', 'Blyth', 'Didcot A', 'Eggborough', 'Cottam'):
+            self.assertIn(name, said)
+        for s in t['scenes']:
+            self.assertTrue(s['q'] and s['line'] and s['big'])
+            self.assertNotIn('clips', s)
+            for p in (s.get('map') or {}).get('pins', []) + (s.get('map') or {}).get('dots', []):
+                self.assertTrue(49.5 < p['lat'] < 61 and -8.7 < p['lon'] < 2.6, p)
+
+    def test_photos_and_maps_take_turns(self):  # Max, 13 Dec: a hybrid of footage or photos and maps, not one kind all the way through
+        kinds = ['map' if s.get('map') else 'photo' for s in story.coal_to_ai()['scenes']]
+        self.assertFalse(any(kinds[i:i + 3] == ['map'] * 3 for i in range(len(kinds))), kinds)
+
+    def test_one_dive_a_week_each_told_once(self):
+        self.assertEqual(story.dig([])['story'], 'coal-to-ai')
+        self.assertIsNone(story.dig([posted(3, 'reel|story|story:coal-to-ai')]), 'one a week')
+        self.assertIsNone(story.dig([posted(30, 'reel|story|story:coal-to-ai')]), 'never twice')
+
+    def test_yesterdays_story_comes_first(self):
+        with mock.patch.object(story, 'switch_off', return_value=WINDY):
+            self.assertEqual(story.pick([])['story'], 'switchoff')
+            self.assertEqual(story.pick([posted(2, 'reel|story|story:switchoff')])['story'], 'coal-to-ai')
+        with mock.patch.object(story, 'switch_off', return_value=dict(WINDY, wind_cut=500)):
+            self.assertEqual(story.pick([])['story'], 'coal-to-ai', 'a calm day: the deep dive instead')
+
+    def test_station_photos_count_as_real_places(self):
+        path, credit = footage.place_photo('Cottam')
+        self.assertIn('stations', str(path))
+        self.assertTrue(credit.startswith('Photo:'))
+
+    def test_dots_alone_keep_britain_in_shot(self):
+        with tempfile.TemporaryDirectory() as d:
+            spot = {'dots': [{'lat': 52.86, 'lon': -1.26}, {'lat': 55.15, 'lon': -1.53}], 'name': ''}
+            self.assertEqual(footage.locator_frames(spot, .5, pathlib.Path(d), 0, (224, 115, 92)), 15)
+
+
 class Turns(unittest.TestCase):
     def test_not_told_twice_in_a_fortnight(self):
+        told = [posted(3, 'reel|story|topic:story-switchoff|story:switchoff'), posted(1, 'reel|story|story:coal-to-ai')]
         with mock.patch.object(story, 'switch_off', side_effect=AssertionError('fetched')):
-            self.assertIsNone(story.pick([posted(3, 'reel|story|topic:story-switchoff|story:switchoff')]))
+            self.assertIsNone(story.pick(told))
         with mock.patch.object(story, 'switch_off', return_value=WINDY):
             self.assertEqual(story.pick([posted(20, 'reel|story|story:switchoff')])['story'], 'switchoff')
 
