@@ -22,7 +22,9 @@ UA = 'wheresmyenergy-reels/1.0 (+https://www.wheresmyenergyfrom.co.uk)'
 
 
 def pick(history, topic=None, avoid=()):
-    """The topic used longest ago (never used first). REEL_TOPIC picks one in a test."""
+    """The topic used longest ago (never used first). REEL_TOPIC picks one in a test. A story Reel passes its own topic."""
+    if isinstance(topic, dict):  # social/story.py: made from yesterday's data, not from footage.json
+        return topic
     want = topic or os.environ.get('REEL_TOPIC')
     if want:
         return next((t for t in TOPICS if t['id'] == want), TOPICS[0])
@@ -197,10 +199,11 @@ def credit(p):
     return f"Photo: {p['artist'][:40]}, {p['license']}"
 
 
-def photo_for(tag, seed):
-    """A stand-in photo of the right kind of thing: (path, on-screen label) or (None, '')."""
+def photo_for(tag, seed, near=''):
+    """A stand-in photo of the right kind of thing: (path, on-screen label) or (None, ''). near prefers one taken
+    nearby, e.g. a Scottish wind farm for a story about Scottish wind."""
     pool = [p for p in PHOTOS if p['tag'] == tag] or [p for p in PHOTOS if p['tag'] in ('offshore', 'pylons')]
-    p = pool[seed % len(pool)]
+    p = next((p for p in pool if near and near.lower() in p['place'].lower()), None) or pool[seed % len(pool)]
     path = HERE / 'photos' / p['file']
     return (path, f'Typical scene. {credit(p)}') if path.exists() else (None, '')
 
@@ -304,6 +307,7 @@ def locator_frames(spot, secs, into, first, accent):
     near = (px - span / 2, py - span * H / W / 2, px + span / 2, py + span * H / W / 2)
     n = round(secs * FPS)
     font = cover.font(54, 800)
+    above = label_sides(pins, xy, near, font)
     for i in range(n):
         t = min(1, max(0, i - FPS * .5) / max(1, n * .7 - FPS * .5))  # half a second of all Britain first
         e = 1 - (1 - t) ** 3  # ease out
@@ -338,17 +342,40 @@ def locator_frames(spot, secs, into, first, accent):
                 ImageDraw.Draw(glow).ellipse((x - r, y - r, x + r, y + r), fill=a)
                 img = Image.composite(Image.new('RGB', (W, H), accent), img, glow)
         d = ImageDraw.Draw(img)
-        for (x, y), name in spots:
+        for ((x, y), name), up in zip(spots, above):
             d.ellipse((x - 16, y - 16, x + 16, y + 16), fill=accent, outline=(255, 255, 255), width=4)
             if t > .45:
                 tw = d.textlength(name, font=font)
                 lx = min(max(40, x - tw / 2), W - 40 - tw)
-                up = len(spots) > 1 and y < max(yy for (_, yy), _ in spots)  # the higher of two pins takes its name above, so names don't collide
                 ly = y - 124 if up else y + 44
                 d.rounded_rectangle((lx - 24, ly, lx + tw + 24, ly + 80), 40, fill=(9, 26, 23), outline=accent, width=3)
                 d.text((lx, ly + 8), name, font=font, fill=(240, 248, 245))
         img.save(into / f'f{first + i:04d}.jpg', quality=88)
     return n
+
+
+KEEP_CLEAR = ((0, 280, W, 470), (0, 1236, W, 1372))  # the big title and the spoken caption
+
+
+def label_sides(pins, xy, view, font):
+    """For each pin, whether its name goes above it (True) or below. Decided once, where the pins end up after the zoom.
+    The higher of two pins takes its name above; a name moves to the other side if it would sit on another name or on the
+    title or caption (Max, 22 Dec render: Moray East and West's names collided, and England's hid under the caption)."""
+    k = min(W / (view[2] - view[0]), H * .62 / (view[3] - view[1]))
+    cx, cy = (view[0] + view[2]) / 2, (view[1] + view[3]) / 2
+    at = [(W / 2 + (x - cx) * k, H * .52 + (y - cy) * k) for x, y in xy]
+    d = ImageDraw.Draw(Image.new('RGB', (1, 1)))
+    placed, sides = [], []
+    for (x, y), pin in zip(at, pins):
+        tw = d.textlength(pin['name'], font=font)
+        lx = min(max(40, x - tw / 2), W - 40 - tw)
+        box = lambda ly: (lx - 24, ly, lx + tw + 24, ly + 80)
+        hit = lambda b: sum(max(0, min(b[2], o[2]) - max(b[0], o[0])) * max(0, min(b[3], o[3]) - max(b[1], o[1])) for o in placed + list(KEEP_CLEAR))
+        first = len(at) > 1 and y < max(yy for _, yy in at)
+        up = min((first, not first), key=lambda u: (hit(box(y - 124 if u else y + 44)), u != first))
+        placed.append(box(y - 124 if up else y + 44))
+        sides.append(up)
+    return sides
 
 
 def chunks(words, most=3):
@@ -374,7 +401,8 @@ def overlay(path, big, accent, caption, lit, t, kicker='', label=''):
         f, lines = cover.fit(d, big, W - 160, most=2, big=int(150 * (.85 + .15 * k)), small=70)
         y = 300
         for line in lines:
-            d.text((80, y), line, font=f, fill=accent if k >= 1 else tuple(int(c * k + 255 * (1 - k)) for c in accent))
+            d.text((80, y), line, font=f, fill=accent if k >= 1 else tuple(int(c * k + 255 * (1 - k)) for c in accent),
+                   stroke_width=5, stroke_fill=(6, 20, 17))  # a bright sky washed the title out (22 Dec render)
             y += int(f.size * 1.05)
     if kicker:
         d.text((80, 230), kicker.upper(), font=cover.font(40, 700, 'Figtree.ttf'), fill=(255, 255, 255))
@@ -418,7 +446,7 @@ def make(work, ff, history=(), say=None, topic=None, insert=None, insert_after=N
     caption, ask, voices, cover image) or None. `say(text, path)` voices a line and returns its seconds (None: no voice)."""
     t = pick(history, topic)
     number = 1 + sum(1 for r in history if str(r.get('type', '')).startswith('reel|footage'))  # a numbered series gives people a reason to follow
-    kicker = f"Energy fact #{number}" + (f" · {t['kicker']}" if t.get('kicker') else '')
+    kicker = t.get('kicker_full') or f"Energy fact #{number}" + (f" · {t['kicker']}" if t.get('kicker') else '')
     accent = cover.FUEL.get(t.get('colour'), cover.FUEL['green'])
     import voice
     voices, frame, plan = [], 0, []
@@ -458,7 +486,7 @@ def make(work, ff, history=(), say=None, topic=None, insert=None, insert_after=N
             frame += clip_frames(ff, clip, length, work, frame)
             src, label = 'video', 'Stock footage'  # never passes for the real place (same rule as "typical" photos)
         else:
-            photo, label = photo_for(s.get('photo', 'offshore'), seed + n)
+            photo, label = photo_for(s.get('photo', 'offshore'), seed + n, s.get('near', ''))
             if not photo:
                 return None
             frame += photo_frames(photo, length, work, frame, seed + n)
@@ -487,6 +515,6 @@ def make(work, ff, history=(), say=None, topic=None, insert=None, insert_after=N
             voices.append((frame / FPS + .3, cta))
             end_secs = max(END_SECONDS, got + .9)
     frame += end_card(work, frame, t['ask'], accent, end_secs)
-    return {'format': 'footage', 'topic': t['id'], 'frames': frame, 'seconds': frame / FPS, 'thumb': 300, 'caption': t['caption'], 'ask': t['ask'],
+    return {'format': t.get('format', 'footage'), 'story': t.get('story'), 'topic': t['id'], 'frames': frame, 'seconds': frame / FPS, 'thumb': 300, 'caption': t['caption'], 'ask': t['ask'],
             'voices': voices, 'headline': t['cover'], 'kicker': kicker, 'number': number, 'colour': t.get('colour', 'green'), 'cover_frame': first_frame,
             'hook': t['id'], 'hookStyle': 'footage', 'focus': t.get('colour'), 'clips': shown, 'signoff': '\n\nSee where your power comes from: wheresmyenergyfrom.co.uk (link in bio)\n\n#energy #renewables #uk #electricity'}

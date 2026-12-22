@@ -1,0 +1,113 @@
+"""Story Reel tests (Max, 22 Dec: "the reels are just quite shallow"; tell yesterday's real grid story). Offline: the day's
+facts are made up here, so nothing is fetched from the grid.
+
+Run: python -m unittest discover -s tests -v
+"""
+import datetime as dt, os, pathlib, sys, tempfile, unittest
+from unittest import mock
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / 'social'))
+os.environ.setdefault('SOCIAL_KEY', 'test-key')
+for k in ('REEL_FORMAT', 'REEL_TOPIC', 'PEXELS_API_KEY', 'PIXABAY_API_KEY'):
+    os.environ.pop(k, None)
+
+import agent, footage, story
+import imageio_ffmpeg
+
+WINDY = {  # 21 Dec 2026, rounded: Scottish wind and Peterhead turned down, gas in England and Wales turned up
+    'day': dt.date(2026, 12, 21), 'wind_cut': 10884, 'wind_day': 251000,
+    'wind_scot': [(('Moray West Offshore Wind Farm', 58.10, -3.18), 3829), (('Moray East Offshore Wind Farm', 58.188, -2.72), 3021),
+                  (('Seagreen Phase 1', 56.60, -1.75), 971)],
+    'gas_scot': [(('Peterhead Power Station', 57.477, -1.789), 12261)],
+    'gas_south': [(('Seabank Power Station', 51.481, -2.615), 6789), (('Damhead Creek', 51.461, 0.549), 4537), (('Connahs Quay', 53.232, -3.081), 3355)],
+    'scot_cut': 3829 + 3021 + 971 + 12261, 'south_up': 6789 + 4537 + 3355}
+
+
+def posted(days_ago, kind):
+    return {'type': kind, 'posted': int((dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days_ago)).timestamp() * 1000)}
+
+
+class Script(unittest.TestCase):
+    def test_says_what_where_why_and_the_fix(self):
+        t = story.topic(WINDY, 'Yesterday')
+        self.assertEqual((t['format'], t['story']), ('story', 'switchoff'))
+        said = ' '.join(s['line'] for s in t['scenes'])
+        for place in ('Moray West', 'Seagreen', 'Peterhead', 'Seabank', "Connah's Quay"):
+            self.assertIn(place, said)
+        self.assertIn('Cables full', [s['big'] for s in t['scenes']])
+        self.assertEqual(t['scenes'][-1]['line'], story.FIX['line'])
+        self.assertTrue(t['scenes'][-1]['map']['link'])
+
+    def test_every_scene_is_ours_and_on_the_map(self):  # real places on our map or their own photo; the stock clips stay for footage Reels
+        for s in story.topic(WINDY, 'Yesterday')['scenes']:
+            self.assertTrue(s['q'] and s['line'] and s['big'])
+            self.assertNotIn('clips', s)
+            self.assertTrue(s.get('map') or s.get('place') or s.get('photo'))
+            for p in (s.get('map') or {}).get('pins', []):
+                self.assertTrue(49.5 < p['lat'] < 61 and -8.7 < p['lon'] < 2.6 and p['name'], p)
+
+    def test_neighbours_share_a_pin(self):  # 22 Dec render: Moray West's and Moray East's names sat on each other
+        self.assertEqual([p['name'] for p in story.pins(WINDY['wind_scot'])], ['Moray West & East', 'Seagreen'])
+
+    def test_names_read_properly(self):
+        self.assertEqual(story.short_name('Connahs Quay Power Station'), "Connah's Quay")
+        self.assertEqual(story.short_name('Moray East Offshore Wind Farm'), 'Moray East')
+
+    def test_a_calm_day_is_no_story(self):
+        self.assertIsNone(story.topic(dict(WINDY, wind_cut=900), 'Yesterday'))
+
+    def test_no_full_cables_claim_without_the_pattern(self):  # gas further south has to have filled the gap
+        t = story.topic(dict(WINDY, gas_south=[], south_up=0), 'Yesterday')
+        self.assertNotIn('Cables full', [s['big'] for s in t['scenes']])
+
+    def test_homes_for_a_day(self):
+        self.assertEqual(story.homes(11000), '1.5 million')
+        self.assertEqual(story.homes(3000), '406,000')
+
+
+class Turns(unittest.TestCase):
+    def test_not_told_twice_in_a_fortnight(self):
+        with mock.patch.object(story, 'switch_off', side_effect=AssertionError('fetched')):
+            self.assertIsNone(story.pick([posted(3, 'reel|story|topic:story-switchoff|story:switchoff')]))
+        with mock.patch.object(story, 'switch_off', return_value=WINDY):
+            self.assertEqual(story.pick([posted(20, 'reel|story|story:switchoff')])['story'], 'switchoff')
+
+    def test_evenings_try_the_story_first(self):
+        self.assertTrue(agent.story_turn('pm'))
+        self.assertFalse(agent.story_turn('am'))
+        self.assertFalse(agent.story_turn('noon'))
+        with mock.patch.dict(os.environ, {'REEL_FORMAT': 'story'}):
+            self.assertTrue(agent.story_turn('am'))
+        with mock.patch.dict(os.environ, {'REEL_FORMAT': 'footage'}):
+            self.assertFalse(agent.story_turn('pm'))
+
+    def test_no_story_means_the_usual_reel(self):
+        work = pathlib.Path(tempfile.mkdtemp())
+        with mock.patch.object(story, 'pick', return_value=None):
+            self.assertIsNone(agent.story_reel(work, 'ffmpeg', []))
+        with mock.patch.object(story, 'pick', side_effect=TimeoutError('grid data slow')):
+            self.assertIsNone(agent.story_reel(work, 'ffmpeg', []))
+
+
+class Draw(unittest.TestCase):
+    def test_story_reel_renders_with_its_own_kicker(self):
+        t = story.topic(WINDY, 'Yesterday')
+        t['scenes'] = t['scenes'][1:3]  # a map and a real place: enough to check the drawing, quicker than all eight
+        work = pathlib.Path(tempfile.mkdtemp())
+        info = footage.make(work, imageio_ffmpeg.get_ffmpeg_exe(), [], None, t)
+        self.assertEqual((info['format'], info['story'], info['kicker']), ('story', 'switchoff', 'Yesterday on the grid'))
+        self.assertEqual(info['frames'], len(list(work.glob('f*.jpg'))))
+        self.assertEqual(info['clips'], [])
+
+    def test_map_names_keep_clear(self):
+        view = (0, 0, 10.8, 19.2)  # 62 pixels a unit, centred on (5.4, 9.6)
+        two = [{'name': 'Moray West'}, {'name': 'Moray East'}]
+        self.assertEqual(footage.label_sides(two, [(5.0, 9.6), (5.6, 9.6)], view, footage.cover.font(54, 800)), [False, True], 'side by side: one above, one below')
+        one = [{'name': 'Seagreen'}]
+        self.assertEqual(footage.label_sides(one, [(5.4, 9.6)], view, footage.cover.font(54, 800)), [False], 'room below')
+        self.assertEqual(footage.label_sides(one, [(5.4, 12.05)], view, footage.cover.font(54, 800)), [True], 'below would sit on the caption')
+
+
+if __name__ == '__main__':
+    unittest.main()

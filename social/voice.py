@@ -3,7 +3,31 @@ a free voice that runs on the machine (its model is downloaded once per run). sa
 its length in seconds, or None when no voice could be made, so a Reel never fails for want of a voice."""
 import re, base64, json, os, pathlib, subprocess, urllib.request, wave
 
-ELEVEN_VOICE = os.environ.get('ELEVENLABS_VOICE') or 'JBFqnCBsd6RMkjVDRZzb'  # George: warm, British, calm
+VOICES = {  # Max, 22 Dec: "play around with different voices". Reels take turns (agent.voice_turn) and log |voice:<name>,
+    'daniel': 'onwK4e9ZLuTAKqWW03F9',   # so views can be compared by voice. British newsreader
+    'alice': 'Xb7hH8MSUJpSbSDYk0k2',    # clear British female
+    'charlie': 'IKne3meq5aSn9XLyUdCD',  # relaxed Australian, as a contrast
+    'george': 'JBFqnCBsd6RMkjVDRZzb',   # warm, calm, British: the only voice from 7 to 22 Dec, so it goes last
+}
+ELEVEN_VOICE = os.environ.get('ELEVENLABS_VOICE') or VOICES['george']
+SPOKE = []  # which engine voiced each line this run ('eleven' or 'piper'), so the Reel can log its voice
+
+
+def use(name):
+    """Speak with one of VOICES from now on (a test's ELEVENLABS_VOICE still wins)."""
+    global ELEVEN_VOICE
+    if name in VOICES and not os.environ.get('ELEVENLABS_VOICE'):
+        ELEVEN_VOICE = VOICES[name]
+    SPOKE.clear()
+
+
+def spoken_by():
+    """The voice that read this Reel: a VOICES name, 'piper' if every line fell back to it, or None if nothing was said."""
+    if not SPOKE:
+        return None
+    if 'eleven' not in SPOKE:
+        return 'piper'
+    return next((n for n, v in VOICES.items() if v == ELEVEN_VOICE), 'other')
 ELEVEN_MODEL = 'eleven_multilingual_v2'
 PIPER_VOICE = 'en_GB-cori-high'  # a clear British voice from the Piper voices collection
 PIPER_URL = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/cori/high/'
@@ -164,6 +188,7 @@ def say(text, out):
     for engine in (eleven, piper):
         try:
             if engine(text, out):
+                SPOKE.append(engine.__name__)
                 print('voice', engine.__name__, f'{length(out):.1f}s', text[:40])
                 return length(out)
         except Exception as e:

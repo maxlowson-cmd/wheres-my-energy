@@ -1081,10 +1081,23 @@ SEND = {
 }
 
 
+def voice_turn(history):
+    """Which voice reads the next Reel: one never used first, else the one used longest ago (Max, 22 Dec: try different voices)."""
+    import voice
+    last = {}
+    for row in history:
+        for part in str(row.get('type', '')).split('|'):
+            if part.startswith('voice:'):
+                last[part[6:]] = max(last.get(part[6:], 0), float(row.get('posted') or 0))
+    names = list(voice.VOICES)
+    return min(names, key=lambda n: (n in last, last.get(n, 0), names.index(n)))
+
+
 def make_reel(history=(), url=None, slot=None):
     """Draw the Reel in the site page frame by frame and join the frames into an MP4 with the chosen music, cut to its beat
     (a silent track when there's no music). Returns (video bytes, caption, info) or None when there isn't a story today."""
-    import tempfile, imageio_ffmpeg
+    import tempfile, imageio_ffmpeg, voice
+    voice.use(voice_turn(history))
     ff = imageio_ffmpeg.get_ffmpeg_exe()
     work = pathlib.Path(tempfile.mkdtemp())
     track = pick_track(history)
@@ -1100,8 +1113,8 @@ def make_reel(history=(), url=None, slot=None):
         track = work / f'made-{soundtrack.STYLES[pick % len(soundtrack.STYLES)]}-{pick % 997}.wav'
         beat = 60 / soundtrack.write(track, pick, seconds=VOICE_MAX_SECONDS + 5)  # long enough for a longer, voiced Reel
     order, style = reel_plan(history, slot)
-    info = None
-    use_footage = footage_turn(history, slot)
+    info = story_reel(work, ff, history) if story_turn(slot) else None
+    use_footage = None if info else footage_turn(history, slot)
     if use_footage == 'after_news':  # lunchtime: yesterday's news when there's a real record, else a footage explainer
         order = ['news']
     elif use_footage:
@@ -1130,6 +1143,7 @@ def make_reel(history=(), url=None, slot=None):
         return None
     video = encode_reel(work, info['seconds'], ff, track, first, info.pop('voices', ()), info.pop('fx', None))
     info['track'] = track.name
+    info['voice_name'] = voice.spoken_by()
     info['style'] = style
     info['bpm'] = round(60 / beat)
     send = SEND.get(info['format'])
@@ -1205,6 +1219,31 @@ def data_turn(history):
         if t.startswith('reel|footage'):
             return True
     return True
+
+
+STORY_SLOTS = ('pm',)  # Max, 22 Dec: Reels were shallow. Evenings tell yesterday's real grid story when there is one (social/story.py)
+
+
+def story_turn(slot):
+    want = os.environ.get('REEL_FORMAT')
+    return want == 'story' or (not want and slot in STORY_SLOTS)
+
+
+def story_reel(work, ff, history):
+    """Yesterday's grid story (where, why, what it means), or None when there isn't one worth telling."""
+    try:
+        import story, footage, voice
+        t = story.pick(history)
+        if not t:
+            print('no story today')
+            return None
+        say = (lambda text, path: voice.say(spoken(text), path)) if REEL_VOICE_ON else None
+        return footage.make(work, ff, history, say, t)
+    except Exception as e:  # the slot still gets its usual Reel
+        print('story reel not made:', str(e)[:200])
+        for old in work.glob('f*.jpg'):
+            old.unlink()
+        return None
 
 
 def footage_reel(work, ff, history, url=None):
@@ -1330,7 +1369,7 @@ def reel_post(today, slot, history=()):
         (OUT / 'reel.txt').write_text(caption, encoding='utf8')
         if info.get('cover'):
             (OUT / 'reel_cover.jpg').write_bytes(info['cover'])
-        if os.environ.get('REEL_SEND') != '1':  # a test can still send it to Telegram, to watch it on the phone (Post it then really posts it)
+        if os.environ.get('REEL_SEND') not in ('1', 'upload'):  # a test can still send it to Telegram, to watch it on the phone (Post it then really posts it)
             return True
     name = f"{today}-{slot}-reel-{time.strftime('%H%M%S', time.gmtime())}"  # a fresh name each attempt: a retry's pieces can't mix with an earlier, longer video's
     try:
@@ -1339,6 +1378,9 @@ def reel_post(today, slot, history=()):
         print('reel not uploaded:', str(e)[:200])
         relay_soft('telegram', text='Reel failed, posting a normal post.')
         return False
+    if DRY and os.environ.get('REEL_SEND') == 'upload':  # a test to watch from the relay link, with no live Post it button
+        print('reel uploaded for review:', f'{RELAY}/social/vid/{name}.mp4')
+        return True
     if REEL_APPROVAL or DRY:  # a test sent to the phone always waits for Post it
         try:
             relay('reel_ready', name=name, caption=caption, thumb=info['thumb'], format=info['format'])  # the owner watches it on Telegram and taps Post it
@@ -1360,7 +1402,7 @@ def reel_post(today, slot, history=()):
         print('reel not posted:', str(e)[:300])
         relay_soft('telegram', text='Reel turned down by Instagram, posting a normal post.')
         return False
-    relay_soft('log', media_id=media, day=today, type=f"reel|{info['format']}|subj:regions|slot:{slot}" + (f"|hook:{info['format']}-{info['hook']}|hookstyle:{info.get('hookStyle')}" if info.get('hook') else '') + (f"|topic:{info['topic']}" if info.get('topic') else '') + (f"|series:{info['series']}" if info.get('series') else '') + (f"|region:{info['region']}" if info.get('region') else '') + (f"|fuel:{info['focus']}" if info.get('focus') else '') + (f"|clips:{','.join(info['clips'])}" if info.get('clips') else '') + ('|cover:headline' if cover_url else ''), caption=caption, novelty=0.5)
+    relay_soft('log', media_id=media, day=today, type=f"reel|{info['format']}|subj:regions|slot:{slot}" + (f"|hook:{info['format']}-{info['hook']}|hookstyle:{info.get('hookStyle')}" if info.get('hook') else '') + (f"|topic:{info['topic']}" if info.get('topic') else '') + (f"|story:{info['story']}" if info.get('story') else '') + (f"|series:{info['series']}" if info.get('series') else '') + (f"|region:{info['region']}" if info.get('region') else '') + (f"|fuel:{info['focus']}" if info.get('focus') else '') + (f"|clips:{','.join(info['clips'])}" if info.get('clips') else '') + (f"|voice:{info['voice_name']}" if info.get('voice_name') else '') + ('|cover:headline' if cover_url else ''), caption=caption, novelty=0.5)
     relay_soft('telegram', text=f"Reel posted ({info['format']}): {short(caption.split(chr(10))[0], 60)}")
     print('posted reel', media)
     return True
