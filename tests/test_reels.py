@@ -549,6 +549,17 @@ class SendForApproval(unittest.TestCase):
         self.assertEqual(len({u.split('id=')[1] for u in pieces}), 6, 'no piece name is reused')
 
 
+    def test_a_test_can_upload_without_a_live_button(self):  # 22 Dec: test Reels to watch from a link, nothing to tap by mistake
+        sent = []
+        made = (b'x' * 1_000_000, 'caption', {'format': 'story', 'style': 'dark', 'seconds': 30, 'track': 't', 'bpm': 120, 'thumb': 8000})
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(agent, 'make_reel', return_value=made), mock.patch.object(agent, 'DRY', True), \
+                mock.patch.object(agent, 'OUT', pathlib.Path(d)), mock.patch.dict(os.environ, {'REEL_SEND': 'upload'}), \
+                mock.patch.object(agent, 'http', return_value=(200, {})), \
+                mock.patch.object(agent, 'relay', side_effect=lambda op, **b: sent.append(op)), mock.patch.object(agent, 'relay_soft', side_effect=lambda op, **b: sent.append(op)):
+            self.assertTrue(agent.reel_post('2026-12-22', 'pm'))
+        self.assertEqual(sent, [])
+
+
 class PostStraightAway(unittest.TestCase):
     """With REEL_APPROVAL off, the Reel goes to Instagram in the same run and is logged, so the slot counts as posted."""
     made = (b'x' * 1_000_000, 'Line one\nmore', {'format': 'race', 'style': 'dark', 'seconds': 14, 'track': 't', 'bpm': 120, 'thumb': 11000})
@@ -576,6 +587,12 @@ class PostStraightAway(unittest.TestCase):
         ok, calls = self.run_post([(200, {'id': 'box'}), (200, {'status_code': 'FINISHED'}), (200, {'id': 'media1'})])
         logged = [c[1] for c in calls if isinstance(c, tuple) and c[0] == 'log']
         self.assertIn('|clips:5,6', logged[0]['type'])
+
+    def test_logs_which_voice_read_it(self):  # Max, 22 Dec: try different voices, so each Reel says which one it used
+        self.made = (self.made[0], self.made[1], {**self.made[2], 'voice_name': 'daniel'})
+        ok, calls = self.run_post([(200, {'id': 'box'}), (200, {'status_code': 'FINISHED'}), (200, {'id': 'media1'})])
+        logged = [c[1] for c in calls if isinstance(c, tuple) and c[0] == 'log']
+        self.assertIn('|voice:daniel', logged[0]['type'])
 
     def test_instagram_saying_no_falls_back_to_a_picture_post(self):
         ok, calls = self.run_post([(400, {'error': {'message': 'bad'}}), (400, {'error': {'message': 'bad'}})])

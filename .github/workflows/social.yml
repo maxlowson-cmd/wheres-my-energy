@@ -16,13 +16,13 @@ on:
         description: 'Make a Reel instead of a picture post (1 or 0)'
         default: '0'
       reel_format:
-        description: 'Which Reel to make in a test: footage, news, two, homes, guess, race, day, clock ... (blank takes turns)'
+        description: 'Which Reel to make in a test: story, footage, news, two, homes, guess, race, day, clock ... (blank takes turns)'
         default: ''
       reel_style:
         description: 'Which look in a test: dark, light or sunrise (blank takes turns)'
         default: ''
       reel_send:
-        description: 'In a test, also send the Reel to Telegram for approval (1 or 0)'
+        description: 'In a test, also send the Reel to Telegram for approval (1), or only upload it and print its link (upload), or neither (0)'
         default: '0'
       reel_page:
         description: 'In a test, draw the Reel from a page built from this branch instead of the live site (1 or 0)'

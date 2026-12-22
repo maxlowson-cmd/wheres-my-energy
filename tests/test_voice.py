@@ -18,5 +18,32 @@ class Numbers(unittest.TestCase):
         self.assertEqual(voice.unspell(timed, voice.spell('164 projects')[1]), [[0, .5, '164'], [.5, .7, 'projects']])
 
 
+class Voices(unittest.TestCase):  # Max, 22 Dec: "play around with different voices"
+    def setUp(self):
+        import os
+        from unittest import mock
+        self.env = mock.patch.dict(os.environ, {'ELEVENLABS_VOICE': '', 'SOCIAL_KEY': os.environ.get('SOCIAL_KEY', 'test')})
+        self.env.start()
+        self.addCleanup(self.env.stop)
+        self.addCleanup(voice.use, 'george')
+
+    def test_new_voices_first_then_the_one_used_longest_ago(self):
+        import agent
+        self.assertEqual(agent.voice_turn([]), 'daniel', 'George read every Reel to 22 Dec, so new voices go first')
+        rows = [{'type': 'reel|news|voice:daniel', 'posted': 3}, {'type': 'reel|footage|voice:alice', 'posted': 2}]
+        self.assertEqual(agent.voice_turn(rows), 'charlie')
+        rows += [{'type': 'reel|x|voice:charlie', 'posted': 4}, {'type': 'reel|x|voice:george', 'posted': 5}]
+        self.assertEqual(agent.voice_turn(rows), 'alice')
+
+    def test_says_which_voice_read_the_reel(self):
+        voice.use('alice')
+        self.assertIsNone(voice.spoken_by())
+        voice.SPOKE += ['eleven', 'piper']
+        self.assertEqual(voice.spoken_by(), 'alice')
+        voice.use('daniel')
+        voice.SPOKE.append('piper')
+        self.assertEqual(voice.spoken_by(), 'piper', 'every line fell back to the free voice')
+
+
 if __name__ == '__main__':
     unittest.main()
