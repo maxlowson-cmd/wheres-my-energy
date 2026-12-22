@@ -98,6 +98,13 @@ class DeepDive(unittest.TestCase):
         with mock.patch.object(story, 'switch_off', return_value=dict(WINDY, wind_cut=500)):
             self.assertEqual(story.pick([])['story'], 'coal-to-ai', 'a calm day: the deep dive instead')
 
+    def test_a_test_can_name_the_story(self):
+        told = [posted(1, 'reel|story|story:switchoff'), posted(1, 'reel|story|story:coal-to-ai')]
+        with mock.patch.dict(os.environ, {'REEL_TOPIC': 'coal-to-ai'}):
+            self.assertEqual(story.pick(told)['story'], 'coal-to-ai')
+        with mock.patch.dict(os.environ, {'REEL_TOPIC': 'switchoff'}), mock.patch.object(story, 'switch_off', return_value=WINDY):
+            self.assertEqual(story.pick(told)['story'], 'switchoff')
+
     def test_station_photos_count_as_real_places(self):
         path, credit = footage.place_photo('Cottam')
         self.assertIn('stations', str(path))

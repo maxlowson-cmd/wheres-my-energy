@@ -7,7 +7,7 @@ full, and turns gas plants further south up to fill the gap. Every number comes 
 that day; the only fixed facts are the yearly share and the new cable, kept below with where they come from.
 
 Run it by hand to see the facts and the script:  python social/story.py 2026-12-21"""
-import collections, csv, datetime as dt, json, math, pathlib, re, sys, urllib.request
+import collections, csv, datetime as dt, json, math, os, pathlib, re, sys, urllib.request
 
 API = 'https://data.elexon.co.uk/bmrs/api/v1'
 HERE = pathlib.Path(__file__).resolve().parent
@@ -240,8 +240,14 @@ def dig(history):
 
 
 def pick(history, day=None):
-    """Yesterday's story; else a deep dive; else None (then the slot takes its usual Reel)."""
+    """Yesterday's story; else a deep dive; else None (then the slot takes its usual Reel). REEL_TOPIC names one in a test
+    (switchoff, coal-to-ai), told or not."""
     day = day or dt.date.today() - dt.timedelta(days=1)
+    want = os.environ.get('REEL_TOPIC', '')
+    if want in DIGS:
+        return DIGS[want]()
+    if want == 'switchoff':
+        history = ()
     if not told(history, 'switchoff', SWITCH_OFF_EVERY_DAYS):
         when = 'Yesterday' if day == dt.date.today() - dt.timedelta(days=1) else f'On {day:%A}'
         t = topic(switch_off(day), when)
