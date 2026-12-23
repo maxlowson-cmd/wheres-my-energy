@@ -217,58 +217,42 @@ def pounds(x):
 
 def free_power(day, when='Yesterday'):
     """The answer to the comment most liked under the first switch-off Reel: "Give Scotland free electricity?" (Max, 23 Dec:
-    "It's getting quite a lot of people angry ... explaining why Scotland can't give free energy for free"). Told from
-    that day's switch-off and what the grid paid for it, so every number is the day's own; None on a calm day."""
+    "It's getting quite a lot of people angry ... explaining why Scotland can't give free energy for free").
+    One thread, in the order the question asks it (Max archived the first cut, 23 Dec: "I don't think it makes too much
+    sense"): why it can't be free (the lines south are full, so the power is never made), why it isn't cheaper (one price
+    across Britain), what turning it down costs everyone, and what will ease it. No side stories, and no money figure: the
+    day's gas payments can't be split between this and the grid's other needs. None on a calm day."""
     f = switch_off(day)
-    pay = f.get('pay')
-    if f['wind_cut'] < MIN_WIND_CUT_MWH or not f['wind_scot'] or not f['gas_south'] or not pay:
+    if f['wind_cut'] < MIN_WIND_CUT_MWH or not f['wind_scot'] or not f['gas_south']:
         return None
-    gas_paid = sum(v for (n, lat, lon), v in pay['offer'].items() if not in_scotland(lat, lon))
-    wind_bids = {p: v for p, v in pay['bid'].items() if in_scotland(p[1], p[2])}
-    wind_got = sum(v for v in wind_bids.values() if v > 0)
     farms = len(f['wind_scot'])
-    top = f['wind_scot'][:2]
-    two = names(top, 2)
-    if len(top) == 2 and short_name(top[0][0][0]).split()[0] == short_name(top[1][0][0]).split()[0]:
-        two = f"{short_name(top[0][0][0])} and {short_name(top[1][0][0]).split(None, 1)[1]}"  # "Moray West and East"
-    mostly = sum(m for _, m in top) > sum(m for _, m in f['wind_scot']) / 2
-    paid_back = -sum(min(0, wind_bids.get(p, 0)) for p, _ in top)  # what the biggest two paid the grid to be turned down
-    if gas_paid < 1e6 or wind_got * 5 > gas_paid:
-        return None  # the story is the gas bill dwarfing the wind farms' pay; on another day it may not be
     last = 'last year' if dt.date.today().year == ONE_PRICE.year + 1 else f'in {ONE_PRICE:%B %Y}'
-    paid = next((p for p, _ in f['gas_south'] if has_photo(short_name(p[0]))), None)  # the busiest gas plant we have a real photo of
-    like = f", like {short_name(paid[0])}{' ' + NEAR[short_name(paid[0])] if short_name(paid[0]) in NEAR else ''}," if paid else ''
-    gas_line = f"Switching wind off isn't free either. The grid paid gas plants further south{like} about {pounds(gas_paid)} pounds to turn up."
+    gas = short_name(f['gas_south'][0][0][0])  # the gas plant turned up most that day: it is on the map too
+    where = f" {NEAR[gas]}" if gas in NEAR else ''
     scenes = [
         {'q': 'onshore wind', 'photo': 'onshore', 'near': 'Lammermuir', 'big': "Why isn't it free?",
-         'line': "You asked: if Scotland's wind gets switched off, why not give it to Scots for free?"},
-        {'q': 'map', 'big': f'{farms} wind farms turned down', 'map': {'dots': [{'lat': lat, 'lon': lon, 'fuel': 'wind'} for (_, lat, lon), _m in f['wind_scot']], 'name': ''},
-         'line': f"{when}, the grid turned down {farms} wind farms in Scotland, {'mostly' if mostly else 'most of all'} at {two}."},
-        {'q': 'offshore wind', 'photo': 'offshore', 'near': 'Aberdeen', 'big': 'Never made',
-         'line': "First, that power was never made: the turbines were slowed down, so there's nothing to hand out."},
-        {'q': 'map', 'big': 'Lines full', 'line': f"Scotland already makes {TWICE} the electricity it uses, and the lines carrying the rest south were full.",
+         'line': f"You asked: Scotland makes {TWICE} the electricity it uses. So why isn't it free for Scots, or at least cheaper?"},
+        {'q': 'map', 'big': 'Lines full', 'line': "On windy days, Scotland already has more than it needs, and the lines carrying the rest south fill up.",
          'map': {'lines': ['west', 'east'], 'cables': ['western'], 'flow': True, 'name': '',
                  'regions': [{'lat': 56.35, 'lon': -3.75, 'name': 'Scotland'}, {'lat': 54.45, 'lon': -2.15, 'name': 'England'}]}},
-        {'q': 'gas', 'big': f'£{pounds(gas_paid)} for gas', 'tone': 'gas', 'line': gas_line,
-         **({'place': short_name(paid[0])} if paid else {'map': {'pins': pins(f['gas_south'], 3, 'gas'), 'name': ''}})},
-    ]
-    if paid_back > 1e5:
-        scenes.append({'q': 'map', 'big': f'{two.split()[0]} paid the grid', 'map': {'pins': pins(top, 2, 'wind'), 'name': ''},
-                       'line': f"The wind farms got far less. {two} even paid the grid about {pounds(paid_back)} pounds to switch off."})
-    scenes += [
-        {'q': 'homes', 'photo': 'home', 'near': 'Galashiels', 'big': "On everyone's bills", 'line': "That cost lands on everyone's bills, Scotland's too."},
+        {'q': 'map', 'big': f'{farms} wind farms turned down', 'map': {'dots': [{'lat': lat, 'lon': lon, 'fuel': 'wind'} for (_, lat, lon), _m in f['wind_scot']], 'name': ''},
+         'line': f"{when}, the grid turned down {farms} wind farms in Scotland. That power was never made, so there was nothing to give away."},
         {'q': 'pylons', 'photo': 'pylons', 'big': 'One price for Britain',
-         'line': f"Could Scots at least pay less? Power is traded at one price across Britain, and {last} the government chose to keep it that way."},
-        {'q': 'map', 'big': 'Due in 2029', 'line': NEW_LINKS['line'], 'map': {'pins': NEW_LINKS['pins'], 'cables': NEW_LINKS['cables'], 'name': ''}},
+         'line': f"As for cheaper: power is traded at one price across Britain, and {last} the government chose to keep it that way."},
+        {'q': 'map', 'big': 'Gas fills the gap', 'map': {'pins': pins(f['gas_south'], 3, 'gas'), 'name': ''},
+         'line': f"And turning wind down costs money. The grid pays power stations further south to make up for it, like the gas plant at {gas}{where}."},
+        {'q': 'homes', 'photo': 'home', 'near': 'Galashiels', 'big': "On everyone's bills", 'line': "That cost lands on everyone's bills, Scotland's too."},
+        {'q': 'map', 'big': 'Due in 2029', 'line': "Two new cables under the sea, from Torness and Peterhead, are due in 2029, so less of it goes to waste.",
+         'map': {'pins': NEW_LINKS['pins'], 'cables': NEW_LINKS['cables'], 'name': ''}},
     ]
     return {'id': 'story-freepower', 'format': 'story', 'story': 'freepower', 'cover': "Why Scotland's spare wind isn't free",
             'kicker_full': 'You asked', 'colour': 'wind', 'mapfuel': 'none', 'ask': "Should power be cheaper where it's made?", 'scenes': scenes,
-            'caption': f"Why isn't Scotland's switched-off wind free? {when}, the grid turned down {farms} wind farms in Scotland, {'mostly' if mostly else 'most of all'} at {two}. "
-                       f"That power was never made, so there's nothing to give away. Scotland already makes {TWICE} the electricity it uses, and the lines carrying the rest south were full.\n\n"
-                       f"Switching wind off isn't free either: that day the grid paid gas plants further south about £{pounds(gas_paid)} to turn up, and that goes on everyone's bills. "
-                       + (f"{two} even paid the grid about £{pounds(paid_back)} to switch off. " if paid_back > 1e5 else '')
-                       + f"Power is traded at one price across Britain, and {last} the government chose to keep it that way rather than price it by area. "
-                       f"Two new 2 GW cables under the sea, from Torness and Peterhead, are due in 2029."}
+            'caption': f"Why isn't Scotland's spare wind free for Scots, or at least cheaper? Scotland makes {TWICE} the electricity it uses, and on windy days "
+                       f"the lines carrying the rest south fill up. {when}, the grid turned down {farms} wind farms in Scotland. That power was never made, "
+                       f"so there was nothing to give away.\n\n"
+                       f"Power is traded at one price across Britain, and {last} the government chose to keep it that way rather than price it by area. "
+                       f"Turning wind down also costs money: the grid pays power stations further south to make up for it, and that goes on everyone's bills, "
+                       f"Scotland's too.\n\nTwo new 2 GW cables under the sea, from Torness and Peterhead, are due in 2029."}
 
 
 STAGE = {'building': 'is being built', 'approved': 'is approved', 'planning': 'is in planning', 'proposed': 'is proposed'}

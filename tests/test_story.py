@@ -82,21 +82,24 @@ class Script(unittest.TestCase):
     def test_free_power_answers_from_the_days_records(self):  # Max, 23 Dec: "a reel ... explaining why Scotland can't give free energy for free"
         t = self.free()
         self.assertEqual((t['format'], t['story'], t['kicker_full']), ('story', 'freepower', 'You asked'))
-        said = ' '.join(s['line'] for s in t['scenes'])
-        for bit in ('3 wind farms in Scotland, mostly at Moray West and East', 'never made', 'about twice', 'lines carrying the rest south were full',
-                    'like Seabank near Bristol, about 11 million pounds', 'paid the grid about 900,000 pounds', "everyone's bills, Scotland's too",
-                    'one price across Britain', 'Torness and Peterhead, both due in 2029'):
-            self.assertIn(bit, said)
-        self.assertNotRegex(said + t['caption'], r'NESO|Elexon|Carbon Intensity|Octopus|data|homes')  # no sources named, and no homes estimate
+        said = [s['line'] for s in t['scenes']]
+        order = ('about twice the electricity it uses. So why isn\'t it free for Scots, or at least cheaper?', 'lines carrying the rest south fill up',
+                 'turned down 3 wind farms in Scotland. That power was never made', 'one price across Britain', 'like the gas plant at Seabank near Bristol',
+                 "everyone's bills, Scotland's too", 'Torness and Peterhead, are due in 2029')
+        self.assertEqual([next(i for i, l in enumerate(said) if bit in l) for bit in order], list(range(len(order))), 'one thread, in the order the question asks it')
+        self.assertNotRegex(' '.join(said) + t['caption'], r'NESO|Elexon|Carbon Intensity|Octopus|data|homes|million|Moray')  # no sources, no homes estimate, no money figure, no side story
+        self.assertNotIn('free either', ' '.join(said), '"free" keeps one meaning: free for Scots')
         kinds = ['map' if s.get('map') else 'photo' for s in t['scenes']]
         self.assertFalse(any(kinds[i:i + 3] == ['map'] * 3 for i in range(len(kinds))), kinds)  # photos and maps take turns
 
-    def test_free_power_maps(self):  # the farms in wind's colour, Moray's pin, and the two new cables between their real ends
+    def test_free_power_maps(self):  # the farms in wind's colour, the gas plants in gas's, and the two new cables between their real ends
         t = self.free()
         by = {s['big']: s for s in t['scenes']}
         self.assertEqual({d['fuel'] for d in by['3 wind farms turned down']['map']['dots']}, {'wind'})
-        self.assertEqual([p['name'] for p in by['Moray paid the grid']['map']['pins']], ['Moray West & East'])
-        self.assertEqual(by['£11 million for gas']['place'], 'Seabank')
+        self.assertEqual(by['Lines full']['map']['lines'], ['west', 'east'])
+        gas = by['Gas fills the gap']['map']['pins']
+        self.assertEqual([p['name'] for p in gas], ['Seabank', 'Damhead Creek', "Connah's Quay"])
+        self.assertEqual({p['fuel'] for p in gas}, {'gas'})
         fix = by['Due in 2029']['map']
         R = footage.routes()['cables']
         ends = [q for k in fix['cables'] for q in (R[k]['points'][0], R[k]['points'][-1])]
@@ -106,10 +109,8 @@ class Script(unittest.TestCase):
 
     def test_free_power_only_when_the_day_shows_it(self):
         self.assertIsNone(self.free(dict(WINDY, wind_cut=500)), 'a calm day')
-        self.assertIsNone(self.free(paid={'bid': {MW: 3e6}, 'offer': PAID['offer']}), 'wind farms paid more than a fifth of the gas bill: another story')
-        t = self.free(paid={'bid': {MW: 2000}, 'offer': PAID['offer']})
-        self.assertNotIn('paid the grid', ' '.join(s['big'] + s['line'] for s in t['scenes']), "nobody paid the grid: don't say they did")
-        self.assertIsNone(self.free(paid=None), 'no payment records: no answer')
+        self.assertIsNone(self.free(dict(WINDY, gas_south=[])), 'nothing turned up further south: no "makes up for it" line')
+        self.assertIsNotNone(self.free(paid=None), 'no payment figures are used, so none are needed')
         with mock.patch.object(story, 'switch_off', return_value=dict(WINDY, pay=PAID)):
             self.assertEqual(story.pick([])['story'], 'switchoff', 'the answer Reel is only made when asked for')
         with mock.patch.dict(os.environ, {'REEL_TOPIC': 'freepower'}), mock.patch.object(story, 'switch_off', return_value=dict(WINDY, pay=PAID)):
