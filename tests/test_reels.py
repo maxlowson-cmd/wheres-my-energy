@@ -645,6 +645,20 @@ class PostStraightAway(unittest.TestCase):
         self.assertEqual(logged[0]['type'], 'reel|race|subj:regions|slot:pm')  # the slot it was for, so a late catch-up post doesn't block the next slot
         self.assertTrue(any(isinstance(c, tuple) and c[0] == 'telegram' and c[1]['text'].startswith('Reel posted') for c in calls))
 
+    def test_a_follow_up_goes_to_followers_not_a_trial(self):  # 23 Dec: an answer Reel is for the people who saw the first one
+        for trial in (True, False):
+            sent, calls, replies = [], [], iter([(200, {'id': 'box'}), (200, {'status_code': 'FINISHED'}), (200, {'id': 'media1'})])
+            made = (self.made[0], self.made[1], {**self.made[2], **({} if trial else {'trial': False})})
+            with mock.patch.object(agent, 'make_reel', return_value=made), mock.patch.object(agent, 'DRY', False), mock.patch.object(agent, 'REEL_APPROVAL', False), \
+                    mock.patch.object(agent, 'http', return_value=(200, {})), mock.patch.object(agent.time, 'sleep'), \
+                    mock.patch.object(agent, 'relay', side_effect=lambda op, **b: calls.append(op)), \
+                    mock.patch.object(agent, 'relay_soft', side_effect=lambda op, **b: calls.append((op, b))), \
+                    mock.patch.object(agent, 'graph', side_effect=lambda path, method='GET', **p: sent.append(p) or next(replies)):
+                self.assertTrue(agent.reel_post('2026-12-23', 'x1327'))
+            self.assertEqual('trial_params' in sent[0], trial)
+            logged = [c[1] for c in calls if isinstance(c, tuple) and c[0] == 'log'][0]['type']
+            self.assertEqual('|trial:0' in logged, not trial)
+
     def test_logs_the_stock_clips_it_showed(self):  # so the next Reels skip them (Max, 20 Dec: repeats)
         self.made = (self.made[0], self.made[1], {**self.made[2], 'clips': ['5', '6']})
         ok, calls = self.run_post([(200, {'id': 'box'}), (200, {'status_code': 'FINISHED'}), (200, {'id': 'media1'})])

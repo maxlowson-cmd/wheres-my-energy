@@ -82,6 +82,8 @@ class Script(unittest.TestCase):
     def test_free_power_answers_from_the_days_records(self):  # Max, 23 Dec: "a reel ... explaining why Scotland can't give free energy for free"
         t = self.free()
         self.assertEqual((t['format'], t['story'], t['kicker_full']), ('story', 'freepower', 'You asked'))
+        self.assertIs(t['trial'], False, 'an answer is for the people who asked: followers first, not a trial of strangers')
+        self.assertTrue(story.topic(WINDY, 'Yesterday').get('trial', True), 'a new story still starts as a trial')
         said = [s['line'] for s in t['scenes']]
         order = ('about twice the electricity it uses. So why isn\'t it free for Scots, or at least cheaper?', 'so the rest has to travel south',
                  'When the cables south are full, wind farms have to be turned down, as the power has nowhere to go. Yesterday, that was 3 farms in Scotland.',

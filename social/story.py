@@ -253,7 +253,8 @@ def free_power(day, when='Yesterday'):
         {'q': 'map', 'big': 'Due in 2029', 'line': "And two new cables under the sea, from Torness and Peterhead, are being built now. Both are due in 2029.",
          'map': {'pins': NEW_LINKS['pins'], 'cables': NEW_LINKS['cables'], 'name': ''}},
     ]
-    return {'id': 'story-freepower', 'format': 'story', 'story': 'freepower', 'cover': "Why Scotland's spare wind isn't free",
+    # an answer to our followers' own comments goes to them first, not to a trial audience of strangers (Max chose this, 23 Dec)
+    return {'id': 'story-freepower', 'format': 'story', 'story': 'freepower', 'trial': False, 'cover': "Why Scotland's spare wind isn't free",
             'kicker_full': 'You asked', 'colour': 'wind', 'mapfuel': 'none', 'ask': "What would you do with Scotland's spare wind?", 'scenes': scenes,
             'caption': f"Why isn't Scotland's spare wind free for Scots, or at least cheaper? Scotland makes {TWICE} the electricity it uses, so on windy days "
                        f"the rest has to travel south. When the cables south are full, wind farms have to be turned down, as the power has nowhere to go. "
