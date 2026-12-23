@@ -17,7 +17,10 @@ MIN_WIND_CUT_MWH = 3000  # below this the switch-off isn't a story (21 Dec 2026 
 SWITCH_OFF_EVERY_DAYS = 14  # the same story every windy day would be "the same old" (Max, 22 Dec)
 YEAR_SHARE = 'one in every eight'  # 13% of British wind was turned off for grid limits in 2025/26 (the grid operator's yearly balancing review)
 FIX = {'line': "The fix is being built: a 2 gigawatt cable under the sea, from East Lothian to County Durham, due in 2029.",
-       'pins': [{'lat': 55.97, 'lon': -2.40, 'name': 'Torness'}, {'lat': 54.80, 'lon': -1.35, 'name': 'Hawthorn Pit'}]}  # Eastern Green Link 1: 2 GW, 196 km, operational by 2029
+       'pins': [{'lat': 55.968, 'lon': -2.408, 'name': 'Torness', 'fuel': 'none'}, {'lat': 54.80, 'lon': -1.36, 'name': 'Hawthorn Pit', 'fuel': 'none'}],
+       'cable': 'egl1'}  # Eastern Green Link 1: 2 GW, 196 km, operational by 2029; drawn along its route under the sea (routes.json)
+STAGE_COLOUR = {'building': '#e4572e', 'approved': '#2aa952', 'planning': '#e0a91b', 'proposed': '#8a8fa3'}  # as the /data-centres/ map (datacentres.COLOURS)
+STAGE_KEY = {'building': 'Being built', 'approved': 'Approved', 'planning': 'In planning', 'proposed': 'Proposed'}
 NEW_FARMS = {  # big wind farms too new for the station list: where they are
     'MOWWO': ('Moray West', 58.10, -3.18), 'SGRWO': ('Seagreen', 56.60, -1.75), 'NNGAO': ('Neart na Gaoithe', 56.27, -2.32),
     'DBAWO': ('Dogger Bank', 54.75, 1.92), 'DBBWO': ('Dogger Bank', 54.75, 1.92), 'VKNGW': ('Viking', 60.30, -1.25),
@@ -102,9 +105,9 @@ def names(places, most=3):
     return ', '.join(seen[:-1]) + (' and ' if len(seen) > 1 else '') + seen[-1] if seen else ''
 
 
-def pins(places, most=3):
-    """A pin for each place the line names. Neighbours that share a name (Moray West and Moray East) share one pin,
-    "Moray West & East", because two pins that close hide each other."""
+def pins(places, most=3, fuel=None):
+    """A pin for each place the line names, in its fuel's colour. Neighbours that share a name (Moray West and Moray East)
+    share one pin, "Moray West & East", because two pins that close hide each other."""
     out, seen = [], []
     for (name, lat, lon), _mwh in places:
         short = short_name(name)
@@ -116,7 +119,7 @@ def pins(places, most=3):
             twin['name'] += ' & ' + short.split(None, 1)[1]
             twin['lat'], twin['lon'] = round((twin['lat'] + lat) / 2, 3), round((twin['lon'] + lon) / 2, 3)
         elif all(math.hypot(lat - q['lat'], (lon - q['lon']) * .6) > .25 for q in out):  # two pins on one spot would hide each other's names
-            out.append({'lat': lat, 'lon': lon, 'name': short})
+            out.append({'lat': lat, 'lon': lon, 'name': short, **({'fuel': fuel} if fuel else {})})
         if len(seen) == most:
             break
     return out
@@ -147,23 +150,24 @@ def topic(facts, when='Yesterday'):
     worth = homes(sum(m for _, m in f['wind_scot']))
     scenes = [{'q': 'offshore wind', 'photo': 'offshore', 'near': 'Aberdeen', 'big': f"{worth} homes' worth",
                'line': f"{when}, Britain switched off enough Scottish wind power to run {worth} homes for the day."},
-              {'q': 'map', 'big': 'Switched off', 'line': f"The biggest cuts were at {names(f['wind_scot'])}.", 'map': {'pins': pins(f['wind_scot'], 3), 'name': ''}}]
+              {'q': 'map', 'big': 'Switched off', 'line': f"The biggest cuts were at {names(f['wind_scot'])}.", 'map': {'pins': pins(f['wind_scot'], 3, 'wind'), 'name': ''}}]
     if f['gas_scot'] and sum(m for _, m in f['gas_scot']) > 1000:
         gas = names(f['gas_scot'], 1)
-        scenes.append({'q': gas, 'big': 'Gas turned down too', 'line': f"The gas plant at {gas} was turned down too.",
-                       **({'place': gas} if has_photo(gas) else {'map': {'pins': pins(f['gas_scot'], 1), 'name': ''}})})
+        scenes.append({'q': gas, 'big': 'Gas turned down too', 'line': f"The gas plant at {gas} was turned down too.", 'tone': 'gas',
+                       **({'place': gas} if has_photo(gas) else {'map': {'pins': pins(f['gas_scot'], 1, 'gas'), 'name': ''}})})
     balanced = f['south_up'] and .5 <= f['south_up'] / max(1, f['scot_cut']) <= 2
     if balanced:
         scenes.append({'q': 'map', 'big': 'Gas turned up', 'line': f"Meanwhile, gas plants further south were turned up to fill the gap, led by {names(f['gas_south'])}.",
-                       'map': {'pins': pins(f['gas_south'], 3), 'name': ''}})
-        scenes.append({'q': 'map', 'big': 'Cables full', 'line': "That's the tell-tale sign the cables carrying Scotland's power south were full, so the wind had nowhere to go.",
-                       'map': {'pins': [{'lat': 56.4, 'lon': -3.6, 'name': 'Scotland'}, {'lat': 54.2, 'lon': -1.7, 'name': 'England'}], 'link': True, 'name': ''}})
+                       'map': {'pins': pins(f['gas_south'], 3, 'gas'), 'name': ''}})  # gas pins in gas's colour, like every map of ours (Max, 23 Dec)
+        scenes.append({'q': 'map', 'big': 'Cables full', 'line': "That's the tell-tale sign the cables carrying Scotland's power south were full: two lines of pylons, and one under the sea.",
+                       'map': {'lines': ['west', 'east'], 'cables': ['western'], 'flow': True, 'name': '',  # the real links, not two pins (Max, 23 Dec)
+                               'regions': [{'lat': 56.35, 'lon': -3.75, 'name': 'Scotland'}, {'lat': 54.45, 'lon': -2.15, 'name': 'England'}]}})
     paid = next((n for n in (re.sub(r'\s+(Power Station|CCGT)$', '', p[0][0]) for p in f['gas_south']) if has_photo(n)), None)
     scenes += [{'q': 'offshore wind', 'photo': 'offshore', 'near': 'Barrow', 'big': '1 in 8 switched off',
                 'line': f"It's not rare. Last year about {YEAR_SHARE} units of British wind power was switched off like this."},
                {'q': paid or 'gas', 'big': 'You pay twice', **({'place': paid} if paid else {'photo': 'gas'}),
                 'line': "And we pay twice: once to switch the wind off, and again for the gas that replaces it."},
-               {'q': 'map', 'big': 'Due in 2029', 'line': FIX['line'], 'map': {'pins': FIX['pins'], 'link': True, 'name': ''}}]
+               {'q': 'map', 'big': 'Due in 2029', 'line': FIX['line'], 'map': {'pins': FIX['pins'], 'cables': [FIX['cable']], 'named': [FIX['cable']], 'name': ''}}]
     return {'id': 'story-switchoff', 'format': 'story', 'story': 'switchoff', 'cover': f"Britain switched off {worth} homes' worth of wind",
             'kicker_full': 'Yesterday on the grid', 'colour': 'wind', 'mapfuel': 'none', 'ask': 'Should Britain build these cables faster?', 'scenes': scenes,
             'caption': f"{when}, the grid switched off wind farms in Scotland and turned up gas plants further south, because the cables carrying "
@@ -181,7 +185,9 @@ def coal_to_ai():
     find = lambda word: next(p for p in P if word in p['name'].lower())
     old = [p for p in P if OLD_STATION.search(p.get('address') or '')]
     rat, blyth, cot, did, egg = find('ratcliffe'), find('cambois'), find('cottam'), find('didcot a'), find('eggborough')
-    pin = lambda p, name: {'lat': p['lat'], 'lon': p['lon'], 'name': name}
+    pin = lambda p, name: {'lat': p['lat'], 'lon': p['lon'], 'name': name, 'colour': STAGE_COLOUR[p['stage']]}  # each in its stage's colour, as on our map
+    dot = lambda p: {'lat': p['lat'], 'lon': p['lon'], 'colour': STAGE_COLOUR[p['stage']]}
+    key = lambda ps: [[STAGE_KEY[g], STAGE_COLOUR[g]] for g in STAGE_COLOUR if any(p['stage'] == g for p in ps)]  # what the colours mean
     sized = sum(p['mw'] for p in P if p.get('mw')) / 1000
     compare = summer_compare(sized)
     money = re.search(r'£(\d+)bn', blyth.get('note') or '')
@@ -190,7 +196,7 @@ def coal_to_ai():
     scenes = [
         {'q': 'power station', 'photo': 'gas', 'near': 'Saltend', 'big': 'Coal to data centres',
          'line': "Britain's old power stations are being lined up for data centres."},
-        {'q': 'map', 'big': f'{len(old)} old sites', 'map': {'dots': [{'lat': p['lat'], 'lon': p['lon']} for p in old], 'name': ''},
+        {'q': 'map', 'big': f'{len(old)} old sites', 'map': {'dots': [dot(p) for p in old], 'key': key(old), 'name': ''},
          'line': f"We've found {len(old)} with plans, from {site(north)} in the north to {site(south)} in the south."},
         {'q': 'map', 'big': f"{rat['mw']:,} MW {rat['stage']}", 'map': {'pins': [pin(rat, 'Ratcliffe-on-Soar')], 'name': ''},
          'line': f"Ratcliffe-on-Soar, Britain's last coal power station, shut in 2024. Now a {rat['mw']:,} megawatt data centre {STAGE[rat['stage']]} there."},
@@ -205,7 +211,7 @@ def coal_to_ai():
                        'line': f"And at Cottam, a {cot['mw']:,} megawatt one {STAGE[cot['stage']]} to run on its own small nuclear reactors."})
     scenes += [
         {'q': 'pylons', 'photo': 'pylons', 'big': 'Ready-made grid link', 'line': "Why old power stations? They already have big connections to the grid, and new sites can wait years for one."},
-        {'q': 'map', 'big': f'{len(P)} planned', 'map': {'dots': [{'lat': p['lat'], 'lon': p['lon']} for p in sorted(P, key=lambda p: -p['lat'])], 'name': ''},
+        {'q': 'map', 'big': f'{len(P)} planned', 'map': {'dots': [dot(p) for p in sorted(P, key=lambda p: -p['lat'])], 'key': key(P), 'name': ''},
          'line': f"Across Britain we track {len(P)} planned data centres. Where a size is published, they add up to {'almost ' if sized % 1 > .5 else 'about '}{math.ceil(sized) if sized % 1 > .5 else round(sized)} gigawatts."},
         {'q': 'power station', 'photo': 'gas', 'near': 'Staythorpe', 'big': compare[0], 'line': f"{compare[1]} Only {sum(p['stage'] == 'building' for p in P)} are being built so far."},
     ]
@@ -269,7 +275,7 @@ def gas_backup():
     scenes = [
         {'q': 'gas power station', 'photo': 'gas', 'near': 'Uskmouth', 'big': f'{round((1 - used) * 100)}% unused',
          'line': f"Britain has {round(fleet / 1000)} gigawatts of gas power stations. Over the last year, {share_words(1 - used)} of that power sat unused."},
-        {'q': idle, 'big': f'{idle}: {pct(idle_use)}', **({'place': idle} if has_photo(idle) else {'map': {'pins': [{'lat': lat, 'lon': lon, 'name': idle}], 'name': ''}}),
+        {'q': idle, 'big': f'{idle}: {pct(idle_use)}', **({'place': idle} if has_photo(idle) else {'map': {'pins': [{'lat': lat, 'lon': lon, 'name': idle, 'fuel': 'gas'}], 'name': ''}}),
          'line': f"{idle} ran at {'less than 1%' if idle_use < .01 else 'just ' + pct(idle_use)} of its full power all year."},
         {'q': 'chart', 'big': f'{share[hi]:.0%} gas', 'chart': dict(chart, mark=[[hi, f'{share[hi]:.0%}']]),
          'line': f"So why keep them? Look at the week of {week(hi)}{', when the wind dropped' if calm else ''}. Gas made {share[hi]:.0%} of our electricity."},

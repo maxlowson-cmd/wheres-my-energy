@@ -37,7 +37,24 @@ class Script(unittest.TestCase):
             self.assertIn(place, said)
         self.assertIn('Cables full', [s['big'] for s in t['scenes']])
         self.assertEqual(t['scenes'][-1]['line'], story.FIX['line'])
-        self.assertTrue(t['scenes'][-1]['map']['link'])
+        self.assertEqual(t['scenes'][-1]['map']['cables'], ['egl1'])
+
+    def test_maps_show_the_real_places_in_their_colours(self):  # Max, 23 Dec, frame by frame: blue gas pins, a cable over land
+        t = story.topic(WINDY, 'Yesterday')
+        by = {s['big']: s for s in t['scenes']}
+        self.assertEqual({p['fuel'] for p in by['Switched off']['map']['pins']}, {'wind'})
+        self.assertEqual({p['fuel'] for p in by['Gas turned up']['map']['pins']}, {'gas'})
+        self.assertEqual(footage.scene_tone(by['Gas turned up'], footage.cover.FUEL['wind']), footage.cover.FUEL['gas'])
+        full = by['Cables full']['map']
+        self.assertEqual((full['lines'], full['cables']), (['west', 'east'], ['western']))  # the real links south, not two pins in a field
+        self.assertNotIn('pins', full)
+        self.assertIn('pylons', by['Cables full']['line'])
+        fix = t['scenes'][-1]['map']
+        cable = footage.routes()['cables'][fix['cables'][0]]['points']
+        self.assertEqual([[p['lat'], p['lon']] for p in fix['pins']], [cable[0], cable[-1]], 'the new cable starts and ends at its pins')
+        self.assertEqual({p['fuel'] for p in fix['pins']}, {'none'}, "a cable's ends make no power")
+        for s in t['scenes']:
+            self.assertNotIn('link', s.get('map', {}), 'no straight lines for cables')
 
     def test_every_scene_is_ours_and_on_the_map(self):  # real places on our map or their own photo; the stock clips stay for footage Reels
         for s in story.topic(WINDY, 'Yesterday')['scenes']:
@@ -81,6 +98,17 @@ class DeepDive(unittest.TestCase):
             self.assertNotIn('clips', s)
             for p in (s.get('map') or {}).get('pins', []) + (s.get('map') or {}).get('dots', []):
                 self.assertTrue(49.5 < p['lat'] < 61 and -8.7 < p['lon'] < 2.6, p)
+
+    def test_data_centres_in_the_sites_stage_colours(self):  # as on the /data-centres/ map, with a key for the dots
+        sys.path.insert(0, str(ROOT))
+        import datacentres
+        self.assertEqual(story.STAGE_COLOUR, datacentres.COLOURS)
+        t = story.coal_to_ai()
+        every = next(s for s in t['scenes'] if s['big'].endswith('planned'))['map']
+        self.assertTrue(all(d['colour'] in story.STAGE_COLOUR.values() for d in every['dots']))
+        self.assertEqual([c for _, c in every['key']], list(story.STAGE_COLOUR.values()))
+        pins = [p for s in t['scenes'] for p in s.get('map', {}).get('pins', ())]
+        self.assertTrue(pins and all(p['colour'] in story.STAGE_COLOUR.values() for p in pins))
 
     def test_photos_and_maps_take_turns(self):  # Max, 13 Dec: a hybrid of footage or photos and maps, not one kind all the way through
         kinds = ['map' if s.get('map') else 'photo' for s in story.coal_to_ai()['scenes']]
@@ -189,10 +217,14 @@ class Draw(unittest.TestCase):
     def test_map_names_keep_clear(self):
         view = (0, 0, 10.8, 19.2)  # 62 pixels a unit, centred on (5.4, 9.6)
         two = [{'name': 'Moray West'}, {'name': 'Moray East'}]
-        self.assertEqual(footage.label_sides(two, [(5.0, 9.6), (5.6, 9.6)], view, footage.cover.font(54, 800)), [False, True], 'side by side: one above, one below')
+        self.assertEqual(footage.label_sides(two, [(5.0, 9.6), (5.6, 9.6)], view, footage.cover.font(54, 800)), ['below', 'above'], 'side by side: one above, one below')
         one = [{'name': 'Seagreen'}]
-        self.assertEqual(footage.label_sides(one, [(5.4, 9.6)], view, footage.cover.font(54, 800)), [False], 'room below')
-        self.assertEqual(footage.label_sides(one, [(5.4, 12.05)], view, footage.cover.font(54, 800)), [True], 'below would sit on the caption')
+        self.assertEqual(footage.label_sides(one, [(5.4, 9.6)], view, footage.cover.font(54, 800)), ['below'], 'room below')
+        self.assertEqual(footage.label_sides(one, [(5.4, 12.05)], view, footage.cover.font(54, 800)), ['above'], 'below would sit on the caption')
+        cable = [[(3.4, 10.6), (7.4, 10.6)]]  # 23 Dec render: Hawthorn Pit's name covered the cable it named the end of
+        self.assertNotEqual(footage.label_sides(one, [(5.4, 9.6)], view, footage.cover.font(54, 800), cable), ['below'], 'not on a route')
+        edge = [{'name': 'Bicker Fen'}]
+        self.assertEqual(footage.label_sides(edge, [(0.8, 9.6)], view, footage.cover.font(54, 800)), ['below'], 'kept on screen, not pushed aside')
 
 
 if __name__ == '__main__':

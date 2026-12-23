@@ -290,9 +290,76 @@ def europe_rings(kx):
     return [[(lo * kx, la) for lo, la in r] for r in EURO]
 
 
+ROUTES = None
+NEUTRAL = (196, 214, 207)  # a place that makes no power, such as either end of a cable
+MANX = [(54.416, -4.368), (54.322, -4.383), (54.298, -4.310), (54.230, -4.400), (54.152, -4.486), (54.096, -4.563), (54.053, -4.622),
+        (54.074, -4.653), (54.074, -4.738), (54.050, -4.810), (54.093, -4.775), (54.158, -4.763), (54.224, -4.697), (54.284, -4.600),
+        (54.350, -4.558), (54.392, -4.462)]  # the Isle of Man (lat, lon): not in data/land.json, which is the UK's outline, but the Western Link goes round it
+
+
+def routes():
+    """The real routes our maps draw: the pylon lines across the border and the undersea cables, through the beaches where
+    they come ashore (social/routes.json, made by tools/story_routes.py)."""
+    global ROUTES
+    if ROUTES is None:
+        ROUTES = json.loads((HERE / 'routes.json').read_text(encoding='utf8'))
+    return ROUTES
+
+
+def map_credit(spot):
+    """The small corner credit a map needs: the pylon lines are OpenStreetMap data."""
+    return routes()['credit'] if spot.get('lines') else ''
+
+
+def colour_of(thing, accent):
+    """A pin or dot's own colour: its fuel's, as on all our maps (Max, 23 Dec: the gas plants down south had blue dots,
+    "not red, like usual"), or a colour it carries (a data centre's stage, as on the /data-centres/ map), else the Reel's.
+    fuel 'none' is a place that makes no power."""
+    if thing.get('colour'):
+        h = thing['colour'].lstrip('#')
+        return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+    if thing.get('fuel') == 'none':
+        return NEUTRAL
+    return cover.FUEL.get(thing.get('fuel'), accent)
+
+
+def cut(pts, upto):
+    """The first `upto` pixels of the line through pts."""
+    import math
+    out, done = pts[:1], 0
+    for a, b in zip(pts, pts[1:]):
+        seg = math.dist(a, b)
+        if done + seg >= upto:
+            f = (upto - done) / seg if seg else 0
+            return out + [(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f)]
+        out.append(b)
+        done += seg
+    return out
+
+
+def dashed(d, pts, fill, width, on=22, off=22):
+    """A dashed line through pts, the dashes carrying on round each bend."""
+    import math
+    phase = 0
+    for a, b in zip(pts, pts[1:]):
+        seg, pos = math.dist(a, b), 0
+        while pos < seg:
+            into = phase % (on + off)
+            step = max(1e-6, min((on if into < on else on + off) - into, seg - pos))
+            if into < on:
+                f0, f1 = pos / seg, min(1, (pos + step) / seg)
+                d.line((a[0] + (b[0] - a[0]) * f0, a[1] + (b[1] - a[1]) * f0, a[0] + (b[0] - a[0]) * f1, a[1] + (b[1] - a[1]) * f1), fill=fill, width=width)
+            pos += step
+            phase += step
+
+
 def locator_frames(spot, secs, into, first, accent):
     """Where it is, on our own map: Britain, then a slow zoom in to a glowing pin with the place's name (Max, 13 Dec:
-    "if you're explaining where a wind farm is, show it on a map"). spot = {'lat', 'lon', 'name'}."""
+    "if you're explaining where a wind farm is, show it on a map"). spot = {'lat', 'lon', 'name'}, or 'pins' for several
+    places and 'dots' for many unnamed ones, each in its fuel's colour. Real routes come by their keys in routes.json:
+    'lines' (pylons, solid) and 'cables' (dashed, along the seabed, named on the map if in 'named'), drawn from their
+    northern end as the voice speaks, with power then flowing along them if 'flow'. 'regions' names areas of the map;
+    'key' explains the dots' colours: [[label, '#hex'], ...]."""
     global LAND
     import math
     if LAND is None:
@@ -305,20 +372,34 @@ def locator_frames(spot, secs, into, first, accent):
             ring = poly[0]
             if any(-12 < lo < 10 and 48 < la < 62 for lo, la in ring):
                 rings.append([(lo * kx, -la) for lo, la in ring])
-    if spot.get('link'):  # the far end abroad (Denmark, Norway) needs their coast too, from the picture posts' Europe outlines
-        rings = rings + europe_rings(kx)
+    rings.append([(lo * kx, -la) for la, lo in MANX])
+    R = routes() if spot.get('lines') or spot.get('cables') else {}
+    paths = [{'pts': R['lines'][k], 'dash': False} for k in spot.get('lines', ())]
+    paths += [{'pts': R['cables'][k]['points'], 'dash': True, 'name': R['cables'][k]['name'] if k in spot.get('named', ()) else '',
+               'at': R['cables'][k].get('label_at')} for k in spot.get('cables', ())]
+    for p in paths:
+        p['xy'] = [(lo * kx, -la) for la, lo in p['pts']]
     pins = spot.get('pins') or ([spot] if 'lat' in spot else [])  # several places at once, e.g. the two plants that tripped in 2019 (Max, 16 Dec)
+    if any(lo > 3 for p in paths for _, lo in p['pts']) or any(q['lon'] > 3 for q in pins):  # a cable's far end abroad (Denmark, Norway) needs their coast too
+        rings = rings + europe_rings(kx)
     xy = [(q['lon'] * kx, -q['lat']) for q in pins]
     wide = (-8.6 * kx, -61.2, 2.6 * kx, -49.6)  # all of Britain
     near = wide  # dots alone (every planned data centre) keep the whole of Britain in shot
-    if xy:
+    if paths:  # a route fills the space between the title and the caption, its pins included
+        fit = xy + [q for p in paths for q in p['xy']]
+        x0, x1, y0, y1 = min(x for x, _ in fit), max(x for x, _ in fit), min(y for _, y in fit), max(y for _, y in fit)
+        k = min(880 / max(x1 - x0, .01), 600 / max(y1 - y0, .01), W / (2.4 * kx))
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2 + (H * .52 - 880) / k  # the route's middle at y 880, clear of the title and the caption
+        near = (cx - W / 2 / k, cy - H * .31 / k, cx + W / 2 / k, cy + H * .31 / k)
+    elif xy:
         px, py = sum(x for x, _ in xy) / len(xy), sum(y for _, y in xy) / len(xy)
         span = max(6.5 * kx, (max(x for x, _ in xy) - min(x for x, _ in xy)) * 1.6, (max(y for _, y in xy) - min(y for _, y in xy)) * 1.6 * W / H / .62)  # the close view: wide enough for every pin, and the coast stays in shot
         near = (px - span / 2, py - span * H / W / 2, px + span / 2, py + span * H / W / 2)
-    dots = [(q['lon'] * kx, -q['lat']) for q in spot.get('dots', ())]  # many places, unnamed: they light up one by one
+    dots = [((q['lon'] * kx, -q['lat']), colour_of(q, accent)) for q in spot.get('dots', ())]  # many places, unnamed: they light up one by one
     n = round(secs * FPS)
-    font = cover.font(54, 800)
-    above = label_sides(pins, xy, near, font)
+    font, small, region = cover.font(54, 800), cover.font(44, 800), cover.font(46, 800)
+    sides = label_sides(pins, xy, near, font, [p['xy'] for p in paths])
+    drawn_by = FPS * .5 + n * .55  # each route is drawn in from its start while the map zooms in, then the power flows
     for i in range(n):
         t = min(1, max(0, i - FPS * .5) / max(1, n * .7 - FPS * .5))  # half a second of all Britain first
         e = 1 - (1 - t) ** 3  # ease out
@@ -332,39 +413,60 @@ def locator_frames(spot, secs, into, first, accent):
             pts = [P(x, y) for x, y in ring]
             if len(pts) > 2:
                 d.polygon(pts, fill=(34, 68, 59), outline=(74, 118, 104))
-        x, y = P(*xy[0]) if xy else (0, 0)
-        if spot.get('link') and len(xy) > 1:  # a cable between its two ends (Viking Link, North Sea Link): dashed, as on the picture posts
-            (ax, ay), (bx, by) = P(*xy[0]), P(*xy[1])
-            steps = max(1, int(math.hypot(bx - ax, by - ay) / 22))
-            for q in range(0, steps, 2):
-                a0, a1 = q / steps, min(1, (q + 1) / steps)
-                d.line((ax + (bx - ax) * a0, ay + (by - ay) * a0, ax + (bx - ax) * a1, ay + (by - ay) * a1), fill=(240, 248, 245), width=5)
+        if t > .45:
+            for r in spot.get('regions', ()):  # "SCOTLAND", "ENGLAND": which side is which
+                d.text(P(r['lon'] * kx, -r['lat']), r['name'].upper(), font=region, fill=(118, 164, 148), anchor='mm')
+        grow = min(1, max(0, i - FPS * .5) / max(1, drawn_by - FPS * .5))
+        for p in paths:
+            pts = [P(*q) for q in p['xy']]
+            p['len'] = sum(math.dist(a, b) for a, b in zip(pts, pts[1:]))
+            part = pts if grow >= 1 else cut(pts, grow * p['len'])
+            if len(part) > 1:
+                if p['dash']:  # under the sea: dashed, as on the picture posts
+                    dashed(d, part, (240, 248, 245), 6)
+                else:
+                    d.line(part, fill=(240, 248, 245), width=7, joint='curve')
+            if spot.get('flow') and grow >= 1:  # power moving south along every route
+                for at in range(int((i - drawn_by) * 4) % 70, int(p['len']), 70):
+                    x, y = cut(pts, at)[-1]
+                    d.ellipse((x - 9, y - 9, x + 9, y + 9), fill=accent, outline=(9, 26, 23), width=2)
         if spot.get('from'):  # a dashed line from the shore, for "89 km out"
             fx, fy = P(spot['from']['lon'] * kx, -spot['from']['lat'])
-            steps = max(1, int(math.hypot(x - fx, y - fy) / 22))
-            for q in range(0, steps, 2):
-                a0, a1 = q / steps, min(1, (q + 1) / steps)
-                d.line((fx + (x - fx) * a0, fy + (y - fy) * a0, fx + (x - fx) * a1, fy + (y - fy) * a1), fill=(240, 248, 245), width=5)
+            dashed(d, [(fx, fy), P(*xy[0])], (240, 248, 245), 5)
         pulse = .5 + .5 * math.sin(i / FPS * 6)
         lit = int(len(dots) * min(1, i / max(1, n * .6)))
-        for q in dots[:lit]:
+        for q, col in dots[:lit]:
             x, y = P(*q)
-            d.ellipse((x - 11, y - 11, x + 11, y + 11), fill=accent, outline=(240, 248, 245), width=2)
-        spots = [(P(*q), pin['name']) for q, pin in zip(xy, pins)]
-        for (x, y), _ in spots:
+            d.ellipse((x - 11, y - 11, x + 11, y + 11), fill=col, outline=(240, 248, 245), width=2)
+        spots = [(P(*q), pin['name'], colour_of(pin, accent)) for q, pin in zip(xy, pins)]
+        for (x, y), _, col in spots:
             for r, a in ((46 + 14 * pulse, 60), (30, 120)):
                 glow = Image.new('L', (W, H), 0)
                 ImageDraw.Draw(glow).ellipse((x - r, y - r, x + r, y + r), fill=a)
-                img = Image.composite(Image.new('RGB', (W, H), accent), img, glow)
+                img = Image.composite(Image.new('RGB', (W, H), col), img, glow)
         d = ImageDraw.Draw(img)
-        for ((x, y), name), up in zip(spots, above):
-            d.ellipse((x - 16, y - 16, x + 16, y + 16), fill=accent, outline=(255, 255, 255), width=4)
+        for ((x, y), name, col), side in zip(spots, sides):
+            d.ellipse((x - 16, y - 16, x + 16, y + 16), fill=col, outline=(255, 255, 255), width=4)
             if t > .45:
-                tw = d.textlength(name, font=font)
-                lx = min(max(40, x - tw / 2), W - 40 - tw)
-                ly = y - 124 if up else y + 44
-                d.rounded_rectangle((lx - 24, ly, lx + tw + 24, ly + 80), 40, fill=(9, 26, 23), outline=accent, width=3)
-                d.text((lx, ly + 8), name, font=font, fill=(240, 248, 245))
+                box = label_box(side, x, y, d.textlength(name, font=font))
+                d.rounded_rectangle(box, 40, fill=(9, 26, 23), outline=col, width=3)
+                d.text((box[0] + 24, box[1] + 8), name, font=font, fill=(240, 248, 245))
+        if t > .45:
+            for p in paths:
+                if p.get('name') and p.get('at'):  # the cable's name out at sea, with a line to the cable it names
+                    x, y = P(p['at'][1] * kx, -p['at'][0])
+                    tw = d.textlength(p['name'], font=small)
+                    lx = min(max(40, x - tw / 2), W - 40 - tw)
+                    pts = [P(*q) for q in p['xy']]
+                    hx, hy = nearest(pts, (lx + tw / 2, y))
+                    d.line((lx + tw / 2, y, hx, hy), fill=(240, 248, 245), width=3)
+                    d.ellipse((hx - 7, hy - 7, hx + 7, hy + 7), fill=(240, 248, 245))
+                    d.rounded_rectangle((lx - 22, y - 38, lx + tw + 22, y + 38), 38, fill=(9, 26, 23), outline=(240, 248, 245), width=3)
+                    d.text((lx, y), p['name'], font=small, fill=(240, 248, 245), anchor='lm')
+            for m, (label, colour) in enumerate(spot.get('key', ())):  # what the dots' colours mean, out in the North Sea, clear of every dot
+                x, y = 772, 650 + m * 58
+                d.ellipse((x - 14, y - 14, x + 14, y + 14), fill=colour_of({'colour': colour}, accent), outline=(240, 248, 245), width=2)
+                d.text((x + 28, y), label, font=cover.font(38, 700, 'Figtree.ttf'), fill=(230, 242, 238), anchor='lm')
         img.save(into / f'f{first + i:04d}.jpg', quality=88)
     return n
 
@@ -429,25 +531,71 @@ def chart_frames(spec, secs, into, first, accent):
     return n
 
 
-def label_sides(pins, xy, view, font):
-    """For each pin, whether its name goes above it (True) or below. Decided once, where the pins end up after the zoom.
-    The higher of two pins takes its name above; a name moves to the other side if it would sit on another name or on the
-    title or caption (Max, 22 Dec render: Moray East and West's names collided, and England's hid under the caption)."""
+def label_box(side, x, y, tw):
+    """The box of a pin's name: above or below the pin (kept on screen), or to its left or right."""
+    if side in ('above', 'below'):
+        lx = min(max(40, x - tw / 2), W - 40 - tw)
+        ly = y - 124 if side == 'above' else y + 44
+        return (lx - 24, ly, lx + tw + 24, ly + 80)
+    if side == 'left':
+        return (x - 44 - tw - 48, y - 40, x - 44, y + 40)
+    return (x + 44, y - 40, x + 44 + tw + 48, y + 40)
+
+
+def label_sides(pins, xy, view, font, routes=()):
+    """For each pin, where its name goes: 'above', 'below', 'left' or 'right'. Decided once, where the pins end up after
+    the zoom. The higher of two pins takes its name above, the other below; a name moves to another side if it would sit on
+    another name, the title, the caption, a route drawn on the map or off the screen (Max, 22 Dec render: Moray East and
+    West's names collided, and England's hid under the caption; 23 Dec: a name covered the cable it named the end of)."""
+    import math
     k = min(W / (view[2] - view[0]), H * .62 / (view[3] - view[1]))
     cx, cy = (view[0] + view[2]) / 2, (view[1] + view[3]) / 2
-    at = [(W / 2 + (x - cx) * k, H * .52 + (y - cy) * k) for x, y in xy]
+    S = lambda x, y: (W / 2 + (x - cx) * k, H * .52 + (y - cy) * k)
+    at = [S(x, y) for x, y in xy]
+    on_route = []  # a point every 10 pixels along each route
+    for line in routes:
+        pts = [S(x, y) for x, y in line]
+        for a, b in zip(pts, pts[1:]):
+            steps = max(1, int(math.dist(a, b) / 10))
+            on_route += [(a[0] + (b[0] - a[0]) * j / steps, a[1] + (b[1] - a[1]) * j / steps) for j in range(steps)]
     d = ImageDraw.Draw(Image.new('RGB', (1, 1)))
     placed, sides = [], []
     for (x, y), pin in zip(at, pins):
         tw = d.textlength(pin['name'], font=font)
-        lx = min(max(40, x - tw / 2), W - 40 - tw)
-        box = lambda ly: (lx - 24, ly, lx + tw + 24, ly + 80)
-        hit = lambda b: sum(max(0, min(b[2], o[2]) - max(b[0], o[0])) * max(0, min(b[3], o[3]) - max(b[1], o[1])) for o in placed + list(KEEP_CLEAR))
-        first = len(at) > 1 and y < max(yy for _, yy in at)
-        up = min((first, not first), key=lambda u: (hit(box(y - 124 if u else y + 44)), u != first))
-        placed.append(box(y - 124 if up else y + 44))
-        sides.append(up)
+        first = 'above' if len(at) > 1 and y < max(yy for _, yy in at) else 'below'
+        order = [first, 'below' if first == 'above' else 'above', 'left', 'right']
+
+        def hit(b):
+            covered = sum(max(0, min(b[2], o[2]) - max(b[0], o[0])) * max(0, min(b[3], o[3]) - max(b[1], o[1])) for o in placed + list(KEEP_CLEAR))
+            crossed = sum(b[0] <= px <= b[2] and b[1] <= py <= b[3] for px, py in on_route) * 800
+            off = 10 ** 7 if b[0] < 12 or b[2] > W - 12 else 0  # names above and below are kept 16 pixels in from the edge
+            return covered + crossed + off
+        side = min(order, key=lambda s: (hit(label_box(s, x, y, tw)), order.index(s)))
+        placed.append(label_box(side, x, y, tw))
+        sides.append(side)
     return sides
+
+
+def nearest(pts, to):
+    """The point on the line through pts closest to `to`."""
+    best, bd = pts[0], float('inf')
+    for a, b in zip(pts, pts[1:]):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        f = max(0, min(1, ((to[0] - a[0]) * dx + (to[1] - a[1]) * dy) / ((dx * dx + dy * dy) or 1)))
+        q = (a[0] + dx * f, a[1] + dy * f)
+        dd = (q[0] - to[0]) ** 2 + (q[1] - to[1]) ** 2
+        if dd < bd:
+            best, bd = q, dd
+    return best
+
+
+def scene_tone(s, accent):
+    """The colour of a scene's big title and lit words: its subject's fuel, given as 'tone' or shared by all its pins
+    (Max, 23 Dec: gas plants in gas's colour, so "Gas turned up" isn't written in wind's blue), else the Reel's colour."""
+    if s.get('tone') in cover.FUEL:
+        return cover.FUEL[s['tone']]
+    cols = {colour_of(p, None) for p in (s.get('map') or {}).get('pins', ())}
+    return cols.pop() if len(cols) == 1 and None not in cols and NEUTRAL not in cols else accent
 
 
 def chunks(words, most=3):
@@ -553,11 +701,12 @@ def make(work, ff, history=(), say=None, topic=None, insert=None, insert_after=N
                         avoid.add(cid)
                         shown.append(cid)
                         break
-        if s.get('map'):  # where it is: our own map, no credit needed
-            frame += locator_frames(s['map'], length, work, frame, accent)
-            src, label = 'map', ''
+        tone = scene_tone(s, accent)
+        if s.get('map'):  # where it is: our own map (only the pylon lines need a credit)
+            frame += locator_frames(s['map'], length, work, frame, tone)
+            src, label = 'map', map_credit(s['map'])
         elif s.get('chart'):  # our own figures, drawn while the voice explains them
-            frame += chart_frames(s['chart'], length, work, frame, accent)
+            frame += chart_frames(s['chart'], length, work, frame, tone)
             src, label = 'chart', ''
         elif real:
             frame += photo_frames(real, length, work, frame, seed + n)
@@ -581,7 +730,7 @@ def make(work, ff, history=(), say=None, topic=None, insert=None, insert_after=N
             at = (i - start) / FPS
             cap = next((g for g in reversed(groups) if g[0][0] <= at), groups[0] if groups else [])
             lit = max((k for k, w in enumerate(cap) if w[0] <= at), default=-1)
-            overlay(work / f'f{i:04d}.jpg', s.get('big'), accent, cap, lit, at, kicker if n == 0 else '', label)
+            overlay(work / f'f{i:04d}.jpg', s.get('big'), tone, cap, lit, at, kicker if n == 0 else '', label)
     if insert and insert_after is None:  # by default the map comes after the story, as "and where you live today", not a tangent mid-story (Max, 16 Dec)
         for i in range(insert['frames']):
             (insert['dir'] / f'f{i:04d}.jpg').replace(work / f'f{frame + i:04d}.jpg')
