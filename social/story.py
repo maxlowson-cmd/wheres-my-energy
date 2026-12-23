@@ -82,8 +82,13 @@ def switch_off(day):
     gas_scot = by_place(down, lambda f, p: f in ('CCGT', 'OCGT') and in_scotland(p[1], p[2]))
     gas_south = by_place(up, lambda f, p: f in ('CCGT', 'OCGT') and not in_scotland(p[1], p[2]))
     wind_cut = sum(mwh for u, mwh in down.items() if fuel(u) == 'WIND')
+    try:  # what the grid paid for it (a story without the money still stands)
+        pay = payments(day, lambda f, p: (f == 'WIND' and in_scotland(p[1], p[2])) or (f in ('CCGT', 'OCGT') and not in_scotland(p[1], p[2])), ref)
+    except Exception as e:
+        print('payments not read:', str(e)[:120])
+        pay = None
     return {'day': day, 'wind_cut': wind_cut, 'wind_day': wind_day, 'wind_scot': wind_scot.most_common(), 'gas_scot': gas_scot.most_common(),
-            'gas_south': gas_south.most_common(), 'scot_cut': sum(wind_scot.values()) + sum(gas_scot.values()), 'south_up': sum(gas_south.values())}
+            'gas_south': gas_south.most_common(), 'scot_cut': sum(wind_scot.values()) + sum(gas_scot.values()), 'south_up': sum(gas_south.values()), 'pay': pay}
 
 
 TIDY = {'Connahs Quay': "Connah's Quay"}
@@ -163,10 +168,13 @@ def topic(facts, when='Yesterday'):
                        'map': {'lines': ['west', 'east'], 'cables': ['western'], 'flow': True, 'name': '',  # the real links, not two pins (Max, 23 Dec)
                                'regions': [{'lat': 56.35, 'lon': -3.75, 'name': 'Scotland'}, {'lat': 54.45, 'lon': -2.15, 'name': 'England'}]}})
     paid = next((n for n in (re.sub(r'\s+(Power Station|CCGT)$', '', p[0][0]) for p in f['gas_south']) if has_photo(n)), None)
+    wind_paid = sum(v for p, v in (f.get('pay') or {}).get('bid', {}).items() if in_scotland(p[1], p[2]))
+    twice = bool(f.get('pay')) and wind_paid > 0  # on a dear day, wind farms on fixed-price deals pay the grid to stop (22 Dec 2026): then it isn't twice
     scenes += [{'q': 'offshore wind', 'photo': 'offshore', 'near': 'Barrow', 'big': '1 in 8 switched off',
                 'line': f"It's not rare. Last year about {YEAR_SHARE} units of British wind power was switched off like this."},
-               {'q': paid or 'gas', 'big': 'You pay twice', **({'place': paid} if paid else {'photo': 'gas'}),
-                'line': "And we pay twice: once to switch the wind off, and again for the gas that replaces it."},
+               {'q': paid or 'gas', 'big': 'You pay twice' if twice else 'You pay for the gas', **({'place': paid} if paid else {'photo': 'gas'}),
+                'line': "And we pay twice: once to switch the wind off, and again for the gas that replaces it." if twice
+                else "And we all pay for the gas that replaces it, on our bills."},
                {'q': 'map', 'big': 'Due in 2029', 'line': FIX['line'], 'map': {'pins': FIX['pins'], 'cables': [FIX['cable']], 'named': [FIX['cable']], 'name': ''}}]
     return {'id': 'story-switchoff', 'format': 'story', 'story': 'switchoff', 'cover': f"Britain switched off {worth} homes' worth of wind",
             'kicker_full': 'Yesterday on the grid', 'colour': 'wind', 'mapfuel': 'none', 'ask': 'Should Britain build these cables faster?', 'scenes': scenes,
@@ -186,11 +194,11 @@ NEAR = {'Seabank': 'near Bristol', "Connah's Quay": 'in north Wales', 'Grain': '
         'Staythorpe': 'in Nottinghamshire', 'Saltend': 'near Hull', 'Rocksavage': 'in Cheshire', 'Severn Power': 'near Newport', 'Marchwood': 'near Southampton'}
 
 
-def payments(day, keep):
+def payments(day, keep, ref=None):
     """Pounds the grid paid units on `day` for its bids and offers, from its settlement estimates: {'bid': {place: £},
     'offer': {place: £}}, only units where keep(fuel, place). Positive means the grid paid the unit; negative means the
     unit paid the grid (a wind farm on a fixed-price deal can pay to be turned down when power prices are high)."""
-    ref = {u['elexonBmUnit']: u for u in get('/reference/bmunits/all')}
+    ref = ref or {u['elexonBmUnit']: u for u in get('/reference/bmunits/all')}
     out = {}
     for bo in ('bid', 'offer'):
         paid = collections.Counter()
@@ -212,10 +220,9 @@ def free_power(day, when='Yesterday'):
     "It's getting quite a lot of people angry ... explaining why Scotland can't give free energy for free"). Told from
     that day's switch-off and what the grid paid for it, so every number is the day's own; None on a calm day."""
     f = switch_off(day)
-    if f['wind_cut'] < MIN_WIND_CUT_MWH or not f['wind_scot'] or not f['gas_south']:
+    pay = f.get('pay')
+    if f['wind_cut'] < MIN_WIND_CUT_MWH or not f['wind_scot'] or not f['gas_south'] or not pay:
         return None
-    scot = lambda fuel, p: in_scotland(p[1], p[2])
-    pay = payments(day, lambda fuel, p: (fuel == 'WIND' and scot(fuel, p)) or (fuel in ('CCGT', 'OCGT') and not scot(fuel, p)))
     gas_paid = sum(v for (n, lat, lon), v in pay['offer'].items() if not in_scotland(lat, lon))
     wind_bids = {p: v for p, v in pay['bid'].items() if in_scotland(p[1], p[2])}
     wind_got = sum(v for v in wind_bids.values() if v > 0)

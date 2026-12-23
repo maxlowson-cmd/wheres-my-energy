@@ -76,7 +76,7 @@ class Script(unittest.TestCase):
         self.assertEqual(story.short_name('Moray East Offshore Wind Farm'), 'Moray East')
 
     def free(self, facts=WINDY, paid=PAID):
-        with mock.patch.object(story, 'switch_off', return_value=facts), mock.patch.object(story, 'payments', return_value=paid):
+        with mock.patch.object(story, 'switch_off', return_value=dict(facts, pay=paid)):
             return story.free_power(facts['day'], 'Yesterday')
 
     def test_free_power_answers_from_the_days_records(self):  # Max, 23 Dec: "a reel ... explaining why Scotland can't give free energy for free"
@@ -109,11 +109,17 @@ class Script(unittest.TestCase):
         self.assertIsNone(self.free(paid={'bid': {MW: 3e6}, 'offer': PAID['offer']}), 'wind farms paid more than a fifth of the gas bill: another story')
         t = self.free(paid={'bid': {MW: 2000}, 'offer': PAID['offer']})
         self.assertNotIn('paid the grid', ' '.join(s['big'] + s['line'] for s in t['scenes']), "nobody paid the grid: don't say they did")
-        with mock.patch.object(story, 'switch_off', return_value=WINDY), mock.patch.object(story, 'payments', side_effect=AssertionError('made unasked')):
+        self.assertIsNone(self.free(paid=None), 'no payment records: no answer')
+        with mock.patch.object(story, 'switch_off', return_value=dict(WINDY, pay=PAID)):
             self.assertEqual(story.pick([])['story'], 'switchoff', 'the answer Reel is only made when asked for')
-        with mock.patch.dict(os.environ, {'REEL_TOPIC': 'freepower'}), mock.patch.object(story, 'switch_off', return_value=WINDY), \
-                mock.patch.object(story, 'payments', return_value=PAID):
+        with mock.patch.dict(os.environ, {'REEL_TOPIC': 'freepower'}), mock.patch.object(story, 'switch_off', return_value=dict(WINDY, pay=PAID)):
             self.assertEqual(story.pick([])['story'], 'freepower')
+
+    def test_pay_twice_only_when_the_wind_farms_were_paid(self):  # 22 Dec 2026: Moray West and East paid the grid to be turned down
+        line = lambda pay: next(s['line'] for s in story.topic(dict(WINDY, pay=pay), 'Yesterday')['scenes'] if s['big'].startswith('You pay'))
+        self.assertIn('pay twice', line({'bid': {SG: 50000}, 'offer': {}}))
+        self.assertNotIn('twice', line(PAID))
+        self.assertNotIn('twice', line(None), "unknown: say only what's always true")
 
     def test_a_calm_day_is_no_story(self):
         self.assertIsNone(story.topic(dict(WINDY, wind_cut=900), 'Yesterday'))
