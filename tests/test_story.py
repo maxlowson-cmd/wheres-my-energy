@@ -83,8 +83,9 @@ class Script(unittest.TestCase):
         t = self.free()
         self.assertEqual((t['format'], t['story'], t['kicker_full']), ('story', 'freepower', 'You asked'))
         said = [s['line'] for s in t['scenes']]
-        order = ('about twice the electricity it uses. So why isn\'t it free for Scots, or at least cheaper?', 'lines carrying the rest south fill up',
-                 'turned down 3 wind farms in Scotland. That power was never made', 'priced the same across Britain', 'gas plants further south to fill the gap',
+        order = ('about twice the electricity it uses. So why isn\'t it free for Scots, or at least cheaper?', 'so the rest has to travel south',
+                 'When the cables south are full, wind farms have to be turned down, as the power has nowhere to go. Yesterday, that was 3 farms in Scotland.',
+                 'That power was never made', 'priced the same across Britain', 'gas plants further south to fill the gap',
                  'The good news: the grid is catching up. In Moray, a 200 megawatt battery at Blackhillock', 'Torness and Peterhead, are being built now. Both are due in 2029')
         self.assertEqual([next(i for i, l in enumerate(said) if bit in l) for bit in order], list(range(len(order))), 'one thread, in the order the question asks it')
         self.assertNotRegex(' '.join(said) + t['caption'], r'NESO|Elexon|Carbon Intensity|Octopus|data|homes|million|Moray West|Moray East')  # no sources, no homes estimate, no money figure, no side story
@@ -96,7 +97,7 @@ class Script(unittest.TestCase):
         t = self.free()
         by = {s['big']: s for s in t['scenes']}
         self.assertEqual({d['fuel'] for d in by['3 wind farms turned down']['map']['dots']}, {'wind'})
-        self.assertEqual(by['Lines full']['map']['lines'], ['west', 'east'])
+        self.assertEqual(by['Sent south']['map']['lines'], ['west', 'east'])
         gas = by['Gas fills the gap']['map']['pins']
         self.assertEqual([p['name'] for p in gas], ['Seabank', 'Damhead Creek', "Connah's Quay"])
         self.assertEqual({p['fuel'] for p in gas}, {'gas'})
@@ -131,6 +132,15 @@ class Script(unittest.TestCase):
             self.assertNotRegex(said, r'(?i)government|pay twice|faster|rip-?off|scandal', 'no blame, no outrage')
             self.assertTrue(any('The good news: the grid is catching up.' in s['line'] for s in t['scenes'][-2:]), 'it ends on what is being built')
             self.assertIn('The good news', t['caption'])
+
+    def test_why_comes_before_the_switch_off(self):  # Max, 23 Dec: "When the cables are at max capacity, wind turbines have to be turned down as there's nowhere to go"
+        import re
+        for t in (story.topic(dict(WINDY, pay=PAID), 'Yesterday'), story.topic(dict(WINDY, gas_south=[], south_up=0), 'Yesterday'), self.free()):
+            lines = [s['line'] for s in t['scenes']]
+            first = next(i for i, l in enumerate(lines) if re.search(r'turned down|switch(ed)? off', l))
+            self.assertRegex(' '.join(lines[:first + 1]), r'full|could carry|nowhere to go', lines[first])
+        self.assertIn("cables carrying Scotland's wind power south were full, so the grid had to switch off", story.topic(WINDY, 'Yesterday')['scenes'][0]['line'])
+        self.assertIn('more Scottish wind than the grid could carry', story.topic(dict(WINDY, gas_south=[], south_up=0), 'Yesterday')['scenes'][0]['line'])
 
     def test_a_calm_day_is_no_story(self):
         self.assertIsNone(story.topic(dict(WINDY, wind_cut=900), 'Yesterday'))

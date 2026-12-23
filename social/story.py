@@ -153,18 +153,19 @@ def topic(facts, when='Yesterday'):
     if f['wind_cut'] < MIN_WIND_CUT_MWH or not f['wind_scot']:
         return None
     worth = homes(sum(m for _, m in f['wind_scot']))
-    scenes = [{'q': 'offshore wind', 'photo': 'offshore', 'near': 'Aberdeen', 'big': f"{worth} homes' worth",
-               'line': f"{when}, Britain switched off enough Scottish wind power to run {worth} homes for the day."},
+    balanced = f['south_up'] and .5 <= f['south_up'] / max(1, f['scot_cut']) <= 2  # gas further south filled the gap: the cables south were full
+    why = "the cables carrying Scotland's wind power south were full, so the grid had to" if balanced else "there was more Scottish wind than the grid could carry, so it had to"
+    scenes = [{'q': 'offshore wind', 'photo': 'offshore', 'near': 'Aberdeen', 'big': f"{worth} homes' worth",  # the reason first (Max, 23 Dec: "When the cables are at max capacity, wind turbines have to be turned down as there's nowhere to go")
+               'line': f"{when}, {why} switch off enough to run {worth} homes for the day."},
               {'q': 'map', 'big': 'Switched off', 'line': f"The biggest cuts were at {names(f['wind_scot'])}.", 'map': {'pins': pins(f['wind_scot'], 3, 'wind'), 'name': ''}}]
     if f['gas_scot'] and sum(m for _, m in f['gas_scot']) > 1000:
         gas = names(f['gas_scot'], 1)
         scenes.append({'q': gas, 'big': 'Gas turned down too', 'line': f"The gas plant at {gas} was turned down too.", 'tone': 'gas',
                        **({'place': gas} if has_photo(gas) else {'map': {'pins': pins(f['gas_scot'], 1, 'gas'), 'name': ''}})})
-    balanced = f['south_up'] and .5 <= f['south_up'] / max(1, f['scot_cut']) <= 2
     if balanced:
         scenes.append({'q': 'map', 'big': 'Gas turned up', 'line': f"Meanwhile, gas plants further south were turned up to fill the gap, led by {names(f['gas_south'])}.",
                        'map': {'pins': pins(f['gas_south'], 3, 'gas'), 'name': ''}})  # gas pins in gas's colour, like every map of ours (Max, 23 Dec)
-        scenes.append({'q': 'map', 'big': 'Cables full', 'line': "That's the tell-tale sign the cables carrying Scotland's power south were full: two lines of pylons, and one under the sea.",
+        scenes.append({'q': 'map', 'big': 'Cables full', 'line': "The wind power had nowhere to go: the two lines of pylons and the cable under the sea were already full.",
                        'map': {'lines': ['west', 'east'], 'cables': ['western'], 'flow': True, 'name': '',  # the real links, not two pins (Max, 23 Dec)
                                'regions': [{'lat': 56.35, 'lon': -3.75, 'name': 'Scotland'}, {'lat': 54.45, 'lon': -2.15, 'name': 'England'}]}})
     paid = next((n for n in (re.sub(r'\s+(Power Station|CCGT)$', '', p[0][0]) for p in f['gas_south']) if has_photo(n)), None)
@@ -238,11 +239,12 @@ def free_power(day, when='Yesterday'):
     scenes = [
         {'q': 'onshore wind', 'photo': 'onshore', 'near': 'Lammermuir', 'big': "Why isn't it free?",
          'line': f"You asked: Scotland makes {TWICE} the electricity it uses. So why isn't it free for Scots, or at least cheaper?"},
-        {'q': 'map', 'big': 'Lines full', 'line': "On windy days, Scotland already has more than it needs, and the lines carrying the rest south fill up.",
+        {'q': 'map', 'big': 'Sent south', 'line': "On windy days, Scotland makes far more than it needs, so the rest has to travel south.",
          'map': {'lines': ['west', 'east'], 'cables': ['western'], 'flow': True, 'name': '',
                  'regions': [{'lat': 56.35, 'lon': -3.75, 'name': 'Scotland'}, {'lat': 54.45, 'lon': -2.15, 'name': 'England'}]}},
         {'q': 'map', 'big': f'{farms} wind farms turned down', 'map': {'dots': [{'lat': lat, 'lon': lon, 'fuel': 'wind'} for (_, lat, lon), _m in f['wind_scot']], 'name': ''},
-         'line': f"{when}, the grid turned down {farms} wind farms in Scotland. That power was never made, so there was nothing to give away."},
+         'line': f"When the cables south are full, wind farms have to be turned down, as the power has nowhere to go. {when}, that was {farms} farms in Scotland."},
+        {'q': 'offshore wind', 'photo': 'offshore', 'near': 'Aberdeen', 'big': 'Never made', 'line': "That power was never made, so there was nothing to give away."},
         {'q': 'pylons', 'photo': 'pylons', 'big': 'One price for Britain', 'line': "As for cheaper: power is priced the same across Britain, wherever it's made."},
         {'q': 'map', 'big': 'Gas fills the gap', 'map': {'pins': pins(f['gas_south'], 3, 'gas'), 'name': ''},
          'line': "Turning wind down costs money too: the grid pays gas plants further south to fill the gap, and that lands on everyone's bills."},
@@ -253,8 +255,9 @@ def free_power(day, when='Yesterday'):
     ]
     return {'id': 'story-freepower', 'format': 'story', 'story': 'freepower', 'cover': "Why Scotland's spare wind isn't free",
             'kicker_full': 'You asked', 'colour': 'wind', 'mapfuel': 'none', 'ask': "What would you do with Scotland's spare wind?", 'scenes': scenes,
-            'caption': f"Why isn't Scotland's spare wind free for Scots, or at least cheaper? Scotland makes {TWICE} the electricity it uses, and on windy days "
-                       f"the lines carrying the rest south fill up. {when}, the grid turned down {farms} wind farms in Scotland. That power was never made, "
+            'caption': f"Why isn't Scotland's spare wind free for Scots, or at least cheaper? Scotland makes {TWICE} the electricity it uses, so on windy days "
+                       f"the rest has to travel south. When the cables south are full, wind farms have to be turned down, as the power has nowhere to go. "
+                       f"{when}, that was {farms} farms in Scotland. That power was never made, "
                        f"so there was nothing to give away.\n\n"
                        f"Power is priced the same across Britain, wherever it's made. Turning wind down costs money too: the grid pays gas plants further "
                        f"south to fill the gap, and that lands on everyone's bills.\n\n"
