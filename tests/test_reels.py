@@ -505,7 +505,8 @@ class Approval(unittest.TestCase):
         self.relay = mock.patch.object(agent, 'relay', side_effect=lambda op, **b: self.calls.append((op, b)) or {'caption': 'Line one\nmore', 'thumb': 8000, 'format': 'guess'})
         self.soft = mock.patch.object(agent, 'relay_soft', side_effect=lambda op, **b: self.calls.append((op, b)))
         self.sleep = mock.patch.object(agent.time, 'sleep')
-        for p in (self.relay, self.soft, self.sleep):
+        self.cover = mock.patch.object(agent, 'stored_cover', return_value=None)
+        for p in (self.relay, self.soft, self.sleep, self.cover):
             p.start()
             self.addCleanup(p.stop)
 
@@ -539,6 +540,15 @@ class Approval(unittest.TestCase):
         self.assertIn('reel_retry', [c[0] for c in self.calls])
 
 
+    def test_a_reel_posted_by_hand_keeps_its_cover(self):  # 23 Dec: the answer Reel went on the grid as a plain video frame
+        replies = iter([(200, {'id': 'box1'}), (200, {'status_code': 'FINISHED'}), (200, {'id': 'media9'})])
+        sent, url = [], f'{agent.RELAY}/social/img/2026-12-08-pm-reel-201530-cover.jpg'
+        with mock.patch.object(agent, 'stored_cover', return_value=url), \
+                mock.patch.object(agent, 'graph', side_effect=lambda path, method='GET', **p: sent.append(p) or next(replies)):
+            self.assertTrue(agent.post_approved_reel('2026-12-08-pm-reel-201530'))
+        self.assertEqual(sent[0]['cover_url'], url)
+        self.assertNotIn('thumb_offset', sent[0])
+
     def test_an_account_without_trials_still_gets_its_reel(self):
         replies = iter([(400, {'error': {'message': 'trial reels not available'}}), (200, {'id': 'box1'}), (200, {'status_code': 'FINISHED'}), (200, {'id': 'media9'})])
         sent = []
@@ -546,6 +556,22 @@ class Approval(unittest.TestCase):
             self.assertTrue(agent.post_approved_reel('2026-12-08-pm-reel-201530'))
         self.assertIn('trial_params', sent[0][2])
         self.assertNotIn('trial_params', sent[1][2])
+
+
+class StoredCover(unittest.TestCase):
+    def test_the_stored_cover_counts_only_when_it_is_there(self):
+        name = '2026-12-08-pm-reel-201530'
+        page = mock.MagicMock()
+        page.__enter__.return_value = page
+        page.status, page.read.return_value = 200, b'\xff\xd8\xff\xe0 a jpeg'
+        with mock.patch.object(agent.urllib.request, 'urlopen', return_value=page) as got:
+            self.assertEqual(agent.stored_cover(name), f'{agent.RELAY}/social/img/{name}-cover.jpg')
+        self.assertTrue(got.call_args[0][0].full_url.endswith(f'/social/img/{name}-cover.jpg'))
+        page.read.return_value = b'Not found'
+        with mock.patch.object(agent.urllib.request, 'urlopen', return_value=page):
+            self.assertIsNone(agent.stored_cover(name))
+        with mock.patch.object(agent.urllib.request, 'urlopen', side_effect=agent.urllib.error.HTTPError('u', 404, 'Not found', {}, None)):
+            self.assertIsNone(agent.stored_cover(name))
 
 
 class SendForApproval(unittest.TestCase):
@@ -578,6 +604,23 @@ class SendForApproval(unittest.TestCase):
                 mock.patch.object(agent, 'relay', side_effect=lambda op, **b: sent.append(op)), mock.patch.object(agent, 'relay_soft', side_effect=lambda op, **b: sent.append(op)):
             self.assertTrue(agent.reel_post('2026-12-22', 'pm'))
         self.assertEqual(sent, [])
+
+    def test_every_stored_reel_keeps_its_cover_beside_it(self):  # 23 Dec: so a Reel posted later by hand still has its cover
+        made = (b'x' * 1_000, 'caption', {'format': 'story', 'style': 'dark', 'seconds': 30, 'track': 't', 'bpm': 120, 'thumb': 8000, 'cover': b'\xff\xd8\xff\xe0 cover'})
+        for send in ('upload', '1'):
+            seen = []
+            with tempfile.TemporaryDirectory() as d, mock.patch.object(agent, 'make_reel', return_value=made), mock.patch.object(agent, 'DRY', True), \
+                    mock.patch.object(agent, 'OUT', pathlib.Path(d)), mock.patch.dict(os.environ, {'REEL_SEND': send}), \
+                    mock.patch.object(agent, 'http', side_effect=lambda url, *a, **k: seen.append(url.split('id=')[-1]) or (200, {})), \
+                    mock.patch.object(agent, 'relay', side_effect=lambda op, **b: seen.append(op)), mock.patch.object(agent, 'relay_soft', side_effect=lambda op, **b: seen.append(op)):
+                self.assertTrue(agent.reel_post('2026-12-23', 'noon'))
+            covers = [i for i, s in enumerate(seen) if s.endswith('-cover')]
+            self.assertEqual(len(covers), 1, send)
+            self.assertRegex(seen[covers[0]][:-len('-cover')], r'^2026-12-23-noon-reel-\d{6}$')
+            if send == '1':
+                self.assertLess(covers[0], seen.index('reel_ready'), 'the cover is there before Post it can be tapped')
+            else:
+                self.assertNotIn('reel_ready', seen)
 
 
 class PostStraightAway(unittest.TestCase):
