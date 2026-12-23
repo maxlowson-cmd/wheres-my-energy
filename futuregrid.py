@@ -122,7 +122,7 @@ def line_page(g, d, projects):
     if near:
         body.append('<h2>New power projects near the route</h2><p class="small">The biggest within about 15 miles.</p><ul class="list">' + ''.join(
             f'<li><a href="/station/{p["slug"]}/">{esc(p["name"])}</a>, {esc(mw_words(p["mw"]))} {esc(p["tech"])}, {stations.STAGE[p["stage"]]}</li>' for p in near) + '</ul>')
-    body.append(f'<div class="card">{postcode_form("SW9 8AA")}<p class="small" style="margin:.6rem 0 0">See what\'s powering your postcode today.</p></div>')
+    body.append(f'<div class="card">{postcode_form("Leeds")}<p class="small" style="margin:.6rem 0 0">See what\'s powering your area today.</p></div>')
     body.append('<p class="small"><a href="/future/#grid">Every new cable and substation</a> &middot; <a href="/future/">Future energy in Britain</a> &middot; <a href="/station/">Every power station, live</a></p>')
     return '\n'.join(body)
 
