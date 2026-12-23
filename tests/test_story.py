@@ -84,15 +84,15 @@ class Script(unittest.TestCase):
         self.assertEqual((t['format'], t['story'], t['kicker_full']), ('story', 'freepower', 'You asked'))
         said = [s['line'] for s in t['scenes']]
         order = ('about twice the electricity it uses. So why isn\'t it free for Scots, or at least cheaper?', 'lines carrying the rest south fill up',
-                 'turned down 3 wind farms in Scotland. That power was never made', 'one price across Britain', 'like the gas plant at Seabank near Bristol',
-                 "everyone's bills, Scotland's too", 'Torness and Peterhead, are due in 2029')
+                 'turned down 3 wind farms in Scotland. That power was never made', 'priced the same across Britain', 'gas plants further south to fill the gap',
+                 'The good news: the grid is catching up. In Moray, a 200 megawatt battery at Blackhillock', 'Torness and Peterhead, are being built now. Both are due in 2029')
         self.assertEqual([next(i for i, l in enumerate(said) if bit in l) for bit in order], list(range(len(order))), 'one thread, in the order the question asks it')
-        self.assertNotRegex(' '.join(said) + t['caption'], r'NESO|Elexon|Carbon Intensity|Octopus|data|homes|million|Moray')  # no sources, no homes estimate, no money figure, no side story
+        self.assertNotRegex(' '.join(said) + t['caption'], r'NESO|Elexon|Carbon Intensity|Octopus|data|homes|million|Moray West|Moray East')  # no sources, no homes estimate, no money figure, no side story
         self.assertNotIn('free either', ' '.join(said), '"free" keeps one meaning: free for Scots')
         kinds = ['map' if s.get('map') else 'photo' for s in t['scenes']]
         self.assertFalse(any(kinds[i:i + 3] == ['map'] * 3 for i in range(len(kinds))), kinds)  # photos and maps take turns
 
-    def test_free_power_maps(self):  # the farms in wind's colour, the gas plants in gas's, and the two new cables between their real ends
+    def test_free_power_maps(self):  # the farms in wind's colour, the gas plants in gas's, a real battery photo, and the two new cables between their real ends
         t = self.free()
         by = {s['big']: s for s in t['scenes']}
         self.assertEqual({d['fuel'] for d in by['3 wind farms turned down']['map']['dots']}, {'wind'})
@@ -100,6 +100,9 @@ class Script(unittest.TestCase):
         gas = by['Gas fills the gap']['map']['pins']
         self.assertEqual([p['name'] for p in gas], ['Seabank', 'Damhead Creek', "Connah's Quay"])
         self.assertEqual({p['fuel'] for p in gas}, {'gas'})
+        self.assertEqual(by['Catching up']['photo'], 'battery')
+        path, label = footage.photo_for('battery', 0, by['Catching up']['near'])
+        self.assertTrue(path and label.startswith('Typical scene'), 'a stand-in battery, labelled as one')
         fix = by['Due in 2029']['map']
         R = footage.routes()['cables']
         ends = [q for k in fix['cables'] for q in (R[k]['points'][0], R[k]['points'][-1])]
@@ -116,11 +119,18 @@ class Script(unittest.TestCase):
         with mock.patch.dict(os.environ, {'REEL_TOPIC': 'freepower'}), mock.patch.object(story, 'switch_off', return_value=dict(WINDY, pay=PAID)):
             self.assertEqual(story.pick([])['story'], 'freepower')
 
-    def test_pay_twice_only_when_the_wind_farms_were_paid(self):  # 22 Dec 2026: Moray West and East paid the grid to be turned down
-        line = lambda pay: next(s['line'] for s in story.topic(dict(WINDY, pay=pay), 'Yesterday')['scenes'] if s['big'].startswith('You pay'))
-        self.assertIn('pay twice', line({'bid': {SG: 50000}, 'offer': {}}))
-        self.assertNotIn('twice', line(PAID))
-        self.assertNotIn('twice', line(None), "unknown: say only what's always true")
+    def test_bills_said_calmly(self):  # 22 Dec 2026: Moray West and East paid the grid to be turned down, so "both" only when wind was paid
+        line = lambda pay: next(s['line'] for s in story.topic(dict(WINDY, pay=pay), 'Yesterday')['scenes'] if s['big'] == "On everyone's bills")
+        self.assertIn('Switching wind off, and the gas that replaces it, both', line({'bid': {SG: 50000}, 'offer': {}}))
+        self.assertEqual(line(PAID), "The gas that replaces it lands on everyone's bills.")
+        self.assertEqual(line(None), "The gas that replaces it lands on everyone's bills.", "unknown: say only what's always true")
+
+    def test_stories_leave_people_with_hope(self):  # Max, 23 Dec: "I want to give people hope and not be pissed off about the government"
+        for t in (story.topic(dict(WINDY, pay=PAID), 'Yesterday'), self.free()):
+            said = ' '.join(s['big'] + ' ' + s['line'] for s in t['scenes']) + ' ' + t['caption'] + ' ' + t['ask']
+            self.assertNotRegex(said, r'(?i)government|pay twice|faster|rip-?off|scandal', 'no blame, no outrage')
+            self.assertTrue(any('The good news: the grid is catching up.' in s['line'] for s in t['scenes'][-2:]), 'it ends on what is being built')
+            self.assertIn('The good news', t['caption'])
 
     def test_a_calm_day_is_no_story(self):
         self.assertIsNone(story.topic(dict(WINDY, wind_cut=900), 'Yesterday'))

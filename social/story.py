@@ -16,7 +16,7 @@ HOME_KWH_A_DAY = 2700 / 365  # a typical home uses about 2,700 kWh a year
 MIN_WIND_CUT_MWH = 3000  # below this the switch-off isn't a story (21 Dec 2026 had 10,884 MWh)
 SWITCH_OFF_EVERY_DAYS = 14  # the same story every windy day would be "the same old" (Max, 22 Dec)
 YEAR_SHARE = 'one in every eight'  # 13% of British wind was turned off for grid limits in 2025/26 (the grid operator's yearly balancing review)
-FIX = {'line': "The fix is being built: a 2 gigawatt cable under the sea, from East Lothian to County Durham, due in 2029.",
+FIX = {'line': "The good news: the grid is catching up. A 2 gigawatt cable under the sea, from East Lothian to County Durham, is being built now, due in 2029.",
        'pins': [{'lat': 55.968, 'lon': -2.408, 'name': 'Torness', 'fuel': 'none'}, {'lat': 54.80, 'lon': -1.36, 'name': 'Hawthorn Pit', 'fuel': 'none'}],
        'cable': 'egl1'}  # Eastern Green Link 1: 2 GW, 196 km, operational by 2029; drawn along its route under the sea (routes.json)
 STAGE_COLOUR = {'building': '#e4572e', 'approved': '#2aa952', 'planning': '#e0a91b', 'proposed': '#8a8fa3'}  # as the /data-centres/ map (datacentres.COLOURS)
@@ -172,18 +172,19 @@ def topic(facts, when='Yesterday'):
     twice = bool(f.get('pay')) and wind_paid > 0  # on a dear day, wind farms on fixed-price deals pay the grid to stop (22 Dec 2026): then it isn't twice
     scenes += [{'q': 'offshore wind', 'photo': 'offshore', 'near': 'Barrow', 'big': '1 in 8 switched off',
                 'line': f"It's not rare. Last year about {YEAR_SHARE} units of British wind power was switched off like this."},
-               {'q': paid or 'gas', 'big': 'You pay twice' if twice else 'You pay for the gas', **({'place': paid} if paid else {'photo': 'gas'}),
-                'line': "And we pay twice: once to switch the wind off, and again for the gas that replaces it." if twice
-                else "And we all pay for the gas that replaces it, on our bills."},
+               {'q': paid or 'gas', 'big': "On everyone's bills", **({'place': paid} if paid else {'photo': 'gas'}),
+                'line': "Switching wind off, and the gas that replaces it, both land on everyone's bills." if twice
+                else "The gas that replaces it lands on everyone's bills."},
                {'q': 'map', 'big': 'Due in 2029', 'line': FIX['line'], 'map': {'pins': FIX['pins'], 'cables': [FIX['cable']], 'named': [FIX['cable']], 'name': ''}}]
     return {'id': 'story-switchoff', 'format': 'story', 'story': 'switchoff', 'cover': f"Britain switched off {worth} homes' worth of wind",
-            'kicker_full': 'Yesterday on the grid', 'colour': 'wind', 'mapfuel': 'none', 'ask': 'Should Britain build these cables faster?', 'scenes': scenes,
+            'kicker_full': 'Yesterday on the grid', 'colour': 'wind', 'mapfuel': 'none', 'ask': 'Which would you build first: more cables or more batteries?', 'scenes': scenes,
             'caption': f"{when}, the grid switched off wind farms in Scotland and turned up gas plants further south, because the cables carrying "
-                       f"Scotland's power south were full. The biggest cuts were at {names(f['wind_scot'])}. A new 2 GW cable under the sea is due in 2029."}
+                       f"Scotland's power south were full. The biggest cuts were at {names(f['wind_scot'])}. The good news: the grid is catching up, and a new 2 GW cable "
+                       f"under the sea is being built now, due in 2029."}
 
 
 TWICE = 'about twice'  # Scotland made 18.2% of UK electricity in 2024 and used 9.8% of it (the government's regional electricity statistics, Dec 2025)
-ONE_PRICE = dt.date(2025, 7, 10)  # the government kept one national price for power, and ruled out prices by area (its market review's summer update)
+BLACKHILLOCK = dt.date(2025, 3, 3)  # a 200 MW battery at Blackhillock in Moray started work, sited to ease the grid jam from the offshore wind farms nearby (its owner Zenobe, 3 Mar 2025)
 NEW_LINKS = {'line': "What will change it: two new cables under the sea, from Torness and Peterhead, both due in 2029.",
              'pins': [{'lat': 55.968, 'lon': -2.408, 'name': 'Torness', 'fuel': 'none'}, {'lat': 54.80, 'lon': -1.36, 'name': 'Hawthorn Pit', 'fuel': 'none'},
                       {'lat': 57.462, 'lon': -1.808, 'name': 'Peterhead', 'fuel': 'none'}, {'lat': 53.736, 'lon': -0.995, 'name': 'Drax', 'fuel': 'none'}],
@@ -215,20 +216,25 @@ def pounds(x):
     return f'{x / 1e6:.0f} million' if x >= 1.5e6 else f'{round(x, -5 if x >= 1e5 else -3):,.0f}'
 
 
+def ago(d):
+    """How a past date reads on the day the Reel is made: 'this year', 'last year' or 'in 2024'."""
+    y = dt.date.today().year - d.year
+    return 'this year' if y <= 0 else 'last year' if y == 1 else f'in {d.year}'
+
+
 def free_power(day, when='Yesterday'):
     """The answer to the comment most liked under the first switch-off Reel: "Give Scotland free electricity?" (Max, 23 Dec:
     "It's getting quite a lot of people angry ... explaining why Scotland can't give free energy for free").
     One thread, in the order the question asks it (Max archived the first cut, 23 Dec: "I don't think it makes too much
     sense"): why it can't be free (the lines south are full, so the power is never made), why it isn't cheaper (one price
-    across Britain), what turning it down costs everyone, and what will ease it. No side stories, and no money figure: the
-    day's gas payments can't be split between this and the grid's other needs. None on a calm day."""
+    across Britain), what turning it down costs, and then hope, because the grid is catching up (Max, 23 Dec: "I want to
+    give people hope and not be pissed off about the government ... work is being done it just needs to catch up").
+    No blame, no side stories, and no money figure: the day's gas payments can't be split between this and the grid's
+    other needs. None on a calm day."""
     f = switch_off(day)
     if f['wind_cut'] < MIN_WIND_CUT_MWH or not f['wind_scot'] or not f['gas_south']:
         return None
     farms = len(f['wind_scot'])
-    last = 'last year' if dt.date.today().year == ONE_PRICE.year + 1 else f'in {ONE_PRICE:%B %Y}'
-    gas = short_name(f['gas_south'][0][0][0])  # the gas plant turned up most that day: it is on the map too
-    where = f" {NEAR[gas]}" if gas in NEAR else ''
     scenes = [
         {'q': 'onshore wind', 'photo': 'onshore', 'near': 'Lammermuir', 'big': "Why isn't it free?",
          'line': f"You asked: Scotland makes {TWICE} the electricity it uses. So why isn't it free for Scots, or at least cheaper?"},
@@ -237,22 +243,23 @@ def free_power(day, when='Yesterday'):
                  'regions': [{'lat': 56.35, 'lon': -3.75, 'name': 'Scotland'}, {'lat': 54.45, 'lon': -2.15, 'name': 'England'}]}},
         {'q': 'map', 'big': f'{farms} wind farms turned down', 'map': {'dots': [{'lat': lat, 'lon': lon, 'fuel': 'wind'} for (_, lat, lon), _m in f['wind_scot']], 'name': ''},
          'line': f"{when}, the grid turned down {farms} wind farms in Scotland. That power was never made, so there was nothing to give away."},
-        {'q': 'pylons', 'photo': 'pylons', 'big': 'One price for Britain',
-         'line': f"As for cheaper: power is traded at one price across Britain, and {last} the government chose to keep it that way."},
+        {'q': 'pylons', 'photo': 'pylons', 'big': 'One price for Britain', 'line': "As for cheaper: power is priced the same across Britain, wherever it's made."},
         {'q': 'map', 'big': 'Gas fills the gap', 'map': {'pins': pins(f['gas_south'], 3, 'gas'), 'name': ''},
-         'line': f"And turning wind down costs money. The grid pays power stations further south to make up for it, like the gas plant at {gas}{where}."},
-        {'q': 'homes', 'photo': 'home', 'near': 'Galashiels', 'big': "On everyone's bills", 'line': "That cost lands on everyone's bills, Scotland's too."},
-        {'q': 'map', 'big': 'Due in 2029', 'line': "Two new cables under the sea, from Torness and Peterhead, are due in 2029, so less of it goes to waste.",
+         'line': "Turning wind down costs money too: the grid pays gas plants further south to fill the gap, and that lands on everyone's bills."},
+        {'q': 'battery', 'photo': 'battery', 'near': 'Camilla', 'big': 'Catching up',
+         'line': f"The good news: the grid is catching up. In Moray, a 200 megawatt battery at Blackhillock opened {ago(BLACKHILLOCK)} to ease the jam from wind farms nearby."},
+        {'q': 'map', 'big': 'Due in 2029', 'line': "And two new cables under the sea, from Torness and Peterhead, are being built now. Both are due in 2029.",
          'map': {'pins': NEW_LINKS['pins'], 'cables': NEW_LINKS['cables'], 'name': ''}},
     ]
     return {'id': 'story-freepower', 'format': 'story', 'story': 'freepower', 'cover': "Why Scotland's spare wind isn't free",
-            'kicker_full': 'You asked', 'colour': 'wind', 'mapfuel': 'none', 'ask': "Should power be cheaper where it's made?", 'scenes': scenes,
+            'kicker_full': 'You asked', 'colour': 'wind', 'mapfuel': 'none', 'ask': "What would you do with Scotland's spare wind?", 'scenes': scenes,
             'caption': f"Why isn't Scotland's spare wind free for Scots, or at least cheaper? Scotland makes {TWICE} the electricity it uses, and on windy days "
                        f"the lines carrying the rest south fill up. {when}, the grid turned down {farms} wind farms in Scotland. That power was never made, "
                        f"so there was nothing to give away.\n\n"
-                       f"Power is traded at one price across Britain, and {last} the government chose to keep it that way rather than price it by area. "
-                       f"Turning wind down also costs money: the grid pays power stations further south to make up for it, and that goes on everyone's bills, "
-                       f"Scotland's too.\n\nTwo new 2 GW cables under the sea, from Torness and Peterhead, are due in 2029."}
+                       f"Power is priced the same across Britain, wherever it's made. Turning wind down costs money too: the grid pays gas plants further "
+                       f"south to fill the gap, and that lands on everyone's bills.\n\n"
+                       f"The good news: the grid is catching up. A 200 MW battery at Blackhillock in Moray opened in {BLACKHILLOCK.year} to ease the jam, and two new "
+                       f"2 GW cables under the sea, from Torness and Peterhead, are being built now. Both are due in 2029."}
 
 
 STAGE = {'building': 'is being built', 'approved': 'is approved', 'planning': 'is in planning', 'proposed': 'is proposed'}

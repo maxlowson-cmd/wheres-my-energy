@@ -33,7 +33,8 @@ Rules:
 - Mention the site only if it really answers what they asked (for example where their own power comes from): say "search your area on the site, link in bio".
 - If earlier_in_thread is given, you are continuing that conversation: answer their latest message, don't repeat what you already said. If they are just saying thanks or signing off, a brief warm close with no question is fine.
 - Skip (set skip true, reply empty) spam, bots, adverts, abuse, a bare tag of another account, and comments by the account itself. A short friendly reply to emoji or praise is fine.
-- If the comment is about something you shouldn't weigh in on (politics of a named party, a person, a complaint about a bill or a supplier), reply briefly and neutrally on the energy facts only, or skip."""
+- If the comment is about something you shouldn't weigh in on (politics of a named party, a person, a complaint about a bill or a supplier), reply briefly and neutrally on the energy facts only, or skip.
+- Many people are angry when they learn wind gets switched off. Don't add to it or blame anyone (the government, companies, wind farms): give the fact calmly, then what is already under way to fix it, such as new cables and big batteries, so they leave with some hope. The grid is catching up. Name a project or a date only if you have just confirmed it."""
 
 SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': ['skip', 'reply', 'sources'],
           'properties': {'skip': {'type': 'boolean'}, 'reply': {'type': 'string'}, 'sources': {'type': 'array', 'items': {'type': 'string'}}}}
