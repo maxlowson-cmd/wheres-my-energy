@@ -312,7 +312,7 @@ def named(name, href):
 
 def postcode_form(example):
     return f"""<form class="pc" action="/" method="get"><label class="small" for="pc" style="flex-basis:100%">See your own area, with your map, your gas and the cleanest times:</label>
-<input id="pc" name="pc" placeholder="Your town or postcode, e.g. {esc(example)}" autocomplete="address-level2" required><button type="submit">Show me</button></form>"""
+<input id="pc" name="pc" placeholder="Town or postcode, e.g. {esc(example)}" autocomplete="address-level2" required><button type="submit">Show me</button></form>"""
 
 
 def build(snapshot, geo, lookup, site, icons, facts, links=None):
