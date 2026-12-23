@@ -169,11 +169,9 @@ def send_approved(a, comment_id):
     except Exception as e:
         print('reply not posted:', str(e)[:300])
         a.relay_soft('comment_retry', id=comment_id)
-        a.relay_soft('telegram', text="Reply didn't post: Instagram turned it down. Tap Reply again to retry.")
+        a.relay_soft('telegram', text=f"Reply to {meta.get('user', 'a comment')} didn't post: Instagram turned it down. It's back on the review page.")
         return False
-    done = a.relay_soft('comment_done', id=comment_id, kind='approved') or {}  # the draft leaves Telegram, so only undone ones are left there
-    if not done.get('hidden'):  # an old draft with no message to take away: say it went, as before
-        a.relay_soft('telegram', text=f"Replied to {meta['user']}.")
+    a.relay_soft('comment_done', id=comment_id, kind='approved')  # Max, 23 Dec 2026: no message when a reply posts, only when one fails
     return True
 
 
