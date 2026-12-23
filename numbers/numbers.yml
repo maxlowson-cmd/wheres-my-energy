@@ -44,6 +44,7 @@ jobs:
           STATS_URL: ${{ secrets.STATS_URL }}
           GOOGLE_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_SERVICE_ACCOUNT }}
           SOCIAL_KEY: ${{ secrets.SOCIAL_KEY }}
+          DASH_URL: <the private dashboard link; only in the private repo copy>  # morning Telegram line links here
       - if: steps.feed.outcome == 'success'
         run: |
           date -u +%Y-%m-%dT%H:%M:%SZ > fetched_at.txt
