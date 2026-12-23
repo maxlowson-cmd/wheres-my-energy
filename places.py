@@ -245,6 +245,13 @@ STYLE = """
   .districts a { display: inline-block; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; text-decoration: none; font-size: .95rem; }
   .cols { columns: 2 12rem; padding-left: 1.2rem; } .cols li { break-inside: avoid; }
   footer { margin-top: 3rem; font-size: .92rem; color: var(--muted); }
+  /* the headline number on the explore pages: one big figure and three facts, instead of paragraphs */
+  .stat { margin: .2rem 0 1rem; } .stat .big { font-size: clamp(2.6rem, 12vw, 3.6rem); font-weight: 800; line-height: 1; margin: 0; color: var(--brand); letter-spacing: -.02em; }
+  .stat .sub { margin: .3rem 0 .8rem; font-size: 1.05rem; color: var(--muted); }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .stats > * { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: .6rem .55rem; text-decoration: none; color: var(--ink); min-width: 0; }
+  .stats b { display: block; font-size: 1.15rem; line-height: 1.15; overflow-wrap: anywhere; } .stats span { display: block; font-size: .8rem; color: var(--muted); line-height: 1.25; margin-top: .15rem; }
+  details.more { margin: 1.6rem 0 0; border-top: 1px solid var(--line); padding-top: .8rem; } details.more > summary { cursor: pointer; font-weight: 700; color: var(--brand); padding: .3rem 0; }
 """
 
 

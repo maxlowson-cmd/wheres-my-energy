@@ -187,17 +187,18 @@ def build(site, icons, facts, grid_total, modified, cat=None):
                   + (f'. {esc(p["note"])}' if p['note'] else '') + f' <a href="{esc(p["source"])}" rel="nofollow">source</a></span></li>'
                   for p in by_size if p['stage'] == s)
         + '</ul></section>' for s in STAGES if any(p['stage'] == s for p in ps))
-    body = (f'<h1>Britain\'s planned data centres: where AI will need power</h1>'
-            f'<p class="lead">{lead}</p>'
-            f'<p>{stations.gw(built)} of that is being built now. The rest is approved, in planning or proposed, and not all of it will get built.'
-            + (f' {unknown} sites haven\'t said how much power they need, so the real total is higher.' if unknown else '')
-            + f' And these are only the projects made public: the energy regulator counts <a href="{QUEUE["url"]}" rel="nofollow">{QUEUE["projects"]} data centre projects asking for {QUEUE["gw"]:g} GW</a>'
-            f' in the queue to connect to the grid ({QUEUE["when"]}), but keeps their names private.</p>'
+    body = (f'<h1>Britain\'s planned data centres</h1>'
+            + stations.headline(stations.gw(total), 'of power that planned data centres would need' + (f': {share:.0f}% of what Britain uses right now' if share >= 1 else ''),
+                                [(f'{len(ps)}', 'sites made public'), (stations.gw(built), 'being built now'), (f'{QUEUE["projects"]}', 'in the queue to join the grid')])
             + '<div class="rankwrap"><i id="fsent"></i>' + buttons(ps) + dmap
             + '<div class="fl" id="flist"><h2>The biggest planned data centres</h2><ol class="list">'
             + ''.join(f'<li data-f="{p["stage"]}"><b><a href="/data-centres/{slug(p["name"])}/">{esc(p["name"])}</a></b>, {esc(size(p))} <span class="small">{esc(p["place"])}</span></li>' for p in by_size[:10] if p['mw']) + '</ol>'
-            + f'<div class="card">{postcode_form("Leeds")}<p class="small" style="margin:.6rem 0 0">See what\'s powering your area today.</p></div>'
-            + sections + '</div></div>' + stations.FILTER_JS + stations.ALL_MAP_JS
+            + f'<div class="card">{postcode_form("Leeds")}</div>'
+            + '<details class="more"><summary>Every site, by stage</summary>' + sections + '</details></div></div>' + stations.FILTER_JS + stations.ALL_MAP_JS
+            + f'<details class="more" id="about"><summary>About these figures</summary><p>{stations.gw(built)} is being built now. The rest is approved, in planning or proposed, and not all of it will get built.'
+            + (f' {unknown} sites haven\'t said how much power they need, so the real total is higher.' if unknown else '')
+            + f' And these are only the projects made public: the energy regulator counts <a href="{QUEUE["url"]}" rel="nofollow">{QUEUE["projects"]} data centre projects asking for {QUEUE["gw"]:g} GW</a>'
+            f' in the queue to connect to the grid ({QUEUE["when"]}), but keeps their names private. {lead}</p></details>'
             + '<p>Where will the power come from? <a href="/future/">See the wind, solar and nuclear being built</a>, or <a href="/station/">every power station, live</a>.</p>'
             f'<p class="small">Data centre projects in England, Scotland and Wales, from council and national planning records, environmental permits and company news, last checked {dt.date.fromisoformat(data["checked"]):%B %Y}. '
             'Power is the most each site is planned for (its total power where known, otherwise its computer load or grid connection), so real use is often lower, and many sites are built in phases over years. '
