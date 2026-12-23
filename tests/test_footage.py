@@ -171,7 +171,7 @@ class Places(unittest.TestCase):
         for t in footage.TOPICS:
             for s in t['scenes']:
                 for m in (s['map'].get('pins') or [s['map']]) if s.get('map') else ():
-                    self.assertTrue(49.5 < m['lat'] < 61 and -8.7 < m['lon'] < (10 if s['map'].get('link') else 2.6), t['id'])
+                    self.assertTrue(49.5 < m['lat'] < 61 and -8.7 < m['lon'] < (10 if s['map'].get('cables') else 2.6), t['id'])
                     self.assertTrue(m['name'])
 
     def test_no_kettles_and_no_tangent_maps(self):  # Max, 16 Dec review: no kettles; a household tip or history story gets no regional map
@@ -193,6 +193,76 @@ class Places(unittest.TestCase):
         self.assertIn('Search your area', footage.CTA_LINE)
         self.assertNotIn('postcode', footage.CTA_LINE.lower())
         self.assertNotIn('postcode', agent.SITE_CTA.lower())
+
+class Routes(unittest.TestCase):  # Max, 23 Dec: "when you talk about an undersea cable you showed one under land, not the actual location"
+    @staticmethod
+    def on_land(lat, lon, rings):
+        hit = False
+        for ring in rings:
+            inside, j = False, len(ring) - 1
+            for i in range(len(ring)):
+                (xi, yi), (xj, yj) = ring[i], ring[j]
+                if (yi > lat) != (yj > lat) and lon < (xj - xi) * (lat - yi) / (yj - yi) + xi:
+                    inside = not inside
+                j = i
+            hit = hit or inside
+        return hit
+
+    def test_cables_run_under_the_sea(self):
+        rings = []
+        for f in json.loads((ROOT / 'data' / 'land.json').read_text(encoding='utf8'))['features']:
+            g = f['geometry']
+            rings += [poly[0] for poly in (g['coordinates'] if g['type'] == 'MultiPolygon' else [g['coordinates']])]
+        rings.append([(lo, la) for la, lo in footage.MANX])  # the Western Link goes round the Isle of Man
+        for key, c in footage.routes()['cables'].items():
+            a, b = c['sea']
+            pts = c['points']
+            self.assertTrue(0 < a < b < len(pts) - 1, key)  # a station on land at each end, then the beach
+            for i in range(a, b):
+                for f in (.1, .3, .5, .7, .9):
+                    lat, lon = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f
+                    self.assertFalse(self.on_land(lat, lon, rings), (key, i, round(lat, 3), round(lon, 3)))
+
+    def test_cable_maps_follow_the_cable_from_pin_to_pin(self):
+        R = footage.routes()
+        cables = [s['map'] for t in footage.TOPICS for s in t['scenes'] if s.get('map', {}).get('cables')]
+        self.assertEqual(len(cables), 2)  # Viking Link and North Sea Link
+        for t in footage.TOPICS:
+            for s in t['scenes']:
+                self.assertNotIn('link', s.get('map', {}), 'no straight lines for cables')
+        for m in cables:
+            for k in m['cables']:
+                ends = [R['cables'][k]['points'][0], R['cables'][k]['points'][-1]]
+                self.assertEqual([[p['lat'], p['lon']] for p in m['pins']], ends, k)
+
+    def test_pylon_lines_are_the_real_ones_and_credited(self):
+        R = footage.routes()
+        self.assertEqual(set(R['lines']), {'west', 'east'})
+        for key, line in R['lines'].items():
+            self.assertGreater(len(line), 20, key)  # the real route, bends and all
+            self.assertTrue(line[0][0] > 55.7 and line[-1][0] < 55.0, key)  # Scotland to England, north to south
+        self.assertIn('OpenStreetMap', footage.map_credit({'lines': ['west']}))
+        self.assertEqual(footage.map_credit({'pins': [{'lat': 55.0, 'lon': -2.0, 'name': 'Hexham'}]}), '')
+
+    def test_pins_take_their_fuels_colour(self):  # Max, 23 Dec: gas plants had blue dots, "not red, like usual"
+        blue = cover.FUEL['wind']
+        self.assertEqual(footage.colour_of({'fuel': 'gas'}, blue), cover.FUEL['gas'])
+        self.assertEqual(footage.colour_of({}, blue), blue)
+        self.assertEqual(footage.colour_of({'colour': '#2aa952'}, blue), (42, 169, 82))
+        self.assertEqual(footage.colour_of({'fuel': 'none'}, blue), footage.NEUTRAL)
+        mixed = {'map': {'pins': [{'name': 'Hornsea', 'fuel': 'wind'}, {'name': 'Little Barford', 'fuel': 'gas'}]}}
+        self.assertEqual(footage.scene_tone(mixed, cover.FUEL['imports']), cover.FUEL['imports'], 'mixed fuels keep the Reel colour')
+        self.assertEqual(footage.scene_tone({'tone': 'gas', 'place': 'Peterhead'}, blue), cover.FUEL['gas'])
+        t = next(t for t in footage.TOPICS if t['id'] == 'blackout2019')
+        self.assertEqual([p['fuel'] for p in t['scenes'][1]['map']['pins']], ['wind', 'gas'])
+
+    def test_route_map_draws(self):
+        with tempfile.TemporaryDirectory() as d:
+            spot = {'lines': ['west', 'east'], 'cables': ['western'], 'named': ['western'], 'flow': True, 'name': '',
+                    'regions': [{'lat': 56.35, 'lon': -3.75, 'name': 'Scotland'}], 'key': [['Approved', '#2aa952']]}
+            self.assertEqual(footage.locator_frames(spot, .5, pathlib.Path(d), 0, cover.FUEL['wind']), 15)
+            self.assertEqual(Image.open(pathlib.Path(d) / 'f0014.jpg').size, (1080, 1920))
+
 
 class FreshClips(unittest.TestCase):  # Max, 20 Dec: the most popular match won every time, so clips came back
     def search(self, avoid):

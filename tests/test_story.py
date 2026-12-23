@@ -3,7 +3,7 @@ facts are made up here, so nothing is fetched from the grid.
 
 Run: python -m unittest discover -s tests -v
 """
-import datetime as dt, os, pathlib, sys, tempfile, unittest
+import datetime as dt, json, os, pathlib, sys, tempfile, unittest
 from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -37,7 +37,24 @@ class Script(unittest.TestCase):
             self.assertIn(place, said)
         self.assertIn('Cables full', [s['big'] for s in t['scenes']])
         self.assertEqual(t['scenes'][-1]['line'], story.FIX['line'])
-        self.assertTrue(t['scenes'][-1]['map']['link'])
+        self.assertEqual(t['scenes'][-1]['map']['cables'], ['egl1'])
+
+    def test_maps_show_the_real_places_in_their_colours(self):  # Max, 23 Dec, frame by frame: blue gas pins, a cable over land
+        t = story.topic(WINDY, 'Yesterday')
+        by = {s['big']: s for s in t['scenes']}
+        self.assertEqual({p['fuel'] for p in by['Switched off']['map']['pins']}, {'wind'})
+        self.assertEqual({p['fuel'] for p in by['Gas turned up']['map']['pins']}, {'gas'})
+        self.assertEqual(footage.scene_tone(by['Gas turned up'], footage.cover.FUEL['wind']), footage.cover.FUEL['gas'])
+        full = by['Cables full']['map']
+        self.assertEqual((full['lines'], full['cables']), (['west', 'east'], ['western']))  # the real links south, not two pins in a field
+        self.assertNotIn('pins', full)
+        self.assertIn('pylons', by['Cables full']['line'])
+        fix = t['scenes'][-1]['map']
+        cable = footage.routes()['cables'][fix['cables'][0]]['points']
+        self.assertEqual([[p['lat'], p['lon']] for p in fix['pins']], [cable[0], cable[-1]], 'the new cable starts and ends at its pins')
+        self.assertEqual({p['fuel'] for p in fix['pins']}, {'none'}, "a cable's ends make no power")
+        for s in t['scenes']:
+            self.assertNotIn('link', s.get('map', {}), 'no straight lines for cables')
 
     def test_every_scene_is_ours_and_on_the_map(self):  # real places on our map or their own photo; the stock clips stay for footage Reels
         for s in story.topic(WINDY, 'Yesterday')['scenes']:
@@ -66,10 +83,107 @@ class Script(unittest.TestCase):
         self.assertEqual(story.homes(3000), '406,000')
 
 
+class DeepDive(unittest.TestCase):
+    def test_coal_to_data_centres_comes_from_our_list(self):  # the same list as the /data-centres/ page, so the numbers stay current
+        P = json.loads((ROOT / 'data' / 'data_centres.json').read_text(encoding='utf8'))['projects']
+        t = story.coal_to_ai()
+        said = ' '.join(s['line'] for s in t['scenes'])
+        self.assertEqual((t['format'], t['story'], t['kicker_full']), ('story', 'coal-to-ai', 'Deep dive'))
+        self.assertIn(f'track {len(P)} planned data centres', said)
+        self.assertIn(f"Only {sum(p['stage'] == 'building' for p in P)} are being built", said)
+        for name in ('Ratcliffe-on-Soar', 'Blyth', 'Didcot A', 'Eggborough', 'Cottam'):
+            self.assertIn(name, said)
+        for s in t['scenes']:
+            self.assertTrue(s['q'] and s['line'] and s['big'])
+            self.assertNotIn('clips', s)
+            for p in (s.get('map') or {}).get('pins', []) + (s.get('map') or {}).get('dots', []):
+                self.assertTrue(49.5 < p['lat'] < 61 and -8.7 < p['lon'] < 2.6, p)
+
+    def test_data_centres_in_the_sites_stage_colours(self):  # as on the /data-centres/ map, with a key for the dots
+        sys.path.insert(0, str(ROOT))
+        import datacentres
+        self.assertEqual(story.STAGE_COLOUR, datacentres.COLOURS)
+        t = story.coal_to_ai()
+        every = next(s for s in t['scenes'] if s['big'].endswith('planned'))['map']
+        self.assertTrue(all(d['colour'] in story.STAGE_COLOUR.values() for d in every['dots']))
+        self.assertEqual([c for _, c in every['key']], list(story.STAGE_COLOUR.values()))
+        pins = [p for s in t['scenes'] for p in s.get('map', {}).get('pins', ())]
+        self.assertTrue(pins and all(p['colour'] in story.STAGE_COLOUR.values() for p in pins))
+
+    def test_photos_and_maps_take_turns(self):  # Max, 13 Dec: a hybrid of footage or photos and maps, not one kind all the way through
+        kinds = ['map' if s.get('map') else 'photo' for s in story.coal_to_ai()['scenes']]
+        self.assertFalse(any(kinds[i:i + 3] == ['map'] * 3 for i in range(len(kinds))), kinds)
+
+    def test_one_dive_a_week_each_told_once(self):
+        with mock.patch.dict(story.DIGS, {'gas-backup': lambda: {'story': 'gas-backup'}}):  # no grid unit list fetched in a test
+            self.assertEqual(story.dig([])['story'], 'coal-to-ai')
+            self.assertIsNone(story.dig([posted(3, 'reel|story|story:coal-to-ai')]), 'one a week')
+            self.assertEqual(story.dig([posted(30, 'reel|story|story:coal-to-ai')])['story'], 'gas-backup', 'the next one, never the same twice')
+            self.assertIsNone(story.dig([posted(30, 'reel|story|story:coal-to-ai'), posted(20, 'reel|story|story:gas-backup')]), 'all told')
+
+    def test_yesterdays_story_comes_first(self):
+        with mock.patch.object(story, 'switch_off', return_value=WINDY):
+            self.assertEqual(story.pick([])['story'], 'switchoff')
+            self.assertEqual(story.pick([posted(2, 'reel|story|story:switchoff')])['story'], 'coal-to-ai')
+        with mock.patch.object(story, 'switch_off', return_value=dict(WINDY, wind_cut=500)):
+            self.assertEqual(story.pick([])['story'], 'coal-to-ai', 'a calm day: the deep dive instead')
+
+    def test_a_test_can_name_the_story(self):
+        told = [posted(1, 'reel|story|story:switchoff'), posted(1, 'reel|story|story:coal-to-ai')]
+        with mock.patch.dict(os.environ, {'REEL_TOPIC': 'coal-to-ai'}):
+            self.assertEqual(story.pick(told)['story'], 'coal-to-ai')
+        with mock.patch.dict(os.environ, {'REEL_TOPIC': 'switchoff'}), mock.patch.object(story, 'switch_off', return_value=WINDY):
+            self.assertEqual(story.pick(told)['story'], 'switchoff')
+
+    def test_gas_backup_comes_from_our_weekly_history(self):
+        weeks = [str(dt.date(2025, 12, 15) + dt.timedelta(weeks=i)) for i in range(52)]
+        gas = [6000.0] * 52
+        wind = [8000.0] * 52
+        gas[46], wind[46] = 14000.0, 3000.0  # week of 2 Nov 2026: still, so gas carried the load
+        gas[16], wind[16] = 3000.0, 14000.0  # week of 6 Apr 2026: windy
+        hist = {'weeks': weeks, 'gb': [30000.0] * 52,
+                'units': {'T_PEMB-21': gas, 'T_MEDP-1': [0.0] * 50 + [300.0, 300.0], 'T_MOWEO-1': wind}}
+        ref = [{'elexonBmUnit': 'T_PEMB-21', 'fuelType': 'CCGT', 'generationCapacity': '20000'},
+               {'elexonBmUnit': 'T_MEDP-1', 'fuelType': 'CCGT', 'generationCapacity': '750'},
+               {'elexonBmUnit': 'T_MOWEO-1', 'fuelType': 'WIND', 'generationCapacity': '950'}]
+        with tempfile.TemporaryDirectory() as d:
+            (pathlib.Path(d) / 'unit_history.json').write_text(json.dumps(hist), encoding='utf8')
+            with mock.patch.object(story, 'DATA', pathlib.Path(d)), mock.patch.object(story, 'get', return_value=ref), \
+                    mock.patch.object(story, 'place', side_effect=lambda u, name='': {'T_PEMB-21': ('Pembroke', 51.68, -4.99), 'T_MEDP-1': ('Medway', 51.38, 0.89)}.get(u)):
+                t = story.gas_backup()
+        said = ' '.join(s['line'] for s in t['scenes'])
+        self.assertIn('Britain has 21 gigawatts of gas power stations', said)
+        self.assertIn('Medway ran at just 2% of its full power all year', said)
+        self.assertIn('week of 2 November, when the wind dropped. Gas made 47%', said)
+        self.assertIn('week of 6 April, with plenty of wind, it made just 10%', said)
+        charts = [s['chart'] for s in t['scenes'] if s.get('chart')]
+        self.assertEqual([c['mark'][0][0] for c in charts], [46, 46])
+        self.assertTrue(charts[1]['drawn'], 'the second look at the chart starts already drawn')
+        for s in t['scenes']:
+            self.assertTrue(s['q'] and s['line'] and s['big'])
+            self.assertNotIn('clips', s)
+
+    def test_chart_scene_draws(self):
+        with tempfile.TemporaryDirectory() as d:
+            spec = {'values': [.3, .5, .2, .4], 'weeks': ['2026-01-05', '2026-04-06', '2026-07-06', '2026-10-05'], 'mark': [[1, '50%']]}
+            self.assertEqual(footage.chart_frames(spec, .5, pathlib.Path(d), 0, (224, 115, 92)), 15)
+
+    def test_station_photos_count_as_real_places(self):
+        path, credit = footage.place_photo('Cottam')
+        self.assertIn('stations', str(path))
+        self.assertTrue(credit.startswith('Photo:'))
+
+    def test_dots_alone_keep_britain_in_shot(self):
+        with tempfile.TemporaryDirectory() as d:
+            spot = {'dots': [{'lat': 52.86, 'lon': -1.26}, {'lat': 55.15, 'lon': -1.53}], 'name': ''}
+            self.assertEqual(footage.locator_frames(spot, .5, pathlib.Path(d), 0, (224, 115, 92)), 15)
+
+
 class Turns(unittest.TestCase):
     def test_not_told_twice_in_a_fortnight(self):
+        told = [posted(3, 'reel|story|topic:story-switchoff|story:switchoff'), posted(1, 'reel|story|story:coal-to-ai')]
         with mock.patch.object(story, 'switch_off', side_effect=AssertionError('fetched')):
-            self.assertIsNone(story.pick([posted(3, 'reel|story|topic:story-switchoff|story:switchoff')]))
+            self.assertIsNone(story.pick(told))
         with mock.patch.object(story, 'switch_off', return_value=WINDY):
             self.assertEqual(story.pick([posted(20, 'reel|story|story:switchoff')])['story'], 'switchoff')
 
@@ -103,10 +217,14 @@ class Draw(unittest.TestCase):
     def test_map_names_keep_clear(self):
         view = (0, 0, 10.8, 19.2)  # 62 pixels a unit, centred on (5.4, 9.6)
         two = [{'name': 'Moray West'}, {'name': 'Moray East'}]
-        self.assertEqual(footage.label_sides(two, [(5.0, 9.6), (5.6, 9.6)], view, footage.cover.font(54, 800)), [False, True], 'side by side: one above, one below')
+        self.assertEqual(footage.label_sides(two, [(5.0, 9.6), (5.6, 9.6)], view, footage.cover.font(54, 800)), ['below', 'above'], 'side by side: one above, one below')
         one = [{'name': 'Seagreen'}]
-        self.assertEqual(footage.label_sides(one, [(5.4, 9.6)], view, footage.cover.font(54, 800)), [False], 'room below')
-        self.assertEqual(footage.label_sides(one, [(5.4, 12.05)], view, footage.cover.font(54, 800)), [True], 'below would sit on the caption')
+        self.assertEqual(footage.label_sides(one, [(5.4, 9.6)], view, footage.cover.font(54, 800)), ['below'], 'room below')
+        self.assertEqual(footage.label_sides(one, [(5.4, 12.05)], view, footage.cover.font(54, 800)), ['above'], 'below would sit on the caption')
+        cable = [[(3.4, 10.6), (7.4, 10.6)]]  # 23 Dec render: Hawthorn Pit's name covered the cable it named the end of
+        self.assertNotEqual(footage.label_sides(one, [(5.4, 9.6)], view, footage.cover.font(54, 800), cable), ['below'], 'not on a route')
+        edge = [{'name': 'Bicker Fen'}]
+        self.assertEqual(footage.label_sides(edge, [(0.8, 9.6)], view, footage.cover.font(54, 800)), ['below'], 'kept on screen, not pushed aside')
 
 
 if __name__ == '__main__':

@@ -146,12 +146,14 @@
       {
        "lat": 53.885,
        "lon": 1.791,
-       "name": "Hornsea wind farm"
+       "name": "Hornsea wind farm",
+       "fuel": "wind"
       },
       {
        "lat": 52.205,
        "lon": -0.268,
-       "name": "Little Barford gas"
+       "name": "Little Barford gas",
+       "fuel": "gas"
       }
      ]
     }
@@ -713,7 +715,7 @@
      "pins": [
       {
        "lat": 52.93,
-       "lon": -0.26,
+       "lon": -0.22,
        "name": "Bicker Fen"
       },
       {
@@ -722,7 +724,12 @@
        "name": "Revsing, Denmark"
       }
      ],
-     "link": true
+     "cables": [
+      "viking"
+     ],
+     "named": [
+      "viking"
+     ]
     }
    },
    {
@@ -824,7 +831,8 @@
       {
        "lat": 55.14,
        "lon": -1.52,
-       "name": "Blyth"
+       "name": "Blyth",
+       "fuel": "imports"
       },
       {
        "lat": 59.5,
@@ -832,7 +840,12 @@
        "name": "Kvilldal, Norway"
       }
      ],
-     "link": true
+     "cables": [
+      "nsl"
+     ],
+     "named": [
+      "nsl"
+     ]
     }
    }
   ],
