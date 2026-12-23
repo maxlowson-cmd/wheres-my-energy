@@ -419,12 +419,20 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
     allmap = (f'<div id="allmap" class="allmap" data-top="{top:.0f}" data-map="{esc(json.dumps(allpts, ensure_ascii=False))}"><p>Loading the map&hellip;</p></div>'
               '<p class="mapnote">Bigger dot = more power right now. Faded = not running. Map &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>')
     idle = ', '.join(f'<a href="/station/{s["slug"]}/">{esc(s["name"])}</a>' for s in sorted((x for x in live if x['mw'] <= 0), key=lambda x: -x['cap']))
-    index = (f'<h1>Britain\'s power stations, ranked live</h1>'
-             f'<p class="lead">{len(running)} of these {len(live)} big stations are sending power to the grid at {esc(stamp)}, biggest first. Updated every 30 minutes.</p>'
+    fuel_mw = collections.Counter()
+    for x in running:
+        fuel_mw[x['fuel']] += x['mw']
+    lead_fuel, lead_mw = fuel_mw.most_common(1)[0] if fuel_mw else ('wind', 0)
+    made = sum(x['mw'] for x in running)
+    index = (f'<h1>Britain\'s power stations, live</h1>'
+             + headline(gw(made), f'made by big power stations right now. Updated {esc(stamp.split(" on ")[0])}',
+                        [(f'{len(running)}', f'of {len(live)} stations running'),
+                         (esc(rank_name(running[0])) if running else '-', 'biggest right now', f'/station/{running[0]["slug"]}/' if running else ''),
+                         (f'{100 * lead_mw / made:.0f}%' if made else '-', f'from {esc(FUEL[lead_fuel])}')])
              + '<div class="rankwrap"><i id="fsent"></i>' + filter_buttons(running) + allmap +
-             f'<p class="small">MW = making now. Full = how hard it\'s running. GB = its share of Britain\'s electricity.</p><table class="rank" id="rank"><thead><tr><th>#</th><th>Station</th><th class="n">MW</th><th class="n">Full</th><th class="n">GB</th></tr></thead><tbody>{rows}</tbody></table></div>'
+             f'<table class="rank" id="rank"><thead><tr><th>#</th><th>Station</th><th class="n">MW now</th><th class="n">% full</th><th class="n">% of GB</th></tr></thead><tbody>{rows}</tbody></table></div>'
              + FILTER_JS + ALL_MAP_JS +
-             f'<h2>Not running right now</h2><p class="small">{idle}</p>'
+             f'<details class="more"><summary>Not running right now</summary><p class="small">{idle}</p></details>'
              f'<div class="card">{postcode_form("Leeds")}</div>'
              f'<p class="small">Stations that sell power straight to the national grid, {MIN_MW} MW and up. Rooftop solar and small local sites don\'t show here. <a href="/future/">See what\'s being built</a>.</p>')
     (out_dir / 'index.html').write_text(page("Britain's power stations ranked live: which are running now? | Where's My Energy From?",
@@ -488,17 +496,20 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
                       + ''.join(f'<li data-f="{project_kind(p)}"><a href="/station/{p["slug"]}/">{esc(p["name"])}</a> <span class="small">{mw_words(p["mw"])}, {STAGE[p["stage"]]}</span></li>'
                                 for p in sorted(by_region[r], key=lambda p: (order[p['stage']], -p['mw'])))
                       + '</ul></section>' for r in sorted(by_region, key=lambda r: REGION[r]))
+    built_mw, waiting_mw = sum(groups['building'].values()), sum(groups['approved'].values())
     body = (f'<h1>Britain\'s future energy: what\'s being built</h1>'
-            f'<p class="lead">Being built right now: {esc(total_line("building"))}.</p>'
-            f'<p>Approved or planned and waiting to be built: {esc(total_line("approved"))}.</p>' + grid_lead
+            + headline(gw(built_mw), 'of new power being built in Britain right now',
+                       [(gw(waiting_mw), 'more approved or planned'),
+                        (f'{sum(1 for p in coming if p["stage"] == "building"):,}', 'projects being built'),
+                        ((f'{len(grid["lines"])} + {len(grid["substations"])}', 'new cables and substations', '#grid') if grid_map else ('-', 'new cables and substations'))])
             + '<div class="rankwrap"><i id="fsent"></i>' + filter_buttons(coming, project_kind, kinds, knames, what='project', extra=grid_button) + futmap +
-            '<div class="fl" id="flist"><section><h2>Likely next to switch on</h2><p class="small">Exact switch-on dates aren\'t published for most projects. These are our estimate, from when building started and how long similar projects usually take.</p><ol class="list">'
+            '<div class="fl" id="flist"><section><h2>Likely next to switch on</h2><p class="small">Our estimate, from when building started.</p><ol class="list">'
             + ''.join(f'<li data-f="{project_kind(p)}"><a href="/station/{p["slug"]}/">{esc(p["name"])}</a>, {esc(mw_words(p["mw"]))} <span class="small">building since {p["parts"][0]["started"]:%b %Y}, '
                       f'{"due any time" if due(p) <= today else "due around " + format(due(p), "%B %Y")}</span></li>' for p in next_on) + '</ol></section>'
             '<section><h2>The biggest projects</h2><ol class="list">'
-            + ''.join(f'<li data-f="{project_kind(p)}"><a href="/station/{p["slug"]}/">{esc(p["name"])}</a>, {proj_words(p)}</li>' for p in by_size[:40]) + '</ol></section>' + grid_list +
-            f'<div class="card">{postcode_form("Leeds")}<p class="small" style="margin:.6rem 0 0">See what\'s powering your area today, and what\'s being built near you.</p></div>'
-            + regions + '</div></div>' + FILTER_JS + ALL_MAP_JS +
+            + ''.join(f'<li data-f="{project_kind(p)}"><a href="/station/{p["slug"]}/">{esc(p["name"])}</a>, {proj_words(p)}</li>' for p in by_size[:10]) + '</ol></section>' + grid_list +
+            f'<div class="card">{postcode_form("Leeds")}</div>'
+            + '<details class="more"><summary>Every project, by region</summary>' + regions + '</details></div></div>' + FILTER_JS + ALL_MAP_JS +
             f'<p class="small">Large-scale wind, solar, hydro, tidal and biomass sites from {PROJECT_MIN_DEFAULT} MW and batteries from {PROJECT_MIN["battery"]} MW, from the government\'s renewable energy planning database (updated monthly), '
             'plus new nuclear. Approvals more than five years old are left out, as many of those never get built. Sites switched on in the last two years are listed too.</p>'
             '<p>Who\'ll use all this power? <a href="/data-centres/">See the big data centres being planned</a>.</p>')
@@ -755,6 +766,12 @@ def showcase(maps, live, running, top, coming, next_on, due, today, stamp):
     <a class="scgo" href="/future/">See what's being built &rarr;</a>
   </div>
 </section>""" + SHOWCASE_CSS
+
+
+def headline(big, sub, stats):
+    """The top of an explore page: one big number, one line under it, and three short facts (value, label, optional link)."""
+    cells = ''.join((f'<a href="{s[2]}"' + (f' data-go="{s[2][1:]}"' if s[2].startswith('#') else '') + '>' if len(s) > 2 and s[2] else '<div>') + f'<b>{s[0]}</b><span>{s[1]}</span>' + ('</a>' if len(s) > 2 and s[2] else '</div>') for s in stats)
+    return f'<div class="stat"><p class="big">{big}</p><p class="sub">{sub}</p><div class="stats">{cells}</div></div>'
 
 
 def tile_grid(tiles):
