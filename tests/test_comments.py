@@ -27,6 +27,8 @@ class FakeAgent:
             self.store[b['id']] = {**b, 'made': NOW * 1000}
         if op == 'comment_get':
             return self.store[b['id']]
+        if op == 'comment_waiting':
+            return {'ids': [k for k, m in self.store.items() if m.get('reply')]}
         if op == 'comment_done':
             self.sent.append((op, b))
             return {'hidden': self.store.get(b['id'], {}).get('tg', False)}
@@ -219,6 +221,25 @@ class Comments(unittest.TestCase):
         self.assertEqual(a.store['100003']['kind'], 'answered')
         self.assertEqual([t['by'] for t in a.store['100003']['thread']], ['bob', 'wheresmyenergyfrom'])
         self.assertEqual(a.posted, [])
+    def test_morning_redrafts_waiting_with_the_newest_rules_and_always_sends_the_link(self):
+        a = FakeAgent(instagram())
+        a.store['100001'] = {'id': '100001', 'reply': 'Old wording.', 'note': 'mention batteries', 'made': 0}
+        seen = []
+        os.environ['MORNING'] = '1'
+        try:
+            self.run_main(a, lambda c: seen.append((c['id'], c.get('owner_note'), c.get('last_draft'))) or ask('New wording.'))
+        finally:
+            del os.environ['MORNING']
+        self.assertIn(('100001', 'mention batteries', 'Old wording.'), seen)  # drafted again although seen, keeping the note
+        self.assertEqual(a.store['100001']['reply'], 'New wording.')
+        self.assertIn(('comment_digest', {'morning': True}), a.sent)
+        os.environ['MORNING'] = '1'
+        try:  # nothing waiting and nothing new: the morning link still goes
+            b = FakeAgent({'/1/media': {'data': []}})
+            self.run_main(b, lambda c: ask('x'))
+        finally:
+            del os.environ['MORNING']
+        self.assertIn(('comment_digest', {'morning': True}), b.sent)
 
 if __name__ == '__main__':
     unittest.main()

@@ -17,6 +17,9 @@ on:
       backfill:
         description: 'Look back over every post for comments still waiting (1 or 0)'
         default: '0'
+      morning:
+        description: 'Morning refresh: draft every waiting comment again with the latest rules, then send the review link (1 or 0)'
+        default: '0'
       dry_run:
         description: 'Draft replies and print them, sending nothing (1 or 0)'
         default: '0'
@@ -26,7 +29,7 @@ permissions:
   id-token: write  # lets the job prove to Claude who it is, instead of a stored key
 
 concurrency:  # drafting runs queue one behind another; each Reply tap gets a queue of its own, so a quick second tap can't cancel the first
-  group: comments-${{ inputs.reply_to || 'drafts' }}
+  group: comments-${{ inputs.reply_to || (inputs.morning == '1' && 'morning') || 'drafts' }}  # the morning run has its own, so a half-hourly run can't replace it while it waits
   cancel-in-progress: false
 
 jobs:
@@ -38,7 +41,7 @@ jobs:
       ANTHROPIC_FEDERATION_RULE_ID: fdrl_01XPuwg9RfxoEhiDb1TA2GoC
       ANTHROPIC_WORKSPACE_ID: wrkspc_013yatjL422iX9LEz2XznCjF
       ANTHROPIC_IDENTITY_TOKEN_FILE: /tmp/gha-jwt
-    timeout-minutes: 30  # a look-back drafts up to 40
+    timeout-minutes: 45  # a look-back or morning refresh drafts up to 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -59,6 +62,7 @@ jobs:
           DRY_RUN: ${{ inputs.dry_run }}
           REDRAFT: ${{ inputs.redraft }}
           BACKFILL: ${{ inputs.backfill }}
+          MORNING: ${{ inputs.morning }}
       - if: steps.run.outcome == 'failure'
         run: |
           curl -s -o /dev/null -X POST "https://wheres-my-energy-relay.wheresmyenergy.workers.dev/social" \

@@ -376,15 +376,16 @@ function commentCounts(all) {
   }
   return n;
 }
-async function commentDigest(env) {
+async function commentDigest(env, morning = false) {
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)').run();
-  const n = (await waitingComments(env)).length;
+  const c = commentCounts(await allComments(env)), n = c.review;
   const before = await env.DB.prepare('SELECT value FROM settings WHERE key = ?1').bind(REVIEW_SETTING).first();
   if (before) await draftGone(env, { tg: Number(before.value), user: 'Reviewed' });  // the older digest goes, so the newest is the only one
-  if (!n) { await env.DB.prepare('DELETE FROM settings WHERE key = ?1').bind(REVIEW_SETTING).run(); return true; }
+  if (!n && !morning) { await env.DB.prepare('DELETE FROM settings WHERE key = ?1').bind(REVIEW_SETTING).run(); return true; }
+  const text = `💬 ${morning ? 'Morning: ' : ''}${n} to review · ${c.replied} replied · ${c.skipped} skipped`;
   const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT, text: `💬 ${n} comment${n === 1 ? '' : 's'} to review.`, reply_markup: { inline_keyboard: [[{ text: 'Review', url: `${RELAY_URL}/social/review?k=${await reviewKey(env)}` }]] } }),
+    body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT, text, reply_markup: { inline_keyboard: [[{ text: 'Review', url: `${RELAY_URL}/social/review?k=${await reviewKey(env)}` }]] } }),
   });
   const tg = r.ok ? (await r.json().catch(() => ({})))?.result?.message_id : 0;
   if (tg) await env.DB.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?1, ?2)').bind(REVIEW_SETTING, String(tg)).run();
@@ -395,7 +396,7 @@ async function reviewPage(url, env) {
   if (k !== await reviewKey(env)) return alertPage('That link is not right', 'Use the Review button in the newest Telegram.');
   const all = await allComments(env), list = pick(all, 'waiting'), answered = pick(all, 'answered'), n = commentCounts(all);
   const stat = (v, label) => `<div class="st"><b>${v}</b>${label}</div>`;
-  const counter = `<div class="stats">${stat(n.review, 'to review')}${stat(n.replied, 'replied')}${n.posting ? stat(n.posting, 'posting') : ''}${stat(n.skipped, 'skipped')}${stat(n.answered, 'answered before')}${n.ignored ? stat(n.ignored, 'spam ignored') : ''}</div><div class="since">Last 3 days</div>`;
+  const counter = `<div class="stats">${stat(n.review, 'to review')}${stat(n.replied, 'replied')}${n.posting ? stat(n.posting, 'posting') : ''}${stat(n.skipped, 'skipped')}${stat(n.answered, 'answered')}</div><div class="since">Last 3 days</div>`;
   const bubble = (t, mine) => `<div class="b${mine ? ' me' : ''}"><b>${escapeHtml(t.by)}</b> ${escapeHtml(t.text)}</div>`;
   const cards = list.map((m) => `<section data-id="${m.id}">
 <div class="post">${escapeHtml(m.post || 'Instagram post')}${m.link ? ` · <a href="${escapeHtml(m.link)}">open</a>` : ''}${m.likes ? ` · ♥ ${m.likes}` : ''}</div>
@@ -416,7 +417,7 @@ section{background:#fff;border-radius:16px;padding:16px;margin:0 0 14px}.post{fo
 .l{display:block;font-size:13px;font-weight:700;color:#06704b;margin:12px 0 4px}textarea,input.note{width:100%;box-sizing:border-box;font:inherit;font-size:16px;border:1px solid #b9cdc5;border-radius:10px;padding:9px}
 .row{display:flex;gap:8px;margin-top:8px}.row input{flex:1}
 button{font:inherit;font-size:16px;font-weight:700;border:0;border-radius:999px;padding:11px 16px;cursor:pointer}.ok{background:#06704b;color:#fff;flex:1}.no{background:#f3d9d4;color:#7a2416;flex:1}.re,.top{background:#e5eeea;color:#10302a}
-.stats{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 4px}.st{background:#fff;border-radius:12px;padding:8px 12px;font-size:13px;color:#4c6a62;min-width:70px}.st b{display:block;font-size:22px;color:#10302a}.since{font-size:12px;color:#4c6a62;margin:0 4px 14px}
+.stats{display:flex;gap:6px;margin:0 0 4px}.st{flex:1;min-width:0;background:#fff;border-radius:12px;padding:7px 4px;font-size:11px;line-height:1.2;color:#4c6a62;text-align:center}.st b{display:block;font-size:20px;color:#10302a}.since{font-size:12px;color:#4c6a62;margin:0 4px 14px}
 .msg{font-size:14px;color:#06704b;margin-top:8px}section.done{opacity:.45}</style>
 <body><main><h1><span>Comments</span><button class="top" onclick="location.reload()">↻ Refresh</button></h1>${counter}
 ${cards || '<section>Nothing waiting. New comments are checked every 30 minutes.</section>'}
@@ -510,7 +511,8 @@ async function socialOp(request, env) {
     await env.DB.prepare('UPDATE social_images SET data = ?2 WHERE id = ?1').bind(`c${id}-meta`, new TextEncoder().encode(JSON.stringify({ ...meta, kind: String(b.kind || 'approved').slice(0, 12) }))).run();
     return ok({ hidden: !!(meta.tg && await draftGone(env, meta)) });
   }
-  if (b.op === 'comment_digest') return (await commentDigest(env)) ? ok() : new Response('not sent', { status: 502 });
+  if (b.op === 'comment_waiting') return ok({ ids: (await waitingComments(env)).map((m) => m.id) });  // the morning refresh drafts these again
+  if (b.op === 'comment_digest') return (await commentDigest(env, b.morning === true)) ? ok() : new Response('not sent', { status: 502 });
   if (b.op === 'comment_retry') { if (COMMENT_ID.test(String(b.id || ''))) await env.DB.prepare('DELETE FROM social_images WHERE id = ?1').bind(`c${b.id}-done`).run(); return ok(); }  // Instagram turned it down: Reply works again
   if (b.op === 'update') return ok({ text: await numbersUpdate(env, b.send !== true) }); // a preview unless told to send
   return new Response('unknown op', { status: 400 });
@@ -797,7 +799,10 @@ export default {
       return;
     }
     if (event.cron === ALERT_CRON) {
-      if (Number(ukHour.format(new Date())) === 7) ctx.waitUntil(numbersFetch(env));
+      if (Number(ukHour.format(new Date())) === 7) {
+        ctx.waitUntil(numbersFetch(env));
+        ctx.waitUntil(rebuild(env, 'comments.yml', { morning: '1' }));  // fresh drafts with the latest rules and the review link, with the morning numbers
+      }
       return ctx.waitUntil(morningEmails(env));
     }
     ctx.waitUntil(rebuild(env));
