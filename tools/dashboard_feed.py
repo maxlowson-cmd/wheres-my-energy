@@ -3,7 +3,7 @@ SOCIAL_KEY) and are never printed. Runs each morning on GitHub Actions in the pr
 
 Usage: python dashboard_feed.py <output.json>
 """
-import os, json, pathlib, re, sys, urllib.parse, urllib.request
+import json, pathlib, re, sys, urllib.parse, urllib.request
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import keys
@@ -78,17 +78,3 @@ except Exception as e:  # a broken follows.json mustn't stop the rest of the num
 pathlib.Path(sys.argv[1]).write_text(json.dumps(rows, separators=(',', ':')), encoding='utf8')
 summary = next(r for r in rows if r['table'] == 'summary')
 print('saved', len(rows), 'rows; followers', summary['followers'], '; counting since', summary['counting_since'], ';', google)
-
-def numbers_line(rows, summary, url):
-    """One Telegram line each morning: the headline numbers and the private dashboard's link (Max, 23 Dec 2026).
-    The last 7 full days, so today's near-empty count at 07:30 isn't one of them."""
-    daily = [r for r in rows if r['table'] == 'daily'][-8:-1]
-    week = lambda f: sum(r.get(f) or 0 for r in daily)
-    then = daily[0].get('followers') if daily else None
-    now = summary.get('followers')
-    change = f" ({'+' if now - then >= 0 else ''}{now - then} this week)" if now is not None and then is not None else ''
-    return f"Numbers: {now if now is not None else '?'} followers{change}, {week('visits')} visits and {week('searches')} searches in the last 7 days. {url}"
-
-
-if os.environ.get('DASH_URL'):  # set only in the private data repo's workflow, so the link isn't in this public repo
-    dash_ping.telegram(numbers_line(rows, summary, os.environ['DASH_URL']))

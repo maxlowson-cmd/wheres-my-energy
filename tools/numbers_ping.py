@@ -1,0 +1,24 @@
+"""One Telegram line with the headline numbers and the private dashboard's link (Max, 23 Dec 2026).
+Run by the private data repo's ping.yml, which the Claude task that refreshes the dashboard starts once the dashboard
+holds the new numbers, so the link always opens today's figures. DASH_URL is set only there, so the link isn't in
+this public repo. Usage: python numbers_ping.py numbers.json"""
+import json, os, pathlib, sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import dash_ping
+
+
+def numbers_line(rows, url):
+    """The last 7 full days, so today's near-empty count at 07:30 isn't one of them."""
+    summary = next(r for r in rows if r['table'] == 'summary')
+    daily = [r for r in rows if r['table'] == 'daily'][-8:-1]
+    week = lambda f: sum(r.get(f) or 0 for r in daily)
+    then = daily[0].get('followers') if daily else None
+    now = summary.get('followers')
+    change = f" ({'+' if now - then >= 0 else ''}{now - then} this week)" if now is not None and then is not None else ''
+    return f"Numbers: {now if now is not None else '?'} followers{change}, {week('visits')} visits and {week('searches')} searches in the last 7 days. {url}"
+
+
+if __name__ == '__main__':
+    rows = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding='utf8'))
+    dash_ping.telegram(numbers_line(rows, os.environ['DASH_URL']))
