@@ -351,26 +351,41 @@ const saveCommentMeta = (env, id, meta) => env.DB.prepare('UPDATE social_images 
    Telegram gets one message per batch with a Review button, not one per comment (Max, 23 Dec 2026: per-comment was overload). */
 const reviewKey = async (env) => (await sha(`review|${env.SOCIAL_KEY}`)).slice(0, 24);
 const REVIEW_SETTING = 'comment_digest_tg';
-async function waitingComments(env, kind = 'waiting') {
+/* every comment the relay holds (the last 3 days of drafting), with whether its done marker is set */
+async function allComments(env) {
   const since = Date.now() - 3 * 86400000;
   const [metas, done] = await Promise.all([
     env.DB.prepare("SELECT id, data FROM social_images WHERE id LIKE 'c%-meta' AND created >= ?1").bind(since).all(),
     env.DB.prepare("SELECT id FROM social_images WHERE id LIKE 'c%-done'").all(),
   ]);
   const gone = new Set(done.results.map((r) => r.id.slice(1, -5)));
-  return metas.results.map((r) => ({ id: r.id.slice(1, -5), ...JSON.parse(new TextDecoder().decode(new Uint8Array(r.data))) }))
-    .filter((m) => m.kind === kind && (m.reply || kind === 'answered') && !gone.has(m.id))
-    .sort((x, y) => (y.likes || 0) - (x.likes || 0) || y.made - x.made);
+  return metas.results.map((r) => { const id = r.id.slice(1, -5); return { id, done: gone.has(id), ...JSON.parse(new TextDecoder().decode(new Uint8Array(r.data))) }; });
 }
-async function commentDigest(env) {
+const pick = (all, kind) => all.filter((m) => m.kind === kind && (m.reply || kind === 'answered') && !m.done)
+  .sort((x, y) => (y.likes || 0) - (x.likes || 0) || y.made - x.made);
+async function waitingComments(env, kind = 'waiting') { return pick(await allComments(env), kind); }
+/* the counter at the top of the review page (Max, 23 Dec 2026) */
+function commentCounts(all) {
+  const n = { review: 0, posting: 0, replied: 0, skipped: 0, answered: 0, ignored: 0 };
+  for (const m of all) {
+    if (m.kind === 'waiting' && m.reply) n[m.done ? 'posting' : 'review']++;
+    else if (m.kind === 'approved') n.replied++;
+    else if (m.kind === 'dismissed') n.skipped++;
+    else if (m.kind === 'answered' && !m.done) n.answered++;
+    else if (m.kind === 'skipped') n.ignored++;  // spam or bots Claude left alone
+  }
+  return n;
+}
+async function commentDigest(env, morning = false) {
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)').run();
-  const n = (await waitingComments(env)).length;
+  const c = commentCounts(await allComments(env)), n = c.review;
   const before = await env.DB.prepare('SELECT value FROM settings WHERE key = ?1').bind(REVIEW_SETTING).first();
   if (before) await draftGone(env, { tg: Number(before.value), user: 'Reviewed' });  // the older digest goes, so the newest is the only one
-  if (!n) { await env.DB.prepare('DELETE FROM settings WHERE key = ?1').bind(REVIEW_SETTING).run(); return true; }
+  if (!n && !morning) { await env.DB.prepare('DELETE FROM settings WHERE key = ?1').bind(REVIEW_SETTING).run(); return true; }
+  const text = `💬 ${morning ? 'Morning: ' : ''}${n} to review · ${c.replied} replied · ${c.skipped} skipped`;
   const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT, text: `💬 ${n} comment${n === 1 ? '' : 's'} to review.`, reply_markup: { inline_keyboard: [[{ text: 'Review', url: `${RELAY_URL}/social/review?k=${await reviewKey(env)}` }]] } }),
+    body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT, text, reply_markup: { inline_keyboard: [[{ text: 'Review', url: `${RELAY_URL}/social/review?k=${await reviewKey(env)}` }]] } }),
   });
   const tg = r.ok ? (await r.json().catch(() => ({})))?.result?.message_id : 0;
   if (tg) await env.DB.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?1, ?2)').bind(REVIEW_SETTING, String(tg)).run();
@@ -379,7 +394,9 @@ async function commentDigest(env) {
 async function reviewPage(url, env) {
   const k = url.searchParams.get('k') || '';
   if (k !== await reviewKey(env)) return alertPage('That link is not right', 'Use the Review button in the newest Telegram.');
-  const [list, answered] = await Promise.all([waitingComments(env), waitingComments(env, 'answered')]);
+  const all = await allComments(env), list = pick(all, 'waiting'), answered = pick(all, 'answered'), n = commentCounts(all);
+  const stat = (v, label) => `<div class="st"><b>${v}</b>${label}</div>`;
+  const counter = `<div class="stats">${stat(n.review, 'to review')}${stat(n.replied, 'replied')}${n.posting ? stat(n.posting, 'posting') : ''}${stat(n.skipped, 'skipped')}${stat(n.answered, 'answered')}</div><div class="since">Last 3 days</div>`;
   const bubble = (t, mine) => `<div class="b${mine ? ' me' : ''}"><b>${escapeHtml(t.by)}</b> ${escapeHtml(t.text)}</div>`;
   const cards = list.map((m) => `<section data-id="${m.id}">
 <div class="post">${escapeHtml(m.post || 'Instagram post')}${m.link ? ` · <a href="${escapeHtml(m.link)}">open</a>` : ''}${m.likes ? ` · ♥ ${m.likes}` : ''}</div>
@@ -400,8 +417,9 @@ section{background:#fff;border-radius:16px;padding:16px;margin:0 0 14px}.post{fo
 .l{display:block;font-size:13px;font-weight:700;color:#06704b;margin:12px 0 4px}textarea,input.note{width:100%;box-sizing:border-box;font:inherit;font-size:16px;border:1px solid #b9cdc5;border-radius:10px;padding:9px}
 .row{display:flex;gap:8px;margin-top:8px}.row input{flex:1}
 button{font:inherit;font-size:16px;font-weight:700;border:0;border-radius:999px;padding:11px 16px;cursor:pointer}.ok{background:#06704b;color:#fff;flex:1}.no{background:#f3d9d4;color:#7a2416;flex:1}.re,.top{background:#e5eeea;color:#10302a}
+.stats{display:flex;gap:6px;margin:0 0 4px}.st{flex:1;min-width:0;background:#fff;border-radius:12px;padding:7px 4px;font-size:11px;line-height:1.2;color:#4c6a62;text-align:center}.st b{display:block;font-size:20px;color:#10302a}.since{font-size:12px;color:#4c6a62;margin:0 4px 14px}
 .msg{font-size:14px;color:#06704b;margin-top:8px}section.done{opacity:.45}</style>
-<body><main><h1><span>${list.length} to review</span><button class="top" onclick="location.reload()">↻ Refresh</button></h1>
+<body><main><h1><span>Comments</span><button class="top" onclick="location.reload()">↻ Refresh</button></h1>${counter}
 ${cards || '<section>Nothing waiting. New comments are checked every 30 minutes.</section>'}
 ${done ? `<h2 style="font-size:16px;color:#4c6a62;margin:26px 4px 10px">Answered, nobody has replied since (${answered.length})</h2>${done}` : ''}</main>
 <script>document.querySelectorAll('section[data-id] button').forEach((b)=>b.onclick=async()=>{const s=b.closest('section'),m=s.querySelector('.msg'),act=b.dataset.act;
@@ -420,7 +438,7 @@ async function reviewAct(request, url, env) {
   if (await env.DB.prepare('SELECT id FROM social_images WHERE id = ?1').bind(`c${id}-done`).first()) return say(409, 'Already done. Refresh.');
   const mark = () => env.DB.prepare('INSERT INTO social_images (id, data, created) VALUES (?1, ?2, ?3)').bind(`c${id}-done`, new Uint8Array([1]), Date.now()).run();
   if (b.act === 'skip') {
-    await saveCommentMeta(env, id, { ...meta, kind: 'skipped' });
+    await saveCommentMeta(env, id, { ...meta, kind: 'dismissed' });  // skipped by the owner, counted apart from spam Claude ignored
     await mark();
     if (meta.tg) await draftGone(env, meta);
     return say(200, 'Skipped. Nothing was posted.');
@@ -493,7 +511,8 @@ async function socialOp(request, env) {
     await env.DB.prepare('UPDATE social_images SET data = ?2 WHERE id = ?1').bind(`c${id}-meta`, new TextEncoder().encode(JSON.stringify({ ...meta, kind: String(b.kind || 'approved').slice(0, 12) }))).run();
     return ok({ hidden: !!(meta.tg && await draftGone(env, meta)) });
   }
-  if (b.op === 'comment_digest') return (await commentDigest(env)) ? ok() : new Response('not sent', { status: 502 });
+  if (b.op === 'comment_waiting') return ok({ ids: (await waitingComments(env)).map((m) => m.id) });  // the morning refresh drafts these again
+  if (b.op === 'comment_digest') return (await commentDigest(env, b.morning === true)) ? ok() : new Response('not sent', { status: 502 });
   if (b.op === 'comment_retry') { if (COMMENT_ID.test(String(b.id || ''))) await env.DB.prepare('DELETE FROM social_images WHERE id = ?1').bind(`c${b.id}-done`).run(); return ok(); }  // Instagram turned it down: Reply works again
   if (b.op === 'update') return ok({ text: await numbersUpdate(env, b.send !== true) }); // a preview unless told to send
   return new Response('unknown op', { status: 400 });
@@ -780,7 +799,10 @@ export default {
       return;
     }
     if (event.cron === ALERT_CRON) {
-      if (Number(ukHour.format(new Date())) === 7) ctx.waitUntil(numbersFetch(env));
+      if (Number(ukHour.format(new Date())) === 7) {
+        ctx.waitUntil(numbersFetch(env));
+        ctx.waitUntil(rebuild(env, 'comments.yml', { morning: '1' }));  // fresh drafts with the latest rules and the review link, with the morning numbers
+      }
       return ctx.waitUntil(morningEmails(env));
     }
     ctx.waitUntil(rebuild(env));

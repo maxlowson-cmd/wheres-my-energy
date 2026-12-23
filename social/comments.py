@@ -190,7 +190,7 @@ def every_post(a, most=200):
     return posts[:most]
 
 
-def look_back(a):
+def look_back(a, redo=()):
     """Max, 23 Dec 2026: every comment on every post that's still waiting for us, for the review page. Threads where we had
     the last word go to the page greyed out, so he can see they're done. Returns the comments to draft."""
     todo = []
@@ -211,7 +211,7 @@ def look_back(a):
                     a.relay('comment_ready', id=x['id'], user=x['username'], comment=x['text'], reply='', kind='answered', **context({**x, 'thread': [{'by': x['username'], 'text': x['text']}] + turns}))
                 continue
             item = latest_turn(x)
-            if item and not a.relay('comment_seen', id=item['id']).get('seen'):
+            if item and (item['id'] in redo or not a.relay('comment_seen', id=item['id']).get('seen')):
                 todo.append(item)
     return todo
 
@@ -222,26 +222,35 @@ def context(c):
     return {'post': (m.get('caption') or '').split('\n')[0][:160], 'link': m.get('permalink', ''), 'likes': c.get('like_count') or 0, 'thread': c.get('thread', [])}
 
 
+def with_note(a, c):
+    """A comment drafted again keeps the owner's note and sees the draft it replaces."""
+    old = a.relay_soft('comment_get', id=c['id']) or {}
+    return {**c, 'owner_note': old.get('note', ''), 'last_draft': old.get('reply', '')}
+
+
 def main():
     a = _agent()
     if os.environ.get('REPLY_TO'):
         return send_approved(a, os.environ['REPLY_TO'])
     todo = []
     redo = set(filter(None, os.environ.get('REDRAFT', '').replace(',', ' ').split()))  # draft these again, e.g. after a voice change
+    morning = os.environ.get('MORNING') == '1'
+    if morning:  # Max, 23 Dec 2026: each morning every draft still waiting is made again with the newest rules
+        redo |= set((a.relay_soft('comment_waiting') or {}).get('ids', []))
     for c in recent_comments(a, redo=redo):
         if c['id'] in redo:  # asked for from the review page: take the owner's note and the draft it's about
-            old = a.relay_soft('comment_get', id=c['id']) or {}
-            c = {**c, 'owner_note': old.get('note', ''), 'last_draft': old.get('reply', '')}
+            c = with_note(a, c)
         seen = a.relay('comment_seen', id=c['id'])
         if c['id'] in redo or not seen.get('seen') or (seen.get('failed') and time.time() - seen.get('made', 0) / 1000 > 3600):  # a failed draft is retried hourly
             todo.append((c, seen.get('failed')))
-    if os.environ.get('BACKFILL') == '1':
-        todo = [(c, False) for c in look_back(a)]
+    many = morning or os.environ.get('BACKFILL') == '1'
+    if many:
+        todo = [(with_note(a, c) if c['id'] in redo else c, False) for c in look_back(a, redo)]
     todo.sort(key=lambda t: -(t[0].get('like_count') or 0))  # the most-liked first: they sit at the top, where most people read
     print(len(todo), 'comments to draft')
     drafted = 0
     dry = os.environ.get('DRY_RUN') == '1'  # print the drafts and send nothing: no Telegram, nothing marked as seen or failed
-    for c, failed_before in todo[:BACKFILL_MOST if os.environ.get('BACKFILL') == '1' else MAX_PER_RUN]:
+    for c, failed_before in todo[:BACKFILL_MOST if many else MAX_PER_RUN]:
         try:
             made = draft(c)
         except Exception as e:
@@ -263,7 +272,9 @@ def main():
             continue
         a.relay('comment_ready', id=c['id'], user=c['username'], comment=c['text'], reply=reply, **context(c))
         drafted += c['id'] not in redo
-    if drafted:  # one Telegram for the batch, with the Review button; a redraft asked for on the page needs none
+    if morning and not dry:  # the morning review link goes out even when nothing is waiting, with the counts
+        a.relay_soft('comment_digest', morning=True)
+    elif drafted:  # one Telegram for the batch, with the Review button; a redraft asked for on the page needs none
         a.relay_soft('comment_digest')
     return True
 
