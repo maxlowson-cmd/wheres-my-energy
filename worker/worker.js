@@ -370,7 +370,7 @@ function commentCounts(all) {
   for (const m of all) {
     if (m.kind === 'waiting' && m.reply) n[m.done ? 'posting' : 'review']++;
     else if (m.kind === 'approved') n.replied++;
-    else if (m.kind === 'dismissed') n.skipped++;
+    else if (m.kind === 'dismissed' || (m.kind === 'skipped' && (m.reply || m.done))) n.skipped++;  // before 24 Dec the owner's skips were also stored as 'skipped'; Claude's own spam skips have no draft and no done marker
     else if (m.kind === 'answered' && !m.done) n.answered++;
     else if (m.kind === 'skipped') n.ignored++;  // spam or bots Claude left alone
   }
