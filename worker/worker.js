@@ -332,22 +332,111 @@ async function commentMeta(env, id) {
 async function commentReady(env, b) {
   const id = String(b.id || '');
   if (!COMMENT_ID.test(id)) return false;
-  const meta = { user: String(b.user || '').slice(0, 40), comment: String(b.comment || '').slice(0, 500), reply: String(b.reply || '').slice(0, 1000), failed: !!b.failed, made: Date.now() };
   const old = await commentMeta(env, id);
-  if (old?.tg) await draftGone(env, old);  // a redraft replaces the old Telegram, so only one draft per comment shows
+  if (old?.tg) await draftGone(env, old);  // a redraft replaces an old Telegram draft, so only the review page shows it
+  const meta = {
+    user: String(b.user || '').slice(0, 40), comment: String(b.comment || '').slice(0, 2200), reply: String(b.reply || '').slice(0, 1000),
+    failed: !!b.failed, kind: String(b.kind || (b.skip ? 'skipped' : 'waiting')).slice(0, 12), made: Date.now(),
+    likes: Number(b.likes) || 0,
+    post: String(b.post || '').slice(0, 160), link: /^https:\/\/www\.instagram\.com\//.test(String(b.link || '')) ? String(b.link) : '',
+    thread: Array.isArray(b.thread) ? b.thread.slice(-12).map((t) => ({ by: String(t.by || '').slice(0, 40), text: String(t.text || '').slice(0, 2200) })) : [],
+  };
   await env.DB.prepare('INSERT INTO social_images (id, data, created) VALUES (?1, ?2, ?3) ON CONFLICT (id) DO UPDATE SET data = ?2, created = ?3')
     .bind(`c${id}-meta`, new TextEncoder().encode(JSON.stringify(meta)), Date.now()).run();
-  if (b.skip) return true;  // spam, or a reply already posted without approval: only remember it was seen
-  const cut = (t, n) => (t.length <= n ? t : `${t.slice(0, n - 1)}…`);
-  const approve = `${RELAY_URL}/social/reply?id=${id}&k=${await commentKey(id, env)}`;
+  return true;
+}
+const saveCommentMeta = (env, id, meta) => env.DB.prepare('UPDATE social_images SET data = ?2 WHERE id = ?1').bind(`c${id}-meta`, new TextEncoder().encode(JSON.stringify(meta))).run();
+
+/* The review page: every waiting draft with its whole comment thread. The owner ticks, crosses, edits, or asks for a new draft.
+   Telegram gets one message per batch with a Review button, not one per comment (Max, 23 Dec 2026: per-comment was overload). */
+const reviewKey = async (env) => (await sha(`review|${env.SOCIAL_KEY}`)).slice(0, 24);
+const REVIEW_SETTING = 'comment_digest_tg';
+async function waitingComments(env) {
+  const since = Date.now() - 3 * 86400000;
+  const [metas, done] = await Promise.all([
+    env.DB.prepare("SELECT id, data FROM social_images WHERE id LIKE 'c%-meta' AND created >= ?1").bind(since).all(),
+    env.DB.prepare("SELECT id FROM social_images WHERE id LIKE 'c%-done'").all(),
+  ]);
+  const gone = new Set(done.results.map((r) => r.id.slice(1, -5)));
+  return metas.results.map((r) => ({ id: r.id.slice(1, -5), ...JSON.parse(new TextDecoder().decode(new Uint8Array(r.data))) }))
+    .filter((m) => m.kind === 'waiting' && m.reply && !gone.has(m.id))
+    .sort((x, y) => (y.likes || 0) - (x.likes || 0) || y.made - x.made);
+}
+async function commentDigest(env) {
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)').run();
+  const n = (await waitingComments(env)).length;
+  const before = await env.DB.prepare('SELECT value FROM settings WHERE key = ?1').bind(REVIEW_SETTING).first();
+  if (before) await draftGone(env, { tg: Number(before.value), user: 'Reviewed' });  // the older digest goes, so the newest is the only one
+  if (!n) { await env.DB.prepare('DELETE FROM settings WHERE key = ?1').bind(REVIEW_SETTING).run(); return true; }
   const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT, text: `💬 ${meta.user}: ${cut(meta.comment, 140)}\n\nReply: ${meta.reply}`, disable_web_page_preview: true, reply_markup: { inline_keyboard: [[{ text: 'Reply', url: approve }]] } }),
+    body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT, text: `💬 ${n} comment${n === 1 ? '' : 's'} to review.`, reply_markup: { inline_keyboard: [[{ text: 'Review', url: `${RELAY_URL}/social/review?k=${await reviewKey(env)}` }]] } }),
   });
-  if (!r.ok) return false;
-  meta.tg = (await r.json().catch(() => ({})))?.result?.message_id || 0;  // kept so the draft can be taken off Telegram once it's answered
-  if (meta.tg) await env.DB.prepare('UPDATE social_images SET data = ?2 WHERE id = ?1').bind(`c${id}-meta`, new TextEncoder().encode(JSON.stringify(meta))).run();
-  return true;
+  const tg = r.ok ? (await r.json().catch(() => ({})))?.result?.message_id : 0;
+  if (tg) await env.DB.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?1, ?2)').bind(REVIEW_SETTING, String(tg)).run();
+  return r.ok;
+}
+async function reviewPage(url, env) {
+  const k = url.searchParams.get('k') || '';
+  if (k !== await reviewKey(env)) return alertPage('That link is not right', 'Use the Review button in the newest Telegram.');
+  const list = await waitingComments(env);
+  const bubble = (t, mine) => `<div class="b${mine ? ' me' : ''}"><b>${escapeHtml(t.by)}</b> ${escapeHtml(t.text)}</div>`;
+  const cards = list.map((m) => `<section data-id="${m.id}">
+<div class="post">${escapeHtml(m.post || 'Instagram post')}${m.link ? ` · <a href="${escapeHtml(m.link)}">open</a>` : ''}${m.likes ? ` · ♥ ${m.likes}` : ''}</div>
+${(m.thread && m.thread.length ? m.thread : [{ by: m.user, text: m.comment }]).map((t) => bubble(t, t.by === 'wheresmyenergyfrom')).join('')}
+${m.thread && m.thread.length ? bubble({ by: m.user, text: m.comment }, false) : ''}
+<label class="l">Your reply</label><textarea rows="4">${escapeHtml(m.reply)}</textarea>
+<div class="row"><button class="ok" data-act="post">✓ Post</button><button class="no" data-act="skip">✗ Skip</button></div>
+<div class="row"><input class="note" placeholder="How should Claude change it?"><button class="re" data-act="redraft">↻ New draft</button></div>
+<div class="msg"></div></section>`).join('');
+  const html = `<!doctype html><html lang="en-GB"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Comments to review</title>
+<style>body{margin:0;background:#dfeae6;font-family:${FONT};color:#10302a}main{max-width:560px;margin:0 auto;padding:16px 12px 60px}
+h1{font-size:22px;margin:4px 0 14px;display:flex;justify-content:space-between;align-items:center}
+section{background:#fff;border-radius:16px;padding:16px;margin:0 0 14px}.post{font-size:13px;color:#4c6a62;margin-bottom:10px}.post a{color:#06704b}
+.b{background:#eef4f1;border-radius:12px;padding:9px 11px;margin:6px 0;font-size:15px;line-height:1.4;white-space:pre-wrap}.b.me{background:#dff3ea;margin-left:24px}
+.l{display:block;font-size:13px;font-weight:700;color:#06704b;margin:12px 0 4px}textarea,input.note{width:100%;box-sizing:border-box;font:inherit;font-size:16px;border:1px solid #b9cdc5;border-radius:10px;padding:9px}
+.row{display:flex;gap:8px;margin-top:8px}.row input{flex:1}
+button{font:inherit;font-size:16px;font-weight:700;border:0;border-radius:999px;padding:11px 16px;cursor:pointer}.ok{background:#06704b;color:#fff;flex:1}.no{background:#f3d9d4;color:#7a2416;flex:1}.re,.top{background:#e5eeea;color:#10302a}
+.msg{font-size:14px;color:#06704b;margin-top:8px}section.done{opacity:.45}</style>
+<body><main><h1><span>${list.length} to review</span><button class="top" onclick="location.reload()">↻ Refresh</button></h1>
+${cards || '<section>Nothing waiting. New comments are checked every 30 minutes.</section>'}</main>
+<script>document.querySelectorAll('section[data-id] button').forEach((b)=>b.onclick=async()=>{const s=b.closest('section'),m=s.querySelector('.msg'),act=b.dataset.act;
+s.querySelectorAll('button').forEach((x)=>x.disabled=true);m.textContent='…';
+try{const r=await fetch('/social/review/act?k=${k}',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:s.dataset.id,act,text:s.querySelector('textarea').value,note:s.querySelector('.note').value})});
+const d=await r.json();m.textContent=d.message;if(r.ok&&act!=='redraft')s.classList.add('done');if(!r.ok||act==='redraft')s.querySelectorAll('button').forEach((x)=>x.disabled=false);}
+catch(e){m.textContent='No connection. Try again.';s.querySelectorAll('button').forEach((x)=>x.disabled=false);}});</script></body></html>`;
+  return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
+}
+async function reviewAct(request, url, env) {
+  const say = (status, message) => new Response(JSON.stringify({ message }), { status, headers: { 'Content-Type': 'application/json' } });
+  if ((url.searchParams.get('k') || '') !== await reviewKey(env)) return say(403, 'That link is not right.');
+  const b = await request.json().catch(() => ({}));
+  const id = String(b.id || ''), meta = COMMENT_ID.test(id) ? await commentMeta(env, id) : null;
+  if (!meta) return say(404, 'That comment has gone. Refresh.');
+  if (await env.DB.prepare('SELECT id FROM social_images WHERE id = ?1').bind(`c${id}-done`).first()) return say(409, 'Already done. Refresh.');
+  const mark = () => env.DB.prepare('INSERT INTO social_images (id, data, created) VALUES (?1, ?2, ?3)').bind(`c${id}-done`, new Uint8Array([1]), Date.now()).run();
+  if (b.act === 'skip') {
+    await saveCommentMeta(env, id, { ...meta, kind: 'skipped' });
+    await mark();
+    if (meta.tg) await draftGone(env, meta);
+    return say(200, 'Skipped. Nothing was posted.');
+  }
+  if (b.act === 'redraft') {
+    if (meta.redrafting && Date.now() - meta.redrafting < 120000) return say(429, 'A new draft is already on its way. Refresh in a minute.');
+    await saveCommentMeta(env, id, { ...meta, note: String(b.note || '').slice(0, 500), redrafting: Date.now() });
+    if (!await rebuild(env, 'comments.yml', { redraft: id })) return say(502, 'GitHub did not answer. Try again in a minute.');
+    return say(200, 'Writing a new draft. Refresh in about a minute.');
+  }
+  if (b.act !== 'post') return say(400, 'Unknown button.');
+  const text = String(b.text || '').trim().slice(0, 1000);
+  if (!text) return say(400, 'The reply is empty.');
+  await saveCommentMeta(env, id, { ...meta, reply: text });  // posts exactly what the box held, edits and all
+  await mark();
+  if (!await rebuild(env, 'comments.yml', { reply_to: id })) {  // GitHub didn't take it: free the button rather than claim it's posting
+    await env.DB.prepare('DELETE FROM social_images WHERE id = ?1').bind(`c${id}-done`).run();
+    return say(502, 'GitHub did not answer. Tap Post again in a minute.');
+  }
+  return say(200, 'Posting your reply. It leaves this list once it\'s on Instagram.');
 }
 /* Once a reply is on Instagram its draft leaves Telegram, so the chat shows only what's still to do. Telegram lets a bot delete its
    messages for 48 hours; an older one is cut down to a tick instead. */
@@ -394,7 +483,13 @@ async function socialOp(request, env) {
   if (b.op === 'comment_seen') { const meta = COMMENT_ID.test(String(b.id || '')) ? await commentMeta(env, String(b.id)) : null; return ok({ seen: !!meta, failed: !!meta?.failed, made: meta?.made || 0 }); }
   if (b.op === 'comment_ready') return (await commentReady(env, b)) ? ok() : new Response('not sent', { status: 502 });
   if (b.op === 'comment_get') { const meta = COMMENT_ID.test(String(b.id || '')) ? await commentMeta(env, String(b.id)) : null; return meta ? ok(meta) : new Response('not found', { status: 404 }); }
-  if (b.op === 'comment_done') { const meta = COMMENT_ID.test(String(b.id || '')) ? await commentMeta(env, String(b.id)) : null; return ok({ hidden: !!(meta?.tg && await draftGone(env, meta)) }); }  // the reply posted: take its draft off Telegram
+  if (b.op === 'comment_done') {  // the reply posted: take its draft off Telegram, and count it as the owner's
+    const id = String(b.id || ''), meta = COMMENT_ID.test(id) ? await commentMeta(env, id) : null;
+    if (!meta) return ok({ hidden: false });
+    await env.DB.prepare('UPDATE social_images SET data = ?2 WHERE id = ?1').bind(`c${id}-meta`, new TextEncoder().encode(JSON.stringify({ ...meta, kind: String(b.kind || 'approved').slice(0, 12) }))).run();
+    return ok({ hidden: !!(meta.tg && await draftGone(env, meta)) });
+  }
+  if (b.op === 'comment_digest') return (await commentDigest(env)) ? ok() : new Response('not sent', { status: 502 });
   if (b.op === 'comment_retry') { if (COMMENT_ID.test(String(b.id || ''))) await env.DB.prepare('DELETE FROM social_images WHERE id = ?1').bind(`c${b.id}-done`).run(); return ok(); }  // Instagram turned it down: Reply works again
   if (b.op === 'update') return ok({ text: await numbersUpdate(env, b.send !== true) }); // a preview unless told to send
   return new Response('unknown op', { status: 400 });
@@ -657,6 +752,8 @@ export default {
     if (['GET', 'HEAD'].includes(request.method) && url.pathname.startsWith('/social/vid/')) return socialVideo(request, url, env);
     if (['GET', 'POST'].includes(request.method) && url.pathname === '/social/approve') return reelApprove(request, url, env);
     if (['GET', 'POST'].includes(request.method) && url.pathname === '/social/reply') return commentApprove(request, url, env);
+    if (request.method === 'GET' && url.pathname === '/social/review') return reviewPage(url, env);
+    if (request.method === 'POST' && url.pathname === '/social/review/act') return reviewAct(request, url, env);
     if (request.method === 'POST' && url.pathname === '/social/image') return socialImage(request, url, env);
     if (request.method === 'POST' && url.pathname === '/social') return socialOp(request, env);
     if (['GET', 'POST'].includes(request.method) && url.pathname === '/alerts/confirm') return alertConfirm(request, url, env);

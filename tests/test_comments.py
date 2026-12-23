@@ -36,6 +36,10 @@ class FakeAgent:
     short = staticmethod(lambda t, n: t[:n])
 
 
+def ask(text):
+    return text, []
+
+
 def instagram():
     return {'/1/media': {'data': [{'id': 'm1', 'caption': 'Gas made 17%', 'timestamp': STAMP(3600), 'comments_count': 4}]},
             '/m1/comments': {'data': [
@@ -64,7 +68,7 @@ class Comments(unittest.TestCase):
 
     def test_draft_goes_for_approval_then_posts_on_tap(self):
         a = FakeAgent(instagram())
-        self.run_main(a, lambda c: ('Fair point, Daniel.', []))
+        self.run_main(a, lambda c: ask('Fair point, Daniel.'))
         self.assertEqual(a.store['100001']['reply'], 'Fair point, Daniel.')
         self.assertEqual(a.posted, [])
         self.run_main(a, lambda c: self.fail('drafted twice'))  # seen: no second draft
@@ -74,7 +78,7 @@ class Comments(unittest.TestCase):
         finally:
             del os.environ['REPLY_TO']
         self.assertEqual(a.posted, [('/100001/replies', 'Fair point, Daniel.')])
-        self.assertIn(('comment_done', {'id': '100001'}), a.sent)  # its draft leaves Telegram
+        self.assertIn(('comment_done', {'id': '100001', 'kind': 'approved'}), a.sent)  # its draft leaves Telegram
         self.assertEqual([x for op, x in a.sent if op == 'telegram'], [{'text': 'Replied to daniel.'}])  # no message to take away: say so
 
     def test_hidden_draft_needs_no_replied_message(self):
@@ -99,7 +103,7 @@ class Comments(unittest.TestCase):
         self.assertEqual(found['200002']['parent'], '100003')
         self.assertEqual([t['by'] for t in found['200002']['thread']], ['bob', 'wheresmyenergyfrom'])
         a = FakeAgent(ig)
-        self.run_main(a, lambda c: ('Nice.', []))
+        self.run_main(a, lambda c: ask('Nice.'))
         os.environ['REPLY_TO'] = '200002'
         try:
             self.run_main(a, None)
@@ -117,10 +121,10 @@ class Comments(unittest.TestCase):
 
     def test_redraft(self):
         a = FakeAgent(instagram())
-        self.run_main(a, lambda c: ('Long old draft.', []))
+        self.run_main(a, lambda c: ask('Long old draft.'))
         os.environ['REDRAFT'] = '100001'
         try:
-            self.run_main(a, lambda c: ('Short new one?', []))
+            self.run_main(a, lambda c: ask('Short new one?'))
         finally:
             del os.environ['REDRAFT']
         self.assertEqual(a.store['100001']['reply'], 'Short new one?')
@@ -141,7 +145,7 @@ class Comments(unittest.TestCase):
         data = instagram()
         data['/m1/comments']['data'].append({'id': '100005', 'text': 'Give Scotland free electricity?', 'username': 'toiler', 'timestamp': STAMP(7200), 'like_count': 9})
         order = []
-        self.run_main(FakeAgent(data), lambda c: order.append(c['id']) or ('Fair point?', []))
+        self.run_main(FakeAgent(data), lambda c: order.append(c['id']) or ask('Fair point?'))
         self.assertEqual(order, ['100005', '100001'])
 
     def test_drafts_share_one_claude_sign_in(self):  # 23 Dec: each draft made its own client and signed in again, and Claude refused 5 of 6
@@ -169,11 +173,37 @@ class Comments(unittest.TestCase):
         try:
             self.run_main(a, broken)
             self.run_main(a, lambda c: None)  # skipped
-            self.run_main(a, lambda c: ('Fine?', []))
+            self.run_main(a, lambda c: ask('Fine?'))
         finally:
             del os.environ['DRY_RUN']
         self.assertEqual((a.sent, a.store), ([], {}))
 
+
+    def test_one_review_telegram_per_batch_with_the_thread(self):
+        data = instagram()
+        data['/m1/comments']['data'].append({'id': '100005', 'text': 'Immigration is the real problem', 'username': 'alex', 'timestamp': STAMP(120), 'like_count': 3})
+        a = FakeAgent(data)
+        self.run_main(a, lambda c: ask('Fair point.'))
+        self.assertEqual(a.posted, [])  # nothing posts without a tick
+        self.assertEqual([op for op, _ in a.sent].count('comment_digest'), 1)
+        self.assertEqual(a.store['100005']['likes'], 3)
+        self.assertEqual(a.store['100005']['post'], 'Gas made 17%')
+        self.run_main(a, lambda c: self.fail('drafted twice'))
+        self.assertEqual([op for op, _ in a.sent].count('comment_digest'), 1)  # no new drafts, no new Telegram
+
+    def test_redraft_follows_the_owners_note(self):
+        a = FakeAgent(instagram())
+        self.run_main(a, lambda c: ask('Too long a first go.'))
+        a.store['100001']['note'] = 'shorter, and mention batteries'
+        seen = []
+        os.environ['REDRAFT'] = '100001'
+        try:
+            self.run_main(a, lambda c: seen.append((c['owner_note'], c['last_draft'])) or ask('Batteries help.'))
+        finally:
+            del os.environ['REDRAFT']
+        self.assertEqual(seen, [('shorter, and mention batteries', 'Too long a first go.')])
+        self.assertEqual(a.store['100001']['reply'], 'Batteries help.')
+        self.assertEqual([op for op, _ in a.sent].count('comment_digest'), 1)  # the page asked for it: no second Telegram
 
 if __name__ == '__main__':
     unittest.main()
