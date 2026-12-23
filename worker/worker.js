@@ -372,7 +372,10 @@ async function socialOp(request, env) {
   }
   if (b.op === 'log') { await env.DB.prepare('INSERT OR REPLACE INTO social_posts (media_id, day, type, caption, novelty, posted) VALUES (?1, ?2, ?3, ?4, ?5, ?6)').bind(String(b.media_id), String(b.day), String(b.type), String(b.caption).slice(0, 2200), Number(b.novelty) || 0, Date.now()).run(); return ok(); }
   if (b.op === 'stats') { await env.DB.prepare('UPDATE social_posts SET stats = ?2 WHERE media_id = ?1').bind(String(b.media_id), JSON.stringify(b.stats)).run(); return ok(); }
-  if (b.op === 'telegram') { await alert(env, String(b.text)); return ok(); }
+  if (b.op === 'telegram') {  // once: a key that sends this at most every 6 hours, for a job that runs every 30 minutes
+    if (!b.once || await underLimit(env, `tg-${String(b.once).slice(0, 40)}`, 6 * 3600000, 1)) await alert(env, String(b.text));
+    return ok();
+  }
   if (b.op === 'reel_ready') return (await reelReady(env, b)) ? ok() : new Response('not sent', { status: 502 });
   if (b.op === 'reel_retry') { if (IMAGE_ID.test(String(b.name || ''))) await env.DB.prepare('DELETE FROM social_images WHERE id = ?1').bind(`${b.name}-done`).run(); return ok(); }  // Instagram turned it down: Post it works again
   if (b.op === 'reel_get') { const meta = IMAGE_ID.test(String(b.name || '')) ? await reelMeta(env, b.name) : null; return meta ? ok(meta) : new Response('not found', { status: 404 }); }
@@ -385,6 +388,7 @@ async function socialOp(request, env) {
 }
 
 /* tell GitHub to rebuild; its own schedule has been unreliable. Does nothing until GITHUB_TOKEN is set. */
+const STARTS = { 'social.yml': 'Instagram post', 'comments.yml': 'Comment replies' };  // what the alert names when GitHub won't start a run
 async function rebuild(env, file = env.GH_WORKFLOW || 'build.yml', inputs) {
   if (!env.GITHUB_TOKEN || !env.GH_REPO) return false;
   const r = await fetch(`https://api.github.com/repos/${env.GH_REPO}/actions/workflows/${file}/dispatches`, {
@@ -392,7 +396,7 @@ async function rebuild(env, file = env.GH_WORKFLOW || 'build.yml', inputs) {
     headers: { Authorization: `Bearer ${env.GITHUB_TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'wheres-my-energy-relay', 'Content-Type': 'application/json' },
     body: JSON.stringify({ ref: env.GH_REF || 'main', ...(inputs ? { inputs } : {}) }),
   });
-  if (!r.ok && await underLimit(env, 'rebuild-alert', 6 * 3600000, 1)) await alert(env, 'Site rebuild could not start.');
+  if (!r.ok && await underLimit(env, 'rebuild-alert', 6 * 3600000, 1)) await alert(env, `${STARTS[file] || 'Site rebuild'} could not start.`);
   return r.ok;
 }
 
@@ -666,6 +670,7 @@ export default {
       return ctx.waitUntil(morningEmails(env));
     }
     ctx.waitUntil(rebuild(env));
+    ctx.waitUntil(rebuild(env, 'comments.yml'));  // drafts replies to new comments; GitHub's own timer for it ran hours late
     ctx.waitUntil(siteHealth(env).catch((e) => alert(env, 'Site health check failed.')));
   },
 };

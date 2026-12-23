@@ -19,6 +19,17 @@ TOKEN, KEY = os.environ.get('INSTAGRAM_TOKEN', ''), os.environ['SOCIAL_KEY']
 DRY = os.environ.get('DRY_RUN') == '1'
 OUT = pathlib.Path('out')
 ANTHROPIC_KEY = os.environ.get('ANTHROPIC_API_KEY') or os.environ.get('ANTHROPIC_IDENTITY_TOKEN_FILE', '')  # a stored key, or GitHub's identity swapped for a Claude token
+_claude = None
+
+
+def claude():
+    """One Claude client for the whole run. Each new client swaps the run's GitHub identity for a Claude sign-in again,
+    and Claude refuses a second swap of the same identity (HTTP 401): on 23 Dec that failed 5 of 6 comment drafts."""
+    global _claude
+    if _claude is None:
+        import anthropic
+        _claude = anthropic.Anthropic()
+    return _claude
 ANGLES = ('guess', 'everyday', 'rivalry', 'surprise', 'question')
 
 
@@ -363,8 +374,7 @@ HOW_THINGS_CONNECT = [
 def write_plan(lead, ideas, sheet, angle, album, recent, today):
     if not ANTHROPIC_KEY:
         return None
-    import anthropic
-    client = anthropic.Anthropic()
+    client = claude()
     brief = {'data': {**sheet, 'occasion_today': moment_today(today)}, 'how_things_connect': HOW_THINGS_CONNECT, 'lessons_so_far': [x['lesson'] for x in LESSONS if x['area'] == 'writing'], 'format': 'album' if album else 'single image', 'angle_to_use': angle, 'lead_slide_id': lead['id'],
              'available_slides': [{'id': i['id'], 'shows': i['shows'], 'character_limit': i['limit'], 'interest_score': round(i['novelty'], 2), **({'big_figure_above_your_words': i['big']} if i.get('big') else {}), **({'header_label': i['eyebrow']} if i.get('eyebrow') else {})} for i in ideas],
              'instructions': ('Choose the shape first, story or bulletin. Then write 2 to 5 chart slides in order, plus the hook and closing. The post is about the lead slide, so it must be included, usually first. In a story, use only the slides that belong to its thread. Hook at most 90 characters, kicker at most 28, closing at most 140. The fact slide cannot be reworded.' if album else 'Write exactly one slide: the lead slide. Leave hook, hook_kicker and closing as empty strings.'),
@@ -1284,9 +1294,8 @@ def reel_headline(info):
     lines = [t for _, t in (info.get('voice') or [])]
     fallback = (lines[0] if lines else info['caption'].split('.')[0]).strip().rstrip('.?!')
     try:
-        import anthropic
         schema = {'type': 'object', 'additionalProperties': False, 'required': ['headline'], 'properties': {'headline': {'type': 'string'}}}
-        r = anthropic.Anthropic().beta.messages.create(model='claude-opus-5-5', max_tokens=2000, system=[{'type': 'text', 'text': HEADLINE}],
+        r = claude().beta.messages.create(model='claude-opus-5-5', max_tokens=2000, system=[{'type': 'text', 'text': HEADLINE}],
                                                        messages=[{'role': 'user', 'content': json.dumps({'lines': lines, 'caption': info['caption']}, ensure_ascii=False)}],
                                                        betas=['server-side-fallback-2026-07-01'], fallbacks='default', output_config={'effort': 'low', 'format': {'type': 'json_schema', 'schema': schema}})
         got = json.loads(next(b.text for b in r.content if b.type == 'text'))['headline'].strip().strip('"').rstrip('.')
@@ -1477,13 +1486,12 @@ def on_profile():
 
 
 def work_out_why(row, history):
-    import anthropic
     near = lambda r: abs(r['posted'] - row['posted']) < 4 * 86400 * 1000 and r is not row
     brief = {'archived_post': {'posted': dt.datetime.fromtimestamp(row['posted'] / 1000, dt.timezone.utc).strftime('%a %d %b %H:%M UTC'), 'type': row['type'], 'caption': row.get('caption', '')},
              'kept_posts_nearby': [{'posted': dt.datetime.fromtimestamp(r['posted'] / 1000, dt.timezone.utc).strftime('%a %d %b %H:%M'), 'type': r['type'], 'caption': (r.get('caption') or '')[:900]} for r in sorted(history, key=lambda r: r['posted']) if near(r) and not (r.get('stats') or {}).get('archived')],
              'other_archived_posts': [{'type': r['type'], 'opening': (r.get('caption') or '')[:300], 'we_concluded': r['stats'].get('why', '')} for r in history if r is not row and (r.get('stats') or {}).get('archived')],
              'lessons_already_learned': [x['lesson'] for x in LESSONS]}
-    response = anthropic.Anthropic().beta.messages.create(model='claude-opus-5-5', max_tokens=8000, system=[{'type': 'text', 'text': ARCHIVIST}], messages=[{'role': 'user', 'content': json.dumps(brief, ensure_ascii=False)}],
+    response = claude().beta.messages.create(model='claude-opus-5-5', max_tokens=8000, system=[{'type': 'text', 'text': ARCHIVIST}], messages=[{'role': 'user', 'content': json.dumps(brief, ensure_ascii=False)}],
                                                           betas=['server-side-fallback-2026-07-01'], fallbacks='default', output_config={'effort': 'high', 'format': {'type': 'json_schema', 'schema': ARCHIVE_SCHEMA}})
     if response.stop_reason in ('refusal', 'max_tokens'):
         return None

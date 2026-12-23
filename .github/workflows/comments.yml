@@ -1,10 +1,11 @@
 name: Instagram comment replies
 
-# Every 15 minutes: drafts a reply to each new comment and sends it to Telegram with a Reply button (social/comments.py).
+# Every 30 minutes: drafts a reply to each new comment and sends it to Telegram with a Reply button (social/comments.py).
+# The relay starts it at :07 and :37 (worker.js); GitHub's own timer below is a backup, as it ran 5 to 7 hours apart in Dec 2026.
 # The relay starts this with reply_to set when the owner taps Reply, which posts that draft.
 on:
   schedule:
-    - cron: '4,19,34,49 * * * *'
+    - cron: '49 * * * *'
   workflow_dispatch:
     inputs:
       reply_to:
@@ -21,8 +22,8 @@ permissions:
   contents: read
   id-token: write  # lets the job prove to Claude who it is, instead of a stored key
 
-concurrency:
-  group: comments
+concurrency:  # drafting runs queue one behind another; each Reply tap gets a queue of its own, so a quick second tap can't cancel the first
+  group: comments-${{ inputs.reply_to || 'drafts' }}
   cancel-in-progress: false
 
 jobs:
@@ -57,6 +58,6 @@ jobs:
       - if: steps.run.outcome == 'failure'
         run: |
           curl -s -o /dev/null -X POST "https://wheres-my-energy-relay.wheresmyenergy.workers.dev/social" \
-            -H "X-Key: $SOCIAL_KEY" -H "Content-Type: text/plain" -d '{"op":"telegram","text":"Comment replies broke. Ask Claude."}' || true
+            -H "X-Key: $SOCIAL_KEY" -H "Content-Type: text/plain" -d '{"op":"telegram","text":"Comment replies broke. Ask Claude.","once":"comments-broke"}' || true
         env:
           SOCIAL_KEY: ${{ secrets.SOCIAL_KEY }}

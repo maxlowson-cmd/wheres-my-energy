@@ -54,7 +54,7 @@ def recent_comments(a, now=None, redo=()):
     for m in d.get('data', []):
         if not m.get('comments_count'):
             continue
-        s, c = a.graph(f"/{m['id']}/comments", fields='id,text,username,timestamp,replies{id,text,username,timestamp}', limit=50)
+        s, c = a.graph(f"/{m['id']}/comments", fields='id,text,username,timestamp,like_count,replies{id,text,username,timestamp,like_count}', limit=50)
         if s >= 300:
             raise RuntimeError(f'comments: {s} {str(c)[:200]}')
         for x in c.get('data', []):
@@ -104,8 +104,7 @@ def check_reply(text):
 
 def draft(c, client=None):
     """Return (reply, sources), or None to skip the comment."""
-    import anthropic
-    client = client or anthropic.Anthropic()
+    client = client or _agent().claude()  # one client per run: a new one per draft was refused sign-in (HTTP 401)
     m = c['media']
     brief = {'post_caption': m.get('caption', ''), 'post_date': m.get('timestamp', '')[:10], 'comment_by': c['username'], 'comment': c['text'], 'today': time.strftime('%Y-%m-%d')}
     if c.get('thread'):
@@ -168,6 +167,7 @@ def main():
         seen = a.relay('comment_seen', id=c['id'])
         if c['id'] in redo or not seen.get('seen') or (seen.get('failed') and time.time() - seen.get('made', 0) / 1000 > 3600):  # a failed draft is retried hourly
             todo.append((c, seen.get('failed')))
+    todo.sort(key=lambda t: -(t[0].get('like_count') or 0))  # the most-liked first: they sit at the top, where most people read
     print(len(todo), 'comments to draft')
     for c, failed_before in todo[:MAX_PER_RUN]:
         try:
