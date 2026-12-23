@@ -1402,8 +1402,14 @@ def reel_post(today, slot, history=()):
         print('reel not uploaded:', str(e)[:200])
         relay_soft('telegram', text='Reel failed, posting a normal post.')
         return False
+    cover_url = None
+    if info.get('cover'):  # kept beside the video, so a Reel posted later by hand (Post it, publish_reel) has its cover too (23 Dec)
+        try:
+            cover_url = upload(f'{name}-cover', 'data:image/jpeg;base64,' + base64.b64encode(info['cover']).decode())[0]
+        except Exception as e:
+            print('cover not uploaded, using a video frame:', str(e)[:120])
     if DRY and os.environ.get('REEL_SEND') == 'upload':  # a test to watch from the relay link, with no live Post it button
-        print('reel uploaded for review:', f'{RELAY}/social/vid/{name}.mp4')
+        print('reel uploaded for review:', f'{RELAY}/social/vid/{name}.mp4', 'cover:', cover_url or 'none')
         return True
     if REEL_APPROVAL or DRY:  # a test sent to the phone always waits for Post it
         try:
@@ -1414,12 +1420,6 @@ def reel_post(today, slot, history=()):
             return False
         print('reel sent for approval', name)
         return True
-    cover_url = None
-    if info.get('cover'):
-        try:
-            cover_url = upload(f'{name}-cover', 'data:image/jpeg;base64,' + base64.b64encode(info['cover']).decode())[0]
-        except Exception as e:
-            print('cover not uploaded, using a video frame:', str(e)[:120])
     try:  # straight to Instagram: the checks in encode_reel stand in for the owner's look
         media = publish_reel(f'{RELAY}/social/vid/{name}.mp4', caption, info['thumb'], cover_url)
     except Exception as e:
@@ -1432,12 +1432,22 @@ def reel_post(today, slot, history=()):
     return True
 
 
+def stored_cover(name):
+    """The link to the cover kept beside a stored Reel, or None (Instagram then shows a frame of the video)."""
+    url = f'{RELAY}/social/img/{name}-cover.jpg'
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': UA}), timeout=30) as r:
+            return url if r.status == 200 and r.read()[:3] == b'\xff\xd8\xff' else None
+    except Exception:
+        return None
+
+
 def post_approved_reel(name):
-    """The owner tapped Post it: publish exactly the video and caption they saw. If Instagram turns it down, say so in one
+    """The owner tapped Post it: publish exactly the video, caption and cover they saw. If Instagram turns it down, say so in one
     line and free the Post it button so a second tap tries again (the run itself succeeds, so nothing re-runs it and posts twice)."""
     try:
         meta = relay('reel_get', name=name)
-        media = publish_reel(f'{RELAY}/social/vid/{name}.mp4', meta['caption'], meta.get('thumb', 0))
+        media = publish_reel(f'{RELAY}/social/vid/{name}.mp4', meta['caption'], meta.get('thumb', 0), stored_cover(name))
     except Exception as e:
         print('reel not posted:', str(e)[:300])
         relay_soft('reel_retry', name=name)
