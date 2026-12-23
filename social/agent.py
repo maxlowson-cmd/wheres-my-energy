@@ -1356,9 +1356,10 @@ def upload_video(name, data):
     return f'{RELAY}/social/vid/{name}.mp4'
 
 
-# Trial Reels go to people who don't follow us first; Instagram shares them with followers too if they do well (Max chose
-# this 8 Dec 2026: organic follows are the goal, so strangers are the audience that matters). False posts normally.
-REEL_TRIAL = True
+# Trial Reels go to people who don't follow us first, and reach followers and the profile only if they do well within
+# 72 hours. Instagram refused them on every post until 23 Dec 2026, then accepted one: the answer Reel went out hidden from
+# the profile, and Max couldn't see it. He chose to post to everyone (23 Dec). True tries a trial first, then posts normally.
+REEL_TRIAL = False
 
 
 def publish_reel(video_url, caption, thumb, cover_url=None):
