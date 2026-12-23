@@ -499,6 +499,13 @@ async function socialOp(request, env) {
     if (!b.once || await underLimit(env, `tg-${String(b.once).slice(0, 40)}`, 6 * 3600000, 1)) await alert(env, String(b.text));
     return ok();
   }
+  if (b.op === 'numbers') {  // the morning numbers line with a button to the private dashboard; not an alert, so no auto-fix run
+    const url = String(b.url || '');
+    if (!/^https:\/\/claude\.ai\//.test(url)) return new Response('bad url', { status: 400 });
+    const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT, text: String(b.text).slice(0, 300), disable_web_page_preview: true, reply_markup: { inline_keyboard: [[{ text: 'Numbers', url }]] } }) });
+    return r.ok ? ok() : new Response('not sent', { status: 502 });
+  }
   if (b.op === 'reel_ready') return (await reelReady(env, b)) ? ok() : new Response('not sent', { status: 502 });
   if (b.op === 'reel_retry') { if (IMAGE_ID.test(String(b.name || ''))) await env.DB.prepare('DELETE FROM social_images WHERE id = ?1').bind(`${b.name}-done`).run(); return ok(); }  // Instagram turned it down: Post it works again
   if (b.op === 'reel_get') { const meta = IMAGE_ID.test(String(b.name || '')) ? await reelMeta(env, b.name) : null; return meta ? ok(meta) : new Response('not found', { status: 404 }); }
