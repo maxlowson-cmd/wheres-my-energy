@@ -16,7 +16,7 @@ class FakeAgent:
         self.data, self.sent, self.posted, self.store = data, [], [], {}
     def graph(self, path, method='GET', **p):
         if method == 'POST':
-            self.posted.append((path, p['message']))
+            self.posted.append((path, p.get('message') or f"hide={p.get('hide')}"))
             return 200, {'id': '99'}
         return 200, self.data.get(path, {})
     def relay(self, op, **b):
@@ -25,6 +25,9 @@ class FakeAgent:
             return {'seen': bool(m), 'failed': bool(m and m.get('failed')), 'made': (m or {}).get('made', 0)}
         if op == 'comment_ready':
             self.store[b['id']] = {**b, 'made': NOW * 1000}
+        if op == 'comment_tally':
+            self.sent.append((op, b))
+            return {'auto': 2, 'hidden': 1}
         if op == 'comment_get':
             return self.store[b['id']]
         if op == 'comment_done':
@@ -34,6 +37,10 @@ class FakeAgent:
         return {}
     relay_soft = relay
     short = staticmethod(lambda t, n: t[:n])
+
+
+def ask(text, action='reply', owner=True):
+    return {'action': action, 'ask_owner': owner, 'reply': text, 'sources': []}
 
 
 def instagram():
@@ -57,14 +64,16 @@ class Comments(unittest.TestCase):
     def run_main(self, a, draft):
         old = comments._agent, comments.draft
         comments._agent, comments.draft = (lambda: a), draft
+        hour, comments.SUMMARY_HOUR = comments.SUMMARY_HOUR, 25  # the evening Telegram has its own test
         try:
             return comments.main()
         finally:
             comments._agent, comments.draft = old
+            comments.SUMMARY_HOUR = hour
 
     def test_draft_goes_for_approval_then_posts_on_tap(self):
         a = FakeAgent(instagram())
-        self.run_main(a, lambda c: ('Fair point, Daniel.', []))
+        self.run_main(a, lambda c: ask('Fair point, Daniel.'))
         self.assertEqual(a.store['100001']['reply'], 'Fair point, Daniel.')
         self.assertEqual(a.posted, [])
         self.run_main(a, lambda c: self.fail('drafted twice'))  # seen: no second draft
@@ -74,7 +83,7 @@ class Comments(unittest.TestCase):
         finally:
             del os.environ['REPLY_TO']
         self.assertEqual(a.posted, [('/100001/replies', 'Fair point, Daniel.')])
-        self.assertIn(('comment_done', {'id': '100001'}), a.sent)  # its draft leaves Telegram
+        self.assertIn(('comment_done', {'id': '100001', 'kind': 'approved'}), a.sent)  # its draft leaves Telegram
         self.assertEqual([x for op, x in a.sent if op == 'telegram'], [{'text': 'Replied to daniel.'}])  # no message to take away: say so
 
     def test_hidden_draft_needs_no_replied_message(self):
@@ -99,7 +108,7 @@ class Comments(unittest.TestCase):
         self.assertEqual(found['200002']['parent'], '100003')
         self.assertEqual([t['by'] for t in found['200002']['thread']], ['bob', 'wheresmyenergyfrom'])
         a = FakeAgent(ig)
-        self.run_main(a, lambda c: ('Nice.', []))
+        self.run_main(a, lambda c: ask('Nice.'))
         os.environ['REPLY_TO'] = '200002'
         try:
             self.run_main(a, None)
@@ -117,10 +126,10 @@ class Comments(unittest.TestCase):
 
     def test_redraft(self):
         a = FakeAgent(instagram())
-        self.run_main(a, lambda c: ('Long old draft.', []))
+        self.run_main(a, lambda c: ask('Long old draft.'))
         os.environ['REDRAFT'] = '100001'
         try:
-            self.run_main(a, lambda c: ('Short new one?', []))
+            self.run_main(a, lambda c: ask('Short new one?'))
         finally:
             del os.environ['REDRAFT']
         self.assertEqual(a.store['100001']['reply'], 'Short new one?')
@@ -141,14 +150,14 @@ class Comments(unittest.TestCase):
         data = instagram()
         data['/m1/comments']['data'].append({'id': '100005', 'text': 'Give Scotland free electricity?', 'username': 'toiler', 'timestamp': STAMP(7200), 'like_count': 9})
         order = []
-        self.run_main(FakeAgent(data), lambda c: order.append(c['id']) or ('Fair point?', []))
+        self.run_main(FakeAgent(data), lambda c: order.append(c['id']) or ask('Fair point?'))
         self.assertEqual(order, ['100005', '100001'])
 
     def test_drafts_share_one_claude_sign_in(self):  # 23 Dec: each draft made its own client and signed in again, and Claude refused 5 of 6
         data = instagram()
         data['/m1/comments']['data'].append({'id': '100005', 'text': 'Why so long?', 'username': 'alex', 'timestamp': STAMP(120)})
         a = FakeAgent(data)
-        answer = types.SimpleNamespace(stop_reason='end_turn', content=[types.SimpleNamespace(type='text', text=json.dumps({'skip': False, 'reply': 'Cables take years to approve?', 'sources': []}))])
+        answer = types.SimpleNamespace(stop_reason='end_turn', content=[types.SimpleNamespace(type='text', text=json.dumps({'action': 'reply', 'ask_owner': True, 'reply': 'Cables take years to approve?', 'sources': []}))])
         client = types.SimpleNamespace(beta=types.SimpleNamespace(messages=types.SimpleNamespace(create=lambda **k: answer)))
         a.claude = lambda: client
         old = comments._agent
@@ -169,10 +178,38 @@ class Comments(unittest.TestCase):
         try:
             self.run_main(a, broken)
             self.run_main(a, lambda c: None)  # skipped
-            self.run_main(a, lambda c: ('Fine?', []))
+            self.run_main(a, lambda c: ask('Fine?'))
         finally:
             del os.environ['DRY_RUN']
         self.assertEqual((a.sent, a.store), ([], {}))
+
+
+    def test_ordinary_reply_posts_without_telegram(self):
+        a = FakeAgent(instagram())
+        self.run_main(a, lambda c: ask('Cables take years.', owner=False))
+        self.assertEqual(a.posted, [('/100001/replies', 'Cables take years.')])
+        self.assertEqual(a.store['100001']['kind'], 'auto')
+        self.assertFalse(any(op == 'telegram' for op, _ in a.sent))
+
+    def test_off_topic_is_hidden_and_answered(self):
+        a = FakeAgent(instagram())
+        self.run_main(a, lambda c: ask('We keep to the energy side here.', 'hide', owner=False))
+        self.assertEqual(a.posted, [('/100001', 'hide=true'), ('/100001/replies', 'We keep to the energy side here.')])
+        self.assertEqual(a.store['100001']['kind'], 'hidden')
+
+    def test_tricky_one_waits_for_owner(self):
+        a = FakeAgent(instagram())
+        self.run_main(a, lambda c: ask('Sorry to hear that.'))
+        self.assertEqual(a.posted, [])
+        self.assertEqual(a.store['100001'].get('kind'), 'waiting')
+
+    def test_evening_summary_once_a_day(self):
+        a = FakeAgent(instagram())
+        evening = time.mktime((2026, 12, 23, 20, 0, 0, 0, 0, 0)) - time.timezone  # 20:00 UTC, UK winter time
+        comments.evening_summary(a, evening)
+        comments.evening_summary(a, evening - 4 * 3600)  # 16:00: too early
+        sent = [b for op, b in a.sent if op == 'telegram']
+        self.assertEqual(sent, [{'text': 'Comments today: 2 replied, 1 hidden.', 'once': 'comments-2026-12-23'}])
 
 
 if __name__ == '__main__':

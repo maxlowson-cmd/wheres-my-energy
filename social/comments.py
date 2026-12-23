@@ -1,8 +1,13 @@
 """Replies to Instagram comments. Run by .github/workflows/comments.yml.
 
-Every 15 minutes: read comments on recent posts, draft a reply to each new one, and send the draft to Telegram with a
-Reply button. Tapping Reply (a page on the relay, then a second tap) starts this again with REPLY_TO set, which posts
-exactly the draft the owner saw. COMMENT_APPROVAL = False would post replies straight away instead.
+Every 15 minutes: read comments on recent posts and sort each new one (Max, 23 Dec 2026: Telegram was overload):
+- reply: an ordinary comment. The reply posts straight away.
+- hide: off-topic (immigration, party politics, other causes), abuse or a pile-on. The comment is hidden on Instagram
+  (others no longer see it; the writer still does) and gets one short, calm reply bringing it back to energy.
+- ask_owner: heated, a factual dispute we can't settle, a complaint, a journalist, anything that could backfire. The draft
+  goes to Telegram with a Reply button. Tapping Reply (a page on the relay, then a second tap) starts this again with
+  REPLY_TO set, which posts exactly the draft the owner saw.
+APPROVAL picks what waits for the owner: 'tricky' (only ask_owner), 'none' or 'all'. One Telegram each evening sums it up.
 
 Voice (Max, 12 Dec 2026): an expert on the grid who pushes for renewables and wants to see progress, but not over the top.
 Friendly, plain English, one fact or two, never names where the site's figures come from.
@@ -10,7 +15,8 @@ Friendly, plain English, one fact or two, never names where the site's figures c
 import calendar, json, os, re, sys, time, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-COMMENT_APPROVAL = True  # Max (12 Dec 2026): drafts wait for a tap on Telegram; False posts them straight away
+APPROVAL = 'tricky'  # Max (23 Dec 2026): only the tricky drafts wait for a tap; 'all' sends every draft, 'none' sends none
+SUMMARY_HOUR = 19  # UK time of the evening Telegram that sums up the day's replies
 ME = 'wheresmyenergyfrom'
 DAYS = 2  # only look at comments this new: the relay forgets drafts after 3 days, and a late reply looks odd anyway
 MAX_PER_RUN = 6  # a spam wave can't run up the Claude bill
@@ -24,6 +30,12 @@ Write as the person behind the account: someone who knows the GB grid inside out
 
 They started a conversation, and the aim is to keep it going: more back-and-forth is better. So leave the door open. Usually end with a short, genuine question back to them (what they think, what they've seen, where they are), and sometimes instead end on an open-ended thought they'll want to answer. Vary it; don't use the same question shape every time. Never a quiz or a sales question.
 
+Sort every comment into one action:
+- "reply": an ordinary comment, question or opinion about energy, bills, the grid, the post or the site. Answer it.
+- "hide": off-topic for an energy account (immigration, migrants, party politics or politicians, culture-war topics, other causes), abuse, slurs, or pure trolling. It will be hidden. Write one short, calm line that brings it back to energy without arguing the off-topic point, for example "We keep to the energy side here. Happy to talk wind, cables or bills anytime." Vary the wording. No question back.
+- "skip": spam, bots, adverts, a bare tag of another account, comments by the account itself. Reply empty.
+Separately, set ask_owner true when a reply could backfire and the owner should check it first: the person is angry at this account or hurt personally (general frustration about the grid is fine to answer), it's a complaint about their own bill or supplier, it's a factual dispute you couldn't settle by searching, they mention the press or a business deal, or you're unsure. Otherwise false. A "hide" is never ask_owner unless it contains a threat.
+
 Rules:
 - Plain English, like a knowledgeable friend. Match the comment: a real question gets a proper answer in 1 or 2 short sentences (under 250 characters, at most one figure); a throwaway comment or emoji gets a light reply of about the same size. Usually no emoji; one at most.
 - Every figure must be true and current. Use the post's own caption for today's figures. For anything else, search the web and use only facts from reliable sources (grid operator, government, regulator, Carbon Brief, BBC and the like) that you have just read. If you can't confirm a figure, leave it out rather than guess. Give dates for records ("in April this year").
@@ -33,12 +45,14 @@ Rules:
 - Mention the site only if it really answers what they asked (for example where their own power comes from): say "search your area on the site, link in bio".
 - A good way to keep the conversation going, when the comment is about new wind, solar, batteries, nuclear, cables or the grid catching up: invite them to look up what's being built near them on the site (link in bio), and ask what they find. If the comment is about data centres, invite them to check the site's map of planned data centres near them (link in bio) instead. Do this in some replies, not every one, and never as a sales line.
 - If earlier_in_thread is given, you are continuing that conversation: answer their latest message, don't repeat what you already said. If they are just saying thanks or signing off, a brief warm close with no question is fine.
-- Skip (set skip true, reply empty) spam, bots, adverts, abuse, a bare tag of another account, and comments by the account itself. A short friendly reply to emoji or praise is fine.
-- If the comment is about something you shouldn't weigh in on (politics of a named party, a person, a complaint about a bill or a supplier), reply briefly and neutrally on the energy facts only, or skip.
+- A short friendly reply to emoji or praise is fine.
+- If the comment is a complaint about their own bill or supplier, reply briefly and neutrally on the energy facts only.
+- Many comments blame "the government" for slow progress. Don't agree, don't defend, and don't blame anyone else instead. Explain calmly why it takes time, choosing the reason that fits and confirming any figure first: big grid lines take many years from plan to switch-on (planning, consultation, legal challenges, then construction); local objections stop or delay sites such as battery farms, pylons and substations; new projects wait years in the queue to connect; cables, transformers and skilled crews are in short supply worldwide; offshore cables and converter stations take years to build. Then say what is already speeding up or under way.
 - Many people are angry when they learn wind gets switched off. Don't add to it or blame anyone (the government, companies, wind farms): give the fact calmly, then what is already under way to fix it, such as new cables and big batteries, so they leave with some hope. The grid is catching up. Name a project or a date only if you have just confirmed it."""
 
-SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': ['skip', 'reply', 'sources'],
-          'properties': {'skip': {'type': 'boolean'}, 'reply': {'type': 'string'}, 'sources': {'type': 'array', 'items': {'type': 'string'}}}}
+SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': ['action', 'ask_owner', 'reply', 'sources'],
+          'properties': {'action': {'type': 'string', 'enum': ['reply', 'hide', 'skip']}, 'ask_owner': {'type': 'boolean'},
+                         'reply': {'type': 'string'}, 'sources': {'type': 'array', 'items': {'type': 'string'}}}}
 
 
 def _agent():
@@ -105,7 +119,7 @@ def check_reply(text):
 
 
 def draft(c, client=None):
-    """Return (reply, sources), or None to skip the comment."""
+    """Return {'action': 'reply' or 'hide', 'ask_owner', 'reply', 'sources'}, or None to skip the comment."""
     client = client or _agent().claude()  # one client per run: a new one per draft was refused sign-in (HTTP 401)
     m = c['media']
     brief = {'post_caption': m.get('caption', ''), 'post_date': m.get('timestamp', '')[:10], 'comment_by': c['username'], 'comment': c['text'], 'today': time.strftime('%Y-%m-%d')}
@@ -126,11 +140,11 @@ def draft(c, client=None):
             return None
         text = [b.text for b in response.content if b.type == 'text'][-1]
         out = json.loads(text)
-        if out['skip']:
+        if out['action'] == 'skip' or not out['reply'].strip():
             return None
         problems = check_reply(out['reply'])
         if not problems:
-            return out['reply'].strip(), out['sources'][:3]
+            return {'action': out['action'], 'ask_owner': out['ask_owner'], 'reply': out['reply'].strip(), 'sources': out['sources'][:3]}
         print('redraft:', problems)
         messages = messages[:1] + [{'role': 'assistant', 'content': response.content}, {'role': 'user', 'content': 'Please fix and return the whole reply again: ' + '; '.join(problems)}]
     return None
@@ -141,6 +155,31 @@ def post_reply(a, comment_id, text):
     if s >= 300:
         raise RuntimeError(f'reply: {s} {str(d)[:200]}')
     return d['id']
+
+
+def hide(a, comment_id):
+    """Hide a comment: others stop seeing it, the writer still does, and it can be shown again in the app."""
+    s, d = a.graph(f'/{comment_id}', 'POST', hide='true')
+    if s >= 300:
+        raise RuntimeError(f'hide: {s} {str(d)[:200]}')
+
+
+def needs_owner(made):
+    return APPROVAL == 'all' or (APPROVAL == 'tricky' and made['ask_owner'])
+
+
+def evening_summary(a, now=None):
+    """One Telegram a day instead of one per reply: what was answered, hidden and is still waiting."""
+    now = now or time.time()
+    from zoneinfo import ZoneInfo
+    import datetime as dt
+    uk = dt.datetime.fromtimestamp(now, ZoneInfo('Europe/London'))
+    if uk.hour < SUMMARY_HOUR:
+        return
+    n = a.relay('comment_tally', since=int(uk.replace(hour=0, minute=0, second=0, microsecond=0).timestamp() * 1000))
+    parts = [f"{n.get(k, 0)} {w}" for k, w in (('auto', 'replied'), ('hidden', 'hidden'), ('approved', 'replied by you'), ('waiting', 'waiting for you')) if n.get(k)]
+    if parts:
+        a.relay_soft('telegram', text='Comments today: ' + ', '.join(parts) + '.', once=f'comments-{uk:%Y-%m-%d}')
 
 
 def send_approved(a, comment_id):
@@ -155,7 +194,7 @@ def send_approved(a, comment_id):
         a.relay_soft('comment_retry', id=comment_id)
         a.relay_soft('telegram', text="Reply didn't post: Instagram turned it down. Tap Reply again to retry.")
         return False
-    done = a.relay_soft('comment_done', id=comment_id) or {}  # the draft leaves Telegram, so only undone ones are left there
+    done = a.relay_soft('comment_done', id=comment_id, kind='approved') or {}  # the draft leaves Telegram, so only undone ones are left there
     if not done.get('hidden'):  # an old draft with no message to take away: say it went, as before
         a.relay_soft('telegram', text=f"Replied to {meta['user']}.")
     return True
@@ -190,16 +229,27 @@ def main():
             if not dry:
                 a.relay('comment_ready', id=c['id'], user=c['username'], comment=c['text'][:500], reply='', skip=True)
             continue
-        reply, sources = made
-        print('draft', c['id'], reply, sources)
+        reply = made['reply']
+        print(made['action'], 'ask_owner' if made['ask_owner'] else '', c['id'], reply, made['sources'])
         if dry:
             continue
-        if COMMENT_APPROVAL:
-            a.relay('comment_ready', id=c['id'], user=c['username'], comment=c['text'][:500], reply=reply)
-        else:
-            a.relay('comment_ready', id=c['id'], user=c['username'], comment=c['text'][:500], reply=reply, skip=True)
+        if made['action'] == 'hide' and not made['ask_owner']:
+            try:
+                hide(a, c['id'])
+            except Exception as e:  # still reply: the comment just stays visible
+                print('not hidden:', str(e)[:200])
+        if needs_owner(made):
+            a.relay('comment_ready', id=c['id'], user=c['username'], comment=c['text'][:500], reply=reply, kind='waiting')
+            continue
+        kind = 'hidden' if made['action'] == 'hide' else 'auto'
+        a.relay('comment_ready', id=c['id'], user=c['username'], comment=c['text'][:500], reply=reply, skip=True, kind=kind)  # seen before posting, so a re-run can't reply twice
+        try:
             post_reply(a, c['id'], reply)
-            a.relay_soft('telegram', text=f"Replied to {c['username']}: {a.short(reply, 70)}")
+        except Exception as e:
+            print('reply not posted:', str(e)[:300])
+            a.relay('comment_ready', id=c['id'], user=c['username'], comment=c['text'][:500], reply=reply, kind='waiting')  # hand it to the owner instead
+    if not dry:
+        evening_summary(a)
     return True
 
 

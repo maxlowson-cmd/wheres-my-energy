@@ -332,7 +332,7 @@ async function commentMeta(env, id) {
 async function commentReady(env, b) {
   const id = String(b.id || '');
   if (!COMMENT_ID.test(id)) return false;
-  const meta = { user: String(b.user || '').slice(0, 40), comment: String(b.comment || '').slice(0, 500), reply: String(b.reply || '').slice(0, 1000), failed: !!b.failed, made: Date.now() };
+  const meta = { user: String(b.user || '').slice(0, 40), comment: String(b.comment || '').slice(0, 500), reply: String(b.reply || '').slice(0, 1000), failed: !!b.failed, kind: String(b.kind || (b.skip ? 'skipped' : 'waiting')).slice(0, 12), made: Date.now() };
   const old = await commentMeta(env, id);
   if (old?.tg) await draftGone(env, old);  // a redraft replaces the old Telegram, so only one draft per comment shows
   await env.DB.prepare('INSERT INTO social_images (id, data, created) VALUES (?1, ?2, ?3) ON CONFLICT (id) DO UPDATE SET data = ?2, created = ?3')
@@ -394,7 +394,18 @@ async function socialOp(request, env) {
   if (b.op === 'comment_seen') { const meta = COMMENT_ID.test(String(b.id || '')) ? await commentMeta(env, String(b.id)) : null; return ok({ seen: !!meta, failed: !!meta?.failed, made: meta?.made || 0 }); }
   if (b.op === 'comment_ready') return (await commentReady(env, b)) ? ok() : new Response('not sent', { status: 502 });
   if (b.op === 'comment_get') { const meta = COMMENT_ID.test(String(b.id || '')) ? await commentMeta(env, String(b.id)) : null; return meta ? ok(meta) : new Response('not found', { status: 404 }); }
-  if (b.op === 'comment_done') { const meta = COMMENT_ID.test(String(b.id || '')) ? await commentMeta(env, String(b.id)) : null; return ok({ hidden: !!(meta?.tg && await draftGone(env, meta)) }); }  // the reply posted: take its draft off Telegram
+  if (b.op === 'comment_done') {  // the reply posted: take its draft off Telegram, and count it as the owner's
+    const id = String(b.id || ''), meta = COMMENT_ID.test(id) ? await commentMeta(env, id) : null;
+    if (!meta) return ok({ hidden: false });
+    await env.DB.prepare('UPDATE social_images SET data = ?2 WHERE id = ?1').bind(`c${id}-meta`, new TextEncoder().encode(JSON.stringify({ ...meta, kind: String(b.kind || 'approved').slice(0, 12) }))).run();
+    return ok({ hidden: !!(meta.tg && await draftGone(env, meta)) });
+  }
+  if (b.op === 'comment_tally') {  // how today's comments were handled, for the evening Telegram
+    const { results } = await env.DB.prepare("SELECT data FROM social_images WHERE id LIKE 'c%-meta' AND created >= ?1").bind(Number(b.since) || 0).all();
+    const n = {};
+    for (const r of results) { const k = JSON.parse(new TextDecoder().decode(new Uint8Array(r.data))).kind || 'waiting'; n[k] = (n[k] || 0) + 1; }
+    return ok(n);
+  }  // the reply posted: take its draft off Telegram
   if (b.op === 'comment_retry') { if (COMMENT_ID.test(String(b.id || ''))) await env.DB.prepare('DELETE FROM social_images WHERE id = ?1').bind(`c${b.id}-done`).run(); return ok(); }  // Instagram turned it down: Reply works again
   if (b.op === 'update') return ok({ text: await numbersUpdate(env, b.send !== true) }); // a preview unless told to send
   return new Response('unknown op', { status: 400 });
