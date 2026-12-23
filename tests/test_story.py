@@ -23,6 +23,10 @@ WINDY = {  # 21 Dec 2026, rounded: Scottish wind and Peterhead turned down, gas 
     'gas_south': [(('Seabank Power Station', 51.481, -2.615), 6789), (('Damhead Creek', 51.461, 0.549), 4537), (('Connahs Quay', 53.232, -3.081), 3355)],
     'scot_cut': 3829 + 3021 + 971 + 12261, 'south_up': 6789 + 4537 + 3355}
 
+MW, ME, SG = (p for p, _ in WINDY['wind_scot'])
+PAID = {'bid': {MW: -480000, ME: -425000, SG: 30000},  # pounds: Moray West and East paid the grid to be turned down (22 Dec 2026 did)
+        'offer': {('Seabank Power Station', 51.481, -2.615): 6.0e6, ('Damhead Creek', 51.461, 0.549): 3.0e6, ('Connahs Quay', 53.232, -3.081): 2.1e6}}
+
 
 def posted(days_ago, kind):
     return {'type': kind, 'posted': int((dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days_ago)).timestamp() * 1000)}
@@ -70,6 +74,46 @@ class Script(unittest.TestCase):
     def test_names_read_properly(self):
         self.assertEqual(story.short_name('Connahs Quay Power Station'), "Connah's Quay")
         self.assertEqual(story.short_name('Moray East Offshore Wind Farm'), 'Moray East')
+
+    def free(self, facts=WINDY, paid=PAID):
+        with mock.patch.object(story, 'switch_off', return_value=facts), mock.patch.object(story, 'payments', return_value=paid):
+            return story.free_power(facts['day'], 'Yesterday')
+
+    def test_free_power_answers_from_the_days_records(self):  # Max, 23 Dec: "a reel ... explaining why Scotland can't give free energy for free"
+        t = self.free()
+        self.assertEqual((t['format'], t['story'], t['kicker_full']), ('story', 'freepower', 'You asked'))
+        said = ' '.join(s['line'] for s in t['scenes'])
+        for bit in ('3 wind farms in Scotland, mostly at Moray West and East', 'never made', 'about twice', 'lines carrying the rest south were full',
+                    'like Seabank near Bristol, about 11 million pounds', 'paid the grid about 900,000 pounds', "everyone's bills, Scotland's too",
+                    'one price across Britain', 'Torness and Peterhead, both due in 2029'):
+            self.assertIn(bit, said)
+        self.assertNotRegex(said + t['caption'], r'NESO|Elexon|Carbon Intensity|Octopus|data|homes')  # no sources named, and no homes estimate
+        kinds = ['map' if s.get('map') else 'photo' for s in t['scenes']]
+        self.assertFalse(any(kinds[i:i + 3] == ['map'] * 3 for i in range(len(kinds))), kinds)  # photos and maps take turns
+
+    def test_free_power_maps(self):  # the farms in wind's colour, Moray's pin, and the two new cables between their real ends
+        t = self.free()
+        by = {s['big']: s for s in t['scenes']}
+        self.assertEqual({d['fuel'] for d in by['3 wind farms turned down']['map']['dots']}, {'wind'})
+        self.assertEqual([p['name'] for p in by['Moray paid the grid']['map']['pins']], ['Moray West & East'])
+        self.assertEqual(by['£11 million for gas']['place'], 'Seabank')
+        fix = by['Due in 2029']['map']
+        R = footage.routes()['cables']
+        ends = [q for k in fix['cables'] for q in (R[k]['points'][0], R[k]['points'][-1])]
+        self.assertEqual(sorted([p['lat'], p['lon']] for p in fix['pins']), sorted(ends))
+        self.assertEqual(fix['cables'], ['egl1', 'egl2'])
+        self.assertEqual(R['egl2']['name'], 'Eastern Green Link 2')
+
+    def test_free_power_only_when_the_day_shows_it(self):
+        self.assertIsNone(self.free(dict(WINDY, wind_cut=500)), 'a calm day')
+        self.assertIsNone(self.free(paid={'bid': {MW: 3e6}, 'offer': PAID['offer']}), 'wind farms paid more than a fifth of the gas bill: another story')
+        t = self.free(paid={'bid': {MW: 2000}, 'offer': PAID['offer']})
+        self.assertNotIn('paid the grid', ' '.join(s['big'] + s['line'] for s in t['scenes']), "nobody paid the grid: don't say they did")
+        with mock.patch.object(story, 'switch_off', return_value=WINDY), mock.patch.object(story, 'payments', side_effect=AssertionError('made unasked')):
+            self.assertEqual(story.pick([])['story'], 'switchoff', 'the answer Reel is only made when asked for')
+        with mock.patch.dict(os.environ, {'REEL_TOPIC': 'freepower'}), mock.patch.object(story, 'switch_off', return_value=WINDY), \
+                mock.patch.object(story, 'payments', return_value=PAID):
+            self.assertEqual(story.pick([])['story'], 'freepower')
 
     def test_a_calm_day_is_no_story(self):
         self.assertIsNone(story.topic(dict(WINDY, wind_cut=900), 'Yesterday'))
