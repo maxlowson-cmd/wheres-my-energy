@@ -351,16 +351,30 @@ const saveCommentMeta = (env, id, meta) => env.DB.prepare('UPDATE social_images 
    Telegram gets one message per batch with a Review button, not one per comment (Max, 23 Dec 2026: per-comment was overload). */
 const reviewKey = async (env) => (await sha(`review|${env.SOCIAL_KEY}`)).slice(0, 24);
 const REVIEW_SETTING = 'comment_digest_tg';
-async function waitingComments(env, kind = 'waiting') {
+/* every comment the relay holds (the last 3 days of drafting), with whether its done marker is set */
+async function allComments(env) {
   const since = Date.now() - 3 * 86400000;
   const [metas, done] = await Promise.all([
     env.DB.prepare("SELECT id, data FROM social_images WHERE id LIKE 'c%-meta' AND created >= ?1").bind(since).all(),
     env.DB.prepare("SELECT id FROM social_images WHERE id LIKE 'c%-done'").all(),
   ]);
   const gone = new Set(done.results.map((r) => r.id.slice(1, -5)));
-  return metas.results.map((r) => ({ id: r.id.slice(1, -5), ...JSON.parse(new TextDecoder().decode(new Uint8Array(r.data))) }))
-    .filter((m) => m.kind === kind && (m.reply || kind === 'answered') && !gone.has(m.id))
-    .sort((x, y) => (y.likes || 0) - (x.likes || 0) || y.made - x.made);
+  return metas.results.map((r) => { const id = r.id.slice(1, -5); return { id, done: gone.has(id), ...JSON.parse(new TextDecoder().decode(new Uint8Array(r.data))) }; });
+}
+const pick = (all, kind) => all.filter((m) => m.kind === kind && (m.reply || kind === 'answered') && !m.done)
+  .sort((x, y) => (y.likes || 0) - (x.likes || 0) || y.made - x.made);
+async function waitingComments(env, kind = 'waiting') { return pick(await allComments(env), kind); }
+/* the counter at the top of the review page (Max, 23 Dec 2026) */
+function commentCounts(all) {
+  const n = { review: 0, posting: 0, replied: 0, skipped: 0, answered: 0, ignored: 0 };
+  for (const m of all) {
+    if (m.kind === 'waiting' && m.reply) n[m.done ? 'posting' : 'review']++;
+    else if (m.kind === 'approved') n.replied++;
+    else if (m.kind === 'dismissed') n.skipped++;
+    else if (m.kind === 'answered' && !m.done) n.answered++;
+    else if (m.kind === 'skipped') n.ignored++;  // spam or bots Claude left alone
+  }
+  return n;
 }
 async function commentDigest(env) {
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)').run();
@@ -379,7 +393,9 @@ async function commentDigest(env) {
 async function reviewPage(url, env) {
   const k = url.searchParams.get('k') || '';
   if (k !== await reviewKey(env)) return alertPage('That link is not right', 'Use the Review button in the newest Telegram.');
-  const [list, answered] = await Promise.all([waitingComments(env), waitingComments(env, 'answered')]);
+  const all = await allComments(env), list = pick(all, 'waiting'), answered = pick(all, 'answered'), n = commentCounts(all);
+  const stat = (v, label) => `<div class="st"><b>${v}</b>${label}</div>`;
+  const counter = `<div class="stats">${stat(n.review, 'to review')}${stat(n.replied, 'replied')}${n.posting ? stat(n.posting, 'posting') : ''}${stat(n.skipped, 'skipped')}${stat(n.answered, 'answered before')}${n.ignored ? stat(n.ignored, 'spam ignored') : ''}</div><div class="since">Last 3 days</div>`;
   const bubble = (t, mine) => `<div class="b${mine ? ' me' : ''}"><b>${escapeHtml(t.by)}</b> ${escapeHtml(t.text)}</div>`;
   const cards = list.map((m) => `<section data-id="${m.id}">
 <div class="post">${escapeHtml(m.post || 'Instagram post')}${m.link ? ` · <a href="${escapeHtml(m.link)}">open</a>` : ''}${m.likes ? ` · ♥ ${m.likes}` : ''}</div>
@@ -400,8 +416,9 @@ section{background:#fff;border-radius:16px;padding:16px;margin:0 0 14px}.post{fo
 .l{display:block;font-size:13px;font-weight:700;color:#06704b;margin:12px 0 4px}textarea,input.note{width:100%;box-sizing:border-box;font:inherit;font-size:16px;border:1px solid #b9cdc5;border-radius:10px;padding:9px}
 .row{display:flex;gap:8px;margin-top:8px}.row input{flex:1}
 button{font:inherit;font-size:16px;font-weight:700;border:0;border-radius:999px;padding:11px 16px;cursor:pointer}.ok{background:#06704b;color:#fff;flex:1}.no{background:#f3d9d4;color:#7a2416;flex:1}.re,.top{background:#e5eeea;color:#10302a}
+.stats{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 4px}.st{background:#fff;border-radius:12px;padding:8px 12px;font-size:13px;color:#4c6a62;min-width:70px}.st b{display:block;font-size:22px;color:#10302a}.since{font-size:12px;color:#4c6a62;margin:0 4px 14px}
 .msg{font-size:14px;color:#06704b;margin-top:8px}section.done{opacity:.45}</style>
-<body><main><h1><span>${list.length} to review</span><button class="top" onclick="location.reload()">↻ Refresh</button></h1>
+<body><main><h1><span>Comments</span><button class="top" onclick="location.reload()">↻ Refresh</button></h1>${counter}
 ${cards || '<section>Nothing waiting. New comments are checked every 30 minutes.</section>'}
 ${done ? `<h2 style="font-size:16px;color:#4c6a62;margin:26px 4px 10px">Answered, nobody has replied since (${answered.length})</h2>${done}` : ''}</main>
 <script>document.querySelectorAll('section[data-id] button').forEach((b)=>b.onclick=async()=>{const s=b.closest('section'),m=s.querySelector('.msg'),act=b.dataset.act;
@@ -420,7 +437,7 @@ async function reviewAct(request, url, env) {
   if (await env.DB.prepare('SELECT id FROM social_images WHERE id = ?1').bind(`c${id}-done`).first()) return say(409, 'Already done. Refresh.');
   const mark = () => env.DB.prepare('INSERT INTO social_images (id, data, created) VALUES (?1, ?2, ?3)').bind(`c${id}-done`, new Uint8Array([1]), Date.now()).run();
   if (b.act === 'skip') {
-    await saveCommentMeta(env, id, { ...meta, kind: 'skipped' });
+    await saveCommentMeta(env, id, { ...meta, kind: 'dismissed' });  // skipped by the owner, counted apart from spam Claude ignored
     await mark();
     if (meta.tg) await draftGone(env, meta);
     return say(200, 'Skipped. Nothing was posted.');
