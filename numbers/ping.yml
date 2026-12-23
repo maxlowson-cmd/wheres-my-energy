@@ -1,0 +1,29 @@
+# Copy of the workflow that lives in the PRIVATE repo maxlowson-cmd/wheres-my-energy-data as .github/workflows/ping.yml.
+# The Claude task that refreshes the numbers dashboard starts it once the dashboard holds the new figures, and it
+# Telegrams Max one line with the headline numbers and the dashboard link. DASH_URL is only in the private copy.
+name: Numbers Telegram
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: maxlowson-cmd/wheres-my-energy
+          path: code
+          sparse-checkout: tools
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python code/tools/numbers_ping.py numbers.json
+        env:
+          SOCIAL_KEY: ${{ secrets.SOCIAL_KEY }}
+          DASH_URL: <the private dashboard link; only in the private repo copy>
