@@ -843,6 +843,7 @@ def open_site(p, url=None):
 
 REEL_VOICE_ON = os.environ.get('REEL_VOICE', '1') == '1'  # the teaching Reels get a voiceover (social/voice.py)
 VOICE_MAX_SECONDS = 45
+MADE_SECONDS = VOICE_MAX_SECONDS + 5  # the made-up music's length: story Reels and deep dives that run longer get it remade to fit
 
 
 MONTHS = 'January|February|March|April|May|June|July|August|September|October|November|December'
@@ -1028,6 +1029,15 @@ def video_facts(ff, path):
     return secs, 'Audio:' in err
 
 
+def sound_secs(ff, path):
+    """How long the video's sound really lasts. The container gives the longest stream, so a sound track that stops
+    early passes as full length: every Reel over 50 seconds went silent at 50 s that way (22 and 23 Dec 2026)."""
+    import subprocess
+    err = subprocess.run([ff, '-hide_banner', '-i', str(path), '-map', '0:a', '-f', 'null', '-'], capture_output=True, text=True).stderr
+    t = re.findall(r'time=(\d+):(\d+):([\d.]+)', err)
+    return int(t[-1][0]) * 3600 + int(t[-1][1]) * 60 + float(t[-1][2]) if t else 0.0
+
+
 def encode_reel(work, secs, ff, track=None, first=0.0, voices=(), fx=None):
     """Join work/f%04d.jpg (30 fps) into an Instagram-ready MP4 with the track (or silence), and any voice clips laid over it
     at their start times with the music turned down underneath. Lowers the bitrate if the file comes out too big, and checks
@@ -1035,7 +1045,7 @@ def encode_reel(work, secs, ff, track=None, first=0.0, voices=(), fx=None):
     import subprocess
     video = work / 'reel.mp4'
     if track:
-        audio = ['-ss', f'{first:.3f}', '-i', str(track)]  # the Reel's first cut lands on one of the track's beats
+        audio = ['-stream_loop', '-1', '-ss', f'{first:.3f}', '-i', str(track)]  # the Reel's first cut lands on one of the track's beats; a track shorter than the Reel starts again rather than leaving it silent
         fade = ['-af', f'afade=t=in:st=0:d=0.08,afade=t=out:st={max(0, secs - 1.4):.2f}:d=1.4']
     else:
         audio, fade = ['-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo'], []
@@ -1065,6 +1075,9 @@ def encode_reel(work, secs, ff, track=None, first=0.0, voices=(), fx=None):
     got, sound = video_facts(ff, video)
     if got < 3 or abs(got - secs) > 0.5 or not sound:  # Instagram refuses Reels under 3 seconds; a missing sound track fails its checks
         raise RuntimeError(f'reel came out wrong: {got:.2f}s of {secs:.2f}s, sound {sound}')
+    heard = sound_secs(ff, video)
+    if heard < got - .5:  # the sound must last as long as the picture, or the last lines and the call to action play silent
+        raise RuntimeError(f'reel came out wrong: the sound stops at {heard:.1f}s of {got:.1f}s')
     return video.read_bytes()
 
 
@@ -1111,7 +1124,7 @@ def make_reel(history=(), url=None, slot=None):
     ff = imageio_ffmpeg.get_ffmpeg_exe()
     work = pathlib.Path(tempfile.mkdtemp())
     track = pick_track(history)
-    beat, first = .5, 0.0
+    beat, first, pick = .5, 0.0, None
     if track:
         try:
             beat, first = beat_of(track, ff)
@@ -1121,7 +1134,7 @@ def make_reel(history=(), url=None, slot=None):
         import soundtrack
         pick = int(time.time() // 60)  # a different style, key, tempo and tune for (almost) every Reel
         track = work / f'made-{soundtrack.STYLES[pick % len(soundtrack.STYLES)]}-{pick % 997}.wav'
-        beat = 60 / soundtrack.write(track, pick, seconds=VOICE_MAX_SECONDS + 5)  # long enough for a longer, voiced Reel
+        beat = 60 / soundtrack.write(track, pick, seconds=MADE_SECONDS)  # long enough for a voiced Reel; a longer story gets it remade below
     order, style = reel_plan(history, slot)
     info = story_reel(work, ff, history) if story_turn(slot) else None
     use_footage = None if info else footage_turn(history, slot)
@@ -1151,6 +1164,8 @@ def make_reel(history=(), url=None, slot=None):
         info = footage_reel(work, ff, history, url)
     if not info:
         return None
+    if pick is not None and info['seconds'] + 1 > MADE_SECONDS:  # a story Reel or deep dive longer than the music: the same tune and tempo, made long enough
+        soundtrack.write(track, pick, seconds=info['seconds'] + 3)
     video = encode_reel(work, info['seconds'], ff, track, first, info.pop('voices', ()), info.pop('fx', None))
     info['track'] = track.name
     info['voice_name'] = voice.spoken_by()

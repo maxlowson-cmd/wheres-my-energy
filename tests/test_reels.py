@@ -477,6 +477,26 @@ class WholeReel(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             agent.encode_reel(work, 1 / 30, imageio_ffmpeg.get_ffmpeg_exe())
 
+    def test_sound_lasts_as_long_as_the_picture(self):
+        """A Reel longer than its music keeps its sound to the end. The 50-second made track used to end the sound at
+        50 s, which silenced the last lines and call to action of every longer story Reel (22 and 23 Dec 2026)."""
+        import imageio_ffmpeg, subprocess
+        ff = imageio_ffmpeg.get_ffmpeg_exe()
+        work = TMP / 'longer'
+        work.mkdir(exist_ok=True)
+        Image.new('RGB', (1080, 1920), (10, 30, 20)).save(work / 'f0000.jpg')
+        frame = (work / 'f0000.jpg').read_bytes()
+        for n in range(1, 150):  # 5 seconds of picture
+            (work / f'f{n:04d}.jpg').write_bytes(frame)
+        track, line = work / 'music.wav', work / 'line.wav'
+        soundtrack.write(track, 3, seconds=2.0)  # music shorter than the Reel
+        subprocess.run([ff, '-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=220:duration=1', '-ar', '44100', '-ac', '1', str(line)], check=True)
+        path = work / 'out.mp4'
+        path.write_bytes(agent.encode_reel(work, 5.0, ff, track, 0.0, [(3.8, line)]))
+        self.assertAlmostEqual(agent.sound_secs(ff, path), 5.0, delta=.2)
+        with mock.patch.object(agent, 'sound_secs', return_value=3.0), self.assertRaises(RuntimeError):
+            agent.encode_reel(work, 5.0, ff, track, 0.0, [(3.8, line)])
+
 
 class Approval(unittest.TestCase):
     """What happens after the owner taps Post it."""
