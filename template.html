@@ -1630,23 +1630,10 @@
   }
   $('nextShare').addEventListener('click', () => { countEvent('step', 'tap-share-story'); $('shareBtn').click(); });
 
-  /* coming back: remember the last area looked at (on this device only) and open with how it's doing now */
+  /* remember the last area looked at (on this device only). Max didn't want a welcome-back card, so nothing shows it on the home page */
   const LAST = 'wme-last';
   function rememberArea(f, where, outward) { try { localStorage.setItem(LAST, JSON.stringify({ o: outward, l: where, r: renewNow(f.id), t: Date.now() })); } catch (e) {} }
-  setTimeout(() => {  // after the whole script has run, so the snapshot helpers further down exist
-    if (rival) return showChallenge();
-    let last = null;
-    try { last = JSON.parse(localStorage.getItem(LAST) || 'null'); } catch (e) {}
-    if (!last || !last.o || Date.now() - last.t > 90 * 86400000 || new URLSearchParams(location.search).get('pc')) return;
-    const id = regionFor(last.o), now = id && renewNow(id);
-    if (now == null) return;
-    const moved = last.r == null || Math.abs(now - last.r) < 2 ? '' : `, ${now > last.r ? 'up' : 'down'} from ${last.r}% when you last looked`;
-    $('welcomeText').textContent = `Welcome back. ${last.l} is ${now}% renewable right now${moved}.`;
-    $('welcomeGo').textContent = `See ${last.l} now`;
-    $('welcomeGo').addEventListener('click', () => { countEvent('step', 'tap-welcome-back'); $('address').value = last.l === last.o ? last.o : `${last.l}, ${last.o}`; $('lookup').requestSubmit(); });
-    $('welcome').hidden = false;
-    offerInstall();
-  });
+  setTimeout(() => { if (rival) showChallenge(); });  // after the whole script has run, so the snapshot helpers further down exist
   /* a friend's challenge link: ?vs=CW1&n=Crewe */
   const rival = (() => {
     const q = new URLSearchParams(location.search), code = (q.get('vs') || '').toUpperCase();
