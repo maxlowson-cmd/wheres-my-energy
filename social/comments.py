@@ -169,22 +169,26 @@ def main():
             todo.append((c, seen.get('failed')))
     todo.sort(key=lambda t: -(t[0].get('like_count') or 0))  # the most-liked first: they sit at the top, where most people read
     print(len(todo), 'comments to draft')
+    dry = os.environ.get('DRY_RUN') == '1'  # print the drafts and send nothing: no Telegram, nothing marked as seen or failed
     for c, failed_before in todo[:MAX_PER_RUN]:
         try:
             made = draft(c)
         except Exception as e:
             print('draft failed:', str(e)[:300])
+            if dry:
+                continue
             if not failed_before:  # one Telegram per comment, not one every 15 minutes
                 a.relay_soft('telegram', text=f"Couldn't draft a reply to {c['username']}. Ask Claude.")
             a.relay_soft('comment_ready', id=c['id'], user=c['username'], comment=c['text'][:500], reply='', skip=True, failed=True)
             continue
         if not made:
-            a.relay('comment_ready', id=c['id'], user=c['username'], comment=c['text'][:500], reply='', skip=True)
             print('skipped', c['id'])
+            if not dry:
+                a.relay('comment_ready', id=c['id'], user=c['username'], comment=c['text'][:500], reply='', skip=True)
             continue
         reply, sources = made
         print('draft', c['id'], reply, sources)
-        if os.environ.get('DRY_RUN') == '1':
+        if dry:
             continue
         if COMMENT_APPROVAL:
             a.relay('comment_ready', id=c['id'], user=c['username'], comment=c['text'][:500], reply=reply)

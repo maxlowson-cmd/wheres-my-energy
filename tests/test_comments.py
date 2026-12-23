@@ -146,5 +146,19 @@ class Comments(unittest.TestCase):
         self.assertEqual([b['reply'] for op, b in a.sent if op == 'comment_ready'], ['Cables take years to approve?'] * 2)
 
 
+    def test_dry_run_sends_nothing(self):  # 23 Dec: a test run that couldn't sign in Telegrammed "Couldn't draft a reply" for six real comments
+        a = FakeAgent(instagram())
+        def broken(c):
+            raise RuntimeError('sign-in refused')
+        os.environ['DRY_RUN'] = '1'
+        try:
+            self.run_main(a, broken)
+            self.run_main(a, lambda c: None)  # skipped
+            self.run_main(a, lambda c: ('Fine?', []))
+        finally:
+            del os.environ['DRY_RUN']
+        self.assertEqual((a.sent, a.store), ([], {}))
+
+
 if __name__ == '__main__':
     unittest.main()
