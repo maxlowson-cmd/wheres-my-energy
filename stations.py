@@ -458,8 +458,19 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
     futpts = [[round(p['lat'], 4), round(p['lon'], 4), p['name'], p['slug'], station_maps.colour_of(p), round(p['mw']), 0 if p['stage'] == 'building' else 1, project_kind(p),
                f"<b>{ordinal(krank[p['slug']][0])} biggest of {len(coming)}, {ordinal(krank[p['slug']][1])} of {kcount[project_kind(p)]} {kword[project_kind(p)]}</b><br>{esc(mw_words(p['mw']))}, {STAGE[p['stage']]}"]
               for p in by_size]
-    futmap = (f'<div id="allmap" class="allmap" data-top="{by_size[0]["mw"] if by_size else 1:.0f}" data-map="{esc(json.dumps(futpts, ensure_ascii=False))}"><p>Loading the map&hellip;</p></div>'
-              '<p class="mapnote">Bigger dot = bigger project. Solid = being built, faded = approved or planned. Map &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>')
+    try:  # the cables, lines and substations being built: extra, so the page still publishes without them
+        import futuregrid
+        grid = futuregrid.load()
+        grid_pages = futuregrid.build_pages(grid, site, projects, modified, icons)
+        grid_map, grid_button, grid_list = futuregrid.map_data(grid['lines'], grid['substations']), futuregrid.button(grid), futuregrid.section(grid)
+        grid_note = futuregrid.MAPNOTE + ' '
+        grid_lead = (f'<p>To move that power around, <a href="#grid" data-go="grid">{len(grid["lines"])} new cables and lines and {len(grid["substations"])} new substations</a> are being built or planned too.</p>')
+    except Exception as e:
+        print('future grid skipped:', repr(e))
+        grid_pages, grid_map, grid_button, grid_list, grid_note, grid_lead = [], '', '', '', '', ''
+    grid_attr = f' data-grid="{grid_map}"' if grid_map else ''
+    futmap = (f'<div id="allmap" class="allmap" data-top="{by_size[0]["mw"] if by_size else 1:.0f}" data-map="{esc(json.dumps(futpts, ensure_ascii=False))}"{grid_attr}><p>Loading the map&hellip;</p></div>'
+              '<p class="mapnote">Bigger dot = bigger project. Solid = being built, faded = approved or planned. ' + grid_note + 'Map &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>')
     def build_years(p):  # how long a project like this usually takes to build, in years
         t = p['tech']
         return 1 if 'solar' in t else 1.5 if 'battery' in t else 3.5 if 'offshore' in t else 2
@@ -479,27 +490,27 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
                       + '</ul></section>' for r in sorted(by_region, key=lambda r: REGION[r]))
     body = (f'<h1>Britain\'s future energy: what\'s being built</h1>'
             f'<p class="lead">Being built right now: {esc(total_line("building"))}.</p>'
-            f'<p>Approved or planned and waiting to be built: {esc(total_line("approved"))}.</p>'
-            + '<div class="rankwrap"><i id="fsent"></i>' + filter_buttons(coming, project_kind, kinds, knames, what='project') + futmap +
-            '<div class="fl" id="flist"><h2>Likely next to switch on</h2><p class="small">Exact switch-on dates aren\'t published for most projects. These are our estimate, from when building started and how long similar projects usually take.</p><ol class="list">'
+            f'<p>Approved or planned and waiting to be built: {esc(total_line("approved"))}.</p>' + grid_lead
+            + '<div class="rankwrap"><i id="fsent"></i>' + filter_buttons(coming, project_kind, kinds, knames, what='project', extra=grid_button) + futmap +
+            '<div class="fl" id="flist"><section><h2>Likely next to switch on</h2><p class="small">Exact switch-on dates aren\'t published for most projects. These are our estimate, from when building started and how long similar projects usually take.</p><ol class="list">'
             + ''.join(f'<li data-f="{project_kind(p)}"><a href="/station/{p["slug"]}/">{esc(p["name"])}</a>, {esc(mw_words(p["mw"]))} <span class="small">building since {p["parts"][0]["started"]:%b %Y}, '
-                      f'{"due any time" if due(p) <= today else "due around " + format(due(p), "%B %Y")}</span></li>' for p in next_on) + '</ol>'
-            '<h2>The biggest projects</h2><ol class="list">'
-            + ''.join(f'<li data-f="{project_kind(p)}"><a href="/station/{p["slug"]}/">{esc(p["name"])}</a>, {proj_words(p)}</li>' for p in by_size[:40]) + '</ol>'
+                      f'{"due any time" if due(p) <= today else "due around " + format(due(p), "%B %Y")}</span></li>' for p in next_on) + '</ol></section>'
+            '<section><h2>The biggest projects</h2><ol class="list">'
+            + ''.join(f'<li data-f="{project_kind(p)}"><a href="/station/{p["slug"]}/">{esc(p["name"])}</a>, {proj_words(p)}</li>' for p in by_size[:40]) + '</ol></section>' + grid_list +
             f'<div class="card">{postcode_form("SW9 8AA")}<p class="small" style="margin:.6rem 0 0">See what\'s powering your postcode today, and what\'s being built near you.</p></div>'
             + regions + '</div></div>' + FILTER_JS + ALL_MAP_JS +
             f'<p class="small">Large-scale wind, solar, hydro, tidal and biomass sites from {PROJECT_MIN_DEFAULT} MW and batteries from {PROJECT_MIN["battery"]} MW, from the government\'s renewable energy planning database (updated monthly), '
             'plus new nuclear. Approvals more than five years old are left out, as many of those never get built. Sites switched on in the last two years are listed too.</p>'
             '<p>Who\'ll use all this power? <a href="/data-centres/">See the big data centres being planned</a>.</p>')
     (fut / 'index.html').write_text(page("Future energy in Britain: every wind, solar and nuclear project being built | Where's My Energy From?",
-                                         "Every big wind farm, solar farm, battery and nuclear power station being built or approved in Great Britain, by region, with size and homes powered.",
+                                         "Every big wind farm, solar farm, battery and nuclear station being built or approved in Great Britain, plus the new cables, power lines and substations.",
                                          'future/', body, [('Home', ''), ('Future energy', 'future/')], modified, icons), encoding='utf8')
     global SHOWCASE
     try:
         SHOWCASE = showcase(maps, live, running, top, coming, next_on, due, today, stamp)
     except Exception as e:  # the home page still builds without it
         print('showcase failed:', e)
-    return ['station/', 'future/'] + paths
+    return ['station/', 'future/'] + grid_pages + paths
 
 
 CARBON = {'gas': 394, 'biomass': 120}  # g CO2 per kWh, the standard factors behind Britain's grid carbon figures; nuclear, wind and hydro emit none when running
@@ -526,7 +537,7 @@ ICONS = {  # small line drawings for the filter buttons, so they read at a glanc
 }
 
 
-def filter_buttons(items, kind=lambda s: s['fuel'], order=('nuclear', 'wind', 'gas', 'biomass', 'hydro'), names=None, size=lambda s: s['mw'], what='station'):
+def filter_buttons(items, kind=lambda s: s['fuel'], order=('nuclear', 'wind', 'gas', 'biomass', 'hydro'), names=None, size=lambda s: s['mw'], what='station', extra=''):
     """All / Nuclear / Wind ... : an icon, the name and the GW of each kind. Two rows of three on a phone; one row of icons once it floats."""
     mw = collections.Counter()
     for s in items:
@@ -537,7 +548,7 @@ def filter_buttons(items, kind=lambda s: s['fuel'], order=('nuclear', 'wind', 'g
         return (f'<button type="button" data-f="{f}" title="{label}" aria-pressed="{"true" if f == "all" else "false"}">'
                 f'<svg viewBox="0 0 24 24" aria-hidden="true" style="color:{colour}">{ICONS[f]}</svg><b>{label}</b><span>{gw(total)}</span></button>')
     return (f'<div class="filters" role="group" aria-label="Show one kind of {what}">' + btn('all', 'All', sum(mw.values()))
-            + ''.join(btn(f, names[f], mw[f]) for f in order if mw[f]) + '</div>')
+            + ''.join(btn(f, names[f], mw[f]) for f in order if mw[f]) + extra + '</div>')
 
 
 def project_kind(p):
@@ -567,6 +578,7 @@ FILTER_JS = """<script>
       if (want !== bar.classList.contains('stuck')) {
         hold.style.height = want ? bar.offsetHeight + 'px' : '0';
         bar.classList.toggle('stuck', want);
+        document.dispatchEvent(new CustomEvent('wme-stuck'));
       }
       if (want) { var r = hold.getBoundingClientRect(); bar.style.left = r.left + 'px'; bar.style.width = r.width + 'px'; }
       else { bar.style.left = bar.style.width = ''; }
@@ -575,6 +587,7 @@ FILTER_JS = """<script>
     addEventListener('scroll', ask, { passive: true }); addEventListener('resize', ask); place();
   }
   bs.forEach(function (b) { b.addEventListener('click', function () { var stuck = bar.classList.contains('stuck'); show(b.dataset.f); if (stuck) t.scrollIntoView(); }); });
+  document.querySelectorAll('[data-go]').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); show(a.dataset.go); bar.scrollIntoView(); }); });
   var h = location.hash.slice(1); if (h && document.querySelector('.filters button[data-f="' + h + '"]')) show(h);
   // one coloured pill glides to the button you pick, instead of the colour jumping
   if (bar) {
@@ -587,7 +600,7 @@ FILTER_JS = """<script>
       if (now) { void pill.offsetWidth; pill.style.transition = ''; }
     };
     document.addEventListener('wme-fuel', function () { move(false); });
-    addEventListener('resize', function () { move(true); }); addEventListener('scroll', function () { if (bar.classList.contains('stuck') !== bar._s) { bar._s = bar.classList.contains('stuck'); requestAnimationFrame(function () { move(true); }); } }, { passive: true });
+    addEventListener('resize', function () { move(true); }); document.addEventListener('wme-stuck', function () { requestAnimationFrame(function () { move(true); }); });  // the bar changed shape, so the pill moves with it
     move(true);
   }
 })();
@@ -661,6 +674,21 @@ ALL_MAP_JS = """<script>""" + WHEEL_JS + """
     var map = L.map(el, { scrollWheelZoom: false, tap: true, zoomSnap: .5 }).fitBounds([[50.0, -6.2], [58.7, 1.8]]);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
     wmeWheel(map, el);
+    var g = box.dataset.grid ? JSON.parse(box.dataset.grid) : null, all = [];
+    if (g) {  // new cables, lines and substations: under the dots, dashed until they're being built
+      var pop = function (name, page, text) { return (page ? '<a href="' + page + '"><b>' : '<b>') + name.replace(/</g, '&lt;') + (page ? '</b></a><br>' : '</b><br>') + text; };
+      g.lines.forEach(function (l) {
+        var m = L.polyline(l[0], { color: g.c, weight: 3.5, opacity: l[3] ? .95 : .7, dashArray: l[3] ? null : '7 7' });
+        var wide = L.polyline(l[0], { color: g.c, weight: 18, opacity: 0 });  // easier to tap than a thin line
+        [m, wide].forEach(function (x) { x.bindPopup(pop(l[1], l[2], l[4])); x.fuel = 'grid'; dots.push(x); x.addTo(map); });
+        all = all.concat(l[0]);
+      });
+      g.subs.forEach(function (s) {
+        var m = L.marker([s[0], s[1]], { title: s[2], icon: L.divIcon({ className: 'subicon', iconSize: [13, 13], html: '<i style="background:' + (s[4] ? g.c : '#fff') + ';border-color:' + (s[4] ? '#fff' : g.c) + '"></i>' }) });
+        m.bindPopup(pop(s[2], s[3], s[5])); m.fuel = 'grid'; dots.push(m); m.addTo(map);
+      });
+      if (box.dataset.fit) map.fitBounds(all, { padding: [24, 24] });
+    }
     d.forEach(function (p) {  // lat, lon, name, slug, colour, MW for the dot size, faded?, kind, pop-up line (already escaped)
       var on = !p[6], m = L.circleMarker([p[0], p[1]], { radius: p[5] > 0 ? 4 + 14 * Math.sqrt(p[5] / d.top) : 4, color: on ? '#fff' : p[4], weight: on ? 1.5 : 2,
         fillColor: p[4], fillOpacity: on ? .9 : .2 }).bindPopup((p[3] ? '<a href="' + (p[3].charAt(0) == '/' ? p[3] : '/station/' + p[3] + '/') + '"><b>' : '<b>') + p[2].replace(/</g, '&lt;') + (p[3] ? '</b></a><br>' : '</b><br>') + p[8]);
@@ -880,6 +908,8 @@ PAGE_CSS = """  .filters { display: grid !important; grid-template-columns: repe
   .filters.stuck { position: fixed; top: 0; margin: 0 !important; grid-template-columns: repeat(6, 1fr); box-shadow: 0 6px 10px -8px rgba(0,0,0,.35); }
   .filters.stuck button { display: flex !important; justify-content: center; padding: 8px 0 !important; } .filters.stuck button b, .filters.stuck button span { display: none; }
   .filters.stuck button[data-f=all] svg { display: none; } .filters.stuck button[data-f=all] b { display: block; align-self: center; }
+  .filters .gridbtn { grid-column: 1 / -1; } .filters.stuck .gridbtn { grid-column: auto; } .filters.stuck:has(.gridbtn) { grid-template-columns: repeat(7, 1fr); }
+  .subicon { background: none; border: 0; } .subicon i { display: block; box-sizing: border-box; width: 13px; height: 13px; border: 2px solid; }
   table.rank { scroll-margin-top: 60px; }
   .filters button { display: grid !important; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 6px; align-items: center; text-align: left;
     padding: 6px 8px !important; border-radius: 12px !important; font-size: .88rem !important; min-width: 0; line-height: 1.15; }

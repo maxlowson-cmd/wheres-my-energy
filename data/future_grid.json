@@ -1,0 +1,1032 @@
+{
+ "note": "New high-voltage cables, overhead lines and substations being built or planned. futuregrid.py puts them on /future/ and gives each line or cable a page. Stages: building, approved, planning (an application is in), proposed. 'parts' is the route in order: 'land' or 'sea', then [lat, lon] points. Where osm is true the line follows an existing one from OpenStreetMap (data/lines.json); the rest are drawn through the places each project's own documents name, so they are approximate. Leave km or due as null when it isn't published. Check each source when the news moves.",
+ "checked": "2026-12-23",
+ "lines": [
+  {
+   "name": "Eastern Green Link 1",
+   "kind": "undersea",
+   "stage": "building",
+   "who": "SP Energy Networks and National Grid",
+   "from": "Torness, East Lothian",
+   "to": "Hawthorn Pit, County Durham",
+   "km": 196,
+   "size": "2 GW",
+   "gw": 2,
+   "due": "2029",
+   "note": "An undersea cable down the North Sea coast, carrying Scottish wind power south and power north when Scotland needs it. Building started in February 2025.",
+   "source": "https://en.wikipedia.org/wiki/Eastern_Green_Links",
+   "osm": false,
+   "parts": [
+    [
+     "land",
+     [
+      [55.968, -2.408], [55.958, -2.35]
+     ]
+    ],
+    [
+     "sea",
+     [
+      [55.958, -2.35], [56.0, -2.2], [55.85, -1.85], [55.6, -1.45], [55.3, -1.3], [55.0, -1.22], [54.86, -1.22], [54.852, -1.338]
+     ]
+    ],
+    [
+     "land",
+     [
+      [54.852, -1.338], [54.8, -1.36]
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "Eastern Green Link 2",
+   "kind": "undersea",
+   "stage": "building",
+   "who": "SSEN Transmission and National Grid",
+   "from": "Peterhead, Aberdeenshire",
+   "to": "Drax, North Yorkshire",
+   "km": 505,
+   "size": "2 GW",
+   "gw": 2,
+   "due": "2029",
+   "note": "National Grid calls it the UK's biggest electricity transmission project. Both converter stations are going up, and the undersea cable comes next.",
+   "source": "https://www.nationalgrid.com/two-years-construction-marked-uks-biggest-electricity-transmission-project-egl2",
+   "osm": false,
+   "parts": [
+    [
+     "land",
+     [
+      [57.462, -1.808], [57.472, -1.782]
+     ]
+    ],
+    [
+     "sea",
+     [
+      [57.472, -1.782], [57.4, -1.45], [57.0, -1.15], [56.5, -1.0], [56.0, -0.85], [55.5, -0.75], [55.0, -0.55], [54.5, -0.2], [54.2, 0.05], [54.07, -0.08], [54.031, -0.198]
+     ]
+    ],
+    [
+     "land",
+     [
+      [54.031, -0.198], [53.9, -0.45], [53.8, -0.75], [53.736, -0.995]
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "Eastern Green Link 3",
+   "kind": "undersea",
+   "stage": "planning",
+   "who": "SSEN Transmission and National Grid",
+   "from": "Longside, Aberdeenshire",
+   "to": "Walpole, Norfolk",
+   "km": 680,
+   "size": "2 GW",
+   "gw": 2,
+   "due": "2033",
+   "note": "A third undersea link from Scotland. It has its marine licence for Scottish waters, and the English plans were accepted for examination in November 2026.",
+   "source": "https://offshore-energy.biz/2026/11/13/marine-license-granted-for-one-of-uks-largest-power-projects",
+   "osm": false,
+   "parts": [
+    [
+     "land",
+     [
+      [57.505, -1.89], [57.46, -1.8]
+     ]
+    ],
+    [
+     "sea",
+     [
+      [57.46, -1.78], [57.2, -1.1], [56.5, -0.5], [55.5, -0.1], [54.8, 0.4], [54.2, 0.7], [53.7, 0.8], [53.275, 0.345]
+     ]
+    ],
+    [
+     "land",
+     [
+      [53.272, 0.325], [53.264, 0.263], [53.18, 0.13], [53.039, 0.016], [52.973, -0.114], [52.86, -0.03], [52.79, 0.1], [52.73, 0.185]
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "Eastern Green Link 4",
+   "kind": "undersea",
+   "stage": "planning",
+   "who": "SP Energy Networks and National Grid",
+   "from": "Westfield, Fife",
+   "to": "Walpole, Norfolk",
+   "km": null,
+   "size": "2 GW",
+   "gw": 2,
+   "due": "2033 to 2034",
+   "note": "An undersea link from Fife, coming ashore at Kinghorn at one end and near Anderby Creek at the other. The English plans were accepted for examination in November 2026.",
+   "source": "https://www.spenergynetworks.co.uk/pages/egl4_faqs.aspx",
+   "osm": false,
+   "parts": [
+    [
+     "land",
+     [
+      [56.166, -3.31], [56.103, -3.26], [56.075, -3.18]
+     ]
+    ],
+    [
+     "sea",
+     [
+      [56.06, -3.165], [56.08, -2.9], [56.15, -2.4], [55.95, -1.7], [55.4, -0.9], [54.8, -0.1], [54.3, 0.35], [53.7, 0.6], [53.268, 0.345]
+     ]
+    ],
+    [
+     "land",
+     [
+      [53.266, 0.325], [53.258, 0.26], [53.17, 0.12], [53.03, 0.005], [52.965, -0.12], [52.85, -0.04], [52.78, 0.09], [52.725, 0.18]
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "Eastern Green Link 5",
+   "kind": "undersea",
+   "stage": "proposed",
+   "who": "National Grid",
+   "from": "Scotland",
+   "to": "Bilsby, Lincolnshire",
+   "km": null,
+   "size": "2 GW",
+   "gw": 2,
+   "due": "2035",
+   "note": "A fifth undersea link. Where it starts in Scotland is not settled, so the map shows only the part in English waters. The planning application is due in early 2027.",
+   "source": "https://www.nationalgrid.com/the-great-grid-upgrade/eastern-green-link-5",
+   "osm": false,
+   "parts": [
+    [
+     "sea",
+     [
+      [55.75, 0.2], [55.2, 0.5], [54.6, 0.9], [54.1, 1.1], [53.7, 1.0], [53.285, 0.35]
+     ]
+    ],
+    [
+     "land",
+     [
+      [53.28, 0.325], [53.275, 0.25], [53.27, 0.215]
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "Sea Link",
+   "kind": "undersea",
+   "stage": "approved",
+   "who": "National Grid",
+   "from": "Friston, Suffolk",
+   "to": "Minster, Kent",
+   "km": 138,
+   "size": "2 GW",
+   "gw": 2,
+   "due": "2031",
+   "note": "It can send power either way, whichever end needs it. It got the go-ahead on 30 October 2026 and building starts in early 2027.",
+   "source": "https://www.nationalgrid.com/the-great-grid-upgrade/sea-link",
+   "osm": false,
+   "parts": [
+    [
+     "land",
+     [
+      [52.196, 1.515], [52.208, 1.51], [52.19, 1.56], [52.175, 1.6]
+     ]
+    ],
+    [
+     "sea",
+     [
+      [52.172, 1.63], [52.0, 1.75], [51.7, 1.65], [51.45, 1.62], [51.32, 1.5], [51.3, 1.425]
+     ]
+    ],
+    [
+     "land",
+     [
+      [51.3, 1.42], [51.312, 1.37], [51.33, 1.33]
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "Norwich to Tilbury",
+   "kind": "overhead",
+   "stage": "planning",
+   "who": "National Grid",
+   "from": "Norwich, Norfolk",
+   "to": "Tilbury, Essex",
+   "km": 180,
+   "size": "400,000 volts",
+   "gw": null,
+   "due": null,
+   "note": "A new line to bring North Sea wind power towards London and the South East, with about 21 km of it underground. A decision is due in early 2027.",
+   "source": "https://www.nationalgrid.com/electricity-transmission/network-and-infrastructure/infrastructure-projects/norwich-to-tilbury",
+   "osm": false,
+   "parts": [
+    [
+     "land",
+     [
+      [52.575, 1.271], [52.577, 1.284], [52.531, 1.227], [52.5, 1.17], [52.464, 1.125], [52.385, 1.075], [52.354, 1.05], [52.335, 1.07], [52.31, 1.055], [52.29, 1.045], [52.228, 1.066], [52.18, 1.045], [52.15, 1.05], [52.12, 1.0], [52.081, 1.038], [52.073, 1.062], [52.045, 1.055], [52.0, 0.985], [51.975, 0.985], [51.96, 0.96], [51.945, 1.0], [51.93, 1.02], [51.935, 0.98], [51.935, 0.92], [51.925, 0.87], [51.905, 0.8], [51.898, 0.786], [51.89, 0.745], [51.861, 0.687], [51.848, 0.621], [51.835, 0.591], [51.8, 0.465], [51.77, 0.445], [51.735, 0.41], [51.7, 0.405], [51.665, 0.41], [51.605, 0.408], [51.56, 0.38], [51.525, 0.39], [51.5, 0.385]
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "Bramford to Twinstead",
+   "kind": "overhead",
+   "stage": "building",
+   "who": "National Grid",
+   "from": "Bramford, Suffolk",
+   "to": "Twinstead, Essex",
+   "km": 29,
+   "size": "400,000 volts",
+   "gw": null,
+   "due": "2029",
+   "note": "A new line across the Suffolk and Essex border: about 18 km on pylons and 11 km underground, some of it through Dedham Vale.",
+   "source": "https://www.nationalgrid.com/the-great-grid-upgrade/bramford-to-twinstead",
+   "osm": false,
+   "parts": [
+    [
+     "land",
+     [
+      [52.073, 1.062], [52.06, 1.057], [52.049, 1.036], [52.02, 0.955], [52.007, 0.902], [52.005, 0.845], [51.995, 0.79], [51.985, 0.732], [51.99, 0.7]
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "Yorkshire GREEN",
+   "kind": "overhead",
+   "stage": "building",
+   "who": "National Grid",
+   "from": "Shipton, North Yorkshire",
+   "to": "Monk Fryston, North Yorkshire",
+   "km": null,
+   "size": "400,000 volts",
+   "gw": null,
+   "due": "2027 to 2028",
+   "note": "New lines and pylons north-west of York, stronger wires on 28 km of existing line, and two new substations. All 33 new pylons are up.",
+   "source": "https://www.nationalgrid.com/the-great-grid-upgrade/yorkshire-green",
+   "osm": true,
+   "parts": [
+    [
+     "land",
+     [
+      [54.032, -1.138], [54.021, -1.161], [53.995, -1.156], [54.0037, -1.2174], [53.9782, -1.2316], [53.9617, -1.2508], [53.883, -1.2845], [53.858, -1.3079], [53.8088, -1.286], [53.7763, -1.2873], [53.759, -1.2782], [53.7573, -1.2676]
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "North Humber to High Marnham",
+   "kind": "overhead",
+   "stage": "planning",
+   "who": "National Grid",
+   "from": "Birkhill Wood, near Hull",
+   "to": "High Marnham, Nottinghamshire",
+   "km": 90,
+   "size": "400,000 volts",
+   "gw": null,
+   "due": "2031",
+   "note": "A new line to carry wind power from the Humber into the Midlands. The plans were accepted for examination in November 2026.",
+   "source": "https://www.constructionenquirer.com/2026/11/13/550m-humber-to-midlands-pylon-project-clears-first-hurdle/",
+   "osm": false,
+   "parts": [
+    [
+     "land",
+     [
+      [53.807, -0.415], [53.785, -0.445], [53.782, -0.51], [53.765, -0.575], [53.75, -0.605], [53.735, -0.664], [53.725, -0.73], [53.698, -0.755], [53.66, -0.73], [53.635, -0.765], [53.606, -0.805], [53.55, -0.8], [53.493, -0.8], [53.475, -0.845], [53.443, -0.865], [53.42, -0.83], [53.365, -0.845], [53.355, -0.82], [53.3, -0.81], [53.24, -0.785], [53.226, -0.794]
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "Brinsworth to High Marnham upgrade",
+   "kind": "upgrade",
+   "stage": "planning",
+   "who": "National Grid",
+   "from": "Brinsworth, South Yorkshire",
+   "to": "High Marnham, Nottinghamshire",
+   "km": null,
+   "size": "400,000 volts, up from 275,000",
+   "gw": 3,
+   "due": "2029",
+   "note": "Existing lines get stepped up to a higher voltage, so the same route carries about 3 GW more between the North and the Midlands. All three new substations have planning permission.",
+   "source": "https://www.nationalgrid.com/electricity-transmission/network-and-infrastructure/infrastructure-projects/brinsworth-high-marnham-uprating",
+   "osm": true,
+   "parts": [
+    [
+     "land",
+     [
+      [53.4005, -1.3511], [53.3983, -1.3384], [53.3867, -1.3281], [53.3729, -1.3347], [53.3307, -1.3268], [53.2926, -1.3382], [53.2629, -1.3343], [53.2496, -1.3627], [53.236, -1.3701], [53.2274, -1.388], [53.2216, -1.3894], [53.2117, -1.3758], [53.2072, -1.3062], [53.1897, -1.2237], [53.1924, -1.1965], [53.1801, -1.0767], [53.1805, -1.0599], [53.1918, -1.0309], [53.1762, -0.9662], [53.1944, -0.8851], [53.2138, -0.8448], [53.2258, -0.7945]
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "Chesterfield to Willington",
+   "kind": "overhead",
+   "stage": "proposed",
+   "who": "National Grid",
+   "from": "Chesterfield, Derbyshire",
+   "to": "Willington, Derbyshire",
+   "km": 60,
+   "size": "400,000 volts",
+   "gw": null,
+   "due": "2031",
+   "note": "A new line through Derbyshire to move more power into the Midlands. The planning application is expected in 2027.",
+   "source": "https://www.nationalgrid.com/the-great-grid-upgrade/chesterfield-to-willington/frequently-asked-questions",
+   "osm": false,
+   "parts": [
+    [
+     "land",
+     [
+      [53.223, -1.389], [53.155, -1.345], [53.1, -1.36], [53.04, -1.375], [52.98, -1.4], [52.93, -1.385], [52.88, -1.4], [52.855, -1.47], [52.856, -1.545]
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "Grimsby to Walpole",
+   "kind": "overhead",
+   "stage": "proposed",
+   "who": "National Grid",
+   "from": "Grimsby, Lincolnshire",
+   "to": "Walpole, Norfolk",
+   "km": 140,
+   "size": "400,000 volts",
+   "gw": null,
+   "due": "2033",
+   "note": "A new line down Lincolnshire that would connect offshore wind farms and undersea cables to the rest of the country. The planning application is expected in summer 2027.",
+   "source": "https://www.nationalgrid.com/the-great-grid-upgrade/grimsby-to-walpole",
+   "osm": false,
+   "parts": [
+    [
+     "land",
+     [
+      [53.572, -0.145], [53.54, -0.15], [53.508, -0.125], [53.495, -0.1], [53.467, -0.056], [53.454, -0.01], [53.417, 0.015], [53.4, 0.065], [53.36, 0.06], [53.285, 0.13], [53.283, 0.17], [53.275, 0.215], [53.237, 0.235], [53.214, 0.24], [53.161, 0.225], [53.115, 0.17], [53.102, 0.068], [53.038, -0.04], [53.0, -0.1], [52.92, -0.12], [52.83, -0.11], [52.8, -0.115], [52.785, -0.09], [52.77, -0.02], [52.755, 0.02], [52.72, 0.115], [52.728, 0.17]
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "Weston Marsh to East Leicestershire",
+   "kind": "overhead",
+   "stage": "proposed",
+   "who": "National Grid",
+   "from": "Weston Marsh, Lincolnshire",
+   "to": "Wartnaby, Leicestershire",
+   "km": 60,
+   "size": "400,000 volts",
+   "gw": null,
+   "due": null,
+   "note": "A new line to carry power from the Lincolnshire coast into the East Midlands. The planning application is expected in 2028.",
+   "source": "https://www.nationalgrid.com/the-great-grid-upgrade/weston-marsh-to-east-leicestershire",
+   "osm": false,
+   "parts": [
+    [
+     "land",
+     [
+      [52.83, -0.11], [52.837, -0.144], [52.835, -0.25], [52.828, -0.36], [52.803, -0.374], [52.812, -0.41], [52.82, -0.5], [52.794, -0.533], [52.77, -0.62], [52.78, -0.78], [52.802, -0.946]
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "Cross Border Connection",
+   "kind": "overhead",
+   "stage": "proposed",
+   "who": "SP Energy Networks and National Grid",
+   "from": "Lauder, Scottish Borders",
+   "to": "Carlisle, Cumbria",
+   "km": null,
+   "size": "400,000 volts",
+   "gw": null,
+   "due": "2033",
+   "note": "A new line between Scotland and England, on top of the two big pylon routes that cross the border today. Planning applications are expected in 2028.",
+   "source": "https://www.spenergynetworks.co.uk/userfiles/file/CBC-Proposed_Route_Option_Report.pdf",
+   "osm": false,
+   "parts": [
+    [
+     "land",
+     [
+      [55.705, -2.8], [55.68, -2.875], [55.625, -3.03], [55.5, -3.08], [55.44, -3.07], [55.385, -2.99], [55.355, -2.935], [55.255, -2.74], [55.2, -2.76], [55.14, -2.79], [55.05, -2.88], [54.95, -2.92]
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "Beauly to Denny upgrade",
+   "kind": "upgrade",
+   "stage": "building",
+   "who": "SSEN Transmission",
+   "from": "Beauly, Highland",
+   "to": "Denny, Falkirk",
+   "km": null,
+   "size": "400,000 volts on both sides, up from 275,000 on one",
+   "gw": null,
+   "due": "2029",
+   "note": "The pylons are already there. Raising one side to a higher voltage lets the same line carry more Highland wind and hydro south. Early work has started at the Bingally and Fort Augustus substations.",
+   "source": "https://www.sse.com/media/jufdibx4/hy26-27-interim-results-statement.pdf",
+   "osm": true,
+   "parts": [
+    [
+     "land",
+     [
+      [57.4664, -4.4953], [57.4026, -4.6016], [57.4, -4.6261], [57.3589, -4.6761], [57.3236, -4.7799], [57.2575, -4.8308], [57.1941, -4.8211], [57.1566, -4.765], [57.1499, -4.7378], [57.1286, -4.6999], [57.071, -4.6713], [57.054, -4.6346], [57.0479, -4.581], [57.0348, -4.5582], [57.0232, -4.4278], [57.0181, -4.4149], [56.9778, -4.3964], [56.9791, -4.345], [56.9653, -4.2808], [56.9664, -4.2487], [56.9433, -4.2226], [56.8754, -4.2558], [56.8435, -4.2353], [56.8196, -4.1785], [56.8114, -4.1076], [56.78, -4.0843], [56.7374, -4.0939], [56.6944, -4.0067], [56.6295, -4.0039], [56.608, -3.9649], [56.5994, -3.9172], [56.5814, -3.9244], [56.5614, -3.8882], [56.5393, -3.8774], [56.5137, -3.8182], [56.4905, -3.7904], [56.4734, -3.7891], [56.4484, -3.7552], [56.39, -3.7871], [56.3495, -3.8276], [56.335, -3.8178], [56.3225, -3.8224], [56.2911, -3.9237], [56.2567, -3.9599], [56.2374, -3.9646], [56.1997, -3.9012], [56.1606, -3.9143], [56.1159, -3.8843], [56.1009, -3.8867], [56.0859, -3.8425], [56.0674, -3.8486], [56.0548, -3.8632], [56.0507, -3.8845], [56.0405, -3.889]
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "Beauly to Peterhead",
+   "kind": "overhead",
+   "stage": "planning",
+   "who": "SSEN Transmission",
+   "from": "Beauly, Highland",
+   "to": "Peterhead, Aberdeenshire",
+   "km": 186,
+   "size": "400,000 volts",
+   "gw": null,
+   "due": "2030",
+   "note": "A new line across the north-east of Scotland, linking onshore and offshore wind farms. Hearings have finished and a decision comes after a report in early 2027.",
+   "source": "https://www.highland.gov.uk/download/meetings/id/87110/6.1%202503986S37%20Beauly%20to%20Peterhead%20400kV",
+   "osm": false,
+   "parts": [
+    [
+     "land",
+     [
+      [57.45, -4.53], [57.455, -4.42], [57.44, -4.3], [57.42, -4.22], [57.44, -4.11], [57.455, -3.98], [57.47, -3.87], [57.475, -3.73], [57.54, -3.55], [57.568, -3.394], [57.57, -3.17], [57.55, -2.99], [57.5, -2.8], [57.51, -2.5], [57.52, -2.3], [57.505, -2.13], [57.505, -1.89]
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "Spittal to Beauly",
+   "kind": "overhead",
+   "stage": "planning",
+   "who": "SSEN Transmission",
+   "from": "Spittal, Caithness",
+   "to": "Beauly, Highland",
+   "km": 173,
+   "size": "400,000 volts",
+   "gw": null,
+   "due": "2030",
+   "note": "A new line down the far north of Scotland, to carry its wind power south. Hearings were held in November and December 2026.",
+   "source": "https://www.ssen-transmission.co.uk/globalassets/projects/spittal---loch-buidhe---beauly-section-37-application/planning-statement/supporting-document---planning-statement.pdf",
+   "osm": false,
+   "parts": [
+    [
+     "land",
+     [
+      [58.482, -3.44], [58.39, -3.5], [58.26, -3.5], [58.19, -3.56], [58.12, -3.72], [58.058, -3.861], [57.985, -4.03], [57.935, -4.2], [57.92, -4.35], [57.888, -4.437], [57.75, -4.47], [57.614, -4.548], [57.55, -4.58], [57.45, -4.53]
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "Kintore to Tealing",
+   "kind": "overhead",
+   "stage": "planning",
+   "who": "SSEN Transmission",
+   "from": "Kintore, Aberdeenshire",
+   "to": "Tealing, Angus",
+   "km": 105,
+   "size": "400,000 volts",
+   "gw": null,
+   "due": "2030",
+   "note": "A new line to carry wind power from Aberdeenshire towards central Scotland. Hearings have finished and a decision comes after a report in early 2027.",
+   "source": "https://www.ssen-transmission.co.uk/globalassets/projects/kintore-to-tealing-400kv-ohl-section-37-application/non-technical-summary/non-technical-summary.pdf",
+   "osm": false,
+   "parts": [
+    [
+     "land",
+     [
+      [57.225, -2.39], [57.14, -2.41], [57.065, -2.39], [56.975, -2.34], [56.9, -2.42], [56.85, -2.5], [56.76, -2.68], [56.665, -2.9], [56.6, -2.96], [56.53, -2.99]
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "Spittal to Peterhead cable",
+   "kind": "undersea",
+   "stage": "building",
+   "who": "SSEN Transmission",
+   "from": "Spittal, Caithness",
+   "to": "Peterhead, Aberdeenshire",
+   "km": 203,
+   "size": "2 GW",
+   "gw": 2,
+   "due": "Around 2030",
+   "note": "A cable across the Moray Firth that gives northern wind power a second way south. 166 km of it is under the sea.",
+   "source": "https://www.johnogroat-journal.co.uk/news/subsea-cable-works-on-spittal-peterhead-link-get-under-way-426500/",
+   "osm": false,
+   "parts": [
+    [
+     "land",
+     [
+      [58.482, -3.44], [58.5, -3.25], [58.505, -3.13]
+     ]
+    ],
+    [
+     "sea",
+     [
+      [58.505, -3.08], [58.35, -2.85], [58.0, -2.3], [57.75, -1.9], [57.625, -1.8]
+     ]
+    ],
+    [
+     "land",
+     [
+      [57.61, -1.84], [57.55, -1.88], [57.505, -1.89]
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "Western Isles link",
+   "kind": "undersea",
+   "stage": "building",
+   "who": "SSEN Transmission",
+   "from": "Stornoway, Isle of Lewis",
+   "to": "Beauly, Highland",
+   "km": 164,
+   "size": "1.8 GW",
+   "gw": 1.8,
+   "due": null,
+   "note": "A cable that connects Lewis's wind to the mainland: about 81 km under the Minch and 83 km underground. Main building work on Lewis began in November 2026.",
+   "source": "https://www.offshore-energy.biz/2026/11/11/main-construction-starts-on-central-part-of-interconnection-between-western-isles-and-uk",
+   "osm": false,
+   "parts": [
+    [
+     "land",
+     [
+      [58.185, -6.43], [58.185, -6.38]
+     ]
+    ],
+    [
+     "sea",
+     [
+      [58.18, -6.33], [58.08, -6.0], [57.97, -5.6], [57.9, -5.37]
+     ]
+    ],
+    [
+     "land",
+     [
+      [57.855, -5.25], [57.8, -5.12], [57.74, -4.98], [57.66, -4.78], [57.58, -4.65], [57.5, -4.6], [57.45, -4.53]
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "Orkney link",
+   "kind": "undersea",
+   "stage": "building",
+   "who": "SSEN Transmission",
+   "from": "Finstown, Orkney",
+   "to": "Dounreay, Caithness",
+   "km": 67,
+   "size": "220 MW",
+   "gw": 0.22,
+   "due": "2028",
+   "note": "Orkney's first cable to the national high-voltage grid. The land cable is in, and the undersea cable goes down in 2027.",
+   "source": "https://theorkneynews.scot/2026/12/12/orkney-link-project-on-track-for-energisation-in-2028/",
+   "osm": false,
+   "parts": [
+    [
+     "land",
+     [
+      [59.0, -3.13], [58.975, -3.25], [58.962, -3.33]
+     ]
+    ],
+    [
+     "sea",
+     [
+      [58.95, -3.36], [58.9, -3.5], [58.75, -3.7], [58.6, -3.745]
+     ]
+    ],
+    [
+     "land",
+     [
+      [58.585, -3.745], [58.572, -3.75]
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "Skye upgrade",
+   "kind": "overhead",
+   "stage": "building",
+   "who": "SSEN Transmission",
+   "from": "Fort Augustus, Highland",
+   "to": "Ardmore, Isle of Skye",
+   "km": 160,
+   "size": "132,000 volts",
+   "gw": null,
+   "due": "2030",
+   "note": "A stronger line replaces the old one to Skye, which is already full. About 15 km goes underground past the Cuillin Hills.",
+   "source": "https://www.sse.com/news-and-views/2025/05/critical-skye-electricity-transmission-upgrade-granted-planning-consent/",
+   "osm": false,
+   "parts": [
+    [
+     "land",
+     [
+      [57.136, -4.717], [57.069, -4.824], [57.07, -5.1], [57.1, -5.37], [57.2, -5.58], [57.225, -5.665], [57.235, -5.9], [57.3, -6.13], [57.4, -6.27], [57.465, -6.42], [57.54, -6.62]
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "Argyll upgrade",
+   "kind": "overhead",
+   "stage": "building",
+   "who": "SSEN Transmission",
+   "from": "Dalmally, Argyll",
+   "to": "Inveraray, Argyll",
+   "km": 22,
+   "size": "275,000 volts",
+   "gw": null,
+   "due": null,
+   "note": "Two new lines meet at a new substation near Loch Awe, making room for about 1 GW of renewable power in Argyll. More than half of the first line's 47 pylons are up.",
+   "source": "https://www.ssen-transmission.co.uk/news/news--views/2026/3/first-tower-erected-on-new-creag-dhubh--inveraray-line-powering-argyll-and-kintyres-clean-energy-future/",
+   "osm": false,
+   "parts": [
+    [
+     "land",
+     [
+      [56.41, -4.93], [56.385, -4.99], [56.335, -5.07], [56.29, -5.06], [56.24, -5.085]
+     ]
+    ]
+   ]
+  }
+ ],
+ "substations": [
+  {
+   "name": "Netherton Hub",
+   "lat": 57.505,
+   "lon": -1.89,
+   "stage": "building",
+   "line": "Spittal to Peterhead cable",
+   "where": "near Longside, Aberdeenshire",
+   "source": "https://www.ssen-transmission.co.uk/news/news--views/2026/10/handover-marks-start-of-main-construction-at-netherton-hub/",
+   "serves": null
+  },
+  {
+   "name": "Banniskirk Hub",
+   "lat": 58.482,
+   "lon": -3.44,
+   "stage": "building",
+   "line": "Spittal to Peterhead cable",
+   "where": "near Spittal, Caithness",
+   "source": "https://www.sse.com/media/jufdibx4/hy26-27-interim-results-statement.pdf",
+   "serves": null
+  },
+  {
+   "name": "Lewis Hub",
+   "lat": 58.185,
+   "lon": -6.43,
+   "stage": "building",
+   "line": "Western Isles link",
+   "where": "Arnish Moor, near Stornoway",
+   "source": "https://www.offshore-energy.biz/2026/11/11/main-construction-starts-on-central-part-of-interconnection-between-western-isles-and-uk",
+   "serves": null
+  },
+  {
+   "name": "Finstown",
+   "lat": 59.0,
+   "lon": -3.13,
+   "stage": "building",
+   "line": "Orkney link",
+   "where": "Finstown, Orkney",
+   "source": "https://theorkneynews.scot/2026/12/12/orkney-link-project-on-track-for-energisation-in-2028/",
+   "serves": null
+  },
+  {
+   "name": "Dounreay West",
+   "lat": 58.572,
+   "lon": -3.75,
+   "stage": "building",
+   "line": "Orkney link",
+   "where": "Dounreay, Caithness",
+   "source": "https://theorkneynews.scot/2026/12/12/orkney-link-project-on-track-for-energisation-in-2028/",
+   "serves": null
+  },
+  {
+   "name": "Creag Dhubh",
+   "lat": 56.335,
+   "lon": -5.07,
+   "stage": "building",
+   "line": "Argyll upgrade",
+   "where": "near Cladich, Argyll",
+   "source": "https://www.ssen-transmission.co.uk/news/news--views/2026/3/first-tower-erected-on-new-creag-dhubh--inveraray-line-powering-argyll-and-kintyres-clean-energy-future/",
+   "serves": null
+  },
+  {
+   "name": "Bingally",
+   "lat": 57.324,
+   "lon": -4.78,
+   "stage": "building",
+   "line": "Beauly to Denny upgrade",
+   "where": "near Tomich, Highland",
+   "source": "https://www.sse.com/media/jufdibx4/hy26-27-interim-results-statement.pdf",
+   "serves": null
+  },
+  {
+   "name": "Greens",
+   "lat": 57.52,
+   "lon": -2.3,
+   "stage": "building",
+   "line": "Beauly to Peterhead",
+   "where": "near New Deer, Aberdeenshire",
+   "source": "https://www.sse.com/media/jufdibx4/hy26-27-interim-results-statement.pdf",
+   "serves": null
+  },
+  {
+   "name": "Cambushinnie",
+   "lat": 56.262,
+   "lon": -3.948,
+   "stage": "approved",
+   "line": "Beauly to Denny upgrade",
+   "where": "near Braco, Perth and Kinross",
+   "source": "https://www.sse.com/media/jufdibx4/hy26-27-interim-results-statement.pdf",
+   "serves": null
+  },
+  {
+   "name": "Fanellan",
+   "lat": 57.45,
+   "lon": -4.53,
+   "stage": "planning",
+   "line": "Beauly to Peterhead",
+   "where": "near Beauly, Highland",
+   "source": "https://www.highland.gov.uk/download/meetings/id/87965/4.%20Major%20Apps%20Report%20Dec%202026",
+   "serves": null
+  },
+  {
+   "name": "Carnaig",
+   "lat": 57.935,
+   "lon": -4.2,
+   "stage": "planning",
+   "line": "Spittal to Beauly",
+   "where": "near Loch Buidhe, Sutherland",
+   "source": "https://www.sse.com/media/jufdibx4/hy26-27-interim-results-statement.pdf",
+   "serves": null
+  },
+  {
+   "name": "Hurlie",
+   "lat": 56.975,
+   "lon": -2.34,
+   "stage": "planning",
+   "line": "Kintore to Tealing",
+   "where": "Fetteresso Forest, west of Stonehaven",
+   "source": "https://www.sse.com/media/jufdibx4/hy26-27-interim-results-statement.pdf",
+   "serves": null
+  },
+  {
+   "name": "Emmock",
+   "lat": 56.53,
+   "lon": -2.99,
+   "stage": "planning",
+   "line": "Kintore to Tealing",
+   "where": "near Tealing, Angus",
+   "source": "https://www.sse.com/media/jufdibx4/hy26-27-interim-results-statement.pdf",
+   "serves": null
+  },
+  {
+   "name": "Gala North",
+   "lat": 55.705,
+   "lon": -2.8,
+   "stage": "proposed",
+   "line": "Cross Border Connection",
+   "where": "near Lauder, Scottish Borders",
+   "source": "https://www.nationalgrid.com/document/566576/download",
+   "serves": null
+  },
+  {
+   "name": "Carlisle",
+   "lat": 54.95,
+   "lon": -2.92,
+   "stage": "proposed",
+   "line": "Cross Border Connection",
+   "where": "near Carlisle, Cumbria",
+   "source": "https://www.nationalgrid.com/document/566576/download",
+   "serves": null
+  },
+  {
+   "name": "Overton",
+   "lat": 53.995,
+   "lon": -1.156,
+   "stage": "building",
+   "line": "Yorkshire GREEN",
+   "where": "north-west of York",
+   "source": "https://www.nationalgrid.com/the-great-grid-upgrade/yorkshire-green",
+   "serves": null
+  },
+  {
+   "name": "Monk Fryston",
+   "lat": 53.757,
+   "lon": -1.268,
+   "stage": "building",
+   "line": "Yorkshire GREEN",
+   "where": "North Yorkshire",
+   "source": "https://www.nationalgrid.com/the-great-grid-upgrade/yorkshire-green",
+   "serves": null
+  },
+  {
+   "name": "Birkhill Wood",
+   "lat": 53.807,
+   "lon": -0.415,
+   "stage": "approved",
+   "line": "North Humber to High Marnham",
+   "where": "near Cottingham, East Riding of Yorkshire",
+   "source": "https://www.constructionenquirer.com/2026/11/13/550m-humber-to-midlands-pylon-project-clears-first-hurdle/",
+   "serves": null
+  },
+  {
+   "name": "High Marnham",
+   "lat": 53.226,
+   "lon": -0.794,
+   "stage": "approved",
+   "line": "North Humber to High Marnham",
+   "where": "Nottinghamshire",
+   "source": "https://www.constructionenquirer.com/2026/11/13/550m-humber-to-midlands-pylon-project-clears-first-hurdle/",
+   "serves": null
+  },
+  {
+   "name": "Long Lane",
+   "lat": 53.4,
+   "lon": -1.351,
+   "stage": "approved",
+   "line": "Brinsworth to High Marnham upgrade",
+   "where": "Brinsworth, South Yorkshire",
+   "source": "https://www.nationalgrid.com/electricity-transmission/network-and-infrastructure/infrastructure-projects/brinsworth-high-marnham-uprating",
+   "serves": null
+  },
+  {
+   "name": "Chesterfield",
+   "lat": 53.223,
+   "lon": -1.389,
+   "stage": "approved",
+   "line": "Brinsworth to High Marnham upgrade",
+   "where": "near Chesterfield, Derbyshire",
+   "source": "https://www.nationalgrid.com/electricity-transmission/network-and-infrastructure/infrastructure-projects/brinsworth-high-marnham-uprating",
+   "serves": null
+  },
+  {
+   "name": "Grimsby West",
+   "lat": 53.572,
+   "lon": -0.145,
+   "stage": "proposed",
+   "line": "Grimsby to Walpole",
+   "where": "west of Grimsby, Lincolnshire",
+   "source": "https://www.nationalgrid.com/the-great-grid-upgrade/grimsby-to-walpole/our-proposals",
+   "serves": null
+  },
+  {
+   "name": "Lincolnshire Connection A",
+   "lat": 53.285,
+   "lon": 0.13,
+   "stage": "proposed",
+   "line": "Grimsby to Walpole",
+   "where": "north-west of Alford, Lincolnshire",
+   "source": "https://www.nationalgrid.com/the-great-grid-upgrade/grimsby-to-walpole/our-proposals",
+   "serves": null
+  },
+  {
+   "name": "Lincolnshire Connection B",
+   "lat": 53.275,
+   "lon": 0.215,
+   "stage": "proposed",
+   "line": "Grimsby to Walpole",
+   "where": "near Bilsby, Lincolnshire",
+   "source": "https://www.nationalgrid.com/the-great-grid-upgrade/grimsby-to-walpole/our-proposals",
+   "serves": null
+  },
+  {
+   "name": "Weston Marsh",
+   "lat": 52.83,
+   "lon": -0.11,
+   "stage": "proposed",
+   "line": "Grimsby to Walpole",
+   "where": "near Spalding, Lincolnshire",
+   "source": "https://www.nationalgrid.com/the-great-grid-upgrade/grimsby-to-walpole/our-proposals",
+   "serves": null
+  },
+  {
+   "name": "Walpole B",
+   "lat": 52.728,
+   "lon": 0.17,
+   "stage": "proposed",
+   "line": "Grimsby to Walpole",
+   "where": "near Walpole St Andrew, Norfolk",
+   "source": "https://www.nationalgrid.com/the-great-grid-upgrade/grimsby-to-walpole/our-proposals",
+   "serves": null
+  },
+  {
+   "name": "Corby Glen",
+   "lat": 52.82,
+   "lon": -0.5,
+   "stage": "proposed",
+   "line": "Weston Marsh to East Leicestershire",
+   "where": "near Corby Glen, Lincolnshire",
+   "source": "https://www.lincsonline.co.uk/spalding/news/new-route-revealed-for-60km-pylon-plan-with-residents-urged-9481794/",
+   "serves": null
+  },
+  {
+   "name": "Wartnaby",
+   "lat": 52.802,
+   "lon": -0.946,
+   "stage": "proposed",
+   "line": "Weston Marsh to East Leicestershire",
+   "where": "Wartnaby, Leicestershire",
+   "source": "https://www.lincsonline.co.uk/spalding/news/new-route-revealed-for-60km-pylon-plan-with-residents-urged-9481794/",
+   "serves": null
+  },
+  {
+   "name": "Navenby",
+   "lat": 53.111,
+   "lon": -0.505,
+   "stage": "planning",
+   "line": null,
+   "where": "east of Navenby, Lincolnshire",
+   "source": "https://www.nationalgrid.com/electricity-transmission/network-and-infrastructure/infrastructure-projects/navenby-substation",
+   "serves": "New energy developments around Navenby"
+  },
+  {
+   "name": "Twinstead Green",
+   "lat": 51.99,
+   "lon": 0.7,
+   "stage": "building",
+   "line": "Bramford to Twinstead",
+   "where": "Twinstead, Essex",
+   "source": "https://www.nationalgrid.com/the-great-grid-upgrade/bramford-to-twinstead/our-proposals",
+   "serves": null
+  },
+  {
+   "name": "East Anglia Connection Node",
+   "lat": 51.93,
+   "lon": 1.02,
+   "stage": "planning",
+   "line": "Norwich to Tilbury",
+   "where": "near Ardleigh, Essex",
+   "source": "https://www.nationalgrid.com/electricity-transmission/network-and-infrastructure/infrastructure-projects/norwich-to-tilbury",
+   "serves": null
+  },
+  {
+   "name": "Tilbury North",
+   "lat": 51.5,
+   "lon": 0.385,
+   "stage": "planning",
+   "line": "Norwich to Tilbury",
+   "where": "near Orsett, Essex",
+   "source": "https://www.nationalgrid.com/electricity-transmission/network-and-infrastructure/infrastructure-projects/norwich-to-tilbury",
+   "serves": null
+  },
+  {
+   "name": "Kiln Lane",
+   "lat": 52.196,
+   "lon": 1.515,
+   "stage": "building",
+   "line": "Sea Link",
+   "where": "near Friston, Suffolk",
+   "source": "https://www.nationalgrid.com/electricity-transmission/network-and-infrastructure/infrastructure-projects/kiln-lane-substation",
+   "serves": "Two new offshore wind farms and Sea Link"
+  },
+  {
+   "name": "Minster",
+   "lat": 51.33,
+   "lon": 1.33,
+   "stage": "approved",
+   "line": "Sea Link",
+   "where": "near Minster, Kent",
+   "source": "https://www.nationalgrid.com/the-great-grid-upgrade/sea-link/our-proposals",
+   "serves": null
+  },
+  {
+   "name": "Uxbridge Moor",
+   "lat": 51.535,
+   "lon": -0.5,
+   "stage": "building",
+   "line": null,
+   "where": "Iver Heath, Buckinghamshire",
+   "source": "https://www.nationalgrid.com/electricity-transmission/network-and-infrastructure/infrastructure-projects/uxbridge-moor-substation",
+   "serves": "Data centres west of London"
+  },
+  {
+   "name": "Wallend",
+   "lat": 51.445,
+   "lon": 0.705,
+   "stage": "building",
+   "line": null,
+   "where": "Isle of Grain, Kent",
+   "source": "https://www.nationalgrid.com/major-milestone-construction-new-national-grid-substation-kent",
+   "serves": "A new undersea cable to Germany"
+  },
+  {
+   "name": "Woolavington",
+   "lat": 51.18,
+   "lon": -2.95,
+   "stage": "building",
+   "line": null,
+   "where": "near Woolavington, Somerset",
+   "source": "https://www.nationalgrid.com/national-grid-starts-construction-somerset-substation-supporting-over-4500-new-jobs",
+   "serves": "A battery factory near Bridgwater"
+  }
+ ]
+}
