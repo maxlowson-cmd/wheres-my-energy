@@ -154,7 +154,9 @@ def send_approved(a, comment_id):
         a.relay_soft('comment_retry', id=comment_id)
         a.relay_soft('telegram', text="Reply didn't post: Instagram turned it down. Tap Reply again to retry.")
         return False
-    a.relay_soft('telegram', text=f"Replied to {meta['user']}.")
+    done = a.relay_soft('comment_done', id=comment_id) or {}  # the draft leaves Telegram, so only undone ones are left there
+    if not done.get('hidden'):  # an old draft with no message to take away: say it went, as before
+        a.relay_soft('telegram', text=f"Replied to {meta['user']}.")
     return True
 
 

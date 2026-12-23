@@ -27,6 +27,9 @@ class FakeAgent:
             self.store[b['id']] = {**b, 'made': NOW * 1000}
         if op == 'comment_get':
             return self.store[b['id']]
+        if op == 'comment_done':
+            self.sent.append((op, b))
+            return {'hidden': self.store.get(b['id'], {}).get('tg', False)}
         self.sent.append((op, b))
         return {}
     relay_soft = relay
@@ -71,6 +74,18 @@ class Comments(unittest.TestCase):
         finally:
             del os.environ['REPLY_TO']
         self.assertEqual(a.posted, [('/100001/replies', 'Fair point, Daniel.')])
+        self.assertIn(('comment_done', {'id': '100001'}), a.sent)  # its draft leaves Telegram
+        self.assertEqual([x for op, x in a.sent if op == 'telegram'], [{'text': 'Replied to daniel.'}])  # no message to take away: say so
+
+    def test_hidden_draft_needs_no_replied_message(self):
+        a = FakeAgent(instagram())
+        a.store['100001'] = {'user': 'daniel', 'reply': 'Fair point.', 'tg': 42}
+        os.environ['REPLY_TO'] = '100001'
+        try:
+            self.run_main(a, None)
+        finally:
+            del os.environ['REPLY_TO']
+        self.assertEqual([op for op, _ in a.sent], ['comment_done'])
 
     def test_follow_up_after_our_reply(self):
         ig = instagram()

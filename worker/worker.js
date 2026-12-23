@@ -333,6 +333,8 @@ async function commentReady(env, b) {
   const id = String(b.id || '');
   if (!COMMENT_ID.test(id)) return false;
   const meta = { user: String(b.user || '').slice(0, 40), comment: String(b.comment || '').slice(0, 500), reply: String(b.reply || '').slice(0, 1000), failed: !!b.failed, made: Date.now() };
+  const old = await commentMeta(env, id);
+  if (old?.tg) await draftGone(env, old);  // a redraft replaces the old Telegram, so only one draft per comment shows
   await env.DB.prepare('INSERT INTO social_images (id, data, created) VALUES (?1, ?2, ?3) ON CONFLICT (id) DO UPDATE SET data = ?2, created = ?3')
     .bind(`c${id}-meta`, new TextEncoder().encode(JSON.stringify(meta)), Date.now()).run();
   if (b.skip) return true;  // spam, or a reply already posted without approval: only remember it was seen
@@ -342,7 +344,17 @@ async function commentReady(env, b) {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT, text: `💬 ${meta.user}: ${cut(meta.comment, 140)}\n\nReply: ${meta.reply}`, disable_web_page_preview: true, reply_markup: { inline_keyboard: [[{ text: 'Reply', url: approve }]] } }),
   });
-  return r.ok;
+  if (!r.ok) return false;
+  meta.tg = (await r.json().catch(() => ({})))?.result?.message_id || 0;  // kept so the draft can be taken off Telegram once it's answered
+  if (meta.tg) await env.DB.prepare('UPDATE social_images SET data = ?2 WHERE id = ?1').bind(`c${id}-meta`, new TextEncoder().encode(JSON.stringify(meta))).run();
+  return true;
+}
+/* Once a reply is on Instagram its draft leaves Telegram, so the chat shows only what's still to do. Telegram lets a bot delete its
+   messages for 48 hours; an older one is cut down to a tick instead. */
+async function draftGone(env, meta) {
+  const tg = (method, body) => fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/${method}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT, message_id: meta.tg, ...body }) });
+  if ((await tg('deleteMessage', {})).ok) return true;
+  return (await tg('editMessageText', { text: `✅ ${meta.user}` })).ok;
 }
 /* opening the link only shows a button, so a link checker can't post anything */
 async function commentApprove(request, url, env) {
@@ -358,7 +370,7 @@ async function commentApprove(request, url, env) {
     await env.DB.prepare('DELETE FROM social_images WHERE id = ?1').bind(`c${id}-done`).run();
     return alertPage("Couldn't start the reply", 'GitHub did not answer. Tap Reply again in a minute.');
   }
-  return alertPage('Replying now', "You'll get a Telegram when it's on Instagram.");
+  return alertPage('Replying now', "Its draft leaves Telegram once the reply is on Instagram.");
 }
 
 async function socialOp(request, env) {
@@ -382,6 +394,7 @@ async function socialOp(request, env) {
   if (b.op === 'comment_seen') { const meta = COMMENT_ID.test(String(b.id || '')) ? await commentMeta(env, String(b.id)) : null; return ok({ seen: !!meta, failed: !!meta?.failed, made: meta?.made || 0 }); }
   if (b.op === 'comment_ready') return (await commentReady(env, b)) ? ok() : new Response('not sent', { status: 502 });
   if (b.op === 'comment_get') { const meta = COMMENT_ID.test(String(b.id || '')) ? await commentMeta(env, String(b.id)) : null; return meta ? ok(meta) : new Response('not found', { status: 404 }); }
+  if (b.op === 'comment_done') { const meta = COMMENT_ID.test(String(b.id || '')) ? await commentMeta(env, String(b.id)) : null; return ok({ hidden: !!(meta?.tg && await draftGone(env, meta)) }); }  // the reply posted: take its draft off Telegram
   if (b.op === 'comment_retry') { if (COMMENT_ID.test(String(b.id || ''))) await env.DB.prepare('DELETE FROM social_images WHERE id = ?1').bind(`c${b.id}-done`).run(); return ok(); }  // Instagram turned it down: Reply works again
   if (b.op === 'update') return ok({ text: await numbersUpdate(env, b.send !== true) }); // a preview unless told to send
   return new Response('unknown op', { status: 400 });
