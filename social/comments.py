@@ -16,6 +16,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 ME = 'wheresmyenergyfrom'
 DAYS = 2  # only look at comments this new: the relay forgets drafts after 3 days, and a late reply looks odd anyway
 MAX_PER_RUN = 6  # a spam wave can't run up the Claude bill
+BACKFILL_MOST = 40  # drafts in one look-back run; run it again for the rest
 REPLY_MAX = 320
 MAX_TURNS = 4  # our replies in one thread before we let it rest, so two bots can't talk forever
 BANNED = re.compile(r'\b(NESO|Elexon|Carbon Intensity API|Octopus|energy-charts|Open-Meteo|public(?:ly)? (?:data|available|information)|free data|open data|published data|as an AI|I am an AI|chatbot)\b', re.I)
@@ -173,6 +174,46 @@ def send_approved(a, comment_id):
     return True
 
 
+def every_post(a, most=200):
+    """All posts, newest first, following Instagram's pages."""
+    posts, after = [], None
+    while len(posts) < most:
+        s, d = a.graph(f'/{a.IG}/media', fields='id,caption,timestamp,comments_count,permalink', limit=50, **({'after': after} if after else {}))
+        if s >= 300:
+            raise RuntimeError(f'media: {s} {str(d)[:200]}')
+        posts += d.get('data', [])
+        after = ((d.get('paging') or {}).get('cursors') or {}).get('after')
+        if not after or not (d.get('paging') or {}).get('next'):
+            break
+    return posts[:most]
+
+
+def look_back(a):
+    """Max, 23 Dec 2026: every comment on every post that's still waiting for us, for the review page. Threads where we had
+    the last word go to the page greyed out, so he can see they're done. Returns the comments to draft."""
+    todo = []
+    for m in every_post(a):
+        if not m.get('comments_count'):
+            continue
+        s, c = a.graph(f"/{m['id']}/comments", fields='id,text,username,timestamp,like_count,replies{id,text,username,timestamp,like_count}', limit=50)
+        if s >= 300:
+            raise RuntimeError(f'comments: {s} {str(c)[:200]}')
+        for x in c.get('data', []):
+            if x.get('username', '').lower() == ME or not x.get('text', '').strip():
+                continue
+            x = {**x, 'media': m}
+            replies = sorted((x.get('replies') or {}).get('data', []), key=lambda r: r.get('timestamp', ''))
+            if replies and replies[-1].get('username', '').lower() == ME:  # we had the last word
+                if not a.relay('comment_seen', id=x['id']).get('seen'):
+                    turns = [{'by': r.get('username', ''), 'text': r.get('text', '')} for r in replies]
+                    a.relay('comment_ready', id=x['id'], user=x['username'], comment=x['text'], reply='', kind='answered', **context({**x, 'thread': [{'by': x['username'], 'text': x['text']}] + turns}))
+                continue
+            item = latest_turn(x)
+            if item and not a.relay('comment_seen', id=item['id']).get('seen'):
+                todo.append(item)
+    return todo
+
+
 def context(c):
     """What the review page shows around the draft: the post, the thread so far and the likes."""
     m = c.get('media', {})
@@ -192,11 +233,13 @@ def main():
         seen = a.relay('comment_seen', id=c['id'])
         if c['id'] in redo or not seen.get('seen') or (seen.get('failed') and time.time() - seen.get('made', 0) / 1000 > 3600):  # a failed draft is retried hourly
             todo.append((c, seen.get('failed')))
+    if os.environ.get('BACKFILL') == '1':
+        todo = [(c, False) for c in look_back(a)]
     todo.sort(key=lambda t: -(t[0].get('like_count') or 0))  # the most-liked first: they sit at the top, where most people read
     print(len(todo), 'comments to draft')
     drafted = 0
     dry = os.environ.get('DRY_RUN') == '1'  # print the drafts and send nothing: no Telegram, nothing marked as seen or failed
-    for c, failed_before in todo[:MAX_PER_RUN]:
+    for c, failed_before in todo[:BACKFILL_MOST if os.environ.get('BACKFILL') == '1' else MAX_PER_RUN]:
         try:
             made = draft(c)
         except Exception as e:

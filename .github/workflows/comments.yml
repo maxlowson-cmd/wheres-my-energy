@@ -14,6 +14,9 @@ on:
       redraft:
         description: 'Comment ids to draft again, space separated'
         default: ''
+      backfill:
+        description: 'Look back over every post for comments still waiting (1 or 0)'
+        default: '0'
       dry_run:
         description: 'Draft replies and print them, sending nothing (1 or 0)'
         default: '0'
@@ -35,7 +38,7 @@ jobs:
       ANTHROPIC_FEDERATION_RULE_ID: fdrl_01XPuwg9RfxoEhiDb1TA2GoC
       ANTHROPIC_WORKSPACE_ID: wrkspc_013yatjL422iX9LEz2XznCjF
       ANTHROPIC_IDENTITY_TOKEN_FILE: /tmp/gha-jwt
-    timeout-minutes: 10
+    timeout-minutes: 30  # a look-back drafts up to 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -55,6 +58,7 @@ jobs:
           REPLY_TO: ${{ inputs.reply_to }}
           DRY_RUN: ${{ inputs.dry_run }}
           REDRAFT: ${{ inputs.redraft }}
+          BACKFILL: ${{ inputs.backfill }}
       - if: steps.run.outcome == 'failure'
         run: |
           curl -s -o /dev/null -X POST "https://wheres-my-energy-relay.wheresmyenergy.workers.dev/social" \

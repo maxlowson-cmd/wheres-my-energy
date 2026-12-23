@@ -351,7 +351,7 @@ const saveCommentMeta = (env, id, meta) => env.DB.prepare('UPDATE social_images 
    Telegram gets one message per batch with a Review button, not one per comment (Max, 23 Dec 2026: per-comment was overload). */
 const reviewKey = async (env) => (await sha(`review|${env.SOCIAL_KEY}`)).slice(0, 24);
 const REVIEW_SETTING = 'comment_digest_tg';
-async function waitingComments(env) {
+async function waitingComments(env, kind = 'waiting') {
   const since = Date.now() - 3 * 86400000;
   const [metas, done] = await Promise.all([
     env.DB.prepare("SELECT id, data FROM social_images WHERE id LIKE 'c%-meta' AND created >= ?1").bind(since).all(),
@@ -359,7 +359,7 @@ async function waitingComments(env) {
   ]);
   const gone = new Set(done.results.map((r) => r.id.slice(1, -5)));
   return metas.results.map((r) => ({ id: r.id.slice(1, -5), ...JSON.parse(new TextDecoder().decode(new Uint8Array(r.data))) }))
-    .filter((m) => m.kind === 'waiting' && m.reply && !gone.has(m.id))
+    .filter((m) => m.kind === kind && (m.reply || kind === 'answered') && !gone.has(m.id))
     .sort((x, y) => (y.likes || 0) - (x.likes || 0) || y.made - x.made);
 }
 async function commentDigest(env) {
@@ -379,7 +379,7 @@ async function commentDigest(env) {
 async function reviewPage(url, env) {
   const k = url.searchParams.get('k') || '';
   if (k !== await reviewKey(env)) return alertPage('That link is not right', 'Use the Review button in the newest Telegram.');
-  const list = await waitingComments(env);
+  const [list, answered] = await Promise.all([waitingComments(env), waitingComments(env, 'answered')]);
   const bubble = (t, mine) => `<div class="b${mine ? ' me' : ''}"><b>${escapeHtml(t.by)}</b> ${escapeHtml(t.text)}</div>`;
   const cards = list.map((m) => `<section data-id="${m.id}">
 <div class="post">${escapeHtml(m.post || 'Instagram post')}${m.link ? ` · <a href="${escapeHtml(m.link)}">open</a>` : ''}${m.likes ? ` · ♥ ${m.likes}` : ''}</div>
@@ -389,6 +389,9 @@ ${m.thread && m.thread.length ? bubble({ by: m.user, text: m.comment }, false) :
 <div class="row"><button class="ok" data-act="post">✓ Post</button><button class="no" data-act="skip">✗ Skip</button></div>
 <div class="row"><input class="note" placeholder="How should Claude change it?"><button class="re" data-act="redraft">↻ New draft</button></div>
 <div class="msg"></div></section>`).join('');
+  const done = answered.map((m) => `<section class="done">
+<div class="post">${escapeHtml(m.post || 'Instagram post')}${m.link ? ` · <a href="${escapeHtml(m.link)}">open</a>` : ''} · you had the last word</div>
+${(m.thread || []).map((t) => bubble(t, t.by === 'wheresmyenergyfrom')).join('')}</section>`).join('');
   const html = `<!doctype html><html lang="en-GB"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Comments to review</title>
 <style>body{margin:0;background:#dfeae6;font-family:${FONT};color:#10302a}main{max-width:560px;margin:0 auto;padding:16px 12px 60px}
 h1{font-size:22px;margin:4px 0 14px;display:flex;justify-content:space-between;align-items:center}
@@ -399,7 +402,8 @@ section{background:#fff;border-radius:16px;padding:16px;margin:0 0 14px}.post{fo
 button{font:inherit;font-size:16px;font-weight:700;border:0;border-radius:999px;padding:11px 16px;cursor:pointer}.ok{background:#06704b;color:#fff;flex:1}.no{background:#f3d9d4;color:#7a2416;flex:1}.re,.top{background:#e5eeea;color:#10302a}
 .msg{font-size:14px;color:#06704b;margin-top:8px}section.done{opacity:.45}</style>
 <body><main><h1><span>${list.length} to review</span><button class="top" onclick="location.reload()">↻ Refresh</button></h1>
-${cards || '<section>Nothing waiting. New comments are checked every 30 minutes.</section>'}</main>
+${cards || '<section>Nothing waiting. New comments are checked every 30 minutes.</section>'}
+${done ? `<h2 style="font-size:16px;color:#4c6a62;margin:26px 4px 10px">Answered, nobody has replied since (${answered.length})</h2>${done}` : ''}</main>
 <script>document.querySelectorAll('section[data-id] button').forEach((b)=>b.onclick=async()=>{const s=b.closest('section'),m=s.querySelector('.msg'),act=b.dataset.act;
 s.querySelectorAll('button').forEach((x)=>x.disabled=true);m.textContent='…';
 try{const r=await fetch('/social/review/act?k=${k}',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:s.dataset.id,act,text:s.querySelector('textarea').value,note:s.querySelector('.note').value})});

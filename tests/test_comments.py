@@ -205,5 +205,20 @@ class Comments(unittest.TestCase):
         self.assertEqual(a.store['100001']['reply'], 'Batteries help.')
         self.assertEqual([op for op, _ in a.sent].count('comment_digest'), 1)  # the page asked for it: no second Telegram
 
+    def test_look_back_drafts_old_waiting_and_greys_answered(self):
+        data = instagram()
+        data['/m1/comments']['data'][2]['replies'] = {'data': [{'username': 'wheresmyenergyfrom', 'text': 'Thanks Bob.', 'timestamp': STAMP(30)}]}
+        a = FakeAgent(data)
+        drafted = []
+        os.environ['BACKFILL'] = '1'
+        try:
+            self.run_main(a, lambda c: drafted.append(c['id']) or ask('Late but true.'))
+        finally:
+            del os.environ['BACKFILL']
+        self.assertEqual(sorted(drafted), ['100001', '100002'])  # the 5-day-old one too
+        self.assertEqual(a.store['100003']['kind'], 'answered')
+        self.assertEqual([t['by'] for t in a.store['100003']['thread']], ['bob', 'wheresmyenergyfrom'])
+        self.assertEqual(a.posted, [])
+
 if __name__ == '__main__':
     unittest.main()
