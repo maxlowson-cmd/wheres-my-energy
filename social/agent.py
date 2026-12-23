@@ -1361,10 +1361,11 @@ def upload_video(name, data):
 REEL_TRIAL = True
 
 
-def publish_reel(video_url, caption, thumb, cover_url=None):
+def publish_reel(video_url, caption, thumb, cover_url=None, trial=True):
+    """trial=False posts to followers too from the start: a follow-up is for the people who saw the first Reel (Max chose this, 23 Dec)."""
     base = dict(media_type='REELS', video_url=video_url, caption=caption, share_to_feed='true', **({'cover_url': cover_url} if cover_url else {'thumb_offset': str(thumb)}))
-    s, d = graph(f'/{IG}/media', 'POST', **base, **({'trial_params': json.dumps({'graduation_strategy': 'SS_PERFORMANCE'})} if REEL_TRIAL else {}))
-    if s >= 300 and REEL_TRIAL:  # an account Instagram won't run trials for still gets its Reel, posted normally
+    s, d = graph(f'/{IG}/media', 'POST', **base, **({'trial_params': json.dumps({'graduation_strategy': 'SS_PERFORMANCE'})} if REEL_TRIAL and trial else {}))
+    if s >= 300 and REEL_TRIAL and trial:  # an account Instagram won't run trials for still gets its Reel, posted normally
         print('trial reel refused, posting normally:', str(d)[:200])
         s, d = graph(f'/{IG}/media', 'POST', **base)
     if s >= 300:
@@ -1421,12 +1422,12 @@ def reel_post(today, slot, history=()):
         print('reel sent for approval', name)
         return True
     try:  # straight to Instagram: the checks in encode_reel stand in for the owner's look
-        media = publish_reel(f'{RELAY}/social/vid/{name}.mp4', caption, info['thumb'], cover_url)
+        media = publish_reel(f'{RELAY}/social/vid/{name}.mp4', caption, info['thumb'], cover_url, trial=info.get('trial', True))
     except Exception as e:
         print('reel not posted:', str(e)[:300])
         relay_soft('telegram', text='Reel turned down by Instagram, posting a normal post.')
         return False
-    relay_soft('log', media_id=media, day=today, type=f"reel|{info['format']}|subj:regions|slot:{slot}" + (f"|hook:{info['format']}-{info['hook']}|hookstyle:{info.get('hookStyle')}" if info.get('hook') else '') + (f"|topic:{info['topic']}" if info.get('topic') else '') + (f"|story:{info['story']}" if info.get('story') else '') + (f"|series:{info['series']}" if info.get('series') else '') + (f"|region:{info['region']}" if info.get('region') else '') + (f"|fuel:{info['focus']}" if info.get('focus') else '') + (f"|clips:{','.join(info['clips'])}" if info.get('clips') else '') + (f"|voice:{info['voice_name']}" if info.get('voice_name') else '') + ('|cover:headline' if cover_url else ''), caption=caption, novelty=0.5)
+    relay_soft('log', media_id=media, day=today, type=f"reel|{info['format']}|subj:regions|slot:{slot}" + (f"|hook:{info['format']}-{info['hook']}|hookstyle:{info.get('hookStyle')}" if info.get('hook') else '') + (f"|topic:{info['topic']}" if info.get('topic') else '') + (f"|story:{info['story']}" if info.get('story') else '') + ('' if info.get('trial', True) else '|trial:0') + (f"|series:{info['series']}" if info.get('series') else '') + (f"|region:{info['region']}" if info.get('region') else '') + (f"|fuel:{info['focus']}" if info.get('focus') else '') + (f"|clips:{','.join(info['clips'])}" if info.get('clips') else '') + (f"|voice:{info['voice_name']}" if info.get('voice_name') else '') + ('|cover:headline' if cover_url else ''), caption=caption, novelty=0.5)
     relay_soft('telegram', text=f"Reel posted ({info['format']}): {short(caption.split(chr(10))[0], 60)}")
     print('posted reel', media)
     return True

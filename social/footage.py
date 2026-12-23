@@ -746,4 +746,4 @@ def make(work, ff, history=(), say=None, topic=None, insert=None, insert_after=N
     frame += end_card(work, frame, t['ask'], accent, end_secs)
     return {'format': t.get('format', 'footage'), 'story': t.get('story'), 'topic': t['id'], 'frames': frame, 'seconds': frame / FPS, 'thumb': 300, 'caption': t['caption'], 'ask': t['ask'],
             'voices': voices, 'headline': t['cover'], 'kicker': kicker, 'number': number, 'colour': t.get('colour', 'green'), 'cover_frame': first_frame,
-            'hook': t['id'], 'hookStyle': 'footage', 'focus': t.get('colour'), 'clips': shown, 'signoff': '\n\nSee where your power comes from: wheresmyenergyfrom.co.uk (link in bio)\n\n#energy #renewables #uk #electricity'}
+            'hook': t['id'], 'hookStyle': 'footage', 'focus': t.get('colour'), 'clips': shown, 'trial': t.get('trial', True), 'signoff': '\n\nSee where your power comes from: wheresmyenergyfrom.co.uk (link in bio)\n\n#energy #renewables #uk #electricity'}
