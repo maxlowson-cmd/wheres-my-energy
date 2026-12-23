@@ -191,6 +191,8 @@ try:  # planned data centres on a map, from data/data_centres.json
 except Exception as e:
     print('data centre page skipped:', repr(e))
 # let search engines find every page
+if stations.SHOWCASE and datacentres.CARD:  # data centres get the third card
+    stations.SHOWCASE = stations.SHOWCASE.replace('</section>', datacentres.CARD + '\n</section>', 1)
 if stations.SHOWCASE:  # the home page shows off the station and future pages, under the search
     home = HERE / 'site' / 'index.html'
     home.write_text(home.read_text(encoding='utf8').replace('<!--SHOWCASE-->', stations.SHOWCASE, 1), encoding='utf8')

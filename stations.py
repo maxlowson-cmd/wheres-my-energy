@@ -425,7 +425,7 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
              f'<p class="small">MW = making now. Full = how hard it\'s running. GB = its share of Britain\'s electricity.</p><table class="rank" id="rank"><thead><tr><th>#</th><th>Station</th><th class="n">MW</th><th class="n">Full</th><th class="n">GB</th></tr></thead><tbody>{rows}</tbody></table></div>'
              + FILTER_JS + ALL_MAP_JS +
              f'<h2>Not running right now</h2><p class="small">{idle}</p>'
-             f'<div class="card">{postcode_form("SW9 8AA")}</div>'
+             f'<div class="card">{postcode_form("Leeds")}</div>'
              f'<p class="small">Stations that sell power straight to the national grid, {MIN_MW} MW and up. Rooftop solar and small local sites don\'t show here. <a href="/future/">See what\'s being built</a>.</p>')
     (out_dir / 'index.html').write_text(page("Britain's power stations ranked live: which are running now? | Where's My Energy From?",
                                              "Every big power station and wind farm in Great Britain ranked by live output, updated every 30 minutes: nuclear, wind, gas, biomass and hydro.",
@@ -497,7 +497,7 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
                       f'{"due any time" if due(p) <= today else "due around " + format(due(p), "%B %Y")}</span></li>' for p in next_on) + '</ol></section>'
             '<section><h2>The biggest projects</h2><ol class="list">'
             + ''.join(f'<li data-f="{project_kind(p)}"><a href="/station/{p["slug"]}/">{esc(p["name"])}</a>, {proj_words(p)}</li>' for p in by_size[:40]) + '</ol></section>' + grid_list +
-            f'<div class="card">{postcode_form("SW9 8AA")}<p class="small" style="margin:.6rem 0 0">See what\'s powering your postcode today, and what\'s being built near you.</p></div>'
+            f'<div class="card">{postcode_form("Leeds")}<p class="small" style="margin:.6rem 0 0">See what\'s powering your area today, and what\'s being built near you.</p></div>'
             + regions + '</div></div>' + FILTER_JS + ALL_MAP_JS +
             f'<p class="small">Large-scale wind, solar, hydro, tidal and biomass sites from {PROJECT_MIN_DEFAULT} MW and batteries from {PROJECT_MIN["battery"]} MW, from the government\'s renewable energy planning database (updated monthly), '
             'plus new nuclear. Approvals more than five years old are left out, as many of those never get built. Sites switched on in the last two years are listed too.</p>'

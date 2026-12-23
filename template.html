@@ -69,6 +69,7 @@
   #lookup input:focus { border-color: var(--go); }
   #lookup .primary { flex: 1 0 auto; box-shadow: 0 4px 14px -4px color-mix(in srgb, var(--go) 70%, transparent); }
   #lookup .hint { margin: 0; font-size: .85rem; color: var(--muted); }
+  #lookup .why { margin: -.35rem 0 0; font-size: .95rem; color: var(--muted); }
   /* while the lookup runs, the button becomes its own progress bar */
   #lookup .primary { position: relative; overflow: hidden; }
   #lookup .primary.busy { pointer-events: none; }
@@ -432,7 +433,7 @@
     <svg class="sky" viewBox="90 20 310 110" preserveAspectRatio="xMaxYMax meet" aria-hidden="true"><circle id="skySun" cx="330" cy="36" r="16" fill="var(--solar)" opacity=".55"/><path d="M0,118 C60,96 120,104 180,98 C240,92 300,80 400,92 L400,130 L0,130Z" fill="var(--sk-hill2)"/><path d="M226.4,96 L227.3,50 L228.7,50 L229.6,96Z" fill="var(--sk-ink)"/><g class="blades" style="transform-origin:228px 50px;animation-delay:0s"><path d="M228,50 l-1.4,-19.3 q1.4,-2 2.4,0z" fill="var(--sk-ink)" transform="rotate(0 228 50)"/><path d="M228,50 l-1.4,-19.3 q1.4,-2 2.4,0z" fill="var(--sk-ink)" transform="rotate(120 228 50)"/><path d="M228,50 l-1.4,-19.3 q1.4,-2 2.4,0z" fill="var(--sk-ink)" transform="rotate(240 228 50)"/></g><circle cx="228" cy="50" r="1.6" fill="var(--sk-ink)"/><path d="M254.4,93 L255.3,39 L256.7,39 L257.6,93Z" fill="var(--sk-ink)"/><g class="blades" style="transform-origin:256px 39px;animation-delay:-1.3s"><path d="M256,39 l-1.4,-22.7 q1.4,-2 2.4,0z" fill="var(--sk-ink)" transform="rotate(0 256 39)"/><path d="M256,39 l-1.4,-22.7 q1.4,-2 2.4,0z" fill="var(--sk-ink)" transform="rotate(120 256 39)"/><path d="M256,39 l-1.4,-22.7 q1.4,-2 2.4,0z" fill="var(--sk-ink)" transform="rotate(240 256 39)"/></g><circle cx="256" cy="39" r="1.6" fill="var(--sk-ink)"/><path d="M284.4,90 L285.3,50 L286.7,50 L287.6,90Z" fill="var(--sk-ink)"/><g class="blades" style="transform-origin:286px 50px;animation-delay:-0.6s"><path d="M286,50 l-1.4,-16.8 q1.4,-2 2.4,0z" fill="var(--sk-ink)" transform="rotate(0 286 50)"/><path d="M286,50 l-1.4,-16.8 q1.4,-2 2.4,0z" fill="var(--sk-ink)" transform="rotate(120 286 50)"/><path d="M286,50 l-1.4,-16.8 q1.4,-2 2.4,0z" fill="var(--sk-ink)" transform="rotate(240 286 50)"/></g><circle cx="286" cy="50" r="1.6" fill="var(--sk-ink)"/><path d="M370.4,92 L371.3,34 L372.7,34 L373.6,92Z" fill="var(--sk-ink)"/><g class="blades" style="transform-origin:372px 34px;animation-delay:-2.1s"><path d="M372,34 l-1.4,-24.4 q1.4,-2 2.4,0z" fill="var(--sk-ink)" transform="rotate(0 372 34)"/><path d="M372,34 l-1.4,-24.4 q1.4,-2 2.4,0z" fill="var(--sk-ink)" transform="rotate(120 372 34)"/><path d="M372,34 l-1.4,-24.4 q1.4,-2 2.4,0z" fill="var(--sk-ink)" transform="rotate(240 372 34)"/></g><circle cx="372" cy="34" r="1.6" fill="var(--sk-ink)"/><path d="M114,104 L118.5,50 L121.5,50 L126,104 M115.5,87.8 L124.5,87.8 M117,70.52000000000001 L123,70.52000000000001 M111,56 L129,56 M113,63 L127,63 M114,104 L124.5,87.8 M126,104 L115.5,87.8" stroke="var(--sk-ink)" stroke-width="1.6" fill="none"/><path d="M178,99 L182.5,51 L185.5,51 L190,99 M179.5,84.6 L188.5,84.6 M181,69.24000000000001 L187,69.24000000000001 M175,57 L193,57 M177,64 L191,64 M178,99 L188.5,84.6 M190,99 L179.5,84.6" stroke="var(--sk-ink)" stroke-width="1.6" fill="none"/><path d="M111,56 Q152,70 177,57 M129,56 Q160,68 191,57 M113,63 Q152,76 179,64 M127,63 Q160,74 189,64 M177,57 Q240,74 300,66 M191,57 Q260,72 320,64" stroke="var(--sk-ink)" stroke-width=".9" fill="none" opacity=".9"/><path d="M0,124 C70,110 150,118 230,112 C300,106 350,110 400,106 L400,130 L0,130Z" fill="var(--sk-hill)"/><path d="M10,118.0 l12,-5 l3,0 l-12,5z" fill="var(--wind)" opacity=".75"/><path d="M16,116.0 v4" stroke="var(--sk-ink)" stroke-width=".8"/><path d="M25,117.4 l12,-5 l3,0 l-12,5z" fill="var(--wind)" opacity=".75"/><path d="M31,115.4 v4" stroke="var(--sk-ink)" stroke-width=".8"/><path d="M40,116.8 l12,-5 l3,0 l-12,5z" fill="var(--wind)" opacity=".75"/><path d="M46,114.8 v4" stroke="var(--sk-ink)" stroke-width=".8"/><path d="M55,116.2 l12,-5 l3,0 l-12,5z" fill="var(--wind)" opacity=".75"/><path d="M61,114.2 v4" stroke="var(--sk-ink)" stroke-width=".8"/><path d="M70,115.6 l12,-5 l3,0 l-12,5z" fill="var(--wind)" opacity=".75"/><path d="M76,113.6 v4" stroke="var(--sk-ink)" stroke-width=".8"/><path d="M85,115.0 l12,-5 l3,0 l-12,5z" fill="var(--wind)" opacity=".75"/><path d="M91,113.0 v4" stroke="var(--sk-ink)" stroke-width=".8"/></svg>
     <a class="logomark" href="/" aria-label="Where's My Energy From? home"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#06704b"/><path d="M18 5 9 18h6l-1 9 9-13h-6z" fill="#f2fbf7"/></svg></a>
     <h1>Where's my energy from?</h1>
-    <p class="intro">Type your address to see where your power is likely coming from right now, and the greenest hours to charge your car or put the washing on.</p>
+    <p class="intro">Type your town or postcode to see where your power is likely coming from right now, and the greenest hours to charge your car or put the washing on.</p>
   </header>
 <script>/* the hero sun follows the real sun over Britain: rises on the left, sets on the right, and a moon crosses at night */
 (function () {
@@ -461,15 +462,15 @@
   </div>
 
   <form id="lookup" novalidate>
-    <label for="address">Your address, with postcode</label>
+    <label for="address">Where does your power come from?</label>
+    <p class="why">See which power stations are feeding your area right now, and the cleanest, cheapest times to use power.</p>
     <div class="field">
-      <input id="address" name="address" type="text" autocomplete="street-address" placeholder="10 High Street, Leeds LS1 4AP">
+      <input id="address" name="address" type="text" autocomplete="address-level2" enterkeyhint="search" placeholder="Your town or postcode, e.g. Leeds">
       <button class="primary" type="submit">Show me</button>
     </div>
     <p class="error" id="error" role="alert" hidden></p>
-    <p class="hint">Takes seconds. Only the first half of your postcode leaves your device.</p>
   </form>
-  <button class="example" id="exampleBtn" type="button">See an example for Brixton, SW9</button>
+  <button class="example" id="exampleBtn" type="button">See an example for Buckingham Palace</button>
   <p class="note" id="homeLine" hidden></p>
   <section class="nowpanel" id="nowPanel" aria-labelledby="nowHead" hidden>
     <p class="eyebrow">Britain right now<span id="nowTime"></span></p>
@@ -770,7 +771,7 @@
       <summary>How this works</summary>
       <p>The fuel mix and carbon forecast for your area come from the Carbon Intensity API, which covers 14 regions of Great Britain. The stations on your map are the ones running right now, matched to the real high-voltage lines. Each fuel's share of your area is split between its stations, and bigger, closer ones count for more.</p>
       <p>Electricity mixes on the grid, so nobody can say which station reached a particular home. Treat the stations, routes and percentages as a reasonable estimate. The map uses the middle of your postcode district.</p>
-      <p>Your address stays in your browser. Only the first half of your postcode is sent, to fetch the forecast and add to an anonymous count of areas looked up.</p>
+      <p>If you type a postcode, only its first half leaves your device, to fetch the forecast and add to an anonymous count of areas looked up. If you type a town, its name goes to postcodes.io to find the area, and only that area is used after that.</p>
       <p>Tariff figures use Octopus Energy's published prices for your region and Ofgem's price cap. A car charge counts as 30 units and a typical home as 2,500 units a year, Ofgem's typical figure.</p>
     </details>
     <details>
@@ -851,6 +852,22 @@
     if (!outward) return null;
     const before = raw.slice(0, cut).split(',')[0].trim();
     return { outward, label: before.length > 2 ? before : outward };
+  }
+
+  /* a town or area name, like Leeds or Brixton: find its postcode district. Only the name is sent, to postcodes.io */
+  async function findPlace(raw) {
+    const name = raw.split(',')[0].trim(), norm = (x) => x.toLowerCase().replace(/[^a-z]/g, '');
+    if (norm(name).length < 2) return { none: true };
+    const rank = { City: 0, Town: 1, 'Suburban Area': 2, Village: 3, Hamlet: 4, 'Other Settlement': 5 };
+    try {
+      const r = await fetch(`https://api.postcodes.io/places?q=${encodeURIComponent(name)}&limit=30`);
+      if (!r.ok) return {};
+      const all = ((await r.json()).result || []).filter((p) => p.outcode && p.country !== 'Northern Ireland');
+      const exact = (p) => norm(p.name_1) === norm(name) || norm(p.name_2 || '') === norm(name);
+      all.sort((x, y) => exact(y) - exact(x) || (rank[x.local_type] ?? 9) - (rank[y.local_type] ?? 9));
+      const p = all[0];
+      return p ? { outward: p.outcode.toUpperCase(), label: p.name_1 } : { none: true };
+    } catch (e) { return {}; }
   }
 
   function regionFor(outward) {
@@ -1628,7 +1645,7 @@
   function showChallenge() {
     const v = renewNow(regionFor(rival.code));
     $('welcomeText').textContent = v == null ? `Your friend in ${rival.name} wants to compare. Where's your power from?` : `Your friend in ${rival.name} is ${v}% renewable right now. Is your power greener?`;
-    $('welcomeGo').textContent = 'Type your postcode below';
+    $('welcomeGo').textContent = 'Type your town or postcode below';
     $('welcomeGo').onclick = () => $('address').focus();
     $('welcome').hidden = false;
     countEvent('step', 'challenge-open');
@@ -4282,15 +4299,16 @@
     const tapped = nextTap; nextTap = false;  // read first, so a failed search can't leave it set
     $('error').hidden = true;
     const raw = $('address').value.trim();
-    if (!raw) return fail('Type your address, including your postcode.');
-    const a = parseAddress(raw);
-    if (!a) return fail("We couldn't spot a postcode in that. Add it to the end, like SW1A 1AA.");
-    if (/^(BT|JE|GY|IM)\d/.test(a.outward)) return fail('This forecast covers England, Scotland and Wales only.');
+    if (!raw) return fail('Type your town or postcode.');
     const goBtn = $('lookup').querySelector('.primary');
     goBtn.classList.add('busy'); goBtn.textContent = 'Finding your power…';
-    let f;
-    try { f = await liveForecast(a.outward); if (!f) f = storedForecast(a.outward); }
-    finally { goBtn.classList.remove('busy'); goBtn.textContent = 'Show me'; }
+    let f, a;
+    try {
+      a = parseAddress(raw) || await findPlace(raw);
+      if (a && !a.outward) return fail(a.none ? `We couldn't find ${raw}. Try a nearby town, or a postcode like SW1A.` : "We can't search by place name right now. Try a postcode, like SW1A.");
+      if (/^(BT|JE|GY|IM)\d/.test(a.outward)) return fail('This forecast covers England, Scotland and Wales only.');
+      f = await liveForecast(a.outward); if (!f) f = storedForecast(a.outward);
+    } finally { goBtn.classList.remove('busy'); goBtn.textContent = 'Show me'; }
     if (f === 'unknown') return fail(`We couldn't find ${a.outward}. Check the postcode and try again.`);
     if (!f) return fail(NO_DATA);
     exploring = tapped;
@@ -4410,7 +4428,7 @@
     e.preventDefault();
     const email = $('alertEmail').value.trim(), say = (text) => { $('alertMsg').textContent = text; fit(); };
     if (!/\S+@\S+\.\S+/.test(email)) return say('Add your email, like you@example.com.');
-    if (!shown || shown.example) return say('Look up your own postcode first, then sign up here.');
+    if (!shown || shown.example) return say('Look up your own area first, then sign up here.');
     const button = e.target.querySelector('button');
     button.disabled = true;
     try {
@@ -4473,9 +4491,9 @@
     $('nowPanel').hidden = false;
   }
   $('exampleBtn').addEventListener('click', async () => {
-    const f = storedForecast('SW9') || await liveForecast('SW9');
+    const f = storedForecast('SW1A') || await liveForecast('SW1A');
     if (!f) return fail(NO_DATA);
-    openResults(() => show(f, 'Brixton, SW9', true, 'SW9'));
+    openResults(() => show(f, 'Buckingham Palace, SW1A', true, 'SW1A'));
   });
   $('change').addEventListener('click', () => { setAddressBar(null); $('answer').hidden = true; $('home').hidden = false; scrollTo(0, 0); $('address').focus(); });
   sync();
@@ -4517,8 +4535,9 @@
 
   /* a shared link opens straight on that district */
   (async () => {
-    const pc = (new URLSearchParams(location.search).get('pc') || '').toUpperCase();
-    if (!/^[A-Z]{1,2}\d[A-Z\d]?$/.test(pc) || /^(BT|JE|GY|IM)\d/.test(pc)) return;
+    const asked = (new URLSearchParams(location.search).get('pc') || '').trim(), pc = asked.toUpperCase();
+    if (asked && !/^[A-Z]{1,2}\d[A-Z\d]?$/.test(pc)) { $('address').value = asked.slice(0, 80); $('lookup').requestSubmit(); return; }
+    if (!pc || /^(BT|JE|GY|IM)\d/.test(pc)) return;
     const stored = storedForecast(pc);
     if (stored === 'unknown') return;
     const f = stored || await liveForecast(pc);

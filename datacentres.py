@@ -104,7 +104,7 @@ def site_page(p, ps, per_home, grid_total, cat):
         body.append('<h2>The nearest power stations</h2><ul class="list">' + ''.join(
             f'<li><a href="/station/{x["slug"]}/">{esc(x["name"])}</a> <span class="small">{esc(stations.FUEL[x["fuel"]])}, {x["cap"]:,.0f} MW, {stations.distance(m)}</span></li>'
             for m, x in live) + '</ul>')
-    body.append(f'<div class="card">{postcode_form("SW9 8AA")}<p class="small" style="margin:.6rem 0 0">See what\'s powering your postcode today.</p></div>')
+    body.append(f'<div class="card">{postcode_form("Leeds")}<p class="small" style="margin:.6rem 0 0">See what\'s powering your area today.</p></div>')
     body.append('<p class="small"><a href="/data-centres/">Every planned data centre in Britain</a> &middot; <a href="/future/">Future energy in Britain</a> &middot; <a href="/station/">Every power station, live</a></p>')
     body.append('<p class="small">Power is the most the site is planned for, so real use is often lower, and many sites are built in phases over years. '
                 '"Homes" uses the typical home\'s yearly electricity use. Contains data from <a href="https://datacentrewatch.uk/">Data Centre Watch</a>, '
@@ -123,6 +123,31 @@ def buttons(projects):
             + ''.join(btn(f, NAMES[f], mw[f]) for f in STAGES if any(p['stage'] == f for p in projects)) + '</div>')
 
 
+CARD = ''  # the home page card, made by build()
+
+
+def card(ps, by_size):
+    """A card for the home page showcase: every planned data centre on a map of Britain, the biggest, and a link to the page."""
+    import station_maps
+    big = by_size[0]['mw'] or 1
+    dmap = station_maps.Maps().gb_dots([(p['lat'], p['lon'], COLOURS[p['stage']], 1.4 + 7 * (max(p['mw'] or 0, 0) / big) ** .5, .9 if p['stage'] in ('building', 'approved') else .45)
+                                        for p in reversed(by_size)], 'Map of Britain with a dot for each planned data centre')
+    mw = collections.Counter()
+    for p in ps:
+        mw[p['stage']] += p['mw'] or 0
+    chips = ''.join(f'<span><i style="background:{COLOURS[s]}"></i>{stations.gw(mw[s])} {NAMES[s].lower()}</span>' for s in STAGES if mw[s] >= 100)
+    rows = ''.join(f'<li><i style="background:{COLOURS[p["stage"]]}"></i><a href="/data-centres/{slug(p["name"])}/">{esc(p["place"])}</a><b>{stations.gw(p["mw"])}</b></li>'
+                   for p in by_size[:3] if p['mw'])
+    return f"""<div class="sc dc">
+    <p class="eyebrow">Data centres, planned</p>
+    <h2>{len(ps)} data centres planned, needing {stations.gw(sum(mw.values()))}</h2>
+    <div class="scbody"><div class="scmap">{dmap}</div><p class="chips">{chips}</p></div><p class="eyebrow small">Biggest</p><ol class="sclist">{rows}</ol>
+    <p class="note">Each dot sits on the real site. Not all of them will get built.</p>
+    <a class="scgo" href="/data-centres/">See where AI will need power &rarr;</a>
+  </div>
+<style>@media (min-width: 760px) {{ .sc.dc {{ grid-column: 1 / -1; }} .sc.dc .scbody {{ grid-template-columns: 24% 1fr; }} }}</style>"""
+
+
 def build(site, icons, facts, grid_total, modified, cat=None):
     """Writes site/data-centres/index.html and a page for each data centre. Returns their paths for the sitemap.
     cat is the power station catalogue, so each page can list the stations nearest to it."""
@@ -133,6 +158,11 @@ def build(site, icons, facts, grid_total, modified, cat=None):
     total = sum(p['mw'] or 0 for p in ps)
     built = sum(p['mw'] or 0 for p in ps if p['stage'] == 'building')
     unknown = sum(1 for p in ps if not p['mw'])
+    global CARD
+    try:
+        CARD = card(ps, by_size)
+    except Exception as e:  # the page still builds without its home card
+        print('data centre home card skipped:', repr(e))
     top = by_size[0]['mw'] or 1
 
     def line(p):
@@ -166,7 +196,7 @@ def build(site, icons, facts, grid_total, modified, cat=None):
             + '<div class="rankwrap"><i id="fsent"></i>' + buttons(ps) + dmap
             + '<div class="fl" id="flist"><h2>The biggest planned data centres</h2><ol class="list">'
             + ''.join(f'<li data-f="{p["stage"]}"><b><a href="/data-centres/{slug(p["name"])}/">{esc(p["name"])}</a></b>, {esc(size(p))} <span class="small">{esc(p["place"])}</span></li>' for p in by_size[:10] if p['mw']) + '</ol>'
-            + f'<div class="card">{postcode_form("SW9 8AA")}<p class="small" style="margin:.6rem 0 0">See what\'s powering your postcode today.</p></div>'
+            + f'<div class="card">{postcode_form("Leeds")}<p class="small" style="margin:.6rem 0 0">See what\'s powering your area today.</p></div>'
             + sections + '</div></div>' + stations.FILTER_JS + stations.ALL_MAP_JS
             + '<p>Where will the power come from? <a href="/future/">See the wind, solar and nuclear being built</a>, or <a href="/station/">every power station, live</a>.</p>'
             f'<p class="small">Data centre projects in England, Scotland and Wales, from council and national planning records, environmental permits and company news, last checked {dt.date.fromisoformat(data["checked"]):%B %Y}. '
