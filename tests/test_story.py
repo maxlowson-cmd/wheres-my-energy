@@ -23,6 +23,10 @@ WINDY = {  # 21 Dec 2026, rounded: Scottish wind and Peterhead turned down, gas 
     'gas_south': [(('Seabank Power Station', 51.481, -2.615), 6789), (('Damhead Creek', 51.461, 0.549), 4537), (('Connahs Quay', 53.232, -3.081), 3355)],
     'scot_cut': 3829 + 3021 + 971 + 12261, 'south_up': 6789 + 4537 + 3355}
 
+MW, ME, SG = (p for p, _ in WINDY['wind_scot'])
+PAID = {'bid': {MW: -480000, ME: -425000, SG: 30000},  # pounds: Moray West and East paid the grid to be turned down (22 Dec 2026 did)
+        'offer': {('Seabank Power Station', 51.481, -2.615): 6.0e6, ('Damhead Creek', 51.461, 0.549): 3.0e6, ('Connahs Quay', 53.232, -3.081): 2.1e6}}
+
 
 def posted(days_ago, kind):
     return {'type': kind, 'posted': int((dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days_ago)).timestamp() * 1000)}
@@ -70,6 +74,73 @@ class Script(unittest.TestCase):
     def test_names_read_properly(self):
         self.assertEqual(story.short_name('Connahs Quay Power Station'), "Connah's Quay")
         self.assertEqual(story.short_name('Moray East Offshore Wind Farm'), 'Moray East')
+
+    def free(self, facts=WINDY, paid=PAID):
+        with mock.patch.object(story, 'switch_off', return_value=dict(facts, pay=paid)):
+            return story.free_power(facts['day'], 'Yesterday')
+
+    def test_free_power_answers_from_the_days_records(self):  # Max, 23 Dec: "a reel ... explaining why Scotland can't give free energy for free"
+        t = self.free()
+        self.assertEqual((t['format'], t['story'], t['kicker_full']), ('story', 'freepower', 'You asked'))
+        said = [s['line'] for s in t['scenes']]
+        order = ('about twice the electricity it uses. So why isn\'t it free for Scots, or at least cheaper?', 'so the rest has to travel south',
+                 'When the cables south are full, wind farms have to be turned down, as the power has nowhere to go. Yesterday, that was 3 farms in Scotland.',
+                 'That power was never made', 'priced the same across Britain', 'gas plants further south to fill the gap',
+                 'The good news: the grid is catching up. In Moray, a 200 megawatt battery at Blackhillock', 'Torness and Peterhead, are being built now. Both are due in 2029')
+        self.assertEqual([next(i for i, l in enumerate(said) if bit in l) for bit in order], list(range(len(order))), 'one thread, in the order the question asks it')
+        self.assertNotRegex(' '.join(said) + t['caption'], r'NESO|Elexon|Carbon Intensity|Octopus|data|homes|million|Moray West|Moray East')  # no sources, no homes estimate, no money figure, no side story
+        self.assertNotIn('free either', ' '.join(said), '"free" keeps one meaning: free for Scots')
+        kinds = ['map' if s.get('map') else 'photo' for s in t['scenes']]
+        self.assertFalse(any(kinds[i:i + 3] == ['map'] * 3 for i in range(len(kinds))), kinds)  # photos and maps take turns
+
+    def test_free_power_maps(self):  # the farms in wind's colour, the gas plants in gas's, a real battery photo, and the two new cables between their real ends
+        t = self.free()
+        by = {s['big']: s for s in t['scenes']}
+        self.assertEqual({d['fuel'] for d in by['3 wind farms turned down']['map']['dots']}, {'wind'})
+        self.assertEqual(by['Sent south']['map']['lines'], ['west', 'east'])
+        gas = by['Gas fills the gap']['map']['pins']
+        self.assertEqual([p['name'] for p in gas], ['Seabank', 'Damhead Creek', "Connah's Quay"])
+        self.assertEqual({p['fuel'] for p in gas}, {'gas'})
+        self.assertEqual(by['Catching up']['photo'], 'battery')
+        path, label = footage.photo_for('battery', 0, by['Catching up']['near'])
+        self.assertTrue(path and label.startswith('Typical scene'), 'a stand-in battery, labelled as one')
+        fix = by['Due in 2029']['map']
+        R = footage.routes()['cables']
+        ends = [q for k in fix['cables'] for q in (R[k]['points'][0], R[k]['points'][-1])]
+        self.assertEqual(sorted([p['lat'], p['lon']] for p in fix['pins']), sorted(ends))
+        self.assertEqual(fix['cables'], ['egl1', 'egl2'])
+        self.assertEqual(R['egl2']['name'], 'Eastern Green Link 2')
+
+    def test_free_power_only_when_the_day_shows_it(self):
+        self.assertIsNone(self.free(dict(WINDY, wind_cut=500)), 'a calm day')
+        self.assertIsNone(self.free(dict(WINDY, gas_south=[])), 'nothing turned up further south: no "makes up for it" line')
+        self.assertIsNotNone(self.free(paid=None), 'no payment figures are used, so none are needed')
+        with mock.patch.object(story, 'switch_off', return_value=dict(WINDY, pay=PAID)):
+            self.assertEqual(story.pick([])['story'], 'switchoff', 'the answer Reel is only made when asked for')
+        with mock.patch.dict(os.environ, {'REEL_TOPIC': 'freepower'}), mock.patch.object(story, 'switch_off', return_value=dict(WINDY, pay=PAID)):
+            self.assertEqual(story.pick([])['story'], 'freepower')
+
+    def test_bills_said_calmly(self):  # 22 Dec 2026: Moray West and East paid the grid to be turned down, so "both" only when wind was paid
+        line = lambda pay: next(s['line'] for s in story.topic(dict(WINDY, pay=pay), 'Yesterday')['scenes'] if s['big'] == "On everyone's bills")
+        self.assertIn('Switching wind off, and the gas that replaces it, both', line({'bid': {SG: 50000}, 'offer': {}}))
+        self.assertEqual(line(PAID), "The gas that replaces it lands on everyone's bills.")
+        self.assertEqual(line(None), "The gas that replaces it lands on everyone's bills.", "unknown: say only what's always true")
+
+    def test_stories_leave_people_with_hope(self):  # Max, 23 Dec: "I want to give people hope and not be pissed off about the government"
+        for t in (story.topic(dict(WINDY, pay=PAID), 'Yesterday'), self.free()):
+            said = ' '.join(s['big'] + ' ' + s['line'] for s in t['scenes']) + ' ' + t['caption'] + ' ' + t['ask']
+            self.assertNotRegex(said, r'(?i)government|pay twice|faster|rip-?off|scandal', 'no blame, no outrage')
+            self.assertTrue(any('The good news: the grid is catching up.' in s['line'] for s in t['scenes'][-2:]), 'it ends on what is being built')
+            self.assertIn('The good news', t['caption'])
+
+    def test_why_comes_before_the_switch_off(self):  # Max, 23 Dec: "When the cables are at max capacity, wind turbines have to be turned down as there's nowhere to go"
+        import re
+        for t in (story.topic(dict(WINDY, pay=PAID), 'Yesterday'), story.topic(dict(WINDY, gas_south=[], south_up=0), 'Yesterday'), self.free()):
+            lines = [s['line'] for s in t['scenes']]
+            first = next(i for i, l in enumerate(lines) if re.search(r'turned down|switch(ed)? off', l))
+            self.assertRegex(' '.join(lines[:first + 1]), r'full|could carry|nowhere to go', lines[first])
+        self.assertIn("cables carrying Scotland's wind power south were full, so the grid had to switch off", story.topic(WINDY, 'Yesterday')['scenes'][0]['line'])
+        self.assertIn('more Scottish wind than the grid could carry', story.topic(dict(WINDY, gas_south=[], south_up=0), 'Yesterday')['scenes'][0]['line'])
 
     def test_a_calm_day_is_no_story(self):
         self.assertIsNone(story.topic(dict(WINDY, wind_cut=900), 'Yesterday'))

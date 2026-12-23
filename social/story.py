@@ -16,7 +16,7 @@ HOME_KWH_A_DAY = 2700 / 365  # a typical home uses about 2,700 kWh a year
 MIN_WIND_CUT_MWH = 3000  # below this the switch-off isn't a story (21 Dec 2026 had 10,884 MWh)
 SWITCH_OFF_EVERY_DAYS = 14  # the same story every windy day would be "the same old" (Max, 22 Dec)
 YEAR_SHARE = 'one in every eight'  # 13% of British wind was turned off for grid limits in 2025/26 (the grid operator's yearly balancing review)
-FIX = {'line': "The fix is being built: a 2 gigawatt cable under the sea, from East Lothian to County Durham, due in 2029.",
+FIX = {'line': "The good news: the grid is catching up. A 2 gigawatt cable under the sea, from East Lothian to County Durham, is being built now, due in 2029.",
        'pins': [{'lat': 55.968, 'lon': -2.408, 'name': 'Torness', 'fuel': 'none'}, {'lat': 54.80, 'lon': -1.36, 'name': 'Hawthorn Pit', 'fuel': 'none'}],
        'cable': 'egl1'}  # Eastern Green Link 1: 2 GW, 196 km, operational by 2029; drawn along its route under the sea (routes.json)
 STAGE_COLOUR = {'building': '#e4572e', 'approved': '#2aa952', 'planning': '#e0a91b', 'proposed': '#8a8fa3'}  # as the /data-centres/ map (datacentres.COLOURS)
@@ -82,8 +82,13 @@ def switch_off(day):
     gas_scot = by_place(down, lambda f, p: f in ('CCGT', 'OCGT') and in_scotland(p[1], p[2]))
     gas_south = by_place(up, lambda f, p: f in ('CCGT', 'OCGT') and not in_scotland(p[1], p[2]))
     wind_cut = sum(mwh for u, mwh in down.items() if fuel(u) == 'WIND')
+    try:  # what the grid paid for it (a story without the money still stands)
+        pay = payments(day, lambda f, p: (f == 'WIND' and in_scotland(p[1], p[2])) or (f in ('CCGT', 'OCGT') and not in_scotland(p[1], p[2])), ref)
+    except Exception as e:
+        print('payments not read:', str(e)[:120])
+        pay = None
     return {'day': day, 'wind_cut': wind_cut, 'wind_day': wind_day, 'wind_scot': wind_scot.most_common(), 'gas_scot': gas_scot.most_common(),
-            'gas_south': gas_south.most_common(), 'scot_cut': sum(wind_scot.values()) + sum(gas_scot.values()), 'south_up': sum(gas_south.values())}
+            'gas_south': gas_south.most_common(), 'scot_cut': sum(wind_scot.values()) + sum(gas_scot.values()), 'south_up': sum(gas_south.values()), 'pay': pay}
 
 
 TIDY = {'Connahs Quay': "Connah's Quay"}
@@ -148,30 +153,116 @@ def topic(facts, when='Yesterday'):
     if f['wind_cut'] < MIN_WIND_CUT_MWH or not f['wind_scot']:
         return None
     worth = homes(sum(m for _, m in f['wind_scot']))
-    scenes = [{'q': 'offshore wind', 'photo': 'offshore', 'near': 'Aberdeen', 'big': f"{worth} homes' worth",
-               'line': f"{when}, Britain switched off enough Scottish wind power to run {worth} homes for the day."},
+    balanced = f['south_up'] and .5 <= f['south_up'] / max(1, f['scot_cut']) <= 2  # gas further south filled the gap: the cables south were full
+    why = "the cables carrying Scotland's wind power south were full, so the grid had to" if balanced else "there was more Scottish wind than the grid could carry, so it had to"
+    scenes = [{'q': 'offshore wind', 'photo': 'offshore', 'near': 'Aberdeen', 'big': f"{worth} homes' worth",  # the reason first (Max, 23 Dec: "When the cables are at max capacity, wind turbines have to be turned down as there's nowhere to go")
+               'line': f"{when}, {why} switch off enough to run {worth} homes for the day."},
               {'q': 'map', 'big': 'Switched off', 'line': f"The biggest cuts were at {names(f['wind_scot'])}.", 'map': {'pins': pins(f['wind_scot'], 3, 'wind'), 'name': ''}}]
     if f['gas_scot'] and sum(m for _, m in f['gas_scot']) > 1000:
         gas = names(f['gas_scot'], 1)
         scenes.append({'q': gas, 'big': 'Gas turned down too', 'line': f"The gas plant at {gas} was turned down too.", 'tone': 'gas',
                        **({'place': gas} if has_photo(gas) else {'map': {'pins': pins(f['gas_scot'], 1, 'gas'), 'name': ''}})})
-    balanced = f['south_up'] and .5 <= f['south_up'] / max(1, f['scot_cut']) <= 2
     if balanced:
         scenes.append({'q': 'map', 'big': 'Gas turned up', 'line': f"Meanwhile, gas plants further south were turned up to fill the gap, led by {names(f['gas_south'])}.",
                        'map': {'pins': pins(f['gas_south'], 3, 'gas'), 'name': ''}})  # gas pins in gas's colour, like every map of ours (Max, 23 Dec)
-        scenes.append({'q': 'map', 'big': 'Cables full', 'line': "That's the tell-tale sign the cables carrying Scotland's power south were full: two lines of pylons, and one under the sea.",
+        scenes.append({'q': 'map', 'big': 'Cables full', 'line': "The wind power had nowhere to go: the two lines of pylons and the cable under the sea were already full.",
                        'map': {'lines': ['west', 'east'], 'cables': ['western'], 'flow': True, 'name': '',  # the real links, not two pins (Max, 23 Dec)
                                'regions': [{'lat': 56.35, 'lon': -3.75, 'name': 'Scotland'}, {'lat': 54.45, 'lon': -2.15, 'name': 'England'}]}})
     paid = next((n for n in (re.sub(r'\s+(Power Station|CCGT)$', '', p[0][0]) for p in f['gas_south']) if has_photo(n)), None)
+    wind_paid = sum(v for p, v in (f.get('pay') or {}).get('bid', {}).items() if in_scotland(p[1], p[2]))
+    twice = bool(f.get('pay')) and wind_paid > 0  # on a dear day, wind farms on fixed-price deals pay the grid to stop (22 Dec 2026): then it isn't twice
     scenes += [{'q': 'offshore wind', 'photo': 'offshore', 'near': 'Barrow', 'big': '1 in 8 switched off',
                 'line': f"It's not rare. Last year about {YEAR_SHARE} units of British wind power was switched off like this."},
-               {'q': paid or 'gas', 'big': 'You pay twice', **({'place': paid} if paid else {'photo': 'gas'}),
-                'line': "And we pay twice: once to switch the wind off, and again for the gas that replaces it."},
+               {'q': paid or 'gas', 'big': "On everyone's bills", **({'place': paid} if paid else {'photo': 'gas'}),
+                'line': "Switching wind off, and the gas that replaces it, both land on everyone's bills." if twice
+                else "The gas that replaces it lands on everyone's bills."},
                {'q': 'map', 'big': 'Due in 2029', 'line': FIX['line'], 'map': {'pins': FIX['pins'], 'cables': [FIX['cable']], 'named': [FIX['cable']], 'name': ''}}]
     return {'id': 'story-switchoff', 'format': 'story', 'story': 'switchoff', 'cover': f"Britain switched off {worth} homes' worth of wind",
-            'kicker_full': 'Yesterday on the grid', 'colour': 'wind', 'mapfuel': 'none', 'ask': 'Should Britain build these cables faster?', 'scenes': scenes,
+            'kicker_full': 'Yesterday on the grid', 'colour': 'wind', 'mapfuel': 'none', 'ask': 'Which would you build first: more cables or more batteries?', 'scenes': scenes,
             'caption': f"{when}, the grid switched off wind farms in Scotland and turned up gas plants further south, because the cables carrying "
-                       f"Scotland's power south were full. The biggest cuts were at {names(f['wind_scot'])}. A new 2 GW cable under the sea is due in 2029."}
+                       f"Scotland's power south were full. The biggest cuts were at {names(f['wind_scot'])}. The good news: the grid is catching up, and a new 2 GW cable "
+                       f"under the sea is being built now, due in 2029."}
+
+
+TWICE = 'about twice'  # Scotland made 18.2% of UK electricity in 2024 and used 9.8% of it (the government's regional electricity statistics, Dec 2025)
+BLACKHILLOCK = dt.date(2025, 3, 3)  # a 200 MW battery at Blackhillock in Moray started work, sited to ease the grid jam from the offshore wind farms nearby (its owner Zenobe, 3 Mar 2025)
+NEW_LINKS = {'line': "What will change it: two new cables under the sea, from Torness and Peterhead, both due in 2029.",
+             'pins': [{'lat': 55.968, 'lon': -2.408, 'name': 'Torness', 'fuel': 'none'}, {'lat': 54.80, 'lon': -1.36, 'name': 'Hawthorn Pit', 'fuel': 'none'},
+                      {'lat': 57.462, 'lon': -1.808, 'name': 'Peterhead', 'fuel': 'none'}, {'lat': 53.736, 'lon': -0.995, 'name': 'Drax', 'fuel': 'none'}],
+             'cables': ['egl1', 'egl2']}  # Eastern Green Links 1 and 2, 2 GW each, both due 2029 (routes.json has where they run)
+
+
+NEAR = {'Seabank': 'near Bristol', "Connah's Quay": 'in north Wales', 'Grain': 'in Kent', 'Damhead Creek': 'in Kent', 'Pembroke': 'in Pembrokeshire',
+        'Staythorpe': 'in Nottinghamshire', 'Saltend': 'near Hull', 'Rocksavage': 'in Cheshire', 'Severn Power': 'near Newport', 'Marchwood': 'near Southampton'}
+
+
+def payments(day, keep, ref=None):
+    """Pounds the grid paid units on `day` for its bids and offers, from its settlement estimates: {'bid': {place: £},
+    'offer': {place: £}}, only units where keep(fuel, place). Positive means the grid paid the unit; negative means the
+    unit paid the grid (a wind farm on a fixed-price deal can pay to be turned down when power prices are high)."""
+    ref = ref or {u['elexonBmUnit']: u for u in get('/reference/bmunits/all')}
+    out = {}
+    for bo in ('bid', 'offer'):
+        paid = collections.Counter()
+        for r in get(f'/balancing/settlement/indicative/cashflows/all/{bo}/{day:%Y-%m-%d}'):
+            p = place(r['bmUnit'])
+            if p and keep((ref.get(r['bmUnit']) or {}).get('fuelType'), p):
+                paid[p] += r.get('totalCashflow') or 0
+        out[bo] = paid
+    return out
+
+
+def pounds(x):
+    """11,097,099 -> '11 million'; 905,000 -> '900,000' (the voice says the words)."""
+    return f'{x / 1e6:.0f} million' if x >= 1.5e6 else f'{round(x, -5 if x >= 1e5 else -3):,.0f}'
+
+
+def ago(d):
+    """How a past date reads on the day the Reel is made: 'this year', 'last year' or 'in 2024'."""
+    y = dt.date.today().year - d.year
+    return 'this year' if y <= 0 else 'last year' if y == 1 else f'in {d.year}'
+
+
+def free_power(day, when='Yesterday'):
+    """The answer to the comment most liked under the first switch-off Reel: "Give Scotland free electricity?" (Max, 23 Dec:
+    "It's getting quite a lot of people angry ... explaining why Scotland can't give free energy for free").
+    One thread, in the order the question asks it (Max archived the first cut, 23 Dec: "I don't think it makes too much
+    sense"): why it can't be free (the lines south are full, so the power is never made), why it isn't cheaper (one price
+    across Britain), what turning it down costs, and then hope, because the grid is catching up (Max, 23 Dec: "I want to
+    give people hope and not be pissed off about the government ... work is being done it just needs to catch up").
+    No blame, no side stories, and no money figure: the day's gas payments can't be split between this and the grid's
+    other needs. None on a calm day."""
+    f = switch_off(day)
+    if f['wind_cut'] < MIN_WIND_CUT_MWH or not f['wind_scot'] or not f['gas_south']:
+        return None
+    farms = len(f['wind_scot'])
+    scenes = [
+        {'q': 'onshore wind', 'photo': 'onshore', 'near': 'Lammermuir', 'big': "Why isn't it free?",
+         'line': f"You asked: Scotland makes {TWICE} the electricity it uses. So why isn't it free for Scots, or at least cheaper?"},
+        {'q': 'map', 'big': 'Sent south', 'line': "On windy days, Scotland makes far more than it needs, so the rest has to travel south.",
+         'map': {'lines': ['west', 'east'], 'cables': ['western'], 'flow': True, 'name': '',
+                 'regions': [{'lat': 56.35, 'lon': -3.75, 'name': 'Scotland'}, {'lat': 54.45, 'lon': -2.15, 'name': 'England'}]}},
+        {'q': 'map', 'big': f'{farms} wind farms turned down', 'map': {'dots': [{'lat': lat, 'lon': lon, 'fuel': 'wind'} for (_, lat, lon), _m in f['wind_scot']], 'name': ''},
+         'line': f"When the cables south are full, wind farms have to be turned down, as the power has nowhere to go. {when}, that was {farms} farms in Scotland."},
+        {'q': 'offshore wind', 'photo': 'offshore', 'near': 'Aberdeen', 'big': 'Never made', 'line': "That power was never made, so there was nothing to give away."},
+        {'q': 'pylons', 'photo': 'pylons', 'big': 'One price for Britain', 'line': "As for cheaper: power is priced the same across Britain, wherever it's made."},
+        {'q': 'map', 'big': 'Gas fills the gap', 'map': {'pins': pins(f['gas_south'], 3, 'gas'), 'name': ''},
+         'line': "Turning wind down costs money too: the grid pays gas plants further south to fill the gap, and that lands on everyone's bills."},
+        {'q': 'battery', 'photo': 'battery', 'near': 'Camilla', 'big': 'Catching up',
+         'line': f"The good news: the grid is catching up. In Moray, a 200 megawatt battery at Blackhillock opened {ago(BLACKHILLOCK)} to ease the jam from wind farms nearby."},
+        {'q': 'map', 'big': 'Due in 2029', 'line': "And two new cables under the sea, from Torness and Peterhead, are being built now. Both are due in 2029.",
+         'map': {'pins': NEW_LINKS['pins'], 'cables': NEW_LINKS['cables'], 'name': ''}},
+    ]
+    return {'id': 'story-freepower', 'format': 'story', 'story': 'freepower', 'cover': "Why Scotland's spare wind isn't free",
+            'kicker_full': 'You asked', 'colour': 'wind', 'mapfuel': 'none', 'ask': "What would you do with Scotland's spare wind?", 'scenes': scenes,
+            'caption': f"Why isn't Scotland's spare wind free for Scots, or at least cheaper? Scotland makes {TWICE} the electricity it uses, so on windy days "
+                       f"the rest has to travel south. When the cables south are full, wind farms have to be turned down, as the power has nowhere to go. "
+                       f"{when}, that was {farms} farms in Scotland. That power was never made, "
+                       f"so there was nothing to give away.\n\n"
+                       f"Power is priced the same across Britain, wherever it's made. Turning wind down costs money too: the grid pays gas plants further "
+                       f"south to fill the gap, and that lands on everyone's bills.\n\n"
+                       f"The good news: the grid is catching up. A 200 MW battery at Blackhillock in Moray opened in {BLACKHILLOCK.year} to ease the jam, and two new "
+                       f"2 GW cables under the sea, from Torness and Peterhead, are being built now. Both are due in 2029."}
 
 
 STAGE = {'building': 'is being built', 'approved': 'is approved', 'planning': 'is in planning', 'proposed': 'is proposed'}
@@ -305,11 +396,13 @@ def dig(history):
 
 def pick(history, day=None):
     """Yesterday's story; else a deep dive; else None (then the slot takes its usual Reel). REEL_TOPIC names one in a test
-    (switchoff, coal-to-ai), told or not."""
+    (switchoff, coal-to-ai), told or not; freepower is only ever made when asked for."""
     day = day or dt.date.today() - dt.timedelta(days=1)
     want = os.environ.get('REEL_TOPIC', '')
     if want in DIGS:
         return DIGS[want]()
+    if want == 'freepower':  # an answer to the comments, made on request (Max, 23 Dec)
+        return free_power(day, 'Yesterday' if day == dt.date.today() - dt.timedelta(days=1) else f'On {day:%A}')
     if want == 'switchoff':
         history = ()
     if not told(history, 'switchoff', SWITCH_OFF_EVERY_DAYS):

@@ -25,6 +25,13 @@ CABLES = {
     'egl1': {'name': 'Eastern Green Link 1', 'sea': [1, 8], 'label_at': [56.05, -0.9],
              'points': [[55.968, -2.408], [55.958, -2.350], [56.00, -2.20], [55.85, -1.85], [55.60, -1.45], [55.30, -1.30],
                         [55.00, -1.22], [54.86, -1.22], [54.852, -1.338], [54.80, -1.36]]},
+    # Peterhead, Aberdeenshire to Drax, North Yorkshire: 2 GW, about 436 km under the sea (150 km in Scottish waters),
+    # ashore at Sandford Bay and at Fraisthorpe Sands south of Bridlington, then 67 km underground to Drax; due 2029
+    # (National Grid's EGL2 page; power-technology.com Eastern Green Link 2 project page). It goes round Flamborough Head.
+    'egl2': {'name': 'Eastern Green Link 2', 'sea': [1, 11], 'label_at': [56.0, 0.4],
+             'points': [[57.462, -1.808], [57.472, -1.782], [57.40, -1.45], [57.00, -1.15], [56.50, -1.00], [56.00, -0.85],
+                        [55.50, -0.75], [55.00, -0.55], [54.50, -0.20], [54.20, 0.05], [54.07, -0.08], [54.031, -0.198],
+                        [53.90, -0.45], [53.80, -0.75], [53.736, -0.995]]},
     # Hunterston, Ayrshire to Flintshire Bridge, Deeside: 2.2 GW since 2018, 385 km under the sea, ashore at Ardneil Bay and
     # Leasowe on the Wirral, passing west of the Isle of Man (SP Energy Networks; Wikipedia "Western HVDC Link")
     'western': {'name': 'Western Link', 'sea': [1, 10], 'label_at': [54.15, -6.15],

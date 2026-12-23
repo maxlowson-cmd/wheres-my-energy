@@ -1,5 +1,6 @@
 """social/comments.py with a made-up Instagram and relay: which comments get drafts, and what a draft may not say."""
-import os, pathlib, sys, time, types, unittest
+import json, os, pathlib, sys, time, types, unittest
+from unittest import mock
 
 os.environ.setdefault('SOCIAL_KEY', 'test')
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'social'))
@@ -119,6 +120,44 @@ class Comments(unittest.TestCase):
         a.store['100001']['made'] = (NOW - 7200) * 1000
         self.run_main(a, broken)  # retried, but no second Telegram
         self.assertEqual(sum(op == 'telegram' for op, _ in a.sent), 1)
+
+
+    def test_most_liked_drafted_first(self):  # 23 Dec: the top comment, with 9 likes, waited behind 25 newer ones
+        data = instagram()
+        data['/m1/comments']['data'].append({'id': '100005', 'text': 'Give Scotland free electricity?', 'username': 'toiler', 'timestamp': STAMP(7200), 'like_count': 9})
+        order = []
+        self.run_main(FakeAgent(data), lambda c: order.append(c['id']) or ('Fair point?', []))
+        self.assertEqual(order, ['100005', '100001'])
+
+    def test_drafts_share_one_claude_sign_in(self):  # 23 Dec: each draft made its own client and signed in again, and Claude refused 5 of 6
+        data = instagram()
+        data['/m1/comments']['data'].append({'id': '100005', 'text': 'Why so long?', 'username': 'alex', 'timestamp': STAMP(120)})
+        a = FakeAgent(data)
+        answer = types.SimpleNamespace(stop_reason='end_turn', content=[types.SimpleNamespace(type='text', text=json.dumps({'skip': False, 'reply': 'Cables take years to approve?', 'sources': []}))])
+        client = types.SimpleNamespace(beta=types.SimpleNamespace(messages=types.SimpleNamespace(create=lambda **k: answer)))
+        a.claude = lambda: client
+        old = comments._agent
+        comments._agent = lambda: a
+        try:
+            with mock.patch.dict(sys.modules, {'anthropic': None}):  # a client of the draft's own would fail here
+                comments.main()
+        finally:
+            comments._agent = old
+        self.assertEqual([b['reply'] for op, b in a.sent if op == 'comment_ready'], ['Cables take years to approve?'] * 2)
+
+
+    def test_dry_run_sends_nothing(self):  # 23 Dec: a test run that couldn't sign in Telegrammed "Couldn't draft a reply" for six real comments
+        a = FakeAgent(instagram())
+        def broken(c):
+            raise RuntimeError('sign-in refused')
+        os.environ['DRY_RUN'] = '1'
+        try:
+            self.run_main(a, broken)
+            self.run_main(a, lambda c: None)  # skipped
+            self.run_main(a, lambda c: ('Fine?', []))
+        finally:
+            del os.environ['DRY_RUN']
+        self.assertEqual((a.sent, a.store), ([], {}))
 
 
 if __name__ == '__main__':

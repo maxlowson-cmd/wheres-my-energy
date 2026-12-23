@@ -2,7 +2,7 @@
 
 Run: python -m unittest discover -s tests -v
 """
-import datetime as dt, io, json, os, pathlib, re, sys, tempfile, time, unittest
+import datetime as dt, io, json, os, pathlib, re, sys, tempfile, time, types, unittest
 from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -114,9 +114,16 @@ class Turns(unittest.TestCase):
         self.assertNotIn('thumb_offset', calls[0])
 
     def test_headline_falls_back_without_claude(self):
-        with mock.patch.dict(sys.modules, {'anthropic': None}):
+        with mock.patch.dict(sys.modules, {'anthropic': None}), mock.patch.object(agent, '_claude', None):
             h = agent.reel_headline({'voice': [[0, 'Quick one: how windy was Britain yesterday?']], 'caption': 'x'})
         self.assertTrue(h.startswith('Quick one'))
+
+    def test_one_claude_client_per_run(self):  # 23 Dec: every new client signs in to Claude again, and a second sign-in in one run is refused
+        made = []
+        fake = types.SimpleNamespace(Anthropic=lambda: made.append(1) or object())
+        with mock.patch.dict(sys.modules, {'anthropic': fake}), mock.patch.object(agent, '_claude', None):
+            self.assertIs(agent.claude(), agent.claude())
+        self.assertEqual(len(made), 1)
 
 class Places(unittest.TestCase):
     def test_people_clips_are_off_topic(self):

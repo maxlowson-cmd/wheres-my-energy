@@ -33,7 +33,8 @@ Rules:
 - Mention the site only if it really answers what they asked (for example where their own power comes from): say "search your area on the site, link in bio".
 - If earlier_in_thread is given, you are continuing that conversation: answer their latest message, don't repeat what you already said. If they are just saying thanks or signing off, a brief warm close with no question is fine.
 - Skip (set skip true, reply empty) spam, bots, adverts, abuse, a bare tag of another account, and comments by the account itself. A short friendly reply to emoji or praise is fine.
-- If the comment is about something you shouldn't weigh in on (politics of a named party, a person, a complaint about a bill or a supplier), reply briefly and neutrally on the energy facts only, or skip."""
+- If the comment is about something you shouldn't weigh in on (politics of a named party, a person, a complaint about a bill or a supplier), reply briefly and neutrally on the energy facts only, or skip.
+- Many people are angry when they learn wind gets switched off. Don't add to it or blame anyone (the government, companies, wind farms): give the fact calmly, then what is already under way to fix it, such as new cables and big batteries, so they leave with some hope. The grid is catching up. Name a project or a date only if you have just confirmed it."""
 
 SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': ['skip', 'reply', 'sources'],
           'properties': {'skip': {'type': 'boolean'}, 'reply': {'type': 'string'}, 'sources': {'type': 'array', 'items': {'type': 'string'}}}}
@@ -54,7 +55,7 @@ def recent_comments(a, now=None, redo=()):
     for m in d.get('data', []):
         if not m.get('comments_count'):
             continue
-        s, c = a.graph(f"/{m['id']}/comments", fields='id,text,username,timestamp,replies{id,text,username,timestamp}', limit=50)
+        s, c = a.graph(f"/{m['id']}/comments", fields='id,text,username,timestamp,like_count,replies{id,text,username,timestamp,like_count}', limit=50)
         if s >= 300:
             raise RuntimeError(f'comments: {s} {str(c)[:200]}')
         for x in c.get('data', []):
@@ -104,8 +105,7 @@ def check_reply(text):
 
 def draft(c, client=None):
     """Return (reply, sources), or None to skip the comment."""
-    import anthropic
-    client = client or anthropic.Anthropic()
+    client = client or _agent().claude()  # one client per run: a new one per draft was refused sign-in (HTTP 401)
     m = c['media']
     brief = {'post_caption': m.get('caption', ''), 'post_date': m.get('timestamp', '')[:10], 'comment_by': c['username'], 'comment': c['text'], 'today': time.strftime('%Y-%m-%d')}
     if c.get('thread'):
@@ -168,23 +168,28 @@ def main():
         seen = a.relay('comment_seen', id=c['id'])
         if c['id'] in redo or not seen.get('seen') or (seen.get('failed') and time.time() - seen.get('made', 0) / 1000 > 3600):  # a failed draft is retried hourly
             todo.append((c, seen.get('failed')))
+    todo.sort(key=lambda t: -(t[0].get('like_count') or 0))  # the most-liked first: they sit at the top, where most people read
     print(len(todo), 'comments to draft')
+    dry = os.environ.get('DRY_RUN') == '1'  # print the drafts and send nothing: no Telegram, nothing marked as seen or failed
     for c, failed_before in todo[:MAX_PER_RUN]:
         try:
             made = draft(c)
         except Exception as e:
             print('draft failed:', str(e)[:300])
+            if dry:
+                continue
             if not failed_before:  # one Telegram per comment, not one every 15 minutes
                 a.relay_soft('telegram', text=f"Couldn't draft a reply to {c['username']}. Ask Claude.")
             a.relay_soft('comment_ready', id=c['id'], user=c['username'], comment=c['text'][:500], reply='', skip=True, failed=True)
             continue
         if not made:
-            a.relay('comment_ready', id=c['id'], user=c['username'], comment=c['text'][:500], reply='', skip=True)
             print('skipped', c['id'])
+            if not dry:
+                a.relay('comment_ready', id=c['id'], user=c['username'], comment=c['text'][:500], reply='', skip=True)
             continue
         reply, sources = made
         print('draft', c['id'], reply, sources)
-        if os.environ.get('DRY_RUN') == '1':
+        if dry:
             continue
         if COMMENT_APPROVAL:
             a.relay('comment_ready', id=c['id'], user=c['username'], comment=c['text'][:500], reply=reply)
