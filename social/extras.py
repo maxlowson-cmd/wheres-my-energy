@@ -2,7 +2,7 @@
 
 Sources: Elexon generation records, and the government's Renewable Energy Planning Database (large-scale sites only).
 """
-import collections, csv, datetime as dt, json, math, pathlib, random, re, urllib.request
+import collections, csv, datetime as dt, json, math, os, pathlib, random, re, urllib.request
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
 LAT0 = 54.0
@@ -585,10 +585,46 @@ def neighbours_now(now):
              'source': 'Energy-Charts (Fraunhofer ISE); Britain from the NESO Carbon Intensity API', 'shows': caption, 'caption': caption, 'alt': caption, 'spec': {'art': 'pages'}}]
 
 
+DC_STAGES = (('proposed', '#8a8fa3', 'Proposed'), ('planning', '#e0a91b', 'Planning'), ('approved', '#2aa952', 'Approved'), ('building', '#e4572e', 'Being built'))  # the colours of our data centres map
+# The energy regulator's data centre queue analysis (7 Dec 2026): 373 projects asking for 75.8 GW, only 8 in construction, about 8.2 GW
+# due to connect by 2030. Government meter-based estimate: data centres used 4.5 TWh in 2024, about 2% of Britain's grid electricity.
+DC_QUEUE = {'projects': 373, 'gw': 75.8, 'by_2030': 8.2, 'share_today': 2}
+
+
+def data_centre_queue(now):
+    """Max asked for this post (24 Dec 2026), after a Reel showed the planned data centres made public: the whole queue is
+    bigger. Made only when asked for by name (POST_IDEA=dc-queue), so it never goes out on its own."""
+    if os.environ.get('POST_IDEA') != 'dc-queue':
+        return []
+    sites = json.loads((HERE / 'data' / 'data_centres.json').read_text(encoding='utf8'))['projects']
+    order = [stage for stage, _, _ in DC_STAGES]
+    colour = {stage: c for stage, c, _ in DC_STAGES}
+    dots = [[to_xy(s['lat'], s['lon']), colour[s['stage']]] for s in sorted(sites, key=lambda s: order.index(s['stage']))]  # being built on top
+    q = DC_QUEUE
+    caption = (f"We track {len(sites)} planned data centres made public so far. The whole queue to join Britain's grid is bigger: {q['projects']} data centre "
+               f"projects, asking for {q['gw']} GW between them.\n\n"
+               f"Not all of them will happen. About {round(q['by_2030'])} GW is due to connect by 2030, "
+               "and the queue is being reformed, so projects now have to show real progress to keep their place. "
+               f"Today, data centres use about {q['share_today']}% of Britain's electricity.\n\n"
+               "Where do you think they should go?\n\n"
+               "See every planned data centre on our map: wheresmyenergyfrom.co.uk/data-centres (link in bio)\n\n"
+               "Map data: Data Centre Watch and council records, CC BY-SA 4.0.\n\n#datacentres #ai #energy #electricity #uk")
+    alt = (f"Map of Britain with a dot for each of the {len(sites)} planned data centres made public, coloured by stage, most around London and Slough. "
+           f"{q['gw']} GW is being asked for by {q['projects']} data centre projects in the queue to connect to the grid.")
+    first = {'art': 'map', 'eyebrow': 'WAITING TO JOIN THE GRID', 'big': f"{q['gw']} GW", 'sub': f"asked for by {q['projects']} data centre projects in the queue to connect.",
+             'note': f"Most are still plans. The dots are the {len(sites)} made public so far.", 'dots': dots,
+             'chips': [[c, label] for _, c, label in reversed(DC_STAGES)], 'foot': ['Map data: Data Centre Watch, councils. CC BY-SA 4.0.']}
+    second = {'art': 'fact', 'eyebrow': 'WHAT IT MEANS', 'text': (f"Data centres use about {q['share_today']}% of Britain's electricity today. About {round(q['by_2030'])} GW more "
+                                                                    "is due by 2030, and projects now have to show real progress to keep their place in the queue."),
+              'foot': ['See every planned data centre: wheresmyenergyfrom.co.uk/data-centres']}
+    return [{'id': 'dc-queue', 'type': 'dc-queue', 'cat': 'new', 'art': 'map', 'limit': 365, 'novelty': .9, 'subjects': ['datacentres'], 'ready': True,
+             'slides': [first, second], 'spec': first, 'caption': caption, 'alt': alt, 'shows': caption}]
+
+
 def build(now, posted):
     """Each source is optional: if one fails the agent simply has fewer ideas that day."""
     out = []
-    for name, fn in (('year trend', lambda: year_trend(now)), ('mix years', lambda: mix_years(now)), ('demand years', lambda: demand_years(now)), ('bills years', lambda: bills_years(now)), ('growth', lambda: growth(repd_rows(), now)), ('new sites', lambda: new_sites(repd_rows(), posted)), ('milestones', lambda: milestones(now)), ('savings', lambda: savings(now)), ('building', lambda: building_now(now)), ('biggest', lambda: biggest(now)), ('county', lambda: county(now)), ('cables', lambda: cables(now)), ('weather', lambda: weather_tomorrow(now)), ('week', lambda: week_review(now)), ('world', lambda: world_years(now)), ('neighbours', lambda: neighbours_now(now))):
+    for name, fn in (('dc queue', lambda: data_centre_queue(now)), ('year trend', lambda: year_trend(now)), ('mix years', lambda: mix_years(now)), ('demand years', lambda: demand_years(now)), ('bills years', lambda: bills_years(now)), ('growth', lambda: growth(repd_rows(), now)), ('new sites', lambda: new_sites(repd_rows(), posted)), ('milestones', lambda: milestones(now)), ('savings', lambda: savings(now)), ('building', lambda: building_now(now)), ('biggest', lambda: biggest(now)), ('county', lambda: county(now)), ('cables', lambda: cables(now)), ('weather', lambda: weather_tomorrow(now)), ('week', lambda: week_review(now)), ('world', lambda: world_years(now)), ('neighbours', lambda: neighbours_now(now))):
         try:
             out += fn()
         except Exception as e:

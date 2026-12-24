@@ -39,6 +39,9 @@ on:
       reel_topic:
         description: 'In a test of the footage Reel, which topic (an id in social/footage.json; blank takes turns)'
         default: ''
+      post_idea:
+        description: 'Make one ready-written picture post by its id (such as dc-queue); with dry_run 1 it only uploads the slides to look at'
+        default: ''
 
 permissions:
   contents: read
@@ -89,6 +92,7 @@ jobs:
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}  # stock video for the footage Reel; without it the Reel uses our own photos
           REEL_STYLE: ${{ inputs.reel_style }}
           REEL_SEND: ${{ inputs.reel_send }}
+          POST_IDEA: ${{ inputs.post_idea }}
         run: |
           # Claude sign-in without a stored key: GitHub's short-lived identity is swapped for a Claude token, refreshed every 4 minutes
           get_id() { curl -sSf -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.anthropic.com" | jq -r .value > "$ANTHROPIC_IDENTITY_TOKEN_FILE.new" && mv "$ANTHROPIC_IDENTITY_TOKEN_FILE.new" "$ANTHROPIC_IDENTITY_TOKEN_FILE"; }
