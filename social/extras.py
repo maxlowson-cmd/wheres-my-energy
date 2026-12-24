@@ -601,8 +601,8 @@ def data_centre_queue(now):
     colour = {stage: c for stage, c, _ in DC_STAGES}
     dots = [[to_xy(s['lat'], s['lon']), colour[s['stage']]] for s in sorted(sites, key=lambda s: order.index(s['stage']))]  # being built on top
     q = DC_QUEUE
-    caption = (f"Last night we showed the {len(sites)} planned data centres made public so far. The whole queue is bigger: {q['projects']} data centre projects "
-               f"are waiting to connect to Britain's grid, asking for {q['gw']} GW between them.\n\n"
+    caption = (f"We track {len(sites)} planned data centres made public so far. The whole queue to join Britain's grid is bigger: {q['projects']} data centre "
+               f"projects, asking for {q['gw']} GW between them.\n\n"
                f"Not all of them will happen. About {round(q['by_2030'])} GW is due to connect by 2030, "
                "and the queue is being reformed, so projects now have to show real progress to keep their place. "
                f"Today, data centres use about {q['share_today']}% of Britain's electricity.\n\n"
