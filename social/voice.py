@@ -6,7 +6,8 @@ import re, base64, json, os, pathlib, subprocess, urllib.request, wave
 VOICES = {  # Max, 22 Dec: "play around with different voices". Reels take turns (agent.voice_turn) and log |voice:<name>,
     'daniel': 'onwK4e9ZLuTAKqWW03F9',   # so views can be compared by voice. British newsreader
     'alice': 'Xb7hH8MSUJpSbSDYk0k2',    # clear British female
-    'charlie': 'IKne3meq5aSn9XLyUdCD',  # relaxed Australian, as a contrast
+    'lily': 'pFZP5JQG7iQjIQuC4Bku',     # warm British female. Max, 24 Dec: "Make sure all reels have a British voice", so
+    #   Charlie (Australian, IKne3meq5aSn9XLyUdCD) is out; every voice here must be British (tests/test_voice.py checks)
     'george': 'JBFqnCBsd6RMkjVDRZzb',   # warm, calm, British: the only voice from 7 to 22 Dec, so it goes last
 }
 ELEVEN_VOICE = os.environ.get('ELEVENLABS_VOICE') or VOICES['george']

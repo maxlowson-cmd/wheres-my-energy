@@ -31,9 +31,19 @@ class Voices(unittest.TestCase):  # Max, 22 Dec: "play around with different voi
         import agent
         self.assertEqual(agent.voice_turn([]), 'daniel', 'George read every Reel to 22 Dec, so new voices go first')
         rows = [{'type': 'reel|news|voice:daniel', 'posted': 3}, {'type': 'reel|footage|voice:alice', 'posted': 2}]
-        self.assertEqual(agent.voice_turn(rows), 'charlie')
-        rows += [{'type': 'reel|x|voice:charlie', 'posted': 4}, {'type': 'reel|x|voice:george', 'posted': 5}]
+        self.assertEqual(agent.voice_turn(rows), 'lily')
+        rows += [{'type': 'reel|x|voice:lily', 'posted': 4}, {'type': 'reel|x|voice:george', 'posted': 5}]
         self.assertEqual(agent.voice_turn(rows), 'alice')
+
+    def test_every_voice_is_british(self):
+        """Max, 24 Dec: "Make sure all reels have a British voice" (Charlie, an Australian voice, read one). These four are
+        British in ElevenLabs' list of default voices, and the free fallback voice is British too."""
+        import agent
+        self.assertEqual(voice.VOICES, {'daniel': 'onwK4e9ZLuTAKqWW03F9', 'alice': 'Xb7hH8MSUJpSbSDYk0k2',
+                                        'lily': 'pFZP5JQG7iQjIQuC4Bku', 'george': 'JBFqnCBsd6RMkjVDRZzb'})
+        self.assertTrue(voice.PIPER_VOICE.startswith('en_GB-'))
+        old = [{'type': 'reel|x|voice:charlie', 'posted': 1}] + [{'type': f'reel|x|voice:{n}', 'posted': 2 + i} for i, n in enumerate(voice.VOICES)]
+        self.assertEqual(agent.voice_turn(old), 'daniel', 'a Reel Charlie read long ago never brings him back')
 
     def test_says_which_voice_read_the_reel(self):
         voice.use('alice')
