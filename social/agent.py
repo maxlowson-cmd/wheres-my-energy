@@ -1582,6 +1582,30 @@ def posted_slot(row):
     return tag or slot_name(dt.datetime.fromtimestamp(row['posted'] / 1000, dt.timezone.utc))
 
 
+def ready_post(page, ideas, today, slot):
+    """A post asked for by name (POST_IDEA, from 24 Dec 2026): its slides and caption are fixed in extras.py, so the draft the
+    owner checked is exactly what goes out. A test (DRY_RUN=1) uploads the slides and prints their links, posting nothing."""
+    want = os.environ['POST_IDEA']
+    idea = next((x for x in ideas if x['id'] == want and x.get('ready')), None)
+    if not idea:
+        print('no ready post called', want)
+        return False
+    ids = [f"{idea['id']}-{n}" for n in range(len(idea['slides']))]
+    page.evaluate('(x) => WMESocial.addExtras(x)', [{'id': i, 'cat': idea.get('cat', 'new'), 'spec': s} for i, s in zip(ids, idea['slides'])])
+    name = f"{today}-{slot}-post-{time.strftime('%H%M%S', time.gmtime())}"
+    urls = [upload(f'{name}-{n + 1}', page.evaluate('([a, b]) => WMESocial.image(a, b, null)', [i, 'single']))[0] for n, i in enumerate(ids)]
+    if DRY:
+        print('post uploaded for review:', ' '.join(urls))
+        return True
+    album = len(urls) > 1
+    media = publish_album(urls, idea['caption']) if album else publish(urls[0], idea['caption'], alt=idea['alt'])
+    relay_soft('log', media_id=media, day=today, type=f"{idea['type']}|{'album' if album else 'single'}|ready|subj:{','.join(idea.get('subjects', []))}|slot:{slot}",
+               caption=idea['caption'], novelty=idea.get('novelty', .5))
+    relay_soft('telegram', text=f"Posted: {short(idea['caption'].split(chr(10))[0], 70)}")
+    print('posted', media)
+    return True
+
+
 def main():
     if os.environ.get('PUBLISH_REEL'):
         return post_approved_reel(os.environ['PUBLISH_REEL'])
@@ -1616,7 +1640,7 @@ def main():
     if not DRY and slot == 'am' and uk_now.date() == REEL_DAILY_UNTIL + dt.timedelta(days=1):
         relay_soft('telegram', text='Daily Reel test done. Compare Reel follows with picture posts, then ask Claude.')
     reel_slot = (slot == 'pm' and reel_evening(uk_now.date())) or (slot == 'noon' and reel_noon(uk_now.date()))
-    if os.environ.get('REEL') == '1' or (reel_slot and os.environ.get('MOCK_ALBUM', '0') == '0'):
+    if os.environ.get('REEL') == '1' or (reel_slot and os.environ.get('MOCK_ALBUM', '0') == '0' and not os.environ.get('POST_IDEA')):
         if reel_post(today, slot, history):
             return
     with sync_playwright() as p:
@@ -1630,6 +1654,9 @@ def main():
         if cap_until and time.time() * 1000 >= cap_until and uk.hour < 11 and not DRY:
             relay('telegram', text="Price cap figure expired. Ask Claude to update.")
         more = extras.build(uk, [r.get('caption', '') for r in history])
+        if os.environ.get('POST_IDEA'):  # a post asked for by name: exactly the draft the owner checked, or nothing
+            ready_post(page, more, today, slot)
+            return
         page.evaluate('(x) => WMESocial.addExtras(x)', more)
         for x in more:
             x['caption'] += signoff.replace('Estimates from the NESO Carbon Intensity forecast.', f"Figures: {x['source']}.") if x.get('source') else signoff

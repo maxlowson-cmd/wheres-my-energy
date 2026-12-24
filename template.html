@@ -2003,6 +2003,10 @@
       const P2 = (q) => { const [x, y] = P(q); return [Math.min(x, W - 34), y]; };
       (s.routes || []).forEach((r) => glowLine(m, r.pts.map(P2), r.colour, r.width || 6, r.dashed));
       (s.routes || []).forEach((r) => (r.stops || r.pts.slice(0, -1)).forEach((q) => { const [x, y] = P2(q); glowDot(m, x, y, r.dot || 15, r.colour); }));
+      (s.dots || []).forEach(([q, colour]) => {  /* many places at once, each in its own colour, such as planned data centres by stage */
+        const [x, y] = P(q); m.save(); m.shadowColor = colour; m.shadowBlur = DK.blur ? 10 : 0; m.fillStyle = colour;
+        m.beginPath(); m.arc(x, y, s.dotSize || 8, 0, 7); m.fill(); m.shadowBlur = 0; m.lineWidth = 2; m.strokeStyle = 'rgba(0,0,0,.45)'; m.stroke(); m.restore();
+      });
       if (zoomed) {
         const fade = (x0, y0, x1, y1) => { const g = m.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,1)'); m.globalCompositeOperation = 'destination-in'; m.fillStyle = g; m.fillRect(0, 0, W, H); m.globalCompositeOperation = 'source-over'; };
         fade(340, 0, 720, 0); fade(0, 330, 0, 480); fade(0, 1450, 0, 1300);
