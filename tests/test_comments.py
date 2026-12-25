@@ -155,6 +155,25 @@ class Comments(unittest.TestCase):
         self.assertEqual(sum(op == 'telegram' for op, _ in a.sent), 1)
 
 
+    def test_no_credit_sends_one_telegram_and_keeps_the_comments(self):  # 25 Dec: out of credit, a dozen comments sent a dozen Telegrams
+        data = instagram()
+        data['/m1/comments']['data'].append({'id': '100005', 'text': 'Give Scotland free electricity?', 'username': 'toiler', 'timestamp': STAMP(7200), 'like_count': 9})
+        a = FakeAgent(data)
+        tried = []
+        def broke(c):
+            tried.append(c['id'])
+            raise RuntimeError('400 Your credit balance is too low to access the Anthropic API.')
+        self.run_main(a, broke)
+        tg = [b for op, b in a.sent if op == 'telegram']
+        self.assertEqual(len(tg), 1)
+        self.assertEqual(tg[0].get('once'), 'claude-down')  # the relay sends it at most every 6 hours
+        self.assertIn('credit', tg[0]['text'])
+        self.assertEqual(tried, ['100005'])  # the rest aren't tried while Claude is down
+        a.store['100005']['made'] = (NOW - 7200) * 1000
+        self.run_main(a, lambda c: ask('Fair point?'))  # credit back: both drafted, none dropped
+        self.assertEqual((a.store['100005']['reply'], a.store['100001']['reply']), ('Fair point?', 'Fair point?'))
+
+
     def test_most_liked_drafted_first(self):  # 23 Dec: the top comment, with 9 likes, waited behind 25 newer ones
         data = instagram()
         data['/m1/comments']['data'].append({'id': '100005', 'text': 'Give Scotland free electricity?', 'username': 'toiler', 'timestamp': STAMP(7200), 'like_count': 9})
