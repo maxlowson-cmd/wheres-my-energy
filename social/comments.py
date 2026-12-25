@@ -221,6 +221,16 @@ def context(c):
     return {'post': (m.get('caption') or '').split('\n')[0][:160], 'link': m.get('permalink', ''), 'likes': c.get('like_count') or 0, 'thread': c.get('thread', [])}
 
 
+def claude_down(e):
+    """A failure every comment shares (no credit, sign-in refused, Claude overloaded) gets one plain message instead of one per comment."""
+    t = str(e).lower()
+    if 'credit balance' in t or 'billing' in t:
+        return "Claude credits ran out, so comment replies are paused. Top up in the Anthropic Console (Plans & Billing); waiting comments get drafted after."
+    if any(k in t for k in ('401', '403', 'x-api-key', 'authentication', 'permission', 'overloaded', '529', 'rate limit', '429')):
+        return "Claude isn't answering, so comment replies are paused. Ask Claude."
+    return ''
+
+
 def with_note(a, c):
     """A comment drafted again keeps the owner's note and sees the draft it replaces."""
     old = a.relay_soft('comment_get', id=c['id']) or {}
@@ -256,9 +266,14 @@ def main():
             print('draft failed:', str(e)[:300])
             if dry:
                 continue
-            if not failed_before:  # one Telegram per comment, not one every 15 minutes
+            down = claude_down(e)
+            if down:  # 25 Dec: out of credit, a dozen comments sent a dozen Telegrams; a shared cause sends one, at most every 6 hours
+                a.relay_soft('telegram', text=down, once='claude-down')
+            elif not failed_before:  # one Telegram per comment, not one every 15 minutes
                 a.relay_soft('telegram', text=f"Couldn't draft a reply to {c['username']}. Ask Claude.")
             a.relay_soft('comment_ready', id=c['id'], user=c['username'], comment=c['text'][:500], reply='', skip=True, failed=True)
+            if down:  # the rest would fail the same way; they stay unseen and are drafted once Claude is back
+                break
             continue
         if not made:
             print('skipped', c['id'])
