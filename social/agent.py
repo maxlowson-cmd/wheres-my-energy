@@ -492,7 +492,10 @@ FEED_LOOKS = ['sunrise', 'light', 'dark']
 
 
 def feed_look(history):
-    """The look for the next picture post: the one after the last post's, counting picture posts only (Reels have their own covers)."""
+    """The look for the next picture post: the one after the last post's, counting picture posts only (Reels have their own covers).
+    A test can ask for one with REEL_STYLE, to draft a post in each look."""
+    if DRY and os.environ.get('REEL_STYLE') in FEED_LOOKS:
+        return os.environ['REEL_STYLE']
     return FEED_LOOKS[sum(1 for r in history if not str(r.get('type', '')).startswith('reel')) % len(FEED_LOOKS)]
 
 

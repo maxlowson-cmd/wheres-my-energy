@@ -103,6 +103,13 @@ class FeedLooks(unittest.TestCase):  # Max, 25 Dec: the grid was all dark tiles
             history += [{'type': f'post{n}|album|chart|slot:am'}, {'type': 'reel|story|slot:noon'}, {'type': 'reel|news|slot:pm'}]
         self.assertEqual(seen, ['sunrise', 'light', 'dark'] * 2)
 
+    def test_a_test_can_ask_for_a_look(self):
+        with mock.patch.dict(os.environ, {'REEL_STYLE': 'light'}):
+            with mock.patch.object(agent, 'DRY', True):
+                self.assertEqual(agent.feed_look([]), 'light')
+            with mock.patch.object(agent, 'DRY', False):
+                self.assertEqual(agent.feed_look([]), 'sunrise', 'a live post always takes its turn')
+
 
 if __name__ == '__main__':
     unittest.main()
