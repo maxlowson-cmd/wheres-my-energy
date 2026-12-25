@@ -486,6 +486,16 @@ def choose_cover(pick, spec, sheet, history, is_hook, explainer, seed, explain_t
     return cover, label, credit
 
 
+# picture posts take turns between these looks, one look for every slide of a post (Max, 25 Dec 2026: "Do you think the feed looks
+# quite dark?"). Posts drawn on a ready-made cover (poster, photo, scene) keep its own colours.
+FEED_LOOKS = ['sunrise', 'light', 'dark']
+
+
+def feed_look(history):
+    """The look for the next picture post: the one after the last post's, counting picture posts only (Reels have their own covers)."""
+    return FEED_LOOKS[sum(1 for r in history if not str(r.get('type', '')).startswith('reel')) % len(FEED_LOOKS)]
+
+
 STORY_LOOKS = ['chart:light', 'chart:sunrise', 'chart:paper', 'scene', 'poster']  # between the photos; never dark (Max, 14 Dec 2026: stories were all the same dark map)
 STORY_GAP = 4  # stories before the same in-between look can come back, so the two photo-free slots in a row differ
 STORY_DARK_SCENES = ('explain', 'night', 'car', 'cables', 'storm', 'sea', 'nuclear', 'globe', 'pylons')  # night-time drawings: a story should be bright
@@ -1582,7 +1592,7 @@ def posted_slot(row):
     return tag or slot_name(dt.datetime.fromtimestamp(row['posted'] / 1000, dt.timezone.utc))
 
 
-def ready_post(page, ideas, today, slot):
+def ready_post(page, ideas, today, slot, history=()):
     """A post asked for by name (POST_IDEA, from 24 Dec 2026): its slides and caption are fixed in extras.py, so the draft the
     owner checked is exactly what goes out. A test (DRY_RUN=1) uploads the slides and prints their links, posting nothing."""
     want = os.environ['POST_IDEA']
@@ -1593,13 +1603,14 @@ def ready_post(page, ideas, today, slot):
     ids = [f"{idea['id']}-{n}" for n in range(len(idea['slides']))]
     page.evaluate('(x) => WMESocial.addExtras(x)', [{'id': i, 'cat': idea.get('cat', 'new'), 'spec': s} for i, s in zip(ids, idea['slides'])])
     name = f"{today}-{slot}-post-{time.strftime('%H%M%S', time.gmtime())}"
-    urls = [upload(f'{name}-{n + 1}', page.evaluate('([a, b]) => WMESocial.image(a, b, null)', [i, 'single']))[0] for n, i in enumerate(ids)]
+    look = feed_look(history)
+    urls = [upload(f'{name}-{n + 1}', page.evaluate('([a, b, c]) => WMESocial.image(a, b, c)', [i, 'single', {'style': look}]))[0] for n, i in enumerate(ids)]
     if DRY:
         print('post uploaded for review:', ' '.join(urls))
         return True
     album = len(urls) > 1
     media = publish_album(urls, idea['caption']) if album else publish(urls[0], idea['caption'], alt=idea['alt'])
-    relay_soft('log', media_id=media, day=today, type=f"{idea['type']}|{'album' if album else 'single'}|ready|subj:{','.join(idea.get('subjects', []))}|slot:{slot}",
+    relay_soft('log', media_id=media, day=today, type=f"{idea['type']}|{'album' if album else 'single'}|ready|look:{look}|subj:{','.join(idea.get('subjects', []))}|slot:{slot}",
                caption=idea['caption'], novelty=idea.get('novelty', .5))
     relay_soft('telegram', text=f"Posted: {short(idea['caption'].split(chr(10))[0], 70)}")
     print('posted', media)
@@ -1655,7 +1666,7 @@ def main():
             relay('telegram', text="Price cap figure expired. Ask Claude to update.")
         more = extras.build(uk, [r.get('caption', '') for r in history])
         if os.environ.get('POST_IDEA'):  # a post asked for by name: exactly the draft the owner checked, or nothing
-            ready_post(page, more, today, slot)
+            ready_post(page, more, today, slot, history)
             return
         page.evaluate('(x) => WMESocial.addExtras(x)', more)
         for x in more:
@@ -1697,9 +1708,12 @@ def main():
             plan = {'hook_kicker': 'TEST KICKER', 'hook': 'Test hook: this slide opens the story without giving it away.', 'slides': [{'id': x, 'text': 'Test wording for this slide.'} for x in lead], 'closing': 'Test closing that brings the story back to the reader.', 'caption': 'Test caption.', 'alt': 'Test.'}
             album = True
             print('mock check', check_plan(plan, ideas, sheet, True))
+        feed_style = feed_look(history)
         def image(a, fmt, over=None):
             if over and over.get('cover'):
                 return page.evaluate('([s, f]) => WMECovers[f](s)', [over['cover'], 'storyFull' if over.get('full') else fmt])
+            if fmt == 'feed':
+                over = {**(over or {}), 'style': feed_style}
             return page.evaluate('([a, b, c]) => WMESocial.image(a, b, c)', [a, fmt, over])
         no_text = lambda s: None if next(i for i in ideas if i['id'] == s['id'])['art'] == 'fact' else {'text': s['text']}
         cat = pick.get('cat', 'now')
@@ -1767,7 +1781,7 @@ def main():
         story_words = head.get('text') or (lead_part[1] or {}).get('text') or spec.get('headline') or spec.get('sub') or re.split(r'(?<=[.!?])\s', spec.get('text', ''))[0]
         story_part, story_over, story_label = choose_story(pick, spec, cover, label, (lead_part[0], story_over), story_words, head.get('eyebrow') or spec.get('eyebrow', ''), history, cat, f'{today}{slot}story')
         print('story', story_label)
-        kind += f'|cover:{label}|story:{story_label}|subj:' + ','.join(subjects(pick))
+        kind += f'|cover:{label}|story:{story_label}|look:{feed_style}|subj:' + ','.join(subjects(pick))
         if plan and plan.get('shape'):
             kind += f"|shape:{plan['shape']}"  # so a review can compare stories with bulletins
         fact = next((i for i in ideas if i['id'] == 'fact'), None)
@@ -1776,11 +1790,17 @@ def main():
         print('cover', label)
         if DRY:
             OUT.mkdir(exist_ok=True)
-            for n, (a, over) in enumerate(parts):
-                (OUT / f'post_{n:02d}_{a}.jpg').write_bytes(base64.b64decode(image(a, 'feed', over).split(',', 1)[1]))
+            shots = [image(a, 'feed', over) for a, over in parts]
+            for n, ((a, _), data) in enumerate(zip(parts, shots)):
+                (OUT / f'post_{n:02d}_{a}.jpg').write_bytes(base64.b64decode(data.split(',', 1)[1]))
             for idea in (i for i in ideas if not i.get('pages')):  # a ready-made post of pages has no single chart to draw
                 (OUT / f"{idea['id']}_feed.jpg").write_bytes(base64.b64decode(image(idea['id'], 'feed').split(',', 1)[1]))
-            (OUT / 'story.jpg').write_bytes(base64.b64decode(image(story_part, 'story', story_over).split(',', 1)[1]))
+            story_shot = image(story_part, 'story', story_over)
+            (OUT / 'story.jpg').write_bytes(base64.b64decode(story_shot.split(',', 1)[1]))
+            if os.environ.get('REEL_SEND') == 'upload':  # a test to check from relay links, as the owner sees it: the slides, then the story
+                name = f"{today}-{slot}-draft-{time.strftime('%H%M%S', time.gmtime())}"
+                links = [upload(f'{name}-{n + 1}', data)[0] for n, data in enumerate(shots)] + [upload(f'{name}-story', story_shot)[0]]
+                print('post uploaded for review:', ' '.join(links))
             (OUT / 'ideas.json').write_text(json.dumps({'pick': pick['id'], 'kind': kind, 'album': album, 'plan': plan, 'facts': sheet, 'caption': caption}, indent=1, ensure_ascii=False), encoding='utf8')
             return
         feeds = [image(a, 'feed', over) for a, over in parts]

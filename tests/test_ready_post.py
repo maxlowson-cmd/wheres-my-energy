@@ -77,12 +77,31 @@ class ReadyPost(unittest.TestCase):
         self.assertEqual(len(urls), 2)
         self.assertEqual(caption, queue_post()[0]['caption'])
         logged = next(c[1] for c in calls if c[0] == 'log')
-        self.assertEqual(logged['type'], 'dc-queue|album|ready|subj:datacentres|slot:x0915')
+        self.assertEqual(logged['type'], 'dc-queue|album|ready|look:sunrise|subj:datacentres|slot:x0915')
+
+    def test_every_slide_wears_the_posts_look(self):  # Max, 25 Dec: "Do you think the feed looks quite dark?"
+        page = mock.MagicMock()
+        page.evaluate.side_effect = lambda js, arg=None: 'data:image/jpeg;base64,AAAA' if 'image' in js else None
+        with mock.patch.dict(os.environ, {'POST_IDEA': 'dc-queue'}), mock.patch.object(agent, 'DRY', True), \
+                mock.patch.object(agent, 'upload', side_effect=lambda name, data: (f'{agent.RELAY}/social/img/{name}.jpg', 3)):
+            agent.ready_post(page, queue_post(), '2026-12-24', 'x0915', [{'type': 'demand-years|album|chart|slot:am'}])
+        looks = [c.args[1][2] for c in page.evaluate.call_args_list if 'WMESocial.image' in c.args[0]]
+        self.assertEqual(looks, [{'style': 'light'}] * 2)
 
     def test_an_unknown_name_posts_nothing(self):
         with mock.patch.dict(os.environ, {'POST_IDEA': 'nothing-like-this'}), mock.patch.object(agent, 'upload') as up:
             self.assertFalse(agent.ready_post(mock.MagicMock(), queue_post(), '2026-12-24', 'x0915'))
         up.assert_not_called()
+
+
+class FeedLooks(unittest.TestCase):  # Max, 25 Dec: the grid was all dark tiles
+    def test_picture_posts_take_turns_and_reels_dont_count(self):
+        history = []
+        seen = []
+        for n in range(6):
+            seen.append(agent.feed_look(history))
+            history += [{'type': f'post{n}|album|chart|slot:am'}, {'type': 'reel|story|slot:noon'}, {'type': 'reel|news|slot:pm'}]
+        self.assertEqual(seen, ['sunrise', 'light', 'dark'] * 2)
 
 
 if __name__ == '__main__':
