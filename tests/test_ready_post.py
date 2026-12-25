@@ -111,5 +111,14 @@ class FeedLooks(unittest.TestCase):  # Max, 25 Dec: the grid was all dark tiles
                 self.assertEqual(agent.feed_look([]), 'sunrise', 'a live post always takes its turn')
 
 
+
+class Explainers(unittest.TestCase):  # found while drafting the brighter look, 25 Dec: the first explainer still broke two of Max's rules
+    def test_no_kettles_and_no_asking_for_a_postcode(self):
+        for e in agent.EXPLAINERS:
+            words = json.dumps(e).lower()
+            self.assertNotIn('kettle', words, e.get('kicker'))  # Max, 13 Dec: "is there a reason you keep talking about kettles?"
+            self.assertNotIn('postcode', words, e.get('kicker'))  # Max, 13 Dec: say "search your area", it felt like finding out where people live
+
+
 if __name__ == '__main__':
     unittest.main()
