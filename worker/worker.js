@@ -365,7 +365,7 @@ async function commentReady(env, b) {
 }
 /* Comments waiting for the scheduled Claude task: new ones, ones the owner wants redone, and drafts written under older rules */
 async function commentQueue(env, rules) {
-  return (await allComments(env)).filter((m) => !m.done && (m.kind === 'queued' || (m.kind === 'waiting' && (m.redo || (m.rules && m.rules !== rules)))))
+  return (await allComments(env)).filter((m) => !m.done && (m.kind === 'queued' || (m.kind === 'waiting' && (m.redo || (m.rules || '') !== rules))))
     .sort((x, y) => (y.redo ? 1 : 0) - (x.redo ? 1 : 0) || (y.likes || 0) - (x.likes || 0) || y.made - x.made);
 }
 /* A finished draft. It is dropped if the owner has dealt with the comment meanwhile. Returns whether it is new to the owner. */
