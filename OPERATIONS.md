@@ -75,4 +75,16 @@ Each Claude request the Instagram agent makes adds its cost to the relay's `hits
 `posts`, `reels` or `archive`, in millionths of a dollar). `spent()` in `social/agent.py` works it out from the token counts
 in the answer and the prices beside it, so update `CLAUDE_PRICES` when the model or Anthropic's prices change. The morning
 Telegram shows yesterday's total and split, and the numbers dashboard shows 30 days. It covers this project only: the
-Console's usage page has the whole account. Comment replies stop for the day at `DAILY_LIMIT` in `social/comments.py`. The relay needs a deploy (`relay.yml`, mode deploy) before anything is counted.
+Console's usage page has the whole account. The relay needs a deploy (`relay.yml`, mode deploy) before anything is counted.
+
+## Comment replies
+
+Drafts are written on the owner's Claude subscription, not on paid credits (26 Dec 2026).
+
+1. `comments.yml` (every 30 minutes) queues new comments on the relay. The review page's New draft button also queues.
+2. The claude.ai scheduled task "Draft WME comment replies" starts `comment_drafts.yml` in the private data repo with
+   mode `export`, which prints the queue and the rules (`VOICE` in `social/comments.py`) in its private log.
+3. The task writes the drafts and starts the same workflow with mode `import`. `tools/comment_drafts.py` checks each one
+   and puts it on the review page. Nothing posts without the owner's tick.
+
+A change to `VOICE` redoes the waiting drafts at the next round.

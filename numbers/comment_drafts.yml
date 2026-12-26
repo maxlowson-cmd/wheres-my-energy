@@ -1,0 +1,43 @@
+# Copy of the workflow that lives in the PRIVATE repo wheres-my-energy-data as .github/workflows/comment_drafts.yml.
+# The scheduled Claude task "Draft WME comment replies" starts it: "export" prints the comments waiting for a reply in this
+# private log, and "import" checks the finished drafts and puts them on the review page. Nothing here posts to Instagram.
+name: Comment drafts
+run-name: Comment drafts ${{ inputs.mode }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'export or import'
+        type: choice
+        options: [export, import]
+        default: export
+      drafts:
+        description: 'import only: JSON list of {id, reply, skip}'
+        default: '[]'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: comment-drafts
+
+jobs:
+  drafts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: maxlowson-cmd/wheres-my-energy
+          sparse-checkout: |
+            tools
+            social
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python tools/comment_drafts.py "$MODE"
+        env:
+          MODE: ${{ inputs.mode }}
+          DRAFTS: ${{ inputs.drafts }}
+          SOCIAL_KEY: ${{ secrets.SOCIAL_KEY }}
