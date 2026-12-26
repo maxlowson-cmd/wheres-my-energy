@@ -36,6 +36,7 @@ class FakeAgent:
         return {}
     relay_soft = relay
     short = staticmethod(lambda t, n: t[:n])
+    spent = staticmethod(lambda kind, response: response)
 
 
 def ask(text):

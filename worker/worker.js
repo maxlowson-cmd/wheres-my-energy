@@ -176,6 +176,7 @@ async function dashboard(url, env) {
   grouped('step').forEach(([step, n]) => rows.push({ table: 'step', step, people: n }));
   // days: how many different days it was searched on; peak: most searches in one day. Nothing says who searched.
   areas.forEach((a) => rows.push({ table: 'area', district: a.district, searches: a.n, days: a.days, peak: a.peak }));
+  hits.filter((h) => h.name === 'spend').sort((a, b) => (a.day < b.day ? -1 : 1)).forEach((h) => rows.push({ table: 'spend', day: h.day, kind: h.detail, usd: h.n / 1e6 }));
   const live = new Map(ig ? ig.media.map((m) => [m.id, m]) : []);
   posts.forEach((p) => {
     const now = live.get(p.media_id), saved = p.stats ? JSON.parse(p.stats) : {};
@@ -484,6 +485,7 @@ async function commentApprove(request, url, env) {
   return alertPage('Replying now', "Its draft leaves Telegram once the reply is on Instagram.");
 }
 
+const SPEND_KINDS = ['replies', 'posts', 'reels', 'archive'];
 async function socialOp(request, env) {
   if (request.headers.get('X-Key') !== env.SOCIAL_KEY || !env.SOCIAL_KEY) return new Response('Not found', { status: 404 });
   const b = await readJson(request);
@@ -497,6 +499,12 @@ async function socialOp(request, env) {
   if (b.op === 'stats') { await env.DB.prepare('UPDATE social_posts SET stats = ?2 WHERE media_id = ?1').bind(String(b.media_id), JSON.stringify(b.stats)).run(); return ok(); }
   if (b.op === 'telegram') {  // once: a key that sends this at most every 6 hours, for a job that runs every 30 minutes
     if (!b.once || await underLimit(env, `tg-${String(b.once).slice(0, 40)}`, 6 * 3600000, 1)) await alert(env, String(b.text));
+    return ok();
+  }
+  if (b.op === 'spend') {  // what one Claude request cost, in millionths of a dollar, added to today's total for that kind of work
+    const micros = Math.round(Number(b.micros));
+    if (!SPEND_KINDS.includes(b.kind) || !(micros > 0 && micros < 1e8)) return new Response('bad spend', { status: 400 });
+    await env.DB.prepare("INSERT INTO hits (day, name, detail, n) VALUES (?1, 'spend', ?2, ?3) ON CONFLICT (day, name, detail) DO UPDATE SET n = n + ?3").bind(today(), b.kind, micros).run();
     return ok();
   }
   if (b.op === 'numbers') {  // the morning numbers line with a button to the private dashboard; not an alert, so no auto-fix run
