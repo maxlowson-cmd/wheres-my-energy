@@ -634,12 +634,24 @@ def gauges(pct, share, colour, name, trends=None):
 
 
 WHEEL_JS = """
+/* every map stays still until it's tapped or clicked, so scrolling the page never gets caught by a map (Max, 23 Dec).
+   Locked: no drag, no pinch, no wheel, so the page scrolls straight past. Tap or click it to use it; touch or click outside, or leave it, to lock it again. */
 function wmeWheel(map, el) {
-  var tip = document.createElement('div'); tip.className = 'wheeltip'; tip.textContent = 'Click the map, then scroll to zoom'; el.appendChild(tip);
-  var t;
-  map.on('click focus', function () { map.scrollWheelZoom.enable(); tip.classList.remove('on'); });
-  el.addEventListener('mouseleave', function () { map.scrollWheelZoom.disable(); });
-  el.addEventListener('wheel', function () { if (!map.scrollWheelZoom.enabled()) { tip.classList.add('on'); clearTimeout(t); t = setTimeout(function () { tip.classList.remove('on'); }, 1400); } }, { passive: true });
+  var touch = matchMedia('(hover: none)').matches;
+  var tip = document.createElement('div'); tip.className = 'wheeltip'; tip.textContent = touch ? 'Tap the map to move it' : 'Click the map, then scroll to zoom'; el.appendChild(tip);
+  var t, on = false;
+  function hint() { if (on) return; tip.classList.add('on'); clearTimeout(t); t = setTimeout(function () { tip.classList.remove('on'); }, 1400); }
+  function set(v) {
+    on = v; ['dragging', 'touchZoom', 'scrollWheelZoom', 'doubleClickZoom'].forEach(function (h) { if (map[h]) map[h][v ? 'enable' : 'disable'](); });
+    el.classList.toggle('locked', !v); if (v) tip.classList.remove('on');
+  }
+  set(false);
+  map.on('click focus', function () { set(true); });
+  el.addEventListener('mouseleave', function () { if (!touch) set(false); });
+  document.addEventListener('touchstart', function (e) { if (on && !el.contains(e.target)) set(false); }, { passive: true });
+  document.addEventListener('mousedown', function (e) { if (on && !el.contains(e.target)) set(false); });
+  el.addEventListener('wheel', hint, { passive: true });
+  el.addEventListener('touchmove', function (e) { if (e.touches.length === 1) hint(); }, { passive: true });
 }
 """
 
