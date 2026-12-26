@@ -373,9 +373,17 @@ async function commentDraft(env, b) {
   const id = String(b.id || ''), meta = COMMENT_ID.test(id) ? await commentMeta(env, id) : null, reply = String(b.reply || '').trim().slice(0, 1000);
   if (!meta || !['queued', 'waiting'].includes(meta.kind) || (!reply && b.skip !== true)) return { saved: false };
   if (await env.DB.prepare('SELECT id FROM social_images WHERE id = ?1').bind(`c${id}-done`).first()) return { saved: false };
-  const next = { ...meta, reply, kind: b.skip === true ? 'skipped' : 'waiting', rules: String(b.rules || '').slice(0, 12), made: Date.now(), note: '', redo: false };
+  const next = { ...meta, reply, priority: [1, 2, 3].includes(b.priority) ? b.priority : null, kind: b.skip === true ? 'skipped' : 'waiting', rules: String(b.rules || '').slice(0, 12), made: Date.now(), note: '', redo: false };
   await env.DB.prepare('UPDATE social_images SET data = ?2, created = ?3 WHERE id = ?1').bind(`c${id}-meta`, new TextEncoder().encode(JSON.stringify(next)), Date.now()).run();
   return { saved: true, fresh: meta.kind === 'queued' && b.skip !== true };
+}
+/* Max, 26 Dec 2026: the review page in priority levels. The drafter rates each comment; without a rating, a rough guess. */
+const PRIORITY = { 1: 'Reply first', 2: 'Worth a reply', 3: 'Low priority' };
+function priorityOf(m) {
+  if ([1, 2, 3].includes(m.priority)) return m.priority;
+  const text = String(m.comment || ''), words = text.split(/\s+/).filter((w) => /[a-z0-9]/i.test(w)).length;
+  if ((m.likes || 0) >= 3 || text.includes('?') || (m.thread || []).some((t) => t.by === 'wheresmyenergyfrom')) return 1;
+  return words <= 4 ? 3 : 2;
 }
 const saveCommentMeta = (env, id, meta) => env.DB.prepare('UPDATE social_images SET data = ?2 WHERE id = ?1').bind(`c${id}-meta`, new TextEncoder().encode(JSON.stringify(meta))).run();
 
@@ -430,14 +438,15 @@ async function reviewPage(url, env) {
   const stat = (v, label) => `<div class="st"><b>${v}</b>${label}</div>`;
   const counter = `<div class="stats">${stat(n.review, 'to review')}${n.queued ? stat(n.queued, 'no draft yet') : ''}${stat(n.replied, 'replied')}${n.posting ? stat(n.posting, 'posting') : ''}${stat(n.skipped, 'skipped')}${stat(n.answered, 'answered')}</div><div class="since">Last 3 days</div>`;
   const bubble = (t, mine) => `<div class="b${mine ? ' me' : ''}"><b>${escapeHtml(t.by)}</b> ${escapeHtml(t.text)}</div>`;
-  const cards = list.map((m) => `<section data-id="${m.id}">
+  const card = (m) => `<section data-id="${m.id}">
 <div class="post">${escapeHtml(m.post || 'Instagram post')}${m.link ? ` · <a href="${escapeHtml(m.link)}">open</a>` : ''}${m.likes ? ` · ♥ ${m.likes}` : ''}</div>
 ${(m.thread && m.thread.length ? m.thread : [{ by: m.user, text: m.comment }]).map((t) => bubble(t, t.by === 'wheresmyenergyfrom')).join('')}
 ${m.thread && m.thread.length ? bubble({ by: m.user, text: m.comment }, false) : ''}
 <label class="l">Your reply</label><textarea rows="4">${escapeHtml(m.reply)}</textarea>
 <div class="row"><button class="ok" data-act="post">✓ Post</button><button class="no" data-act="skip">✗ Skip</button></div>
 <div class="row"><input class="note" placeholder="How should Claude change it?"><button class="re" data-act="redraft">↻ New draft</button></div>
-<div class="msg">${m.redo ? 'A new draft is coming at the next round.' : ''}</div></section>`).join('');
+<div class="msg">${m.redo ? 'A new draft is coming at the next round.' : ''}</div></section>`;
+  const cards = [1, 2, 3].map((p) => { const these = list.filter((m) => priorityOf(m) === p); return these.length ? `<h2 class="pri p${p}">${PRIORITY[p]} (${these.length})</h2>${these.map(card).join('')}` : ''; }).join('');
   const done = answered.map((m) => `<section class="done">
 <div class="post">${escapeHtml(m.post || 'Instagram post')}${m.link ? ` · <a href="${escapeHtml(m.link)}">open</a>` : ''} · you had the last word</div>
 ${(m.thread || []).map((t) => bubble(t, t.by === 'wheresmyenergyfrom')).join('')}</section>`).join('');
@@ -449,7 +458,8 @@ section{background:#fff;border-radius:16px;padding:16px;margin:0 0 14px}.post{fo
 .l{display:block;font-size:13px;font-weight:700;color:#06704b;margin:12px 0 4px}textarea,input.note{width:100%;box-sizing:border-box;font:inherit;font-size:16px;border:1px solid #b9cdc5;border-radius:10px;padding:9px}
 .row{display:flex;gap:8px;margin-top:8px}.row input{flex:1}
 button{font:inherit;font-size:16px;font-weight:700;border:0;border-radius:999px;padding:11px 16px;cursor:pointer}.ok{background:#06704b;color:#fff;flex:1}.no{background:#f3d9d4;color:#7a2416;flex:1}.re,.top{background:#e5eeea;color:#10302a}
-.stats{display:flex;gap:6px;margin:0 0 4px}.st{flex:1;min-width:0;background:#fff;border-radius:12px;padding:7px 4px;font-size:11px;line-height:1.2;color:#4c6a62;text-align:center}.st b{display:block;font-size:20px;color:#10302a}.since{font-size:12px;color:#4c6a62;margin:0 4px 14px}
+.stats{display:flex;gap:6px;margin:0 0 4px}.st{flex:1;min-width:0;background:#fff;border-radius:12px;padding:7px 4px;font-size:11px;line-height:1.2;color:#4c6a62;text-align:center}.st b{display:block;font-size:20px;color:#10302a}.pri{font-size:16px;margin:22px 4px 10px}.pri.p1{color:#b4441f}.pri.p2{color:#10302a}.pri.p3{color:#4c6a62}
+.since{font-size:12px;color:#4c6a62;margin:0 4px 14px}
 .msg{font-size:14px;color:#06704b;margin-top:8px}section.done{opacity:.45}</style>
 <body><main><h1><span>Comments</span><button class="top" onclick="location.reload()">↻ Refresh</button></h1>${counter}
 ${cards || '<section>Nothing waiting. Claude drafts replies at about 7am, noon, 5pm and 9pm.</section>'}
