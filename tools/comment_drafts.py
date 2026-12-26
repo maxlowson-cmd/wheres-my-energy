@@ -47,7 +47,8 @@ def take(drafts):
         if problems:
             print('PROBLEM', cid, '; '.join(problems))
             continue
-        got = relay('comment_draft', id=cid, reply='' if skip else reply, skip=skip, rules=comments.RULES)
+        pri = d.get('priority') if d.get('priority') in (1, 2, 3) else None  # 1 reply first, 2 worth a reply, 3 low
+        got = relay('comment_draft', id=cid, reply='' if skip else reply, skip=skip, priority=pri, rules=comments.RULES)
         print('SAVED' if got.get('saved') else 'DROPPED', cid)  # dropped: the owner has dealt with it, or it isn't in the queue
         fresh += bool(got.get('fresh'))
     if fresh:  # one Telegram for the batch, with the Review button; redone drafts need none
