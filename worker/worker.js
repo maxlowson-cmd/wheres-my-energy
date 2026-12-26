@@ -338,7 +338,7 @@ async function commentReady(env, b) {
   const meta = {
     user: String(b.user || '').slice(0, 40), comment: String(b.comment || '').slice(0, 2200), reply: String(b.reply || '').slice(0, 1000),
     failed: !!b.failed, kind: String(b.kind || (b.skip ? 'skipped' : 'waiting')).slice(0, 12), made: Date.now(),
-    likes: Number(b.likes) || 0,
+    likes: Number(b.likes) || 0, rules: String(b.rules || '').slice(0, 12),  // which version of the reply rules wrote it
     post: String(b.post || '').slice(0, 160), link: /^https:\/\/www\.instagram\.com\//.test(String(b.link || '')) ? String(b.link) : '',
     thread: Array.isArray(b.thread) ? b.thread.slice(-12).map((t) => ({ by: String(t.by || '').slice(0, 40), text: String(t.text || '').slice(0, 2200) })) : [],
   };
@@ -507,6 +507,7 @@ async function socialOp(request, env) {
     await env.DB.prepare("INSERT INTO hits (day, name, detail, n) VALUES (?1, 'spend', ?2, ?3) ON CONFLICT (day, name, detail) DO UPDATE SET n = n + ?3").bind(today(), b.kind, micros).run();
     return ok();
   }
+  if (b.op === 'spend_today') { const r = await env.DB.prepare("SELECT n FROM hits WHERE day = ?1 AND name = 'spend' AND detail = ?2").bind(today(), String(b.kind)).first(); return ok({ usd: r ? r.n / 1e6 : 0 }); }
   if (b.op === 'numbers') {  // the morning numbers line with a button to the private dashboard; not an alert, so no auto-fix run
     const url = String(b.url || '');
     if (!/^https:\/\/claude\.ai\//.test(url)) return new Response('bad url', { status: 400 });
@@ -526,7 +527,7 @@ async function socialOp(request, env) {
     await env.DB.prepare('UPDATE social_images SET data = ?2 WHERE id = ?1').bind(`c${id}-meta`, new TextEncoder().encode(JSON.stringify({ ...meta, kind: String(b.kind || 'approved').slice(0, 12) }))).run();
     return ok({ hidden: !!(meta.tg && await draftGone(env, meta)) });
   }
-  if (b.op === 'comment_waiting') return ok({ ids: (await waitingComments(env)).map((m) => m.id) });  // the morning refresh drafts these again
+  if (b.op === 'comment_waiting') return ok({ ids: (await waitingComments(env)).filter((m) => !b.rules || (m.rules && m.rules !== b.rules)).map((m) => m.id) });  // the morning refresh drafts these again: only those written under older rules, as each one costs money
   if (b.op === 'comment_digest') return (await commentDigest(env, b.morning === true)) ? ok() : new Response('not sent', { status: 502 });
   if (b.op === 'comment_retry') { if (COMMENT_ID.test(String(b.id || ''))) await env.DB.prepare('DELETE FROM social_images WHERE id = ?1').bind(`c${b.id}-done`).run(); return ok(); }  // Instagram turned it down: Reply works again
   if (b.op === 'update') return ok({ text: await numbersUpdate(env, b.send !== true) }); // a preview unless told to send

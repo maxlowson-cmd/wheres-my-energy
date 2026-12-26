@@ -75,4 +75,4 @@ Each Claude request the Instagram agent makes adds its cost to the relay's `hits
 `posts`, `reels` or `archive`, in millionths of a dollar). `spent()` in `social/agent.py` works it out from the token counts
 in the answer and the prices beside it, so update `CLAUDE_PRICES` when the model or Anthropic's prices change. The morning
 Telegram shows yesterday's total and split, and the numbers dashboard shows 30 days. It covers this project only: the
-Console's usage page has the whole account. The relay needs a deploy (`relay.yml`, mode deploy) before anything is counted.
+Console's usage page has the whole account. Comment replies stop for the day at `DAILY_LIMIT` in `social/comments.py`. The relay needs a deploy (`relay.yml`, mode deploy) before anything is counted.

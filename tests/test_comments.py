@@ -29,6 +29,8 @@ class FakeAgent:
             return self.store[b['id']]
         if op == 'comment_waiting':
             return {'ids': [k for k, m in self.store.items() if m.get('reply')]}
+        if op == 'spend_today':
+            return {'usd': getattr(self, 'usd', 0)}
         if op == 'comment_done':
             self.sent.append((op, b))
             return {'hidden': self.store.get(b['id'], {}).get('tg', False)}
@@ -253,6 +255,34 @@ class Comments(unittest.TestCase):
         self.assertEqual(a.store['100003']['kind'], 'answered')
         self.assertEqual([t['by'] for t in a.store['100003']['thread']], ['bob', 'wheresmyenergyfrom'])
         self.assertEqual(a.posted, [])
+
+    def test_daily_limit_leaves_comments_for_tomorrow(self):  # 26 Dec: replies emptied the account in two days
+        a = FakeAgent(instagram())
+        a.usd = comments.DAILY_LIMIT
+        self.run_main(a, lambda c: self.fail('drafted past the limit'))
+        self.assertEqual(a.store, {})  # unseen, so it is drafted tomorrow
+        os.environ['REDRAFT'] = '100001'
+        try:  # the owner asked for this one on the review page
+            self.run_main(a, lambda c: ask('Asked for.'))
+        finally:
+            del os.environ['REDRAFT']
+        self.assertEqual(a.store['100001']['reply'], 'Asked for.')
+
+    def test_a_long_draft_is_fixed_without_searching_again(self):
+        said = lambda **k: types.SimpleNamespace(stop_reason='end_turn', content=[types.SimpleNamespace(type='text', text=json.dumps(k))])
+        calls = []
+        def create(**k):
+            calls.append(k)
+            return said(skip=False, reply='x' * 400, sources=[]) if len(calls) == 1 else said(reply='Short now.')
+        client = types.SimpleNamespace(beta=types.SimpleNamespace(messages=types.SimpleNamespace(create=create)))
+        old, a = comments._agent, FakeAgent({})
+        comments._agent = lambda: a
+        try:
+            self.assertEqual(comments.draft({'media': {}, 'username': 'amy', 'text': 'Why?'}, client), ('Short now.', []))
+        finally:
+            comments._agent = old
+        self.assertEqual(['tools' in k for k in calls], [True, False])
+
     def test_morning_redrafts_waiting_with_the_newest_rules_and_always_sends_the_link(self):
         a = FakeAgent(instagram())
         a.store['100001'] = {'id': '100001', 'reply': 'Old wording.', 'note': 'mention batteries', 'made': 0}

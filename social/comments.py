@@ -9,7 +9,7 @@ Voice (Max, 12 Dec 2026): an expert on the grid who pushes for renewables and wa
 Friendly, plain English, one fact or two, never names where the site's figures come from. Off-topic or blaming comments
 get a calm reply that educates, never hiding (Max, 23 Dec 2026).
 """
-import calendar, json, os, re, sys, time, pathlib
+import calendar, hashlib, json, os, re, sys, time, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 
@@ -18,6 +18,7 @@ DAYS = 2  # only look at comments this new: the relay forgets drafts after 3 day
 MAX_PER_RUN = 6  # a spam wave can't run up the Claude bill
 BACKFILL_MOST = 40  # drafts in one look-back run; run it again for the rest
 REPLY_MAX = 320
+DAILY_LIMIT = 1.0  # dollars of Claude a day on replies (Max, 26 Dec 2026: 235 drafts emptied the account in two days). What's left waits for tomorrow, most-liked first
 MAX_TURNS = 4  # our replies in one thread before we let it rest, so two bots can't talk forever
 BANNED = re.compile(r'\b(NESO|Elexon|Carbon Intensity API|Octopus|energy-charts|Open-Meteo|public(?:ly)? (?:data|available|information)|free data|open data|published data|as an AI|I am an AI|chatbot)\b', re.I)
 
@@ -34,7 +35,7 @@ Set skip true (reply empty) only for spam, bots, adverts, a bare tag of another 
 
 Rules:
 - Plain English, like a knowledgeable friend. Match the comment: a real question gets a proper answer in 1 or 2 short sentences (under 250 characters, at most one figure); a throwaway comment or emoji gets a light reply of about the same size. Usually no emoji; one at most.
-- Every figure must be true and current. Use the post's own caption for today's figures. For anything else, search the web and use only facts from reliable sources (grid operator, government, regulator, Carbon Brief, BBC and the like) that you have just read. If you can't confirm a figure, leave it out rather than guess. Give dates for records ("in April this year").
+- Every figure must be true and current. Use the post's own caption for today's figures. For anything else, search the web, once if you can, and use only facts from reliable sources (grid operator, government, regulator, Carbon Brief, BBC and the like) that you have just read. Each search costs money, so search only when the reply really needs a figure, date or project name; most replies need none. If you can't confirm a figure, leave it out rather than guess. Give dates for records ("in April this year").
 - Never name or hint at where the site's figures come from, and never call data free, public or open. You can say "the grid operator" when you mean the body that runs the system.
 - No hashtags, no links, no "follow us", no "great question", no sign-off. Don't start with the commenter's handle. You may use their first name if the handle clearly shows one.
 - Never claim to be a person or an AI. Don't promise anything on the owner's behalf.
@@ -48,6 +49,8 @@ Rules:
 - When someone says wind farms were built before the cables or grid were ready, or that we have too many: explain calmly that switch-offs happen on the windiest days, when the lines are full. On the many days that are only a bit windy, having lots of wind farms spread around the country means they still fill much of the gap that gas would otherwise fill. So building them early isn't wasted, and every new cable lets more of it through. Don't claim wind covers calm days: on still, cold days output across the whole country drops low, which is why batteries, sea cables to other countries and some gas are still needed.
 - When it helps explain why wind farms get switched off, or why they were built before the cables, explain "connect and manage" and how grid strategy has changed: since about 2010, under successive governments, new wind farms have been allowed to connect before the grid upgrades behind them were finished, instead of waiting years. The trade-off was more clean power sooner, in exchange for paying some to turn down on the windiest days. More recently the plan has moved to building the grid ahead: big new sea cables and lines, and reform of the connection queue. Describe it as policy across governments, never by party or politician, without blame, and confirm any date or figure by searching first.
 - Many people are angry when they learn wind gets switched off. Don't add to it or blame anyone (the government, companies, wind farms): give the fact calmly, then what is already under way to fix it, such as new cables and big batteries, so they leave with some hope. The grid is catching up. Name a project or a date only if you have just confirmed it."""
+
+RULES = hashlib.md5(VOICE.encode()).hexdigest()[:8]  # saved with each draft, so the morning run only redoes drafts written under older rules
 
 SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': ['skip', 'reply', 'sources'],
           'properties': {'skip': {'type': 'boolean'}, 'reply': {'type': 'string'}, 'sources': {'type': 'array', 'items': {'type': 'string'}}}}
@@ -116,6 +119,22 @@ def check_reply(text):
     return problems
 
 
+FIX = """You correct a short Instagram comment reply. Change only what the problems ask for and keep its facts, meaning and tone. Add no new facts. Plain English, under 250 characters."""
+FIX_SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': ['reply'], 'properties': {'reply': {'type': 'string'}}}
+
+
+def fix_reply(client, reply, problems):
+    """Correct a draft that broke a rule from its words alone. Asking the first request again paid for its web pages twice (53 of 241 drafts on 23-24 Dec)."""
+    response = client.beta.messages.create(
+        model='claude-opus-5-5', max_tokens=2000, system=[{'type': 'text', 'text': FIX}],
+        messages=[{'role': 'user', 'content': json.dumps({'reply': reply, 'problems': problems}, ensure_ascii=False)}],
+        betas=['server-side-fallback-2026-07-01'], fallbacks='default', output_config={'effort': 'low', 'format': {'type': 'json_schema', 'schema': FIX_SCHEMA}})
+    _agent().spent('replies', response)
+    if response.stop_reason in ('refusal', 'max_tokens'):
+        return reply
+    return json.loads([b.text for b in response.content if b.type == 'text'][-1])['reply'].strip()
+
+
 def draft(c, client=None):
     """Return (reply, sources), or None to skip the comment."""
     client = client or _agent().claude()  # one client per run: a new one per draft was refused sign-in (HTTP 401)
@@ -131,7 +150,7 @@ def draft(c, client=None):
     for attempt in range(3):
         response = client.beta.messages.create(
             model='claude-opus-5-5', max_tokens=16000, system=[{'type': 'text', 'text': VOICE}], messages=messages,
-            tools=[{'type': 'web_search_20260318', 'name': 'web_search', 'max_uses': 4, 'user_location': {'type': 'approximate', 'country': 'GB'}}],
+            tools=[{'type': 'web_search_20260318', 'name': 'web_search', 'max_uses': 2, 'user_location': {'type': 'approximate', 'country': 'GB'}}],
             betas=['server-side-fallback-2026-07-01'], fallbacks='default',
             output_config={'effort': 'medium', 'format': {'type': 'json_schema', 'schema': SCHEMA}})
         _agent().spent('replies', response)
@@ -145,11 +164,14 @@ def draft(c, client=None):
         out = json.loads(text)
         if out['skip'] or not out['reply'].strip():
             return None
-        problems = check_reply(out['reply'])
-        if not problems:
-            return out['reply'].strip(), out['sources'][:3]
-        print('redraft:', problems)
-        messages = messages[:1] + [{'role': 'assistant', 'content': response.content}, {'role': 'user', 'content': 'Please fix and return the whole reply again: ' + '; '.join(problems)}]
+        reply = out['reply'].strip()
+        for _ in range(2):
+            problems = check_reply(reply)
+            if not problems:
+                break
+            print('redraft:', problems)
+            reply = fix_reply(client, reply, problems)
+        return None if check_reply(reply) else (reply, out['sources'][:3])
     return None
 
 
@@ -245,8 +267,8 @@ def main():
     todo = []
     redo = set(filter(None, os.environ.get('REDRAFT', '').replace(',', ' ').split()))  # draft these again, e.g. after a voice change
     morning = os.environ.get('MORNING') == '1'
-    if morning:  # Max, 23 Dec 2026: each morning every draft still waiting is made again with the newest rules
-        redo |= set((a.relay_soft('comment_waiting') or {}).get('ids', []))
+    if morning:  # Max, 23 Dec 2026: rule changes must reach drafts already waiting. Only drafts written under older rules are made again
+        redo |= set((a.relay_soft('comment_waiting', rules=RULES) or {}).get('ids', []))
     for c in recent_comments(a, redo=redo):
         if c['id'] in redo:  # asked for from the review page: take the owner's note and the draft it's about
             c = with_note(a, c)
@@ -260,7 +282,11 @@ def main():
     print(len(todo), 'comments to draft')
     drafted = 0
     dry = os.environ.get('DRY_RUN') == '1'  # print the drafts and send nothing: no Telegram, nothing marked as seen or failed
+    asked = set() if morning else set(redo)  # a new draft asked for on the review page is made even past the limit
     for c, failed_before in todo[:BACKFILL_MOST if many else MAX_PER_RUN]:
+        if c['id'] not in asked and ((a.relay_soft('spend_today', kind='replies') or {}).get('usd') or 0) >= DAILY_LIMIT:
+            print("today's Claude limit for replies is reached; the rest wait for tomorrow")  # left unseen, so tomorrow's runs draft them
+            continue
         try:
             made = draft(c)
         except Exception as e:
@@ -285,7 +311,7 @@ def main():
         print('draft', c['id'], reply, sources)
         if dry:
             continue
-        a.relay('comment_ready', id=c['id'], user=c['username'], comment=c['text'], reply=reply, **context(c))
+        a.relay('comment_ready', id=c['id'], user=c['username'], comment=c['text'], reply=reply, rules=RULES, **context(c))
         drafted += c['id'] not in redo
     if morning and not dry:  # the morning review link goes out even when nothing is waiting, with the counts
         a.relay_soft('comment_digest', morning=True)
