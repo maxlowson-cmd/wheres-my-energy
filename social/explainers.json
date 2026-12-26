@@ -2,15 +2,15 @@
   {
     "kicker": "START HERE",
     "colour_key": true,
-    "hook": "See what's powering your area right now, from just your postcode.",
+    "hook": "See what's powering your area right now, in seconds.",
     "slides": [
-      "Type in your postcode and we'll show you what's powering your area right now.",
+      "Search your area and we'll show you what's powering it right now.",
       "You'll see the power stations it's likely coming from, and where your gas started out.",
       "And the cleanest time to run the washing or charge the car.",
       "It's our best estimate, because electricity all mixes on the grid. Nobody can trace it exactly."
     ],
     "closing": "It's free, with no account needed. Link in bio. Where's yours from?",
-    "caption": "Every time you boil the kettle, the power came from somewhere. A wind farm off the coast, a gas plant down the road, a cable under the sea from another country. Most of us never get to see that.\n\nSo we built a free site that shows you. Type in your postcode and you'll see what's powering your area right now, where your gas started out, and the cleanest time to put the washing on.\n\nWe'll be posting here most days: what's happening on the grid, how far things have come, what's just been built, and how all of this works. Each kind of post has its own colour, so you can find the ones you like.\n\nWhat would you most like to know about where your energy comes from?",
+    "caption": "Every time you switch something on, the power came from somewhere. A wind farm off the coast, a gas plant down the road, a cable under the sea from another country. Most of us never get to see that.\n\nSo we built a free site that shows you. Search your area and you'll see what's powering it right now, where your gas started out, and the cleanest time to put the washing on.\n\nWe'll be posting here most days: what's happening on the grid, how far things have come, what's just been built, and how all of this works. Each kind of post has its own colour, so you can find the ones you like.\n\nWhat would you most like to know about where your energy comes from?",
     "photo_tags": [
       "pylons",
       "onshore",
@@ -19,7 +19,7 @@
   },
   {
     "kicker": "HOW IT WORKS",
-    "hook": "Nobody can trace which power station boils your kettle. Here's how we work it out anyway.",
+    "hook": "Nobody can trace which power station lights your home. Here's how we work it out anyway.",
     "slides": [
       "Electricity all mixes together once it's on the grid. There's no way to follow it to one home.",
       "So we make an informed estimate, from what's running across Britain right now.",

@@ -97,6 +97,19 @@ class FormatsAndLooks(Browser, unittest.TestCase):
     def test_house_fonts_load_without_google(self):
         self.assertTrue(self.fonts)
 
+    def test_feed_posts_wear_a_bright_look_and_the_next_one_is_dark_again(self):  # Max, 25 Dec: "Do you think the feed looks quite dark?"
+        import extras
+        from PIL import ImageStat
+        self.page.evaluate('(x) => WMESocial.addExtras(x)', [{'id': 'look-test', 'cat': 'history', 'spec': extras.demand_years(NOW)[0]['spec']}])
+        def brightness(over):
+            data = self.page.evaluate('([a, b, c]) => WMESocial.image(a, b, c)', ['look-test', 'feed', over])
+            return ImageStat.Stat(Image.open(io.BytesIO(base64.b64decode(data.split(',', 1)[1]))).convert('L')).mean[0] / 255
+        dark, light, sunrise, again = brightness(None), brightness({'style': 'light'}), brightness({'style': 'sunrise'}), brightness(None)
+        self.assertLess(dark, .35)
+        self.assertGreater(light, .6)
+        self.assertGreater(sunrise, .6)
+        self.assertAlmostEqual(again, dark, delta=.01, msg='a bright post leaves the house palette as it found it')
+
     def test_fuel_map_says_why_and_never_paints_gas_green(self):  # Max, 15 Dec: 75% gas in green, 0% in red, and no reason given
         try:
             for fuel, top_red in (('gas', True), ('renewables', False)):

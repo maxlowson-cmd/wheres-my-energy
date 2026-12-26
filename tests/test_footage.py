@@ -29,6 +29,22 @@ class Cover(unittest.TestCase):
             img = Image.open(io.BytesIO(cover.make('A power station hidden inside a mountain', bg, 'hydro', 'Energy fact #1')))
             self.assertEqual(img.size, (1080, 1920))
 
+    def test_a_photo_keeps_its_brightness_away_from_the_words(self):  # Max, 25 Dec: "Do you think the feed looks quite dark?"
+        from PIL import ImageStat
+        grey = Image.new('RGB', (1080, 1920), (170, 170, 170))
+        img = Image.open(io.BytesIO(cover.make('Wind powered 57% of Britain', grey, 'green', 'Yesterday', seed=1))).convert('L')
+        corner = ImageStat.Stat(img.crop((960, 1450, 1080, 1560))).mean[0]  # in the grid, below the words and right of the handle
+        words = ImageStat.Stat(img.crop((40, 900, 80, 1020))).mean[0]  # the margin just left of the words, inside their shade
+        self.assertGreater(corner, 160, 'the photo is no longer dimmed all over (it was about a quarter as bright)')
+        self.assertLess(words, 140, 'the words still sit on a shade, so they read on a bright photo')
+
+    def test_a_frame_too_dark_to_brighten_becomes_a_colour_card(self):  # a night shot or one of our dark maps
+        night = Image.new('RGB', (1080, 1920), (12, 14, 20))
+        img = Image.open(io.BytesIO(cover.make('One plant, 6 million homes', night, 'nuclear', 'Energy fact #11')))
+        r, g, b = img.crop((900, 1400, 1080, 1600)).resize((1, 1)).getpixel((0, 0))
+        self.assertLess(max(abs(r - 154), abs(g - 130), abs(b - 214)), 25, 'a purple nuclear card, not a black tile')
+        self.assertFalse(cover.too_dark(Image.new('RGB', (1080, 1920), (90, 90, 90))))
+
     def test_long_headline_still_fits(self):
         d = Image.new('RGB', (10, 10))
         from PIL import ImageDraw
