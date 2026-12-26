@@ -26,7 +26,7 @@ class FakeAgent:
         if op == 'comment_ready':
             self.store[b['id']] = {**b, 'made': NOW * 1000}
         if op == 'comment_get':
-            return self.store[b['id']]
+            return self.store.get(b['id'])
         if op == 'comment_waiting':
             return {'ids': [k for k, m in self.store.items() if m.get('reply')]}
         if op == 'spend_today':
