@@ -55,5 +55,15 @@ def take(drafts):
     print('DONE', fresh, 'new')
 
 
+def history():
+    """Every post's comments and our replies, one POST line each, for a read-through (Max, 26 Dec 2026)."""
+    got = relay('comment_history')
+    if got.get('error'):
+        print('ERROR', got['error'])
+    for p in got.get('posts', []):
+        print('POST', json.dumps(p, ensure_ascii=False))
+
+
 if __name__ == '__main__':
-    export() if sys.argv[1] == 'export' else take(json.loads(os.environ['DRAFTS']))
+    mode = sys.argv[1]
+    export() if mode == 'export' else history() if mode == 'history' else take(json.loads(os.environ['DRAFTS']))

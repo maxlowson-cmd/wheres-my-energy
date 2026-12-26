@@ -144,6 +144,22 @@ async function igNumbers(env) {
     return account ? { followers: account.followers_count, following: account.follows_count ?? null, posts: account.media_count, media: media ? media.data : [] } : null;
   } catch { return null; }
 }
+/* Max, 26 Dec 2026: a deep dive on everything said in the comments. Read only: every post with its comments and their replies,
+   one Graph call per page of 25 posts thanks to field expansion. */
+async function commentHistory(env) {
+  if (!env.INSTAGRAM_TOKEN) return { posts: [] };
+  const fields = 'id,caption,timestamp,permalink,like_count,comments_count,comments.limit(100){id,text,username,timestamp,like_count,replies.limit(50){id,text,username,timestamp,like_count}}';
+  const posts = [];
+  let next = `${IG_GRAPH}/${IG_ACCOUNT}/media?fields=${encodeURIComponent(fields)}&limit=25&access_token=${encodeURIComponent(env.INSTAGRAM_TOKEN)}`;
+  for (let page = 0; next && page < 16; page++) {
+    const r = await fetch(next);
+    if (!r.ok) return { posts, error: `Instagram ${r.status}` };
+    const d = await r.json();
+    for (const m of d.data || []) if (m.comments_count) posts.push({ id: m.id, when: m.timestamp, caption: String(m.caption || '').split('\n')[0].slice(0, 160), link: m.permalink, likes: m.like_count, comments: (m.comments?.data || []).map((c) => ({ by: c.username, when: c.timestamp, likes: c.like_count, text: c.text, replies: (c.replies?.data || []).map((x) => ({ by: x.username, when: x.timestamp, likes: x.like_count, text: x.text })) })) });
+    next = d.paging?.next || null;
+  }
+  return { posts };
+}
 const postGroup = (kind) => { const lead = String(kind).split('|')[0]; return lead === 'explainer' ? 'How it works' : lead === 'new-site' ? 'New' : ['on-this-day', 'growth'].includes(lead) ? 'History' : lead === 'fact' ? 'Did you know?' : 'Right now'; };
 
 /* everything the private dashboard shows, as one list of rows */
@@ -527,6 +543,7 @@ async function socialOp(request, env) {
       body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT, text: String(b.text).slice(0, 300), disable_web_page_preview: true, reply_markup: { inline_keyboard: [[{ text: 'Numbers', url }]] } }) });
     return r.ok ? ok() : new Response('not sent', { status: 502 });
   }
+  if (b.op === 'comment_history') return ok(await commentHistory(env));  // every comment and our replies, for a read-through in the private log
   if (b.op === 'reel_ready') return (await reelReady(env, b)) ? ok() : new Response('not sent', { status: 502 });
   if (b.op === 'reel_retry') { if (IMAGE_ID.test(String(b.name || ''))) await env.DB.prepare('DELETE FROM social_images WHERE id = ?1').bind(`${b.name}-done`).run(); return ok(); }  // Instagram turned it down: Post it works again
   if (b.op === 'reel_get') { const meta = IMAGE_ID.test(String(b.name || '')) ? await reelMeta(env, b.name) : null; return meta ? ok(meta) : new Response('not found', { status: 404 }); }

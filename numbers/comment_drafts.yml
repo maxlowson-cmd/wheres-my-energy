@@ -8,9 +8,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'export or import'
+        description: 'export, import or history'
         type: choice
-        options: [export, import]
+        options: [export, import, history]
         default: export
       drafts:
         description: 'import only: JSON list of {id, reply, skip}'
