@@ -1,10 +1,12 @@
-"""social/comments.py with a made-up Instagram and relay: which comments get drafts, and what a draft may not say."""
-import json, os, pathlib, sys, time, types, unittest
+"""social/comments.py with a made-up Instagram and relay: which comments are queued, and what a draft may not say."""
+import contextlib, io, json, os, pathlib, sys, time, unittest
 from unittest import mock
 
 os.environ.setdefault('SOCIAL_KEY', 'test')
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'social'))
 import comments
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / 'tools'))
+import comment_drafts
 
 NOW = time.time()
 STAMP = lambda ago: time.strftime('%Y-%m-%dT%H:%M:%S+0000', time.gmtime(NOW - ago))
@@ -26,9 +28,7 @@ class FakeAgent:
         if op == 'comment_ready':
             self.store[b['id']] = {**b, 'made': NOW * 1000}
         if op == 'comment_get':
-            return self.store[b['id']]
-        if op == 'comment_waiting':
-            return {'ids': [k for k, m in self.store.items() if m.get('reply')]}
+            return self.store.get(b['id'])
         if op == 'comment_done':
             self.sent.append((op, b))
             return {'hidden': self.store.get(b['id'], {}).get('tg', False)}
@@ -36,11 +36,6 @@ class FakeAgent:
         return {}
     relay_soft = relay
     short = staticmethod(lambda t, n: t[:n])
-    spent = staticmethod(lambda kind, response: response)
-
-
-def ask(text):
-    return text, []
 
 
 def instagram():
@@ -61,35 +56,58 @@ class Comments(unittest.TestCase):
         for bad in ('Per NESO figures, 40%.', 'Thanks! #energy', 'Thanks @bob', 'See https://x.y', 'x' * 700):
             self.assertTrue(comments.check_reply(bad), bad)
 
-    def run_main(self, a, draft):
-        old = comments._agent, comments.draft
-        comments._agent, comments.draft = (lambda: a), draft
+    def run_main(self, a, **env):
+        old = comments._agent
+        comments._agent = lambda: a
         try:
-            return comments.main()
+            with mock.patch.dict(os.environ, env):
+                return comments.main()
         finally:
-            comments._agent, comments.draft = old
+            comments._agent = old
 
-    def test_draft_goes_for_approval_then_posts_on_tap(self):
+    def test_new_comment_is_queued_then_its_draft_posts_on_tap(self):
         a = FakeAgent(instagram())
-        self.run_main(a, lambda c: ask('Fair point, Daniel.'))
-        self.assertEqual(a.store['100001']['reply'], 'Fair point, Daniel.')
-        self.assertEqual(a.posted, [])
-        self.run_main(a, lambda c: self.fail('drafted twice'))  # seen: no second draft
-        os.environ['REPLY_TO'] = '100001'
-        try:
-            self.run_main(a, None)
-        finally:
-            del os.environ['REPLY_TO']
+        self.run_main(a)
+        got = a.store['100001']
+        self.assertEqual((got['kind'], got['reply'], got['caption'], got['post']), ('queued', '', 'Gas made 17%', 'Gas made 17%'))
+        self.assertEqual((a.posted, [op for op, _ in a.sent]), ([], ['comment_ready']))  # nothing posts, and no Telegram until there is a draft
+        got['made'] = 1
+        self.run_main(a)
+        self.assertEqual(a.store['100001']['made'], 1)  # not queued twice
+        got['reply'] = 'Fair point, Daniel.'
+        self.run_main(a, REPLY_TO='100001')
         self.assertEqual(a.posted, [('/100001/replies', 'Fair point, Daniel.')])
-        self.assertIn(('comment_done', {'id': '100001', 'kind': 'approved'}), a.sent)  # its draft leaves Telegram
-        self.assertEqual([x for op, x in a.sent if op == 'telegram'], [])  # a reply that posts sends no message
+        self.assertEqual([op for op, _ in a.sent], ['comment_ready', 'comment_done'])
+
+    def test_a_comment_whose_draft_failed_is_queued_again(self):  # 25 Dec: the credits ran out
+        a = FakeAgent(instagram())
+        a.store['100001'] = {'id': '100001', 'reply': '', 'failed': True}
+        self.run_main(a)
+        self.assertEqual(a.store['100001']['kind'], 'queued')
+
+    def test_dry_run_sends_nothing(self):
+        a = FakeAgent(instagram())
+        self.run_main(a, DRY_RUN='1', MORNING='1')
+        self.assertEqual((a.sent, a.store), ([], {}))
+
+    def test_look_back_queues_old_waiting_and_greys_answered(self):
+        data = instagram()
+        data['/m1/comments']['data'][2]['replies'] = {'data': [{'username': 'wheresmyenergyfrom', 'text': 'Thanks Bob.', 'timestamp': STAMP(30)}]}
+        a = FakeAgent(data)
+        self.run_main(a, BACKFILL='1')
+        self.assertEqual({k: m['kind'] for k, m in a.store.items()}, {'100001': 'queued', '100002': 'queued', '100003': 'answered'})
+
+    def test_morning_always_sends_the_link(self):
+        a = FakeAgent({'/1/media': {'data': []}})
+        self.run_main(a, MORNING='1')
+        self.assertEqual(a.sent, [('comment_digest', {'morning': True})])
 
     def test_hidden_draft_needs_no_replied_message(self):
         a = FakeAgent(instagram())
         a.store['100001'] = {'user': 'daniel', 'reply': 'Fair point.', 'tg': 42}
         os.environ['REPLY_TO'] = '100001'
         try:
-            self.run_main(a, None)
+            self.run_main(a)
         finally:
             del os.environ['REPLY_TO']
         self.assertEqual([op for op, _ in a.sent], ['comment_done'])
@@ -100,7 +118,7 @@ class Comments(unittest.TestCase):
         a.store['100001'] = {'user': 'daniel', 'reply': 'Fair point.'}
         os.environ['REPLY_TO'] = '100001'
         try:
-            self.run_main(a, None)
+            self.run_main(a)
         finally:
             del os.environ['REPLY_TO']
         self.assertEqual([op for op, _ in a.sent], ['comment_retry', 'telegram'])
@@ -118,10 +136,12 @@ class Comments(unittest.TestCase):
         self.assertEqual(found['200002']['parent'], '100003')
         self.assertEqual([t['by'] for t in found['200002']['thread']], ['bob', 'wheresmyenergyfrom'])
         a = FakeAgent(ig)
-        self.run_main(a, lambda c: ask('Nice.'))
+        self.run_main(a)
+        self.assertEqual(a.store['200002']['thread'][-1]['by'], 'wheresmyenergyfrom')
+        a.store['200002']['reply'] = 'Nice.'  # drafted since
         os.environ['REPLY_TO'] = '200002'
         try:
-            self.run_main(a, None)
+            self.run_main(a)
         finally:
             del os.environ['REPLY_TO']
         self.assertEqual(a.posted, [('/100003/replies', 'Nice.')])  # answered on the top comment
@@ -134,144 +154,38 @@ class Comments(unittest.TestCase):
         c['replies']['data'][0]['timestamp'] = STAMP(5)
         self.assertIsNone(comments.latest_turn({**c, 'media': {}}))
 
-    def test_redraft(self):
-        a = FakeAgent(instagram())
-        self.run_main(a, lambda c: ask('Long old draft.'))
-        os.environ['REDRAFT'] = '100001'
-        try:
-            self.run_main(a, lambda c: ask('Short new one?'))
-        finally:
-            del os.environ['REDRAFT']
-        self.assertEqual(a.store['100001']['reply'], 'Short new one?')
-        self.assertEqual([c['id'] for c in comments.recent_comments(FakeAgent(instagram()), NOW, {'100002'})], ['100001', '100002'])  # an old one on request
 
-    def test_failed_draft_telegrams_once(self):
-        a = FakeAgent(instagram())
-        def broken(c):
-            raise RuntimeError('key rejected')
-        self.run_main(a, broken)
-        self.run_main(a, broken)  # within the hour: not retried
-        a.store['100001']['made'] = (NOW - 7200) * 1000
-        self.run_main(a, broken)  # retried, but no second Telegram
-        self.assertEqual(sum(op == 'telegram' for op, _ in a.sent), 1)
+class Drafts(unittest.TestCase):
+    """tools/comment_drafts.py: the way out to the scheduled Claude task and back."""
+    def relay(self, answers):
+        self.calls = []
+        def fake(op, **b):
+            self.calls.append((op, b))
+            return answers.get(op, {})
+        return mock.patch.object(comment_drafts, 'relay', fake)
 
+    def test_export_prints_the_rules_and_each_comment_on_one_line(self):
+        out = io.StringIO()
+        item = {'id': '100001', 'user': 'amy', 'comment': 'Why?\n::error::x', 'thread': [], 'note': 'shorter', 'reply': 'Old.'}
+        with self.relay({'comment_queue': {'items': [item]}}), contextlib.redirect_stdout(out):
+            comment_drafts.export()
+        lines = out.getvalue().splitlines()
+        self.assertEqual([x.split(' ')[0] for x in lines], ['COUNT', 'RULES', 'ITEM'])
+        got = json.loads(lines[2][5:])
+        self.assertEqual((got['owner_note'], got['your_last_draft']), ('shorter', 'Old.'))
+        self.assertEqual(self.calls, [('comment_queue', {'rules': comments.RULES})])
 
-    def test_no_credit_sends_one_telegram_and_keeps_the_comments(self):  # 25 Dec: out of credit, a dozen comments sent a dozen Telegrams
-        data = instagram()
-        data['/m1/comments']['data'].append({'id': '100005', 'text': 'Give Scotland free electricity?', 'username': 'toiler', 'timestamp': STAMP(7200), 'like_count': 9})
-        a = FakeAgent(data)
-        tried = []
-        def broke(c):
-            tried.append(c['id'])
-            raise RuntimeError('400 Your credit balance is too low to access the Anthropic API.')
-        self.run_main(a, broke)
-        tg = [b for op, b in a.sent if op == 'telegram']
-        self.assertEqual(len(tg), 1)
-        self.assertEqual(tg[0].get('once'), 'claude-down')  # the relay sends it at most every 6 hours
-        self.assertIn('credit', tg[0]['text'])
-        self.assertEqual(tried, ['100005'])  # the rest aren't tried while Claude is down
-        a.store['100005']['made'] = (NOW - 7200) * 1000
-        self.run_main(a, lambda c: ask('Fair point?'))  # credit back: both drafted, none dropped
-        self.assertEqual((a.store['100005']['reply'], a.store['100001']['reply']), ('Fair point?', 'Fair point?'))
+    def test_import_saves_good_drafts_and_leaves_bad_ones_queued(self):
+        drafts = [{'id': '1', 'reply': 'Fair point.'}, {'id': '2', 'reply': 'See https://x.y'}, {'id': '3', 'skip': True}, {'id': '4', 'reply': ''}]
+        with self.relay({'comment_draft': {'saved': True, 'fresh': True}}), contextlib.redirect_stdout(io.StringIO()):
+            comment_drafts.take(drafts)
+        self.assertEqual([(op, b.get('id')) for op, b in self.calls], [('comment_draft', '1'), ('comment_draft', '3'), ('comment_digest', None)])
 
+    def test_redone_drafts_send_no_telegram(self):
+        with self.relay({'comment_draft': {'saved': True, 'fresh': False}}), contextlib.redirect_stdout(io.StringIO()):
+            comment_drafts.take([{'id': '1', 'reply': 'Fair point.'}])
+        self.assertEqual([op for op, _ in self.calls], ['comment_draft'])
 
-    def test_most_liked_drafted_first(self):  # 23 Dec: the top comment, with 9 likes, waited behind 25 newer ones
-        data = instagram()
-        data['/m1/comments']['data'].append({'id': '100005', 'text': 'Give Scotland free electricity?', 'username': 'toiler', 'timestamp': STAMP(7200), 'like_count': 9})
-        order = []
-        self.run_main(FakeAgent(data), lambda c: order.append(c['id']) or ask('Fair point?'))
-        self.assertEqual(order, ['100005', '100001'])
-
-    def test_drafts_share_one_claude_sign_in(self):  # 23 Dec: each draft made its own client and signed in again, and Claude refused 5 of 6
-        data = instagram()
-        data['/m1/comments']['data'].append({'id': '100005', 'text': 'Why so long?', 'username': 'alex', 'timestamp': STAMP(120)})
-        a = FakeAgent(data)
-        answer = types.SimpleNamespace(stop_reason='end_turn', content=[types.SimpleNamespace(type='text', text=json.dumps({'skip': False, 'reply': 'Cables take years to approve?', 'sources': []}))])
-        client = types.SimpleNamespace(beta=types.SimpleNamespace(messages=types.SimpleNamespace(create=lambda **k: answer)))
-        a.claude = lambda: client
-        old = comments._agent
-        comments._agent = lambda: a
-        try:
-            with mock.patch.dict(sys.modules, {'anthropic': None}):  # a client of the draft's own would fail here
-                comments.main()
-        finally:
-            comments._agent = old
-        self.assertEqual([b['reply'] for op, b in a.sent if op == 'comment_ready'], ['Cables take years to approve?'] * 2)
-
-
-    def test_dry_run_sends_nothing(self):  # 23 Dec: a test run that couldn't sign in Telegrammed "Couldn't draft a reply" for six real comments
-        a = FakeAgent(instagram())
-        def broken(c):
-            raise RuntimeError('sign-in refused')
-        os.environ['DRY_RUN'] = '1'
-        try:
-            self.run_main(a, broken)
-            self.run_main(a, lambda c: None)  # skipped
-            self.run_main(a, lambda c: ask('Fine?'))
-        finally:
-            del os.environ['DRY_RUN']
-        self.assertEqual((a.sent, a.store), ([], {}))
-
-
-    def test_one_review_telegram_per_batch_with_the_thread(self):
-        data = instagram()
-        data['/m1/comments']['data'].append({'id': '100005', 'text': 'Immigration is the real problem', 'username': 'alex', 'timestamp': STAMP(120), 'like_count': 3})
-        a = FakeAgent(data)
-        self.run_main(a, lambda c: ask('Fair point.'))
-        self.assertEqual(a.posted, [])  # nothing posts without a tick
-        self.assertEqual([op for op, _ in a.sent].count('comment_digest'), 1)
-        self.assertEqual(a.store['100005']['likes'], 3)
-        self.assertEqual(a.store['100005']['post'], 'Gas made 17%')
-        self.run_main(a, lambda c: self.fail('drafted twice'))
-        self.assertEqual([op for op, _ in a.sent].count('comment_digest'), 1)  # no new drafts, no new Telegram
-
-    def test_redraft_follows_the_owners_note(self):
-        a = FakeAgent(instagram())
-        self.run_main(a, lambda c: ask('Too long a first go.'))
-        a.store['100001']['note'] = 'shorter, and mention batteries'
-        seen = []
-        os.environ['REDRAFT'] = '100001'
-        try:
-            self.run_main(a, lambda c: seen.append((c['owner_note'], c['last_draft'])) or ask('Batteries help.'))
-        finally:
-            del os.environ['REDRAFT']
-        self.assertEqual(seen, [('shorter, and mention batteries', 'Too long a first go.')])
-        self.assertEqual(a.store['100001']['reply'], 'Batteries help.')
-        self.assertEqual([op for op, _ in a.sent].count('comment_digest'), 1)  # the page asked for it: no second Telegram
-
-    def test_look_back_drafts_old_waiting_and_greys_answered(self):
-        data = instagram()
-        data['/m1/comments']['data'][2]['replies'] = {'data': [{'username': 'wheresmyenergyfrom', 'text': 'Thanks Bob.', 'timestamp': STAMP(30)}]}
-        a = FakeAgent(data)
-        drafted = []
-        os.environ['BACKFILL'] = '1'
-        try:
-            self.run_main(a, lambda c: drafted.append(c['id']) or ask('Late but true.'))
-        finally:
-            del os.environ['BACKFILL']
-        self.assertEqual(sorted(drafted), ['100001', '100002'])  # the 5-day-old one too
-        self.assertEqual(a.store['100003']['kind'], 'answered')
-        self.assertEqual([t['by'] for t in a.store['100003']['thread']], ['bob', 'wheresmyenergyfrom'])
-        self.assertEqual(a.posted, [])
-    def test_morning_redrafts_waiting_with_the_newest_rules_and_always_sends_the_link(self):
-        a = FakeAgent(instagram())
-        a.store['100001'] = {'id': '100001', 'reply': 'Old wording.', 'note': 'mention batteries', 'made': 0}
-        seen = []
-        os.environ['MORNING'] = '1'
-        try:
-            self.run_main(a, lambda c: seen.append((c['id'], c.get('owner_note'), c.get('last_draft'))) or ask('New wording.'))
-        finally:
-            del os.environ['MORNING']
-        self.assertIn(('100001', 'mention batteries', 'Old wording.'), seen)  # drafted again although seen, keeping the note
-        self.assertEqual(a.store['100001']['reply'], 'New wording.')
-        self.assertIn(('comment_digest', {'morning': True}), a.sent)
-        os.environ['MORNING'] = '1'
-        try:  # nothing waiting and nothing new: the morning link still goes
-            b = FakeAgent({'/1/media': {'data': []}})
-            self.run_main(b, lambda c: ask('x'))
-        finally:
-            del os.environ['MORNING']
-        self.assertIn(('comment_digest', {'morning': True}), b.sent)
 
 if __name__ == '__main__':
     unittest.main()

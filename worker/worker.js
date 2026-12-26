@@ -55,9 +55,9 @@ async function underLimit(env, key, windowMs, max) {
   return row.n <= max;
 }
 
-async function readJson(request) {
+async function readJson(request, most = 6000) {
   const text = await request.text();
-  if (text.length > 6000) return null;
+  if (text.length > most) return null;
   try { const v = JSON.parse(text); return v && typeof v === 'object' ? v : null; } catch (e) { return null; }
 }
 
@@ -339,12 +339,27 @@ async function commentReady(env, b) {
     user: String(b.user || '').slice(0, 40), comment: String(b.comment || '').slice(0, 2200), reply: String(b.reply || '').slice(0, 1000),
     failed: !!b.failed, kind: String(b.kind || (b.skip ? 'skipped' : 'waiting')).slice(0, 12), made: Date.now(),
     likes: Number(b.likes) || 0,
+    caption: String(b.caption || '').slice(0, 2200), posted: String(b.posted || '').slice(0, 10),  // for the drafter
     post: String(b.post || '').slice(0, 160), link: /^https:\/\/www\.instagram\.com\//.test(String(b.link || '')) ? String(b.link) : '',
     thread: Array.isArray(b.thread) ? b.thread.slice(-12).map((t) => ({ by: String(t.by || '').slice(0, 40), text: String(t.text || '').slice(0, 2200) })) : [],
   };
   await env.DB.prepare('INSERT INTO social_images (id, data, created) VALUES (?1, ?2, ?3) ON CONFLICT (id) DO UPDATE SET data = ?2, created = ?3')
     .bind(`c${id}-meta`, new TextEncoder().encode(JSON.stringify(meta)), Date.now()).run();
   return true;
+}
+/* Comments waiting for the scheduled Claude task: new ones, ones the owner wants redone, and drafts written under older rules */
+async function commentQueue(env, rules) {
+  return (await allComments(env)).filter((m) => !m.done && (m.kind === 'queued' || (m.kind === 'waiting' && (m.redo || (m.rules && m.rules !== rules)))))
+    .sort((x, y) => (y.redo ? 1 : 0) - (x.redo ? 1 : 0) || (y.likes || 0) - (x.likes || 0) || y.made - x.made);
+}
+/* A finished draft. It is dropped if the owner has dealt with the comment meanwhile. Returns whether it is new to the owner. */
+async function commentDraft(env, b) {
+  const id = String(b.id || ''), meta = COMMENT_ID.test(id) ? await commentMeta(env, id) : null, reply = String(b.reply || '').trim().slice(0, 1000);
+  if (!meta || !['queued', 'waiting'].includes(meta.kind) || (!reply && b.skip !== true)) return { saved: false };
+  if (await env.DB.prepare('SELECT id FROM social_images WHERE id = ?1').bind(`c${id}-done`).first()) return { saved: false };
+  const next = { ...meta, reply, kind: b.skip === true ? 'skipped' : 'waiting', rules: String(b.rules || '').slice(0, 12), made: Date.now(), note: '', redo: false };
+  await env.DB.prepare('UPDATE social_images SET data = ?2, created = ?3 WHERE id = ?1').bind(`c${id}-meta`, new TextEncoder().encode(JSON.stringify(next)), Date.now()).run();
+  return { saved: true, fresh: meta.kind === 'queued' && b.skip !== true };
 }
 const saveCommentMeta = (env, id, meta) => env.DB.prepare('UPDATE social_images SET data = ?2 WHERE id = ?1').bind(`c${id}-meta`, new TextEncoder().encode(JSON.stringify(meta))).run();
 
@@ -364,12 +379,12 @@ async function allComments(env) {
 }
 const pick = (all, kind) => all.filter((m) => m.kind === kind && (m.reply || kind === 'answered') && !m.done)
   .sort((x, y) => (y.likes || 0) - (x.likes || 0) || y.made - x.made);
-async function waitingComments(env, kind = 'waiting') { return pick(await allComments(env), kind); }
 /* the counter at the top of the review page (Max, 23 Dec 2026) */
 function commentCounts(all) {
-  const n = { review: 0, posting: 0, replied: 0, skipped: 0, answered: 0, ignored: 0 };
+  const n = { queued: 0, review: 0, posting: 0, replied: 0, skipped: 0, answered: 0, ignored: 0 };
   for (const m of all) {
-    if (m.kind === 'waiting' && m.reply) n[m.done ? 'posting' : 'review']++;
+    if (m.kind === 'queued') n.queued++;
+    else if (m.kind === 'waiting' && m.reply) n[m.done ? 'posting' : 'review']++;
     else if (m.kind === 'approved') n.replied++;
     else if (m.kind === 'dismissed' || (m.kind === 'skipped' && (m.reply || m.done))) n.skipped++;  // before 24 Dec the owner's skips were also stored as 'skipped'; Claude's own spam skips have no draft and no done marker
     else if (m.kind === 'answered' && !m.done) n.answered++;
@@ -383,7 +398,7 @@ async function commentDigest(env, morning = false) {
   const before = await env.DB.prepare('SELECT value FROM settings WHERE key = ?1').bind(REVIEW_SETTING).first();
   if (before) await draftGone(env, { tg: Number(before.value), user: 'Reviewed' });  // the older digest goes, so the newest is the only one
   if (!n && !morning) { await env.DB.prepare('DELETE FROM settings WHERE key = ?1').bind(REVIEW_SETTING).run(); return true; }
-  const text = `💬 ${morning ? 'Morning: ' : ''}${n} to review · ${c.replied} replied · ${c.skipped} skipped`;
+  const text = `💬 ${morning ? 'Morning: ' : ''}${n} to review · ${c.replied} replied · ${c.skipped} skipped${c.queued ? ` · ${c.queued} waiting for a draft` : ''}`;
   const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT, text, reply_markup: { inline_keyboard: [[{ text: 'Review', url: `${RELAY_URL}/social/review?k=${await reviewKey(env)}` }]] } }),
@@ -397,7 +412,7 @@ async function reviewPage(url, env) {
   if (k !== await reviewKey(env)) return alertPage('That link is not right', 'Use the Review button in the newest Telegram.');
   const all = await allComments(env), list = pick(all, 'waiting'), answered = pick(all, 'answered'), n = commentCounts(all);
   const stat = (v, label) => `<div class="st"><b>${v}</b>${label}</div>`;
-  const counter = `<div class="stats">${stat(n.review, 'to review')}${stat(n.replied, 'replied')}${n.posting ? stat(n.posting, 'posting') : ''}${stat(n.skipped, 'skipped')}${stat(n.answered, 'answered')}</div><div class="since">Last 3 days</div>`;
+  const counter = `<div class="stats">${stat(n.review, 'to review')}${n.queued ? stat(n.queued, 'no draft yet') : ''}${stat(n.replied, 'replied')}${n.posting ? stat(n.posting, 'posting') : ''}${stat(n.skipped, 'skipped')}${stat(n.answered, 'answered')}</div><div class="since">Last 3 days</div>`;
   const bubble = (t, mine) => `<div class="b${mine ? ' me' : ''}"><b>${escapeHtml(t.by)}</b> ${escapeHtml(t.text)}</div>`;
   const cards = list.map((m) => `<section data-id="${m.id}">
 <div class="post">${escapeHtml(m.post || 'Instagram post')}${m.link ? ` · <a href="${escapeHtml(m.link)}">open</a>` : ''}${m.likes ? ` · ♥ ${m.likes}` : ''}</div>
@@ -406,7 +421,7 @@ ${m.thread && m.thread.length ? bubble({ by: m.user, text: m.comment }, false) :
 <label class="l">Your reply</label><textarea rows="4">${escapeHtml(m.reply)}</textarea>
 <div class="row"><button class="ok" data-act="post">✓ Post</button><button class="no" data-act="skip">✗ Skip</button></div>
 <div class="row"><input class="note" placeholder="How should Claude change it?"><button class="re" data-act="redraft">↻ New draft</button></div>
-<div class="msg"></div></section>`).join('');
+<div class="msg">${m.redo ? 'A new draft is coming at the next round.' : ''}</div></section>`).join('');
   const done = answered.map((m) => `<section class="done">
 <div class="post">${escapeHtml(m.post || 'Instagram post')}${m.link ? ` · <a href="${escapeHtml(m.link)}">open</a>` : ''} · you had the last word</div>
 ${(m.thread || []).map((t) => bubble(t, t.by === 'wheresmyenergyfrom')).join('')}</section>`).join('');
@@ -421,7 +436,7 @@ button{font:inherit;font-size:16px;font-weight:700;border:0;border-radius:999px;
 .stats{display:flex;gap:6px;margin:0 0 4px}.st{flex:1;min-width:0;background:#fff;border-radius:12px;padding:7px 4px;font-size:11px;line-height:1.2;color:#4c6a62;text-align:center}.st b{display:block;font-size:20px;color:#10302a}.since{font-size:12px;color:#4c6a62;margin:0 4px 14px}
 .msg{font-size:14px;color:#06704b;margin-top:8px}section.done{opacity:.45}</style>
 <body><main><h1><span>Comments</span><button class="top" onclick="location.reload()">↻ Refresh</button></h1>${counter}
-${cards || '<section>Nothing waiting. New comments are checked every 30 minutes.</section>'}
+${cards || '<section>Nothing waiting. Claude drafts replies at about 7am, noon, 5pm and 9pm.</section>'}
 ${done ? `<h2 style="font-size:16px;color:#4c6a62;margin:26px 4px 10px">Answered, nobody has replied since (${answered.length})</h2>${done}` : ''}</main>
 <script>document.querySelectorAll('section[data-id] button').forEach((b)=>b.onclick=async()=>{const s=b.closest('section'),m=s.querySelector('.msg'),act=b.dataset.act;
 s.querySelectorAll('button').forEach((x)=>x.disabled=true);m.textContent='…';
@@ -445,10 +460,8 @@ async function reviewAct(request, url, env) {
     return say(200, 'Skipped. Nothing was posted.');
   }
   if (b.act === 'redraft') {
-    if (meta.redrafting && Date.now() - meta.redrafting < 120000) return say(429, 'A new draft is already on its way. Refresh in a minute.');
-    await saveCommentMeta(env, id, { ...meta, note: String(b.note || '').slice(0, 500), redrafting: Date.now() });
-    if (!await rebuild(env, 'comments.yml', { redraft: id })) return say(502, 'GitHub did not answer. Try again in a minute.');
-    return say(200, 'Writing a new draft. Refresh in about a minute.');
+    await saveCommentMeta(env, id, { ...meta, note: String(b.note || '').slice(0, 500), redo: true });  // the scheduled Claude task takes it next time
+    return say(200, 'Claude will redo it at the next round: about 7am, noon, 5pm or 9pm. For a quick change, edit the box and tap Post.');
   }
   if (b.act !== 'post') return say(400, 'Unknown button.');
   const text = String(b.text || '').trim().slice(0, 1000);
@@ -488,7 +501,7 @@ async function commentApprove(request, url, env) {
 const SPEND_KINDS = ['replies', 'posts', 'reels', 'archive'];
 async function socialOp(request, env) {
   if (request.headers.get('X-Key') !== env.SOCIAL_KEY || !env.SOCIAL_KEY) return new Response('Not found', { status: 404 });
-  const b = await readJson(request);
+  const b = await readJson(request, 60000);
   const ok = (v) => new Response(JSON.stringify(v || { ok: true }), { headers: { 'Content-Type': 'application/json' } });
   if (!b) return new Response('bad request', { status: 400 });
   if (b.op === 'history') {
@@ -526,7 +539,8 @@ async function socialOp(request, env) {
     await env.DB.prepare('UPDATE social_images SET data = ?2 WHERE id = ?1').bind(`c${id}-meta`, new TextEncoder().encode(JSON.stringify({ ...meta, kind: String(b.kind || 'approved').slice(0, 12) }))).run();
     return ok({ hidden: !!(meta.tg && await draftGone(env, meta)) });
   }
-  if (b.op === 'comment_waiting') return ok({ ids: (await waitingComments(env)).map((m) => m.id) });  // the morning refresh drafts these again
+  if (b.op === 'comment_queue') return ok({ items: (await commentQueue(env, String(b.rules || ''))).slice(0, 40).map(({ id, user, comment, likes, caption, posted, thread, note, reply }) => ({ id, user, comment, likes, caption, posted, thread, note, reply })) });
+  if (b.op === 'comment_draft') return ok(await commentDraft(env, b));
   if (b.op === 'comment_digest') return (await commentDigest(env, b.morning === true)) ? ok() : new Response('not sent', { status: 502 });
   if (b.op === 'comment_retry') { if (COMMENT_ID.test(String(b.id || ''))) await env.DB.prepare('DELETE FROM social_images WHERE id = ?1').bind(`c${b.id}-done`).run(); return ok(); }  // Instagram turned it down: Reply works again
   if (b.op === 'update') return ok({ text: await numbersUpdate(env, b.send !== true) }); // a preview unless told to send
@@ -816,12 +830,12 @@ export default {
     if (event.cron === ALERT_CRON) {
       if (Number(ukHour.format(new Date())) === 7) {
         ctx.waitUntil(numbersFetch(env));
-        ctx.waitUntil(rebuild(env, 'comments.yml', { morning: '1' }));  // fresh drafts with the latest rules and the review link, with the morning numbers
+        ctx.waitUntil(rebuild(env, 'comments.yml', { morning: '1' }));  // the review link with the counts, next to the morning numbers
       }
       return ctx.waitUntil(morningEmails(env));
     }
     ctx.waitUntil(rebuild(env));
-    ctx.waitUntil(rebuild(env, 'comments.yml'));  // drafts replies to new comments; GitHub's own timer for it ran hours late
+    ctx.waitUntil(rebuild(env, 'comments.yml'));  // queues new comments for the scheduled Claude task; GitHub's own timer for it ran hours late
     ctx.waitUntil(siteHealth(env).catch((e) => alert(env, 'Site health check failed.')));
   },
 };

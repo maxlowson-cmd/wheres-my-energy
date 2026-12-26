@@ -1,7 +1,9 @@
 """Replies to Instagram comments. Run by .github/workflows/comments.yml.
 
-Every 30 minutes: read comments on recent posts, draft a reply to each new one, and list the drafts on the relay's review
-page (/social/review). Telegram gets one message per batch with a Review button (Max, 23 Dec 2026: one Telegram per comment
+Every 30 minutes: read comments on recent posts and queue each new one on the relay. A few times a day a scheduled Claude task
+takes the queue and writes the drafts with the rules in VOICE (tools/comment_drafts.py carries both ways). It runs on the
+owner's Claude subscription, so drafts cost no paid credits (Max, 26 Dec 2026). They land on the relay's review page
+(/social/review). Telegram gets one message per batch with a Review button (Max, 23 Dec 2026: one Telegram per comment
 was overload). On the page the owner reads the whole thread and ticks, crosses, edits a draft, or asks for a new one with a
 note. Ticking starts this again with REPLY_TO set, which posts exactly the text in the box. Nothing posts without a tick.
 
@@ -9,14 +11,12 @@ Voice (Max, 12 Dec 2026): an expert on the grid who pushes for renewables and wa
 Friendly, plain English, one fact or two, never names where the site's figures come from. Off-topic or blaming comments
 get a calm reply that educates, never hiding (Max, 23 Dec 2026).
 """
-import calendar, json, os, re, sys, time, pathlib
+import calendar, hashlib, json, os, re, sys, time, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 
 ME = 'wheresmyenergyfrom'
 DAYS = 2  # only look at comments this new: the relay forgets drafts after 3 days, and a late reply looks odd anyway
-MAX_PER_RUN = 6  # a spam wave can't run up the Claude bill
-BACKFILL_MOST = 40  # drafts in one look-back run; run it again for the rest
 REPLY_MAX = 320
 MAX_TURNS = 4  # our replies in one thread before we let it rest, so two bots can't talk forever
 BANNED = re.compile(r'\b(NESO|Elexon|Carbon Intensity API|Octopus|energy-charts|Open-Meteo|public(?:ly)? (?:data|available|information)|free data|open data|published data|as an AI|I am an AI|chatbot)\b', re.I)
@@ -34,7 +34,7 @@ Set skip true (reply empty) only for spam, bots, adverts, a bare tag of another 
 
 Rules:
 - Plain English, like a knowledgeable friend. Match the comment: a real question gets a proper answer in 1 or 2 short sentences (under 250 characters, at most one figure); a throwaway comment or emoji gets a light reply of about the same size. Usually no emoji; one at most.
-- Every figure must be true and current. Use the post's own caption for today's figures. For anything else, search the web and use only facts from reliable sources (grid operator, government, regulator, Carbon Brief, BBC and the like) that you have just read. If you can't confirm a figure, leave it out rather than guess. Give dates for records ("in April this year").
+- Every figure must be true and current. Use the post's own caption for today's figures. For anything else, search the web, once if you can, and use only facts from reliable sources (grid operator, government, regulator, Carbon Brief, BBC and the like) that you have just read. Search only when the reply really needs a figure, date or project name; most replies need none. If you can't confirm a figure, leave it out rather than guess. Give dates for records ("in April this year").
 - Never name or hint at where the site's figures come from, and never call data free, public or open. You can say "the grid operator" when you mean the body that runs the system.
 - No hashtags, no links, no "follow us", no "great question", no sign-off. Don't start with the commenter's handle. You may use their first name if the handle clearly shows one.
 - Never claim to be a person or an AI. Don't promise anything on the owner's behalf.
@@ -49,16 +49,14 @@ Rules:
 - When it helps explain why wind farms get switched off, or why they were built before the cables, explain "connect and manage" and how grid strategy has changed: since about 2010, under successive governments, new wind farms have been allowed to connect before the grid upgrades behind them were finished, instead of waiting years. The trade-off was more clean power sooner, in exchange for paying some to turn down on the windiest days. More recently the plan has moved to building the grid ahead: big new sea cables and lines, and reform of the connection queue. Describe it as policy across governments, never by party or politician, without blame, and confirm any date or figure by searching first.
 - Many people are angry when they learn wind gets switched off. Don't add to it or blame anyone (the government, companies, wind farms): give the fact calmly, then what is already under way to fix it, such as new cables and big batteries, so they leave with some hope. The grid is catching up. Name a project or a date only if you have just confirmed it."""
 
-SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': ['skip', 'reply', 'sources'],
-          'properties': {'skip': {'type': 'boolean'}, 'reply': {'type': 'string'}, 'sources': {'type': 'array', 'items': {'type': 'string'}}}}
-
+RULES = hashlib.md5(VOICE.encode()).hexdigest()[:8]  # saved with each draft, so a rule change only redoes drafts written under older rules
 
 def _agent():
     import agent  # the Instagram agent's helpers: graph(), relay(), short(); imported late so tests can run without its secrets
     return agent
 
 
-def recent_comments(a, now=None, redo=()):
+def recent_comments(a, now=None):
     """New comments on the last 15 posts that nobody from the account has answered yet."""
     now = now or time.time()
     s, d = a.graph(f'/{a.IG}/media', fields='id,caption,timestamp,comments_count,permalink', limit=15)
@@ -75,7 +73,7 @@ def recent_comments(a, now=None, redo=()):
             item = latest_turn({**x, 'media': m})
             if item:
                 found.append(item)
-    return [x for x in found if wants_reply(x, now, redo)]
+    return [x for x in found if wants_reply(x, now)]
 
 
 def latest_turn(c):
@@ -97,10 +95,10 @@ def _when(stamp):
     return calendar.timegm(time.strptime(stamp[:19], '%Y-%m-%dT%H:%M:%S'))  # Instagram gives UTC (+0000)
 
 
-def wants_reply(c, now, redo=()):
+def wants_reply(c, now):
     if c.get('username', '').lower() == ME or not c.get('text', '').strip():
         return False
-    return c['id'] in redo or now - _when(c['timestamp']) < DAYS * 86400  # an asked-for redraft may be older
+    return now - _when(c['timestamp']) < DAYS * 86400
 
 
 def check_reply(text):
@@ -114,43 +112,6 @@ def check_reply(text):
     if '#' in text or 'http' in text.lower() or '@' in text:
         problems.append('no hashtags, links or @ tags')
     return problems
-
-
-def draft(c, client=None):
-    """Return (reply, sources), or None to skip the comment."""
-    client = client or _agent().claude()  # one client per run: a new one per draft was refused sign-in (HTTP 401)
-    m = c['media']
-    brief = {'post_caption': m.get('caption', ''), 'post_date': m.get('timestamp', '')[:10], 'comment_by': c['username'], 'comment': c['text'], 'today': time.strftime('%Y-%m-%d')}
-    if c.get('thread'):
-        brief['earlier_in_thread'] = c['thread']
-    if c.get('owner_note'):
-        brief['owner_note'] = c['owner_note']
-        if c.get('last_draft'):
-            brief['your_last_draft'] = c['last_draft']
-    messages = [{'role': 'user', 'content': json.dumps(brief, ensure_ascii=False)}]
-    for attempt in range(3):
-        response = client.beta.messages.create(
-            model='claude-opus-5-5', max_tokens=16000, system=[{'type': 'text', 'text': VOICE}], messages=messages,
-            tools=[{'type': 'web_search_20260318', 'name': 'web_search', 'max_uses': 4, 'user_location': {'type': 'approximate', 'country': 'GB'}}],
-            betas=['server-side-fallback-2026-07-01'], fallbacks='default',
-            output_config={'effort': 'medium', 'format': {'type': 'json_schema', 'schema': SCHEMA}})
-        _agent().spent('replies', response)
-        if response.stop_reason == 'pause_turn':  # the search ran long: let it carry on
-            messages = messages[:1] + [{'role': 'assistant', 'content': response.content}]
-            continue
-        if response.stop_reason in ('refusal', 'max_tokens'):
-            print('no draft:', response.stop_reason)
-            return None
-        text = [b.text for b in response.content if b.type == 'text'][-1]
-        out = json.loads(text)
-        if out['skip'] or not out['reply'].strip():
-            return None
-        problems = check_reply(out['reply'])
-        if not problems:
-            return out['reply'].strip(), out['sources'][:3]
-        print('redraft:', problems)
-        messages = messages[:1] + [{'role': 'assistant', 'content': response.content}, {'role': 'user', 'content': 'Please fix and return the whole reply again: ' + '; '.join(problems)}]
-    return None
 
 
 def post_reply(a, comment_id, text):
@@ -190,9 +151,15 @@ def every_post(a, most=200):
     return posts[:most]
 
 
-def look_back(a, redo=()):
+def new_to_us(a, comment_id):
+    """Not on the relay yet, or there only because drafting it failed (the credits ran out on 25 Dec 2026)."""
+    seen = a.relay('comment_seen', id=comment_id)
+    return not seen.get('seen') or bool(seen.get('failed'))
+
+
+def look_back(a):
     """Max, 23 Dec 2026: every comment on every post that's still waiting for us, for the review page. Threads where we had
-    the last word go to the page greyed out, so he can see they're done. Returns the comments to draft."""
+    the last word go to the page greyed out, so he can see they're done. Returns the comments to queue."""
     todo = []
     for m in every_post(a):
         if not m.get('comments_count'):
@@ -211,7 +178,7 @@ def look_back(a, redo=()):
                     a.relay('comment_ready', id=x['id'], user=x['username'], comment=x['text'], reply='', kind='answered', **context({**x, 'thread': [{'by': x['username'], 'text': x['text']}] + turns}))
                 continue
             item = latest_turn(x)
-            if item and (item['id'] in redo or not a.relay('comment_seen', id=item['id']).get('seen')):
+            if item and new_to_us(a, item['id']):
                 todo.append(item)
     return todo
 
@@ -222,75 +189,26 @@ def context(c):
     return {'post': (m.get('caption') or '').split('\n')[0][:160], 'link': m.get('permalink', ''), 'likes': c.get('like_count') or 0, 'thread': c.get('thread', [])}
 
 
-def claude_down(e):
-    """A failure every comment shares (no credit, sign-in refused, Claude overloaded) gets one plain message instead of one per comment."""
-    t = str(e).lower()
-    if 'credit balance' in t or 'billing' in t:
-        return "Claude credits ran out, so comment replies are paused. Top up in the Anthropic Console (Plans & Billing); waiting comments get drafted after."
-    if any(k in t for k in ('401', '403', 'x-api-key', 'authentication', 'permission', 'overloaded', '529', 'rate limit', '429')):
-        return "Claude isn't answering, so comment replies are paused. Ask Claude."
-    return ''
-
-
-def with_note(a, c):
-    """A comment drafted again keeps the owner's note and sees the draft it replaces."""
-    old = a.relay_soft('comment_get', id=c['id']) or {}
-    return {**c, 'owner_note': old.get('note', ''), 'last_draft': old.get('reply', '')}
+def queue(a, c):
+    """Hand a comment to the relay with all the drafter needs: the post's words, the thread so far and the likes."""
+    m = c.get('media', {})
+    a.relay('comment_ready', id=c['id'], user=c['username'], comment=c['text'], reply='', kind='queued', caption=(m.get('caption') or '')[:2200], posted=m.get('timestamp', '')[:10], **context(c))
 
 
 def main():
     a = _agent()
     if os.environ.get('REPLY_TO'):
         return send_approved(a, os.environ['REPLY_TO'])
-    todo = []
-    redo = set(filter(None, os.environ.get('REDRAFT', '').replace(',', ' ').split()))  # draft these again, e.g. after a voice change
     morning = os.environ.get('MORNING') == '1'
-    if morning:  # Max, 23 Dec 2026: each morning every draft still waiting is made again with the newest rules
-        redo |= set((a.relay_soft('comment_waiting') or {}).get('ids', []))
-    for c in recent_comments(a, redo=redo):
-        if c['id'] in redo:  # asked for from the review page: take the owner's note and the draft it's about
-            c = with_note(a, c)
-        seen = a.relay('comment_seen', id=c['id'])
-        if c['id'] in redo or not seen.get('seen') or (seen.get('failed') and time.time() - seen.get('made', 0) / 1000 > 3600):  # a failed draft is retried hourly
-            todo.append((c, seen.get('failed')))
-    many = morning or os.environ.get('BACKFILL') == '1'
-    if many:
-        todo = [(with_note(a, c) if c['id'] in redo else c, False) for c in look_back(a, redo)]
-    todo.sort(key=lambda t: -(t[0].get('like_count') or 0))  # the most-liked first: they sit at the top, where most people read
-    print(len(todo), 'comments to draft')
-    drafted = 0
-    dry = os.environ.get('DRY_RUN') == '1'  # print the drafts and send nothing: no Telegram, nothing marked as seen or failed
-    for c, failed_before in todo[:BACKFILL_MOST if many else MAX_PER_RUN]:
-        try:
-            made = draft(c)
-        except Exception as e:
-            print('draft failed:', str(e)[:300])
-            if dry:
-                continue
-            down = claude_down(e)
-            if down:  # 25 Dec: out of credit, a dozen comments sent a dozen Telegrams; a shared cause sends one, at most every 6 hours
-                a.relay_soft('telegram', text=down, once='claude-down')
-            elif not failed_before:  # one Telegram per comment, not one every 15 minutes
-                a.relay_soft('telegram', text=f"Couldn't draft a reply to {c['username']}. Ask Claude.")
-            a.relay_soft('comment_ready', id=c['id'], user=c['username'], comment=c['text'][:500], reply='', skip=True, failed=True)
-            if down:  # the rest would fail the same way; they stay unseen and are drafted once Claude is back
-                break
-            continue
-        if not made:
-            print('skipped', c['id'])
-            if not dry:
-                a.relay('comment_ready', id=c['id'], user=c['username'], comment=c['text'][:500], reply='', skip=True)
-            continue
-        reply, sources = made
-        print('draft', c['id'], reply, sources)
-        if dry:
-            continue
-        a.relay('comment_ready', id=c['id'], user=c['username'], comment=c['text'], reply=reply, **context(c))
-        drafted += c['id'] not in redo
+    dry = os.environ.get('DRY_RUN') == '1'  # print what would be queued and send nothing
+    todo = look_back(a) if os.environ.get('BACKFILL') == '1' else [c for c in recent_comments(a) if new_to_us(a, c['id'])]
+    print(len(todo), 'comments to queue')
+    for c in todo:
+        print('queue', c['id'])
+        if not dry:
+            queue(a, c)
     if morning and not dry:  # the morning review link goes out even when nothing is waiting, with the counts
         a.relay_soft('comment_digest', morning=True)
-    elif drafted:  # one Telegram for the batch, with the Review button; a redraft asked for on the page needs none
-        a.relay_soft('comment_digest')
     return True
 
 

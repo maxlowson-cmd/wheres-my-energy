@@ -1,8 +1,9 @@
 name: Instagram comment replies
 
-# Every 30 minutes: drafts a reply to each new comment and sends it to Telegram with a Reply button (social/comments.py).
+# Every 30 minutes: queues each new comment on the relay (social/comments.py). It makes no Claude request: a scheduled Claude task
+# drafts the replies on the owner's subscription (tools/comment_drafts.py) and they go on the relay's review page.
 # The relay starts it at :07 and :37 (worker.js); GitHub's own timer below is a backup, as it ran 5 to 7 hours apart in Dec 2026.
-# The relay starts this with reply_to set when the owner taps Reply, which posts that draft.
+# The relay starts this with reply_to set when the owner taps Post, which posts that draft.
 on:
   schedule:
     - cron: '49 * * * *'
@@ -11,22 +12,18 @@ on:
       reply_to:
         description: 'Post the approved draft for this comment id'
         default: ''
-      redraft:
-        description: 'Comment ids to draft again, space separated'
-        default: ''
       backfill:
         description: 'Look back over every post for comments still waiting (1 or 0)'
         default: '0'
       morning:
-        description: 'Morning refresh: draft every waiting comment again with the latest rules, then send the review link (1 or 0)'
+        description: 'Also send the morning review link (1 or 0)'
         default: '0'
       dry_run:
-        description: 'Draft replies and print them, sending nothing (1 or 0)'
+        description: 'Print the comments that would be queued, sending nothing (1 or 0)'
         default: '0'
 
 permissions:
   contents: read
-  id-token: write  # lets the job prove to Claude who it is, instead of a stored key
 
 concurrency:  # drafting runs queue one behind another; each Reply tap gets a queue of its own, so a quick second tap can't cancel the first
   group: comments-${{ inputs.reply_to || (inputs.morning == '1' && 'morning') || 'drafts' }}  # the morning run has its own, so a half-hourly run can't replace it while it waits
@@ -35,32 +32,21 @@ concurrency:  # drafting runs queue one behind another; each Reply tap gets a qu
 jobs:
   reply:
     runs-on: ubuntu-24.04
-    env:  # Claude workload identity (Console > Keys > Workload identity). These are ids, not secrets.
-      ANTHROPIC_ORGANIZATION_ID: 1ec33434-602d-4ca4-b454-b943c2e464e8
-      ANTHROPIC_SERVICE_ACCOUNT_ID: svac_01XC9XogQ5UhiLjC1vPUZw1Y
-      ANTHROPIC_FEDERATION_RULE_ID: fdrl_01XPuwg9RfxoEhiDb1TA2GoC
-      ANTHROPIC_WORKSPACE_ID: wrkspc_013yatjL422iX9LEz2XznCjF
-      ANTHROPIC_IDENTITY_TOKEN_FILE: /tmp/gha-jwt
-    timeout-minutes: 45  # a look-back or morning refresh drafts up to 40
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install playwright==1.48.0 anthropic  # the agent module imports playwright; no browser is needed here
+      - run: pip install playwright==1.48.0  # the agent module imports playwright; no browser is needed here
       - id: run
         continue-on-error: true  # a fault Telegrams one line instead of a GitHub failure email
-        run: |
-          # Claude sign-in without a stored key: GitHub's short-lived identity is swapped for a Claude token, refreshed every 4 minutes
-          get_id() { curl -sSf -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.anthropic.com" | jq -r .value > "$ANTHROPIC_IDENTITY_TOKEN_FILE.new" && mv "$ANTHROPIC_IDENTITY_TOKEN_FILE.new" "$ANTHROPIC_IDENTITY_TOKEN_FILE"; }
-          get_id; (while sleep 240; do get_id; done) >/dev/null 2>&1 & refresher=$!; trap 'kill $refresher' EXIT
-          python social/comments.py
+        run: python social/comments.py
         env:
           INSTAGRAM_TOKEN: ${{ secrets.INSTAGRAM_TOKEN }}
           SOCIAL_KEY: ${{ secrets.SOCIAL_KEY }}
           REPLY_TO: ${{ inputs.reply_to }}
           DRY_RUN: ${{ inputs.dry_run }}
-          REDRAFT: ${{ inputs.redraft }}
           BACKFILL: ${{ inputs.backfill }}
           MORNING: ${{ inputs.morning }}
       - if: steps.run.outcome == 'failure'
