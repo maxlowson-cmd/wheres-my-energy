@@ -134,6 +134,7 @@ def draft(c, client=None):
             tools=[{'type': 'web_search_20260318', 'name': 'web_search', 'max_uses': 4, 'user_location': {'type': 'approximate', 'country': 'GB'}}],
             betas=['server-side-fallback-2026-07-01'], fallbacks='default',
             output_config={'effort': 'medium', 'format': {'type': 'json_schema', 'schema': SCHEMA}})
+        _agent().spent('replies', response)
         if response.stop_reason == 'pause_turn':  # the search ran long: let it carry on
             messages = messages[:1] + [{'role': 'assistant', 'content': response.content}]
             continue

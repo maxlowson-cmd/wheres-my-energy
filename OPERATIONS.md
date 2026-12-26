@@ -68,3 +68,11 @@ Instagram's API gives totals only: `followers_count` and `follows_count`, never 
   `python tools/follow_check.py <download.zip> --save ../wheres-my-energy-data/follows.json` and commit `follows.json`
   in the private repo. It saves counts only, never usernames (`--names` prints them on screen).
 - The relay change needs a deploy (`relay.yml`, mode deploy) before `following` appears.
+
+## Claude spend
+
+Each Claude request the Instagram agent makes adds its cost to the relay's `hits` table (name `spend`, detail `replies`,
+`posts`, `reels` or `archive`, in millionths of a dollar). `spent()` in `social/agent.py` works it out from the token counts
+in the answer and the prices beside it, so update `CLAUDE_PRICES` when the model or Anthropic's prices change. The morning
+Telegram shows yesterday's total and split, and the numbers dashboard shows 30 days. It covers this project only: the
+Console's usage page has the whole account. The relay needs a deploy (`relay.yml`, mode deploy) before anything is counted.

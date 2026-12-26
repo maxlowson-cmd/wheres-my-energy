@@ -30,6 +30,35 @@ def claude():
         import anthropic
         _claude = anthropic.Anthropic()
     return _claude
+
+
+# Dollars per million tokens: input, output, cache write, cache read (Anthropic's price list, Dec 2026). A web search is 1 cent.
+CLAUDE_PRICES = {'claude-opus-5': (5, 25, 6.25, 0.5), 'claude-opus-5-5': (4, 20, 5, 0.2), 'claude-opus-5-6': (4, 20, 5, 0.2)}
+WEB_SEARCH = 0.01
+
+
+def claude_cost(response):
+    """What one Claude answer cost in dollars, from the token counts that come back with it. None if it carries no counts."""
+    u = getattr(response, 'usage', None)
+    count = lambda o, name: v if isinstance(v := getattr(o, name, 0), int) else 0
+    if not count(u, 'input_tokens') and not count(u, 'output_tokens'):
+        return None
+    price = CLAUDE_PRICES.get(str(getattr(response, 'model', '')), CLAUDE_PRICES['claude-opus-5-5'])
+    tokens = [count(u, n) for n in ('input_tokens', 'output_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens')]
+    return sum(n * p for n, p in zip(tokens, price)) / 1e6 + count(getattr(u, 'server_tool_use', None), 'web_search_requests') * WEB_SEARCH
+
+
+def spent(kind, response):
+    """Add an answer's cost to today's Claude spend, for the morning numbers. Never stops the job it is counting."""
+    try:
+        cost = claude_cost(response)
+        if cost:
+            relay('spend', kind=kind, micros=round(cost * 1e6))  # millionths of a dollar, so the relay adds whole numbers
+    except Exception as e:
+        print('spend not saved:', str(e)[:120])
+    return response
+
+
 ANGLES = ('guess', 'everyday', 'rivalry', 'surprise', 'question')
 
 
@@ -355,7 +384,7 @@ EDITOR_SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': ['
 def unclear_lines(client, plan, album, raised):
     """A fresh read of the finished wording. Returns the lines that need rewriting."""
     post = {'shape': plan['shape'], 'caption': plan['caption'], 'slides': ([plan['hook']] if album else []) + [s['text'] for s in plan['slides']] + ([plan['closing']] if album else []), **({'already_raised': raised} if raised else {})}
-    response = client.beta.messages.create(model='claude-opus-5-5', max_tokens=4000, system=[{'type': 'text', 'text': EDITOR}], messages=[{'role': 'user', 'content': json.dumps(post, ensure_ascii=False)}], betas=['server-side-fallback-2026-07-01'], fallbacks='default', output_config={'effort': 'medium', 'format': {'type': 'json_schema', 'schema': EDITOR_SCHEMA}})
+    response = spent('posts', client.beta.messages.create(model='claude-opus-5-5', max_tokens=4000, system=[{'type': 'text', 'text': EDITOR}], messages=[{'role': 'user', 'content': json.dumps(post, ensure_ascii=False)}], betas=['server-side-fallback-2026-07-01'], fallbacks='default', output_config={'effort': 'medium', 'format': {'type': 'json_schema', 'schema': EDITOR_SCHEMA}}))
     if response.stop_reason in ('refusal', 'max_tokens'):
         return ['the editor could not read this post']
     return [f'unclear: {x}' for x in json.loads(next(b.text for b in response.content if b.type == 'text'))['unclear']]
@@ -382,7 +411,7 @@ def write_plan(lead, ideas, sheet, angle, album, recent, today):
     messages = [{'role': 'user', 'content': json.dumps(brief, ensure_ascii=False)}]
     raised = []
     for attempt in range(4):
-        response = client.beta.messages.create(model='claude-opus-5-5', max_tokens=16000, system=[{'type': 'text', 'text': VOICE}], messages=messages, betas=['server-side-fallback-2026-07-01'], fallbacks='default', output_config={'effort': 'medium', 'format': {'type': 'json_schema', 'schema': PLAN_SCHEMA}})
+        response = spent('posts', client.beta.messages.create(model='claude-opus-5-5', max_tokens=16000, system=[{'type': 'text', 'text': VOICE}], messages=messages, betas=['server-side-fallback-2026-07-01'], fallbacks='default', output_config={'effort': 'medium', 'format': {'type': 'json_schema', 'schema': PLAN_SCHEMA}}))
         if response.stop_reason in ('refusal', 'max_tokens'):
             print('no usable wording:', response.stop_reason)
             return None
@@ -1323,9 +1352,9 @@ def reel_headline(info):
     fallback = (lines[0] if lines else info['caption'].split('.')[0]).strip().rstrip('.?!')
     try:
         schema = {'type': 'object', 'additionalProperties': False, 'required': ['headline'], 'properties': {'headline': {'type': 'string'}}}
-        r = claude().beta.messages.create(model='claude-opus-5-5', max_tokens=2000, system=[{'type': 'text', 'text': HEADLINE}],
+        r = spent('reels', claude().beta.messages.create(model='claude-opus-5-5', max_tokens=2000, system=[{'type': 'text', 'text': HEADLINE}],
                                                        messages=[{'role': 'user', 'content': json.dumps({'lines': lines, 'caption': info['caption']}, ensure_ascii=False)}],
-                                                       betas=['server-side-fallback-2026-07-01'], fallbacks='default', output_config={'effort': 'low', 'format': {'type': 'json_schema', 'schema': schema}})
+                                                       betas=['server-side-fallback-2026-07-01'], fallbacks='default', output_config={'effort': 'low', 'format': {'type': 'json_schema', 'schema': schema}}))
         got = json.loads(next(b.text for b in r.content if b.type == 'text'))['headline'].strip().strip('"').rstrip('.')
         nums = set(re.findall(r'\d[\d,.]*', got))
         said = ' '.join(lines) + ' ' + info['caption']
@@ -1530,8 +1559,8 @@ def work_out_why(row, history):
              'kept_posts_nearby': [{'posted': dt.datetime.fromtimestamp(r['posted'] / 1000, dt.timezone.utc).strftime('%a %d %b %H:%M'), 'type': r['type'], 'caption': (r.get('caption') or '')[:900]} for r in sorted(history, key=lambda r: r['posted']) if near(r) and not (r.get('stats') or {}).get('archived')],
              'other_archived_posts': [{'type': r['type'], 'opening': (r.get('caption') or '')[:300], 'we_concluded': r['stats'].get('why', '')} for r in history if r is not row and (r.get('stats') or {}).get('archived')],
              'lessons_already_learned': [x['lesson'] for x in LESSONS]}
-    response = claude().beta.messages.create(model='claude-opus-5-5', max_tokens=8000, system=[{'type': 'text', 'text': ARCHIVIST}], messages=[{'role': 'user', 'content': json.dumps(brief, ensure_ascii=False)}],
-                                                          betas=['server-side-fallback-2026-07-01'], fallbacks='default', output_config={'effort': 'high', 'format': {'type': 'json_schema', 'schema': ARCHIVE_SCHEMA}})
+    response = spent('archive', claude().beta.messages.create(model='claude-opus-5-5', max_tokens=8000, system=[{'type': 'text', 'text': ARCHIVIST}], messages=[{'role': 'user', 'content': json.dumps(brief, ensure_ascii=False)}],
+                                                          betas=['server-side-fallback-2026-07-01'], fallbacks='default', output_config={'effort': 'high', 'format': {'type': 'json_schema', 'schema': ARCHIVE_SCHEMA}}))
     if response.stop_reason in ('refusal', 'max_tokens'):
         return None
     return json.loads(next(b.text for b in response.content if b.type == 'text'))
