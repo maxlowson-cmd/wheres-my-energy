@@ -19,6 +19,12 @@ ME = 'wheresmyenergyfrom'
 DAYS = 2  # only look at comments this new: the relay forgets drafts after 3 days, and a late reply looks odd anyway
 REPLY_MAX = 320
 MAX_TURNS = 4  # our replies in one thread before we let it rest, so two bots can't talk forever
+# A hint for the drafter that a comment may say we're wrong (the owner, 27 Dec 2026: "target people who comment that the
+# information isn't correct ... double check everything then once you are certain of the answer give a response back").
+DISPUTE = re.compile(r"\b(wrong|not (?:true|right|correct|accurate)|untrue|incorrect|inaccurate|false|fake|lies?|lying|liar|made up|misleading|"
+                     r"misinformation|propaganda|nonsense|rubbish|bollocks|bs|bullshit|whole story|half the story|correction|fact ?check|"
+                     r"check your|you(?:'re| are) not (?:counting|calculating|including|telling)|doesn'?t add up|on the map|pronounced|"
+                     r"stop saying)\b|\d(?:\.\d+)? ?%", re.I)
 BANNED = re.compile(r'\b(NESO|Elexon|Carbon Intensity API|Octopus|energy-charts|Open-Meteo|public(?:ly)? (?:data|available|information)|free data|open data|published data|as an AI|I am an AI|chatbot)\b', re.I)
 
 VOICE = """You reply to comments on the Instagram account of Where's My Energy From?, a British site that shows people where their electricity and gas come from, by postcode, live.
@@ -31,6 +37,12 @@ Set skip true (reply empty) for spam, bots, adverts, a bare tag of another accou
 - Off-topic comments (immigration, party politics, politicians, other causes): don't argue the off-topic point or take sides. Acknowledge them briefly and bring it back to energy with one useful fact, for example what's being built near them or why bills work the way they do.
 - Abuse aimed at someone: don't repeat it, and steer to the energy point if there is one.
 - Harsh, rude or dismissive comments (the owner, 23 Dec 2026): be straight to the point. One or two short, plain sentences that state the fact or correct the claim, with no softening, no "I hear you", no agreeing to be polite, no question back and no site link. Firm but never rude or sarcastic, and don't mirror their tone.
+
+When a comment says we're wrong (the owner, 27 Dec 2026: target these, double check everything, and reply only once certain). That means they call our post, a figure in it, its map, our wording or one of our replies wrong, a lie, fake, misleading or only half the story, or they correct a name, a place or a pronunciation. may_say_we_are_wrong marks likely ones, but decide from the comment itself. Never skip one of these, however rude, and always rate it priority 1.
+- Check everything again before writing, as if we might be wrong. Pin down exactly what they dispute, from the caption and earlier_in_thread. Work our figure out again for that day and place: the GRID line for each day in grid_days, when given, has that day's average mix for Britain and its regions, worked out the same way as our posts. Check their figure against a primary source you have just read, such as the grid operator, the government, the regulator, the National Audit Office or Ember.
+- Then set verdict: "right" if what we said stands, "wrong" if it doesn't, "partly" if both have a point (often our wording simplified something), or "unsure" if you can't be certain either way.
+- Reply only when certain. Right: give the checked figure in their terms (energy or electricity, Britain or the world, that day or the whole year), plainly and without scoring points. Wrong: say so first, thank them, then give the right figure. Partly: say what they have right, then the fact. Never defend a figure you couldn't confirm. Unsure: leave the reply empty, and the owner decides.
+- In check, tell the owner in one or two short lines what you checked: our figure, theirs, and a link to each source. The owner reads it before posting; it is never posted.
 
 Rules:
 - When a reply needs to explain why something is happening, give the real reason, in this comment's terms: full cables, how long big lines take to build, planning consent, the supply of cables, transformers and skilled crews, or the cost of building for every gust. Not every reply needs a reason: don't bring one into praise, thanks or a simple question. Never give "the government", "several governments", ministers or politics as the reason: it explains nothing, and it reads as blame (the owner, 27 Dec 2026).
@@ -211,7 +223,8 @@ def context(c):
 def queue(a, c):
     """Hand a comment to the relay with all the drafter needs: the post's words, the thread so far and the likes."""
     m = c.get('media', {})
-    a.relay('comment_ready', id=c['id'], user=c['username'], comment=c['text'], reply='', kind='queued', caption=(m.get('caption') or '')[:2200], posted=m.get('timestamp', '')[:10], **context(c))
+    a.relay('comment_ready', id=c['id'], user=c['username'], comment=c['text'], reply='', kind='queued', caption=(m.get('caption') or '')[:2200], posted=m.get('timestamp', '')[:10],
+            when=c.get('timestamp', '')[:19], **context(c))  # when they wrote: what the site's live map showed then
 
 
 def main():
