@@ -213,7 +213,9 @@ class DeepDive(unittest.TestCase):
             self.assertEqual(story.dig([posted(30, 'reel|story|story:coal-to-ai')])['story'], 'gas-backup', 'the next one, never the same twice')
             two = [posted(30, 'reel|story|story:coal-to-ai'), posted(20, 'reel|story|story:gas-backup')]
             self.assertEqual(story.dig(two)['story'], 'south-west')
-            self.assertIsNone(story.dig(two + [posted(10, 'reel|story|story:south-west')]), 'all told')
+            three = two + [posted(10, 'reel|story|story:south-west')]
+            self.assertEqual(story.dig(three)['story'], 'south-wales', "Max's card, 27 Dec: South Wales next, then Suffolk, then Anglesey")
+            self.assertIsNone(story.dig(three + [posted(8, 'reel|story|story:south-wales')]), 'all told')
 
     def test_south_west_comes_from_our_lists(self):  # Max, 27 Dec: new cables and substations, where they aren't, and why
         G = json.loads((ROOT / 'data' / 'future_grid.json').read_text(encoding='utf8'))
@@ -252,6 +254,47 @@ class DeepDive(unittest.TestCase):
         hinkley = next(s['map'] for s in t['scenes'] if s['big'].startswith('Hinkley Point C is due in') and 'still' in s.get('map', {}))
         self.assertTrue(any(p.get('colour') == story.FUTURE for p in hinkley['paths']), 'the new line through Somerset stands out')
         self.assertEqual(hinkley['pins'][0]['fuel'], 'nuclear')
+
+    def test_south_wales_tells_one_story(self):  # Max, 27 Dec: "more areas like that"; why it runs on gas, what's coming, and why in that order
+        t = story.south_wales()
+        said = ' '.join(s['line'] for s in t['scenes'])
+        self.assertEqual((t['format'], t['story'], t['kicker_full'], t['colour']), ('story', 'south-wales', 'Deep dive', 'gas'))
+        self.assertEqual(t['scenes'][0]['big'], 'South Wales got two thirds of its power from gas.')
+        self.assertEqual(max(story.REGION_GAS, key=story.REGION_GAS.get), 'South Wales', 'the highest of the regions, so "more than anywhere else" holds')
+        self.assertIn('more than anywhere else in Britain, even the South West', said)
+        self.assertIn('Why? Gas arrives here by sea.', said, 'the why comes straight after the number')
+        self.assertIn('Why only seven?', said, 'and why it is done in this order (Max, 27 Dec)')
+        self.assertTrue(t['scenes'][-1]['line'].endswith('the grid is making room for what comes next.'), 'it ends on what is being built')
+        self.assertFalse(t['scenes'][-1]['line'].endswith('one region at a time.'), "not the South West's ending again")
+        for word in ('government', 'minister', 'blame', 'failed', 'scandal', 'neso', 'elexon', 'national grid'):
+            self.assertNotIn(word, (said.replace('a government contract', '') + t['caption']).lower())
+        for s in t['scenes']:
+            self.assertTrue(s['q'] and s['line'] and s['big'])
+            self.assertNotIn('clips', s)
+            self.assertTrue(s.get('map') or s.get('photo'), 'a typical photo to fall back on when the place has none')
+            for p in (s.get('map') or {}).get('pins', []):
+                self.assertTrue(49.5 < p['lat'] < 61 and -8.7 < p['lon'] < 2.6, p)
+        kinds = ['map' if s.get('map') else 'photo' for s in t['scenes']]
+        self.assertFalse(any(kinds[i:i + 3] == ['map'] * 3 for i in range(len(kinds))), kinds)
+
+    def test_south_wales_maps(self):  # pins in their fuel's colour, the cable to Ireland on its real route between its own ends
+        t = story.south_wales()
+        maps = [s['map'] for s in t['scenes'] if s.get('map')]
+        self.assertEqual([p['fuel'] for p in maps[0]['pins']], ['gas', 'gas'])
+        self.assertEqual(next(m for m in maps if 'Erebus' in [p['name'] for p in m['pins']])['pins'][0]['fuel'], 'wind')
+        link = next(m for m in maps if m.get('cables'))
+        self.assertEqual(link['cables'], ['greenlink'])
+        R = footage.routes()['cables']['greenlink']
+        self.assertEqual([[p['lat'], p['lon']] for p in link['pins']], [R['points'][0], R['points'][-1]])
+        self.assertEqual({p['fuel'] for p in link['pins']}, {'none'}, 'cable ends make no power')
+        self.assertNotIn('link', link, 'no straight lines for cables')
+
+    def test_a_typical_photo_says_so(self):  # a floating wind farm off Scotland must never pass for one off Wales
+        real, label = footage.scene_photo({'place': 'Pembroke'})
+        self.assertTrue(real and not label.startswith('Typical scene.'))
+        real, label = footage.scene_photo({'place': 'Pembroke', 'typical': True})
+        self.assertTrue(real and label.startswith('Typical scene. Photo:'), label)
+        self.assertEqual(footage.scene_photo({'place': None, 'typical': True}), (None, ''))
 
     def test_yesterdays_story_comes_first(self):
         with mock.patch.object(story, 'switch_off', return_value=WINDY):

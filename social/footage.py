@@ -235,6 +235,14 @@ def place_photo(place):
     return None, ''
 
 
+def scene_photo(s):
+    """A scene's own photo of the real place it names, (path, label), or (None, ''). 'typical' marks a real photo of the
+    same kind of thing somewhere else (a floating wind farm off Scotland, for one off Wales): it is labelled like the
+    typical photos, so it never passes for the place itself."""
+    real, label = place_photo(s.get('place'))
+    return (real, f'Typical scene. {label}') if real and s.get('typical') else (real, label)
+
+
 def clip_frames(ff, clip, secs, into, first):
     """Frames first.. of the clip, filling 9:16, as JPEGs. Returns how many."""
     n = round(secs * FPS)
@@ -394,7 +402,8 @@ def locator_frames(spot, secs, into, first, accent):
         fit = xy + [q for p in paths for q in p['xy']]
         x0, x1, y0, y1 = min(x for x, _ in fit), max(x for x, _ in fit), min(y for _, y in fit), max(y for _, y in fit)
         k = min(880 / max(x1 - x0, .01), 600 / max(y1 - y0, .01), W / (2.4 * kx))
-        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2 + (H * .52 - 880) / k  # the route's middle at y 880, clear of the title and the caption
+        mid = min(max(880, 680 + (y1 - y0) * k / 2), 1200 - (y1 - y0) * k / 2)  # the route's top below the title (27 Dec render: Greenlink's Irish end sat under it), its foot above the caption
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2 + (H * .52 - mid) / k
         near = (cx - W / 2 / k, cy - H * .31 / k, cx + W / 2 / k, cy + H * .31 / k)
     elif xy:
         px, py = sum(x for x, _ in xy) / len(xy), sum(y for _, y in xy) / len(xy)
@@ -477,7 +486,7 @@ def locator_frames(spot, secs, into, first, accent):
     return n
 
 
-KEEP_CLEAR = ((0, 280, W, 470), (0, 1236, W, 1372))  # the big title and the spoken caption
+KEEP_CLEAR = ((0, 280, W, 620), (0, 1236, W, 1372))  # the big title (a full sentence, up to three lines) and the spoken caption
 
 
 def chart_frames(spec, secs, into, first, accent):
@@ -708,7 +717,7 @@ def make(work, ff, history=(), say=None, topic=None, insert=None, insert_after=N
             voices += [(frame / FPS + at, path) for at, path in insert['voices']]
             frame += insert['frames']
         start = frame
-        real, label = place_photo(s.get('place'))
+        real, label = scene_photo(s)
         clip, cid = None, None
         if not (real or s.get('map') or s.get('chart')):  # Max, 20 Dec: only clips that were looked at and approved (the scene's "clips", from
             for c in s.get('clips', []):  # tools/clip_audit.py), never one a recent Reel showed; none left: a typical photo

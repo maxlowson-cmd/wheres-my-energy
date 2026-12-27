@@ -390,7 +390,7 @@ FUTURE_PLANNED = '#7e4f6c'  # the same, dimmed, for lines and substations not be
 LINE_YEARS = '12 to 14'  # years from need to switch-on for a new transmission line, and "large wind farms are built in half this time" (the Electricity Networks Commissioner's report, Aug 2023)
 EGL2_STARTED = 2024  # Eastern Green Link 2's construction began in late 2024 (content-tone notes; National Grid marked two years of building in 2026)
 PENZANCE = {'lat': 50.118, 'lon': -5.537, 'name': 'Penzance', 'fuel': 'none'}  # the far end of Cornwall, so the map shows the half the big lines don't reach
-REGION_GAS = {'South West': .661, 'North Scotland': .009}  # gas's share of each region's electricity over the 52 weeks to 27 Dec 2026, from the regional mix our area pages show (North Scotland: 95.7% wind; Britain as a whole: 25.9% gas)
+REGION_GAS = {'South Wales': .679, 'South West': .661, 'North Scotland': .009}  # gas's share of each region's electricity over the 52 weeks to 27 Dec 2026, from the regional mix our area pages show (South Wales the highest of the 14 regions; North Scotland: 95.7% wind; Britain as a whole: 25.9% gas)
 HINKLEY_B_SHUT = 2022  # Hinkley Point B, Somerset's nuclear plant, stopped generating on 1 Aug 2022 (EDF)
 HINKLEY_C = {'lat': 51.207, 'lon': -3.135, 'name': 'Hinkley Point C', 'fuel': 'nuclear', 'due': 2030}  # unit 1 "operational in 2030" (EDF, reported 9 Oct 2026)
 NEW_SOMERSET_LINE = 'LD'  # OpenStreetMap's ref for the new T-pylon line from Hinkley towards Seabank, "fully energised 08-08-2026"; the gap in it is the stretch buried under the Mendips
@@ -460,7 +460,53 @@ def south_west():
                        f"The South West's turn is coming: new pylons across Somerset for Hinkley Point C in {HINKLEY_C['due']}, then floating wind in the Celtic Sea, planned to come ashore in North Devon."}
 
 
-DIGS = {'coal-to-ai': coal_to_ai, 'gas-backup': gas_backup, 'south-west': south_west}  # researched deep dives: each told once, at most one a week (the plan's "once a week" investigations)
+SOUTH_WALES = {'lat': 51.66, 'lon': -3.6, 'name': 'South Wales', 'fuel': 'gas'}
+SOUTH_HOOK = 'a quarter'  # South Hook LNG at Milford Haven can take in the "equivalent to around 25% of the current UK natural gas demand" (South Hook LNG)
+PEMBROKE_OPENED = 2012  # RWE's Pembroke: 2,181 MW, "one of the largest and most efficient plants of its kind in Europe", working since Sep 2012 (RWE)
+EREBUS = {'lat': 51.42, 'lon': -5.5, 'name': 'Erebus', 'fuel': 'wind'}  # Blue Gem Wind's "100MW Test & Demonstration project": seven floating turbines off Pembrokeshire, a contract for its power in Jan 2026 (allocation round 7), due in 2030; the "stepping stone" to "larger commercial scale projects in the 2030s"
+EREBUS_WON, EREBUS_DUE = 'January 2026', 2030
+CELTIC_WALES = [{'lat': 51.0, 'lon': -5.9, 'name': 'Celtic Sea', 'fuel': 'wind'}, {'lat': 51.7, 'lon': -4.2, 'name': 'South Wales', 'fuel': 'none'}]  # three 1.5 GW floating wind farms, all three now being developed (the Crown Estate, 19 Nov 2025); the grid operator's design connects "up to 3GW into two locations in South Wales" (16 Sep 2024)
+GREENLINK = [{'lat': 51.683, 'lon': -4.998, 'name': 'Pembroke', 'fuel': 'none'}, {'lat': 52.316, 'lon': -6.987, 'name': 'County Wexford', 'fuel': 'none'}]  # the ends of the cable's route in routes.json
+GREENLINK_OPENED = 2025  # 504 MW, Pembroke to Great Island, County Wexford, about 160 km of it under the sea; working since early 2025 (National Grid)
+ABERTHAW_SHUT = 2020  # Aberthaw B, 1,560 MW of coal in the Vale of Glamorgan, closed 31 Mar 2020; two new substations are proposed there (Gileston) for solar farms, batteries and data centres (National Grid, 22 Sep 2026)
+
+
+def south_wales():
+    """Deep dive (Max, 27 Dec 2026: "can you look into more areas like that", after the South West; his card: South Wales,
+    then Suffolk, then Anglesey, one a week). One thread: South Wales runs on gas because gas lands there; its offshore
+    wind is still to come, and floats; the grid is getting ready. Every title a full sentence (Max's readability rule)."""
+    sw, south_west = REGION_GAS['South Wales'], REGION_GAS['South West']
+    floating = 'floating wind' if has_photo('floating wind') else None  # a floating wind farm off Scotland, labelled as a typical scene
+    scenes = [
+        {'q': 'map', 'big': f'South Wales got {share_words(sw)} of its power from gas.', 'map': {'pins': [SOUTH_WALES, {'lat': 50.55, 'lon': -4.0, 'name': 'South West', 'fuel': 'gas'}], 'name': ''},
+         'line': f"Over the past year, about {share_words(sw)} of South Wales's electricity came from gas. That's more than anywhere else in Britain{', even the South West' if sw > south_west else ''}."},
+        {'q': 'South Hook LNG', 'place': 'South Hook', 'photo': 'gas_import', 'big': f"A Milford Haven terminal can bring in {SOUTH_HOOK} of Britain's gas.", 'tone': 'gas',
+         'line': f"Why? Gas arrives here by sea. Tankers unload at Milford Haven, and one terminal there can bring in about {SOUTH_HOOK} of the gas Britain uses."},
+        {'q': 'Pembroke', 'place': 'Pembroke', 'photo': 'gas', 'big': "Pembroke is one of Europe's biggest gas power stations.", 'tone': 'gas',
+         'line': f"Across the water stands Pembroke, one of the biggest gas power stations in Europe. It opened in {PEMBROKE_OPENED} and can make more than two gigawatts."},
+        {'q': 'Gwynt y Mor', 'place': 'Gwynt y Mor', 'photo': 'offshore', 'big': "Wales's offshore wind farms are all off the north coast.", 'tone': 'wind',
+         'line': "So where's the wind? Wales's offshore wind farms are all off the north coast. South Wales doesn't have one yet."},
+        {'q': 'map', 'big': f"Erebus, Wales's first floating wind farm, is due in {EREBUS_DUE}.", 'tone': 'wind', 'map': {'pins': [EREBUS], 'name': ''},
+         'line': f"South Wales's first is on the way. Erebus will be seven floating turbines off Pembrokeshire. It won a government contract in {EREBUS_WON}, and is due in {EREBUS_DUE}."},
+        {'q': 'floating wind', 'place': floating, 'typical': True, 'photo': 'offshore', 'big': 'Floating wind starts with small test farms.', 'tone': 'wind',
+         'line': "Why only seven? Floating turbines are still new, so small test farms prove them first. Bigger farms follow in the 2030s."},
+        {'q': 'map', 'big': 'Two big floating wind farms are planned to connect in South Wales.', 'tone': 'wind', 'map': {'pins': CELTIC_WALES, 'name': ''},
+         'line': "Three big floating wind farms are planned in the Celtic Sea, and two of them are to come ashore in South Wales."},
+        {'q': 'map', 'big': f'A cable from Pembroke to Ireland opened in {GREENLINK_OPENED}.', 'map': {'cables': ['greenlink'], 'named': ['greenlink'], 'pins': GREENLINK, 'name': ''},
+         'line': f"The grid here is already changing. In {GREENLINK_OPENED}, a new cable opened from Pembroke to County Wexford in Ireland, so the two can share power both ways."},
+        {'q': 'Aberthaw', 'place': 'Aberthaw', 'photo': 'pylons', 'big': 'Two new substations are proposed at the old Aberthaw coal plant.',
+         'line': f"And at Aberthaw, where a coal plant closed in {ABERTHAW_SHUT}, two new substations are proposed for solar farms, batteries and data centres. Where coal once burned, the grid is making room for what comes next."},
+    ]
+    return {'id': 'story-south-wales', 'format': 'story', 'story': 'south-wales', 'cover': 'Why does South Wales run on gas?',
+            'kicker_full': 'Deep dive', 'colour': 'gas', 'mapfuel': 'none', 'ask': 'What should South Wales build next?', 'scenes': scenes,
+            'caption': f"Over the past year, about {share_words(sw)} of South Wales's electricity came from gas, more than anywhere else in Britain. "
+                       f"Gas arrives by sea at Milford Haven, where one terminal can bring in about {SOUTH_HOOK} of the gas Britain uses, and across the water Pembroke is one of Europe's biggest gas power stations. "
+                       f"Wales's offshore wind farms are all off the north coast, but South Wales's first is on the way: Erebus, seven floating turbines off Pembrokeshire, due in {EREBUS_DUE}. "
+                       "Floating wind is new, so small test farms come first; three big Celtic Sea farms follow in the 2030s, and two are planned to come ashore in South Wales. "
+                       f"The grid is getting ready: a cable from Pembroke to Ireland opened in {GREENLINK_OPENED}, and two new substations are proposed at the old Aberthaw coal plant."}
+
+
+DIGS = {'coal-to-ai': coal_to_ai, 'gas-backup': gas_backup, 'south-west': south_west, 'south-wales': south_wales}  # researched deep dives: each told once, at most one a week (the plan's "once a week" investigations)
 DIG_EVERY_DAYS = 6
 
 

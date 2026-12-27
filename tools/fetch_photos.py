@@ -19,6 +19,13 @@ KINDS = {
 }
 TERMINALS = {'St Fergus': 'St Fergus gas terminal', 'Easington': 'Easington gas terminal', 'Bacton': 'Bacton gas terminal',
              'Teesside': 'Teesside gas terminal Seal Sands', 'Isle of Grain': 'Grain LNG terminal'}
+PLACES = {  # places the deep dives show that the live station list lacks (closed, or not built yet), and kinds of thing shown
+    # as a typical scene (footage.scene_photo labels those): key: (search, words of which one must be in the file's name)
+    'pl:Aberthaw': ('Aberthaw power station', ['Aberthaw']),
+    'pl:Wylfa': ('Wylfa nuclear power station', ['Wylfa']),
+    'kind:floating wind Kincardine': ('Kincardine floating offshore wind farm', ['Kincardine']),
+    'kind:floating wind Hywind': ('Hywind floating wind turbine', ['Hywind']),
+}
 FREE = re.compile(r'^(cc0|public domain|pd\b|cc[ -]by(-sa)?( \d(\.\d)?)?$|cc[ -]by(-sa)? \d(\.\d)?( [a-z]+)?$)', re.I)
 
 
@@ -112,6 +119,7 @@ def reel_main(redo):
     skip = set((OUT / 'skip.txt').read_text(encoding='utf-8').splitlines()) if (OUT / 'skip.txt').exists() else set()  # places with no usable photo: the Reel uses a typical one
     jobs = [(k, q, None) for k, q in KINDS.items()]
     jobs += [(f'term:{t}', q, [t.split()[-1], q.split()[0]]) for t, q in TERMINALS.items()]
+    jobs += [(k, q, need) for k, (q, need) in PLACES.items()]
     try:
         for name, short, f in stations():
             words = [w for w in re.findall(r'[A-Za-z]{4,}', short) if w.lower() not in ('wind', 'farm', 'power', 'station', 'energy', 'offshore', 'park')]

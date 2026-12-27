@@ -42,6 +42,13 @@ CABLES = {
     'viking': {'name': 'Viking Link', 'sea': [1, 6], 'label_at': [55.1, 2.4],
                'points': [[52.93, -0.22], [53.265, 0.325], [53.60, 2.40], [54.30, 5.00], [55.00, 7.00], [55.55, 7.80],
                           [55.73, 8.155], [55.52, 9.13]]},
+    # Pembroke, Pembrokeshire to Great Island, County Wexford: 504 MW since 29 Jan 2025, about 200 km (160 km under the
+    # sea), ashore at Freshwater West and at Baginbun Beach near Fethard-on-Sea (National Grid's Greenlink release;
+    # Wikipedia "Greenlink"). Pembroke substation is where our 400 kV lines end (data/lines.json). The seabed path keeps
+    # south of Skokholm and Skomer and of the Saltee Islands.
+    'greenlink': {'name': 'Greenlink', 'sea': [1, 7], 'label_at': [51.70, -6.05],
+                  'points': [[51.683, -4.998], [51.653, -5.065], [51.630, -5.250], [51.680, -5.600], [51.850, -6.100],
+                             [52.050, -6.550], [52.140, -6.750], [52.178, -6.829], [52.316, -6.987]]},
     # Blyth, Northumberland to Kvilldal, Norway: 1.4 GW since 2021, ashore at Bucca headland by Cambois, then up the Suldal
     # fjords, through a tunnel to Lake Suldalsvatnet and across it to Kvilldal (Wikipedia "North Sea Link")
     'nsl': {'name': 'North Sea Link', 'sea': [1, 7], 'label_at': [56.4, 4.6],
