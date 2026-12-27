@@ -190,6 +190,11 @@ try:  # planned data centres on a map, from data/data_centres.json
     STATION_PAGES += datacentres.build(HERE / 'site', ICONS, FACTS, sum(x['mw'] for x in grid['mix_now'] if x['mw'] > 0), snapshot['taken'], CATALOGUE)
 except Exception as e:
     print('data centre page skipped:', repr(e))
+import water
+try:  # where your tap water comes from, from data/water.json
+    STATION_PAGES += water.build(HERE / 'site', ICONS, snapshot['taken'])
+except Exception as e:
+    print('water page skipped:', repr(e))
 # let search engines find every page
 if stations.SHOWCASE and datacentres.CARD:  # data centres get the third card
     stations.SHOWCASE = stations.SHOWCASE.replace('</section>', datacentres.CARD + '\n</section>', 1)
