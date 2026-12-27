@@ -7,6 +7,22 @@
   "title": "File:Hywind Wind Farm, off Peterhead - geograph.org.uk - 7226685.jpg",
   "fx": 0.22
  },
+ "kind:floating wind WindFloat": {
+  "file": "kind-floating-wind-windfloat.jpg",
+  "credit": "Photo: Untrakdrover, CC BY-SA 3.0",
+  "licence": "CC BY-SA 3.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Agucadoura_WindFloat_Prototype.jpg",
+  "title": "File:Agucadoura WindFloat Prototype.jpg",
+  "fx": 0.36
+ },
+ "pl:Aberthaw": {
+  "file": "pl-aberthaw.jpg",
+  "credit": "Photo: Eirian Evans, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Aberthaw_Power_Station_-_geograph.org.uk_-_7034744.jpg",
+  "title": "File:Aberthaw Power Station - geograph.org.uk - 7034744.jpg",
+  "fx": 0.36
+ },
  "pl:Pembroke": {
   "file": "pl-pembroke.jpg",
   "credit": "Photo: David Medcalf, CC BY-SA 2.0",
