@@ -348,11 +348,21 @@ class DeepDive(unittest.TestCase):
         self.assertFalse(any(kinds[i:i + 3] == ['map'] * 3 for i in range(len(kinds))), kinds)
 
     def test_a_typical_photo_says_so(self):  # a floating wind farm off Scotland must never pass for one off Wales
-        real, label = footage.scene_photo({'place': 'Pembroke'})
+        real, label = footage.scene_photo({'place': 'Wylfa'})
         self.assertTrue(real and not label.startswith('Typical scene.'))
-        real, label = footage.scene_photo({'place': 'Pembroke', 'typical': True})
+        real, label = footage.scene_photo({'place': 'Wylfa', 'typical': True})
         self.assertTrue(real and label.startswith('Typical scene. Photo:'), label)
         self.assertEqual(footage.scene_photo({'place': None, 'typical': True}), (None, ''))
+
+    def test_the_dives_show_the_real_places_we_have(self):  # photos fetched 27 Dec, each checked by eye
+        wylfa = next(s for s in story.anglesey()['scenes'] if s.get('place') == 'Wylfa')
+        self.assertEqual(footage.scene_photo(wylfa)[0].name, 'pl-wylfa.jpg')
+        floating = next(s for s in story.south_wales()['scenes'] if s.get('typical'))
+        real, label = footage.scene_photo(floating)
+        self.assertEqual(real.name, 'kind-floating-wind-hywind.jpg')
+        self.assertTrue(label.startswith('Typical scene.'), 'Hywind is off Scotland, not Wales')
+        pembroke = next(s for s in story.south_wales()['scenes'] if s.get('place') == 'Pembroke')
+        self.assertIsNone(footage.scene_photo(pembroke)[0], "the 2011 photo shows cranes, a year before it opened")
 
     def test_yesterdays_story_comes_first(self):
         with mock.patch.object(story, 'switch_off', return_value=WINDY):
