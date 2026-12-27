@@ -3804,6 +3804,30 @@
       everyday: ['mystery-kettle', 'journey-kettle', 'journey-sea', 'price-bill', 'then-grandparents', 'cuppa-timing', 'two-postcode', 'homes-street', 'clock-free', 'world-abroad'],
     };
     const HOOK_STYLES = Object.keys(HOOK_STYLE), styleOf = (f, id) => HOOK_STYLES.find((k) => HOOK_STYLE[k].includes(`${f}-${id}`)) || 'bold';
+    /* the cover's words when Claude doesn't write them: a few words that read whole on their own, not always a sentence (Max, 27 Dec:
+       "it just needs to make sense"). Never the first spoken line cut short: from 25 to 27 Dec, while Claude's credit had run out,
+       covers read "Guess how much of Britain's power came" and "A year of Britain's power, month by". */
+    const fitTitle = (t, alt) => (t.length <= 38 ? t : alt);
+    const REEL_TITLES = {
+      fuelmap: (s) => s.fm && fitTitle(`${s.fm.top.v}% ${s.fm.word} in ${s.fm.top.name}`, `${s.fm.word[0].toUpperCase()}${s.fm.word.slice(1)} across Britain`),
+      area: (s) => fitTitle(`What powered ${s.area.r.name}`, 'What powered your area'),
+      two: () => 'Two regions, very different power',
+      guess: (s) => `How much of Britain's power was ${s.guess.word}?`,
+      day: () => 'A whole day of Britain\'s power',
+      homes: () => 'If Britain were 100 homes',
+      race: (s) => s.race && s.race.win && `${FUEL_NAME[s.race.win]} won ${s.day.weekday}'s power race`,
+      clock: (s) => s.clock && `The best time to ${s.clock.task}`,
+      journey: (s) => s.journey && `How power reaches ${s.journey.city}`,
+      price: () => 'Does wind make power cheaper?',
+      then: () => 'Britain\'s coal power lasted 142 years',
+      world: (s) => s.world && `Britain vs ${s.world.name}`,
+      mystery: () => 'Who made Britain\'s power dirtier?',
+      fight: (s) => s.fight && fitTitle(`${s.fight.a.name} vs ${s.fight.b.name}`, 'Two regions, three rounds'),
+      months: () => 'Britain\'s power, month by month',
+      news: (s) => s.news && (s.news.kind === 'swing' ? `${FUEL_NAME[s.news.fuel]} swung from ${newsPct(s.news.hourly[s.news.lo])}% to ${newsPct(s.news.hourly[s.news.hi])}% in a day` : `${FUEL_NAME[s.news.fuel]} made ${s.news.kind === 'low' ? 'just ' : ''}${newsPct(s.news.v)}% of Britain's power`),
+      trend: (s) => s.trend && (s.trend.cross ? `Wind overtook gas in ${s.trend.cross}` : `${s.trend.years.length} years of Britain's power`),
+    };
+    const reelTitle = (format, s) => { try { return String((REEL_TITLES[format] || (() => ''))(s) || ''); } catch (e) { return ''; } };
     async function reel(format, beat, style, hookN, styleN) {
       if (dataAge() > 6 * HOUR) return null;
       /* the whole day, midnight to midnight, not this moment: Reels go out in the evening, when there's no sun and the most gas, so a "right now" figure would show the dirtiest hour every time */
@@ -4001,7 +4025,7 @@
       reelSpec = s;
       const seconds = F.beats * s.beat;
       s.frames = Math.round(seconds * 30);
-      return { format, ask: (typeof ASK[format] === 'function' ? ASK[format](s) : ASK[format]) || '', seconds, fps: 30, frames: Math.round(seconds * 30), thumb: Math.round(F.cover * s.beat * 1000) /* the cover: a moment when the big number has finished counting up and every label is in */, caption: F.caption(s), top: top.name, low: low.name, voice: F.voice ? hooked(F.voice(s), s) : null, hook: s.hook ? s.hook.id : null, hookStyle: s.hook ? styleOf(format, s.hook.id) : null, focus: ({ price: 'wind', race: 'wind', months: 'wind', guess: s.guess.fuel, news: s.news && s.news.fuel, fuelmap: window.REEL_MAPFUEL })[format] || null /* the fuel the Reel is about, so Reels don't all end up about wind */, voiceEnd: F.end ? F.end(s) : F.beats - 3, beats: F.beats };
+      return { format, ask: (typeof ASK[format] === 'function' ? ASK[format](s) : ASK[format]) || '', seconds, fps: 30, frames: Math.round(seconds * 30), thumb: Math.round(F.cover * s.beat * 1000) /* the cover: a moment when the big number has finished counting up and every label is in */, caption: F.caption(s), title: reelTitle(format, s), top: top.name, low: low.name, voice: F.voice ? hooked(F.voice(s), s) : null, hook: s.hook ? s.hook.id : null, hookStyle: s.hook ? styleOf(format, s.hook.id) : null, focus: ({ price: 'wind', race: 'wind', months: 'wind', guess: s.guess.fuel, news: s.news && s.news.fuel, fuelmap: window.REEL_MAPFUEL })[format] || null /* the fuel the Reel is about, so Reels don't all end up about wind */, voiceEnd: F.end ? F.end(s) : F.beats - 3, beats: F.beats };
     }
     /* a voiced Reel's clock: [[video seconds, story seconds], ...] knots. A scene with a long line plays on longer, the rest keep their pace */
     function storyAt(x) {

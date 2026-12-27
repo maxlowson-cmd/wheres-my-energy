@@ -129,10 +129,11 @@ class Turns(unittest.TestCase):
         self.assertEqual(calls[0].get('cover_url'), 'https://x/c.jpg')
         self.assertNotIn('thumb_offset', calls[0])
 
-    def test_headline_falls_back_without_claude(self):
-        with mock.patch.dict(sys.modules, {'anthropic': None}), mock.patch.object(agent, '_claude', None):
-            h = agent.reel_headline({'voice': [[0, 'Quick one: how windy was Britain yesterday?']], 'caption': 'x'})
-        self.assertTrue(h.startswith('Quick one'))
+    def test_headline_falls_back_without_claude(self):  # whole words or none: 25 to 27 Dec covers read "Guess how much of Britain's power came"
+        with mock.patch.dict(sys.modules, {'anthropic': None}), mock.patch.object(agent, '_claude', None), mock.patch.object(agent, 'SUBSCRIPTION', False):
+            self.assertEqual(agent.reel_headline({'voice': [[0, 'Was Britain windy yesterday?']], 'caption': 'x'}), 'Was Britain windy yesterday?')
+            h = agent.reel_headline({'voice': [[0, 'Quick one: how windy was Britain yesterday, compared with the week before?']], 'caption': 'x'})
+        self.assertEqual(h, "Where Britain's power came from")
 
     def test_one_claude_client_per_run(self):  # 23 Dec: every new client signs in to Claude again, and a second sign-in in one run is refused
         made = []

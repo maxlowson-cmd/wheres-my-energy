@@ -32,6 +32,55 @@ def claude():
     return _claude
 
 
+# Max's own Claude plan instead of the pay-as-you-go API (Max, 27 Dec 2026: "Can you not push them through GitHub so it comes from
+# my prepaid for credits?"). Claude Code signs in with CLAUDE_CODE_OAUTH_TOKEN, a one-year token Max made with `claude setup-token`
+# and saved as a GitHub secret himself. Without it, everything still goes to the API as before.
+SUBSCRIPTION = bool(os.environ.get('CLAUDE_CODE_OAUTH_TOKEN'))
+
+
+class Said:
+    """Enough of an API answer for the code that reads one: a stop reason and one text block."""
+    def __init__(self, text, stop_reason='end_turn'):
+        self.stop_reason, self.usage, self.model = stop_reason, None, 'claude-code'
+        self.content = [Block(text)]
+
+
+class Block:
+    type = 'text'
+
+    def __init__(self, text):
+        self.text = text
+
+
+def ask_claude(kind, system, messages, schema, effort, max_tokens):
+    """One answer from Claude as JSON text that fits schema, in an object read like an API answer. On Max's plan when the
+    token is there, else the API (counted in the daily spend)."""
+    if SUBSCRIPTION:
+        return claude_code(system, messages, schema, effort)
+    return spent(kind, claude().beta.messages.create(model='claude-opus-5-5', max_tokens=max_tokens, system=[{'type': 'text', 'text': system}], messages=messages,
+                                                     betas=['server-side-fallback-2026-07-01'], fallbacks='default', output_config={'effort': effort, 'format': {'type': 'json_schema', 'schema': schema}}))
+
+
+def claude_code(system, messages, schema, effort):
+    """Claude Code in print mode on Max's plan: no tools, no saved session, run from an empty folder so no CLAUDE.md is read.
+    Never --bare, which ignores the plan's token. A rewrite request goes in as one prompt with the earlier answer marked."""
+    import subprocess, tempfile
+    prompt = messages[0]['content'] if len(messages) == 1 else '\n\n'.join(f"[{'Your earlier answer' if m['role'] == 'assistant' else 'Request'}]\n{m['content']}" for m in messages)
+    cmd = ['claude', '-p', '--output-format', 'json', '--json-schema', json.dumps(schema), '--system-prompt', system, '--model', 'opus', '--effort', effort,
+           '--tools', '', '--no-session-persistence']
+    with tempfile.TemporaryDirectory() as here:
+        r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=900, cwd=here, env={**os.environ, 'DISABLE_AUTOUPDATER': '1'})
+    try:
+        out = json.loads(r.stdout)
+    except ValueError:
+        raise RuntimeError(f'Claude Code gave no answer (exit {r.returncode}): {r.stderr.strip()[-160:]}') from None
+    if out.get('is_error'):
+        raise RuntimeError(f"Claude Code: {str(out.get('result'))[:160]}")
+    if 'structured_output' not in out:  # it declined, or never fitted the schema
+        return Said('', 'refusal')
+    return Said(json.dumps(out['structured_output'], ensure_ascii=False))
+
+
 # Dollars per million tokens: input, output, cache write, cache read (Anthropic's price list, Dec 2026). A web search is 1 cent.
 CLAUDE_PRICES = {'claude-opus-5': (5, 25, 6.25, 0.5), 'claude-opus-5-5': (4, 20, 5, 0.2), 'claude-opus-5-6': (4, 20, 5, 0.2)}
 WEB_SEARCH = 0.01
@@ -381,10 +430,10 @@ Quote the exact words and say in a few words what is unclear. Don't flag tone, s
 EDITOR_SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': ['unclear'], 'properties': {'unclear': {'type': 'array', 'items': {'type': 'string'}}}}
 
 
-def unclear_lines(client, plan, album, raised):
+def unclear_lines(plan, album, raised):
     """A fresh read of the finished wording. Returns the lines that need rewriting."""
     post = {'shape': plan['shape'], 'caption': plan['caption'], 'slides': ([plan['hook']] if album else []) + [s['text'] for s in plan['slides']] + ([plan['closing']] if album else []), **({'already_raised': raised} if raised else {})}
-    response = spent('posts', client.beta.messages.create(model='claude-opus-5-5', max_tokens=4000, system=[{'type': 'text', 'text': EDITOR}], messages=[{'role': 'user', 'content': json.dumps(post, ensure_ascii=False)}], betas=['server-side-fallback-2026-07-01'], fallbacks='default', output_config={'effort': 'medium', 'format': {'type': 'json_schema', 'schema': EDITOR_SCHEMA}}))
+    response = ask_claude('posts', EDITOR, [{'role': 'user', 'content': json.dumps(post, ensure_ascii=False)}], EDITOR_SCHEMA, 'medium', 4000)
     if response.stop_reason in ('refusal', 'max_tokens'):
         return ['the editor could not read this post']
     return [f'unclear: {x}' for x in json.loads(next(b.text for b in response.content if b.type == 'text'))['unclear']]
@@ -401,9 +450,8 @@ HOW_THINGS_CONNECT = [
 
 
 def write_plan(lead, ideas, sheet, angle, album, recent, today):
-    if not ANTHROPIC_KEY:
+    if not ANTHROPIC_KEY and not SUBSCRIPTION:
         return None
-    client = claude()
     brief = {'data': {**sheet, 'occasion_today': moment_today(today)}, 'how_things_connect': HOW_THINGS_CONNECT, 'lessons_so_far': [x['lesson'] for x in LESSONS if x['area'] == 'writing'], 'format': 'album' if album else 'single image', 'angle_to_use': angle, 'lead_slide_id': lead['id'],
              'available_slides': [{'id': i['id'], 'shows': i['shows'], 'character_limit': i['limit'], 'interest_score': round(i['novelty'], 2), **({'big_figure_above_your_words': i['big']} if i.get('big') else {}), **({'header_label': i['eyebrow']} if i.get('eyebrow') else {})} for i in ideas],
              'instructions': ('Choose the shape first, story or bulletin. Then write 2 to 5 chart slides in order, plus the hook and closing. The post is about the lead slide, so it must be included, usually first. In a story, use only the slides that belong to its thread. Hook at most 90 characters, kicker at most 28, closing at most 140. The fact slide cannot be reworded.' if album else 'Write exactly one slide: the lead slide. Leave hook, hook_kicker and closing as empty strings.'),
@@ -411,7 +459,7 @@ def write_plan(lead, ideas, sheet, angle, album, recent, today):
     messages = [{'role': 'user', 'content': json.dumps(brief, ensure_ascii=False)}]
     raised = []
     for attempt in range(4):
-        response = spent('posts', client.beta.messages.create(model='claude-opus-5-5', max_tokens=16000, system=[{'type': 'text', 'text': VOICE}], messages=messages, betas=['server-side-fallback-2026-07-01'], fallbacks='default', output_config={'effort': 'medium', 'format': {'type': 'json_schema', 'schema': PLAN_SCHEMA}}))
+        response = ask_claude('posts', VOICE, messages, PLAN_SCHEMA, 'medium', 16000)
         if response.stop_reason in ('refusal', 'max_tokens'):
             print('no usable wording:', response.stop_reason)
             return None
@@ -421,7 +469,7 @@ def write_plan(lead, ideas, sheet, angle, album, recent, today):
         if not problems:
             big, head = {i['id']: i.get('big') for i in ideas}, {i['id']: i.get('eyebrow') for i in ideas}
             shown = {**plan, 'slides': [{**s, 'text': (f"(header label: {head[s['id']]}) " if head.get(s['id']) else '') + (f"[{big[s['id']]} in large type] {s['text']}" if big.get(s['id']) else s['text'])} for s in plan['slides']]}
-            problems = unclear_lines(client, shown, album, raised)
+            problems = unclear_lines(shown, album, raised)
             raised += problems
         print('wording check', attempt, problems or 'passed')
         if not problems:
@@ -1346,17 +1394,30 @@ COVER_FUELS = {'gas': 'gas', 'wind': 'offshore', 'solar': 'solar', 'nuclear': 'n
 HEADLINE = """Write the cover headline for an Instagram Reel from a British account about where electricity comes from. It shows on the profile grid, so it must make a stranger tap. 3 to 6 words, at most 34 characters. Plain British English, no hashtags, no emoji, no full stop, no quotation marks. Use only facts and numbers that appear in the Reel's lines; never invent one. Don't start with a date or a day. Make it about what's surprising, not a label (good: "Wind just beat gas by miles"; bad: "Wind share on Saturday")."""
 
 
+LEANS_BACK = {"that's", 'that', 'it', "it's", 'this', 'they', 'and', 'but', 'so', 'meanwhile', 'normally', 'here', "here's"}  # a sentence starting so needs the one before it
+
+
+def stand_in_headline(info):
+    """Cover words without Claude: the page's own title for its format, else the first spoken sentence short enough to show whole.
+    Never a line cut off mid-phrase: from 25 to 27 Dec, with Claude's credit gone, covers read "Guess how much of Britain's power
+    came" (Max: "A lot of the titles you're posting just don't read well"). Titles need not be sentences, but must make sense."""
+    if str(info.get('title') or '').strip():
+        return str(info['title']).strip()
+    for line in [t for _, t in (info.get('voice') or [])] + [info.get('caption') or '']:
+        first = re.split(r'(?<=[.?!])\s+', line.strip())[0].strip().rstrip('.!')
+        if 2 <= len(first.split()) <= 7 and len(first) <= 40 and first.split()[0].lower().strip(',') not in LEANS_BACK:
+            return first
+    return "Where Britain's power came from"
+
+
 def reel_headline(info):
-    """A few words for the cover. Claude writes it from the Reel's own lines; the first spoken line is the fallback."""
+    """A few words for the cover. Claude writes it from the Reel's own lines; stand_in_headline when Claude can't."""
     if info.get('headline'):
         return info['headline']
     lines = [t for _, t in (info.get('voice') or [])]
-    fallback = (lines[0] if lines else info['caption'].split('.')[0]).strip().rstrip('.?!')
     try:
         schema = {'type': 'object', 'additionalProperties': False, 'required': ['headline'], 'properties': {'headline': {'type': 'string'}}}
-        r = spent('reels', claude().beta.messages.create(model='claude-opus-5-5', max_tokens=2000, system=[{'type': 'text', 'text': HEADLINE}],
-                                                       messages=[{'role': 'user', 'content': json.dumps({'lines': lines, 'caption': info['caption']}, ensure_ascii=False)}],
-                                                       betas=['server-side-fallback-2026-07-01'], fallbacks='default', output_config={'effort': 'low', 'format': {'type': 'json_schema', 'schema': schema}}))
+        r = ask_claude('reels', HEADLINE, [{'role': 'user', 'content': json.dumps({'lines': lines, 'caption': info['caption']}, ensure_ascii=False)}], schema, 'low', 2000)
         got = json.loads(next(b.text for b in r.content if b.type == 'text'))['headline'].strip().strip('"').rstrip('.')
         nums = set(re.findall(r'\d[\d,.]*', got))
         said = ' '.join(lines) + ' ' + info['caption']
@@ -1365,7 +1426,7 @@ def reel_headline(info):
         print('headline refused:', got)
     except Exception as e:
         print('headline not written:', str(e)[:120])
-    return ' '.join(fallback.split()[:7])
+    return stand_in_headline(info)
 
 
 def reel_cover(info, history, work):
@@ -1565,8 +1626,7 @@ def work_out_why(row, history):
              'kept_posts_nearby': [{'posted': dt.datetime.fromtimestamp(r['posted'] / 1000, dt.timezone.utc).strftime('%a %d %b %H:%M'), 'type': r['type'], 'caption': (r.get('caption') or '')[:900]} for r in sorted(history, key=lambda r: r['posted']) if near(r) and not (r.get('stats') or {}).get('archived')],
              'other_archived_posts': [{'type': r['type'], 'opening': (r.get('caption') or '')[:300], 'we_concluded': r['stats'].get('why', '')} for r in history if r is not row and (r.get('stats') or {}).get('archived')],
              'lessons_already_learned': [x['lesson'] for x in LESSONS]}
-    response = spent('archive', claude().beta.messages.create(model='claude-opus-5-5', max_tokens=8000, system=[{'type': 'text', 'text': ARCHIVIST}], messages=[{'role': 'user', 'content': json.dumps(brief, ensure_ascii=False)}],
-                                                          betas=['server-side-fallback-2026-07-01'], fallbacks='default', output_config={'effort': 'high', 'format': {'type': 'json_schema', 'schema': ARCHIVE_SCHEMA}}))
+    response = ask_claude('archive', ARCHIVIST, [{'role': 'user', 'content': json.dumps(brief, ensure_ascii=False)}], ARCHIVE_SCHEMA, 'high', 8000)
     if response.stop_reason in ('refusal', 'max_tokens'):
         return None
     return json.loads(next(b.text for b in response.content if b.type == 'text'))

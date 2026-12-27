@@ -15,9 +15,9 @@ DATA = HERE.parent / 'data'
 HOME_KWH_A_DAY = 2700 / 365  # a typical home uses about 2,700 kWh a year
 MIN_WIND_CUT_MWH = 3000  # below this the switch-off isn't a story (21 Dec 2026 had 10,884 MWh)
 SWITCH_OFF_EVERY_DAYS = 14  # the same story every windy day would be "the same old" (Max, 22 Dec)
-YEAR_TITLE = 'Britain switched off 1 in 8 units of its wind last year.'  # every title on screen is a full sentence that makes sense alone (Max's readability rule, 27 Dec 2026)
+YEAR_TITLE = 'Last year, 1 in 8 units of wind was switched off'  # every title makes sense alone; it need not be a full sentence (Max, 27 Dec 2026)
 YEAR_SHARE = 'one in every eight'  # 13% of British wind was turned off for grid limits in 2025/26 (the grid operator's yearly balancing review)
-FIX = {'big': 'A new cable under the sea is due in 2029.', 'line': "The good news: the grid is catching up. A 2 gigawatt cable under the sea, from East Lothian to County Durham, is being built now, due in 2029.",
+FIX = {'big': 'A new cable under the sea is due in 2029', 'line': "The good news: the grid is catching up. A 2 gigawatt cable under the sea, from East Lothian to County Durham, is being built now, due in 2029.",
        'pins': [{'lat': 55.968, 'lon': -2.408, 'name': 'Torness', 'fuel': 'none'}, {'lat': 54.80, 'lon': -1.36, 'name': 'Hawthorn Pit', 'fuel': 'none'}],
        'cable': 'egl1'}  # Eastern Green Link 1: 2 GW, 196 km, operational by 2029; drawn along its route under the sea (routes.json)
 STAGE_COLOUR = {'building': '#e4572e', 'approved': '#2aa952', 'planning': '#e0a91b', 'proposed': '#8a8fa3'}  # as the /data-centres/ map (datacentres.COLOURS)
@@ -156,17 +156,17 @@ def topic(facts, when='Yesterday'):
     worth = homes(sum(m for _, m in f['wind_scot']))
     balanced = f['south_up'] and .5 <= f['south_up'] / max(1, f['scot_cut']) <= 2  # gas further south filled the gap: the cables south were full
     why = "the cables carrying Scotland's wind power south were full, so the grid had to" if balanced else "there was more Scottish wind than the grid could carry, so it had to"
-    scenes = [{'q': 'offshore wind', 'photo': 'offshore', 'near': 'Aberdeen', 'big': f"The grid switched off wind for {worth} homes.",  # the reason first (Max, 23 Dec: "When the cables are at max capacity, wind turbines have to be turned down as there's nowhere to go")
+    scenes = [{'q': 'offshore wind', 'photo': 'offshore', 'near': 'Aberdeen', 'big': f"The grid switched off enough wind for {worth} homes",  # the reason first (Max, 23 Dec: "When the cables are at max capacity, wind turbines have to be turned down as there's nowhere to go")
                'line': f"{when}, {why} switch off enough to run {worth} homes for the day."},
-              {'q': 'map', 'big': "Scotland's wind farms took the biggest cuts.", 'line': f"The biggest cuts were at {names(f['wind_scot'])}.", 'map': {'pins': pins(f['wind_scot'], 3, 'wind'), 'name': ''}}]
+              {'q': 'map', 'big': "Scotland's wind farms took the biggest cuts", 'line': f"The biggest cuts were at {names(f['wind_scot'])}.", 'map': {'pins': pins(f['wind_scot'], 3, 'wind'), 'name': ''}}]
     if f['gas_scot'] and sum(m for _, m in f['gas_scot']) > 1000:
         gas = names(f['gas_scot'], 1)
-        scenes.append({'q': gas, 'big': 'The grid turned down a gas plant in Scotland too.', 'line': f"The gas plant at {gas} was turned down too.", 'tone': 'gas',
+        scenes.append({'q': gas, 'big': 'The grid turned down a gas plant in Scotland too', 'line': f"The gas plant at {gas} was turned down too.", 'tone': 'gas',
                        **({'place': gas} if has_photo(gas) else {'map': {'pins': pins(f['gas_scot'], 1, 'gas'), 'name': ''}})})
     if balanced:
-        scenes.append({'q': 'map', 'big': 'The grid turned up gas plants further south.', 'line': f"Meanwhile, gas plants further south were turned up to fill the gap, led by {names(f['gas_south'])}.",
+        scenes.append({'q': 'map', 'big': 'The grid turned up gas plants further south', 'line': f"Meanwhile, gas plants further south were turned up to fill the gap, led by {names(f['gas_south'])}.",
                        'map': {'pins': pins(f['gas_south'], 3, 'gas'), 'name': ''}})  # gas pins in gas's colour, like every map of ours (Max, 23 Dec)
-        scenes.append({'q': 'map', 'big': 'The cables south were already full.', 'line': "The wind power had nowhere to go: the two lines of pylons and the cable under the sea were already full.",
+        scenes.append({'q': 'map', 'big': 'The cables south were already full', 'line': "The wind power had nowhere to go: the two lines of pylons and the cable under the sea were already full.",
                        'map': {'lines': ['west', 'east'], 'cables': ['western'], 'flow': True, 'name': '',  # the real links, not two pins (Max, 23 Dec)
                                'regions': [{'lat': 56.35, 'lon': -3.75, 'name': 'Scotland'}, {'lat': 54.45, 'lon': -2.15, 'name': 'England'}]}})
     paid = next((n for n in (re.sub(r'\s+(Power Station|CCGT)$', '', p[0][0]) for p in f['gas_south']) if has_photo(n)), None)
@@ -174,7 +174,7 @@ def topic(facts, when='Yesterday'):
     twice = bool(f.get('pay')) and wind_paid > 0  # on a dear day, wind farms on fixed-price deals pay the grid to stop (22 Dec 2026): then it isn't twice
     scenes += [{'q': 'offshore wind', 'photo': 'offshore', 'near': 'Barrow', 'big': YEAR_TITLE,
                 'line': f"It's not rare. Last year about {YEAR_SHARE} units of British wind power was switched off like this."},
-               {'q': paid or 'gas', 'big': "Everyone's bills pay for the switch-off." if twice else "Everyone's bills pay for the gas that fills in.", **({'place': paid} if paid else {'photo': 'gas'}),
+               {'q': paid or 'gas', 'big': "Everyone's bills pay for the switch-off" if twice else "Everyone's bills pay for the gas that fills the gap", **({'place': paid} if paid else {'photo': 'gas'}),
                 'line': "Switching wind off, and the gas that replaces it, both land on everyone's bills." if twice
                 else "The gas that replaces it lands on everyone's bills."},
                {'q': 'map', 'big': FIX['big'], 'line': FIX['line'], 'map': {'pins': FIX['pins'], 'cables': [FIX['cable']], 'named': [FIX['cable']], 'name': ''}}]
@@ -240,18 +240,18 @@ def free_power(day, when='Yesterday'):
     scenes = [
         {'q': 'onshore wind', 'photo': 'onshore', 'near': 'Lammermuir', 'big': "Why isn't Scotland's spare wind free?",
          'line': f"You asked: Scotland makes {TWICE} the electricity it uses. So why isn't it free for Scots, or at least cheaper?"},
-        {'q': 'map', 'big': 'Scotland sends its spare wind south.', 'line': "On windy days, Scotland makes far more than it needs, so the rest has to travel south.",
+        {'q': 'map', 'big': 'Scotland sends its spare wind south', 'line': "On windy days, Scotland makes far more than it needs, so the rest has to travel south.",
          'map': {'lines': ['west', 'east'], 'cables': ['western'], 'flow': True, 'name': '',
                  'regions': [{'lat': 56.35, 'lon': -3.75, 'name': 'Scotland'}, {'lat': 54.45, 'lon': -2.15, 'name': 'England'}]}},
-        {'q': 'map', 'big': f'The grid turned down {farms} Scottish wind farms.', 'map': {'dots': [{'lat': lat, 'lon': lon, 'fuel': 'wind'} for (_, lat, lon), _m in f['wind_scot']], 'name': ''},
+        {'q': 'map', 'big': f'The grid turned down {farms} Scottish wind farms', 'map': {'dots': [{'lat': lat, 'lon': lon, 'fuel': 'wind'} for (_, lat, lon), _m in f['wind_scot']], 'name': ''},
          'line': f"When the cables south are full, wind farms have to be turned down, as the power has nowhere to go. {when}, that was {farms} farms in Scotland."},
-        {'q': 'offshore wind', 'photo': 'offshore', 'near': 'Aberdeen', 'big': 'The switched-off power was never made.', 'line': "That power was never made, so there was nothing to give away."},
-        {'q': 'pylons', 'photo': 'pylons', 'big': 'Power is priced the same across Britain.', 'line': "As for cheaper: power is priced the same across Britain, wherever it's made."},
-        {'q': 'map', 'big': 'Gas plants further south fill the gap.', 'map': {'pins': pins(f['gas_south'], 3, 'gas'), 'name': ''},
+        {'q': 'offshore wind', 'photo': 'offshore', 'near': 'Aberdeen', 'big': 'Switched-off wind makes no power to give away', 'line': "That power was never made, so there was nothing to give away."},
+        {'q': 'pylons', 'photo': 'pylons', 'big': 'Power is priced the same across Britain', 'line': "As for cheaper: power is priced the same across Britain, wherever it's made."},
+        {'q': 'map', 'big': 'Gas plants further south fill the gap', 'map': {'pins': pins(f['gas_south'], 3, 'gas'), 'name': ''},
          'line': "Turning wind down costs money too: the grid pays gas plants further south to fill the gap, and that lands on everyone's bills."},
-        {'q': 'battery', 'photo': 'battery', 'near': 'Camilla', 'big': 'The grid is catching up.',
+        {'q': 'battery', 'photo': 'battery', 'near': 'Camilla', 'big': 'The grid is catching up',
          'line': f"The good news: the grid is catching up. In Moray, a 200 megawatt battery at Blackhillock opened {ago(BLACKHILLOCK)} to ease the jam from wind farms nearby."},
-        {'q': 'map', 'big': 'Two new cables under the sea are due in 2029.', 'line': "And two new cables under the sea, from Torness and Peterhead, are being built now. Both are due in 2029.",
+        {'q': 'map', 'big': 'Two new cables under the sea are due in 2029', 'line': "And two new cables under the sea, from Torness and Peterhead, are being built now. Both are due in 2029.",
          'map': {'pins': NEW_LINKS['pins'], 'cables': NEW_LINKS['cables'], 'name': ''}},
     ]
     # an answer to our followers' own comments goes to them first, not to a trial audience of strangers (Max chose this, 23 Dec)
@@ -287,24 +287,24 @@ def coal_to_ai():
     north, south = max(old, key=lambda p: p['lat']), min(old, key=lambda p: p['lat'])
     site = lambda p: re.sub(r'\s+power station.*$', '', p['name'], flags=re.I)
     scenes = [
-        {'q': 'power station', 'photo': 'gas', 'near': 'Saltend', 'big': 'Old power stations are becoming data centres.',
+        {'q': 'power station', 'photo': 'gas', 'near': 'Saltend', 'big': 'Old power stations are becoming data centres',
          'line': "Britain's old power stations are being lined up for data centres."},
-        {'q': 'map', 'big': f'We found {len(old)} old sites with plans.', 'map': {'dots': [dot(p) for p in old], 'key': key(old), 'name': ''},
+        {'q': 'map', 'big': f'{len(old)} old power station sites have data centre plans', 'map': {'dots': [dot(p) for p in old], 'key': key(old), 'name': ''},
          'line': f"We've found {len(old)} with plans, from {site(north)} in the north to {site(south)} in the south."},
-        {'q': 'map', 'big': f"A {rat['mw']:,} MW data centre {STAGE[rat['stage']]} at Ratcliffe.", 'map': {'pins': [pin(rat, 'Ratcliffe-on-Soar')], 'name': ''},
+        {'q': 'map', 'big': f"A {rat['mw']:,} MW data centre {STAGE[rat['stage']]} at Ratcliffe", 'map': {'pins': [pin(rat, 'Ratcliffe-on-Soar')], 'name': ''},
          'line': f"Ratcliffe-on-Soar, Britain's last coal power station, shut in 2024. Now a {rat['mw']:,} megawatt data centre {STAGE[rat['stage']]} there."},
-        {'q': 'Blyth', 'place': 'Blyth harbour', 'big': f"An AI campus {STAGE[blyth['stage']]} at Blyth.",
+        {'q': 'Blyth', 'place': 'Blyth harbour', 'big': f"An AI campus {STAGE[blyth['stage']]} at Blyth",
          'line': f"At Blyth in Northumberland, an AI campus{f' worth up to {money[1]} billion pounds' if money else ''} {STAGE[blyth['stage']]} where a coal station once stood."},
-        {'q': 'map', 'big': 'Amazon and Microsoft have old sites too.', 'map': {'pins': [pin(did, 'Didcot A'), pin(egg, 'Eggborough')], 'name': ''},
+        {'q': 'map', 'big': 'Amazon and Microsoft have old sites too', 'map': {'pins': [pin(did, 'Didcot A'), pin(egg, 'Eggborough')], 'name': ''},
          'line': "Amazon has approval for the old Didcot A site in Oxfordshire, and Microsoft for Eggborough in Yorkshire."
          if (did['stage'], egg['stage']) == ('approved', 'approved') else "Amazon has plans for the old Didcot A site, and Microsoft for Eggborough in Yorkshire."},
     ]
     if 'nuclear' in (cot.get('note') or '').lower():
-        scenes.append({'q': 'Cottam', 'big': 'A data centre at Cottam could run on nuclear.', **({'place': 'Cottam'} if has_photo('Cottam') else {'map': {'pins': [pin(cot, 'Cottam')], 'name': ''}}),
+        scenes.append({'q': 'Cottam', 'big': 'A data centre at Cottam could run on nuclear', **({'place': 'Cottam'} if has_photo('Cottam') else {'map': {'pins': [pin(cot, 'Cottam')], 'name': ''}}),
                        'line': f"And at Cottam, a {cot['mw']:,} megawatt one {STAGE[cot['stage']]} to run on its own small nuclear reactors."})
     scenes += [
-        {'q': 'pylons', 'photo': 'pylons', 'big': 'Old power stations already have grid links.', 'line': "Why old power stations? They already have big connections to the grid, and new sites can wait years for one."},
-        {'q': 'map', 'big': f'We track {len(P)} planned data centres.', 'map': {'dots': [dot(p) for p in sorted(P, key=lambda p: -p['lat'])], 'key': key(P), 'name': ''},
+        {'q': 'pylons', 'photo': 'pylons', 'big': 'Old power stations already have grid links', 'line': "Why old power stations? They already have big connections to the grid, and new sites can wait years for one."},
+        {'q': 'map', 'big': f'We track {len(P)} planned data centres', 'map': {'dots': [dot(p) for p in sorted(P, key=lambda p: -p['lat'])], 'key': key(P), 'name': ''},
          'line': f"Across Britain we track {len(P)} planned data centres. Where a size is published, they add up to {'almost ' if sized % 1 > .5 else 'about '}{math.ceil(sized) if sized % 1 > .5 else round(sized)} gigawatts."},
         {'q': 'power station', 'photo': 'gas', 'near': 'Staythorpe', 'big': compare[0], 'line': f"{compare[1]} Only {sum(p['stage'] == 'building' for p in P)} are being built so far."},
     ]
@@ -321,10 +321,10 @@ def summer_compare(gw):
     summer = [mw for week, mw in zip(h['weeks'], h['gb']) if week[5:7] in ('06', '07', '08')]
     r = gw * 1000 / (sum(summer) / len(summer))
     if r > 1.2:
-        return "They'd use more than a summer day's power.", "That's more power than all of Britain's big power stations make on an average summer day."
+        return "Data centres would need more than a summer day's power", "That's more power than all of Britain's big power stations make on an average summer day."
     if r >= .85:
-        return "They'd use a whole summer day's power.", "That's about as much power as all of Britain's big power stations make on an average summer day."
-    return f"They'd use {round(r * 100)}% of a summer day's power.", f"That's {round(r * 100)}% of what all of Britain's big power stations make on an average summer day."
+        return "Data centres would need a whole summer day's power", "That's about as much power as all of Britain's big power stations make on an average summer day."
+    return f"Data centres would need {round(r * 100)}% of a summer day's power", f"That's {round(r * 100)}% of what all of Britain's big power stations make on an average summer day."
 
 
 def share_words(x):
@@ -366,17 +366,17 @@ def gas_backup():
     calm = windy[hi] < usual_wind * .8
     breezy = windy[lo] > usual_wind * 1.15
     scenes = [
-        {'q': 'gas power station', 'photo': 'gas', 'near': 'Uskmouth', 'big': f'Britain left {round((1 - used) * 100)}% of its gas power unused.',
+        {'q': 'gas power station', 'photo': 'gas', 'near': 'Uskmouth', 'big': f"{share_words(1 - used)[0].upper()}{share_words(1 - used)[1:]} of Britain's gas power sat unused",
          'line': f"Britain has {round(fleet / 1000)} gigawatts of gas power stations. Over the last year, {share_words(1 - used)} of that power sat unused."},
-        {'q': idle, 'big': f'{idle} ran at {pct(idle_use)} of its full power.', **({'place': idle} if has_photo(idle) else {'map': {'pins': [{'lat': lat, 'lon': lon, 'name': idle, 'fuel': 'gas'}], 'name': ''}}),
+        {'q': idle, 'big': f'{idle} gas plant ran at {pct(idle_use)} all year', **({'place': idle} if has_photo(idle) else {'map': {'pins': [{'lat': lat, 'lon': lon, 'name': idle, 'fuel': 'gas'}], 'name': ''}}),
          'line': f"{idle} ran at {'less than 1%' if idle_use < .01 else 'just ' + pct(idle_use)} of its full power all year."},
-        {'q': 'chart', 'big': f'In the week of {week(hi)}, gas made {share[hi]:.0%} of our power.', 'chart': dict(chart, mark=[[hi, f'{share[hi]:.0%}']]),
+        {'q': 'chart', 'big': f'When the wind dropped, gas made {share[hi]:.0%} of our power', 'chart': dict(chart, mark=[[hi, f'{share[hi]:.0%}']]),
          'line': f"So why keep them? Look at the week of {week(hi)}{', when the wind dropped' if calm else ''}. Gas made {share[hi]:.0%} of our electricity."},
-        {'q': 'chart', 'big': f'In the week of {week(lo)}, gas made just {share[lo]:.0%} of our power.', 'chart': dict(chart, drawn=True, mark=[[hi, f'{share[hi]:.0%}'], [lo, f'{share[lo]:.0%}']]),
+        {'q': 'chart', 'big': f'In a windy week, gas made just {share[lo]:.0%} of our power', 'chart': dict(chart, drawn=True, mark=[[hi, f'{share[hi]:.0%}'], [lo, f'{share[lo]:.0%}']]),
          'line': f"In the week of {week(lo)}{', with plenty of wind' if breezy else ''}, it made just {share[lo]:.0%}."},
-        {'q': 'gas power station', 'photo': 'gas', 'near': 'Peterhead', 'big': "Gas is now Britain's backup.",
+        {'q': 'gas power station', 'photo': 'gas', 'near': 'Peterhead', 'big': "Gas is now Britain's backup",
          'line': "That's gas's job now: Britain's backup, kept ready for the weeks the wind drops."},
-        {'q': 'battery', 'photo': 'battery', 'big': 'Batteries last hours, not weeks.',
+        {'q': 'battery', 'photo': 'battery', 'big': 'Batteries last hours, not weeks',
          'line': "Batteries can cover a few hours. A whole still week is the next big problem to solve."},
     ]
     return {'id': 'story-gas-backup', 'format': 'story', 'story': 'gas-backup', 'cover': 'Gas has become Britain\'s backup',
@@ -426,29 +426,29 @@ def south_west():
     gap = (f"But none of the {len(lines)} reach Devon or Cornwall." if not reach else
            f"But only {len(reach)} of the {len(lines)} reach Devon or Cornwall.")
     scenes = [
-        {'q': 'map', 'big': f'The South West got {share_words(sw)} of its power from gas.',
+        {'q': 'map', 'big': f'The South West got {share_words(sw)} of its power from gas',
          'map': {'pins': [{'lat': 57.6, 'lon': -4.4, 'name': 'North of Scotland', 'fuel': 'wind'}, {'lat': 50.55, 'lon': -4.0, 'name': 'South West', 'fuel': 'gas'}], 'name': ''},
          'line': f"Over the past year, about {share_words(sw)} of the South West's electricity came from gas. In the North of Scotland, {'under 1%' if north < .01 else f'{north:.0%}'}."},
         {'q': 'offshore wind', 'photo': 'offshore', 'near': 'Aberdeen', 'big': YEAR_TITLE, 'tone': 'wind',
          'line': f"Most of Britain's wind is up north, and the lines carrying it south are often full. Last year, about {YEAR_SHARE} units of British wind was switched off because of it."},
-        {'q': 'map', 'big': f'Britain plans {len(lines)} new power lines and cables.',
+        {'q': 'map', 'big': f'Britain plans {len(lines)} new power lines and cables',
          'map': {'paths': [{'pts': pts, 'dash': kind == 'sea', 'colour': ink(l['stage'])} for l in lines for kind, pts in l['parts']],
                  'dots': [{'lat': s['lat'], 'lon': s['lon'], 'colour': ink(s['stage'])} for s in subs],
                  'key': [['Being built', FUTURE], ['Planned', FUTURE_PLANNED]], 'osm': any(l.get('osm') for l in lines), 'name': ''},
          'line': f"So Britain is building. We track {len(lines)} new lines and undersea cables, and {len(subs)} new substations. {len(building)} of the lines are being built right now."},
-        {'q': 'map', 'big': f"Eastern Green Link 2 is due in {egl2['due']}.", 'tone': 'wind', 'map': {'cables': ['egl2'], 'named': ['egl2'], 'pins': NEW_LINKS['pins'][2:], 'name': ''},
+        {'q': 'map', 'big': f"A cable from Scotland to Yorkshire is due in {egl2['due']}", 'tone': 'wind', 'map': {'cables': ['egl2'], 'named': ['egl2'], 'pins': NEW_LINKS['pins'][2:], 'name': ''},
          'line': f"Like Eastern Green Link 2: {egl2['km']} kilometres from Peterhead to Drax, mostly under the North Sea. Being built since {EGL2_STARTED}, due in {egl2['due']}."},
-        {'q': 'pylons', 'photo': 'pylons', 'near': 'Lincolnshire', 'big': f'A big power line takes {LINE_YEARS} years.',
+        {'q': 'pylons', 'photo': 'pylons', 'near': 'Lincolnshire', 'big': f'A big power line takes {LINE_YEARS} years',
          'line': f"Why this order? A big new power line takes {LINE_YEARS} years from plan to switch-on. A large wind farm, about half that. So the wind came first, and the lines are catching up."},
-        {'q': 'substation', 'photo': 'pylons', 'near': 'Osney', 'big': f'Britain plans {len(subs)} new substations.',
+        {'q': 'substation', 'photo': 'pylons', 'near': 'Osney', 'big': f'Britain plans {len(subs)} new substations',
          'line': "Substations are where big lines meet local ones. When one is full, new solar farms and batteries can wait years to connect."},
-        {'q': 'map', 'big': f"Britain's biggest lines stop at {END_OF_LINE['name']}.", 'map': {'paths': grid, 'osm': True, 'pins': [END_OF_LINE, PENZANCE], 'name': ''},
+        {'q': 'map', 'big': "Britain's biggest power lines stop in mid-Cornwall", 'map': {'paths': grid, 'osm': True, 'pins': [END_OF_LINE, PENZANCE], 'name': ''},
          'line': f"{gap} Britain's biggest power lines stop at Indian Queens, halfway into Cornwall."},
-        {'q': 'Seabank', 'place': 'Seabank', 'big': 'Gas filled the gap after Hinkley Point B closed.', 'tone': 'gas',
+        {'q': 'Seabank', 'place': 'Seabank', 'big': 'Gas filled the gap after Hinkley Point B closed', 'tone': 'gas',
          'line': f"Since the Hinkley Point B nuclear plant closed in {HINKLEY_B_SHUT}, gas plants at Langage, near Plymouth, and Seabank, near Bristol, have done much of the work."},
-        {'q': 'map', 'big': f"Hinkley Point C is due in {HINKLEY_C['due']}.", 'map': {'paths': still + somerset, 'osm': True, 'still': True, 'pins': [{k: v for k, v in HINKLEY_C.items() if k != 'due'}], 'name': ''},
+        {'q': 'map', 'big': f"Hinkley Point C is due in {HINKLEY_C['due']}", 'map': {'paths': still + somerset, 'osm': True, 'still': True, 'pins': [{k: v for k, v in HINKLEY_C.items() if k != 'due'}], 'name': ''},
          'line': f"The South West's big new power comes in the 2030s, and its grid is being built to match. New pylons now cross Somerset, ready for Hinkley Point C in {HINKLEY_C['due']}."},
-        {'q': 'map', 'big': 'Floating wind is coming to the Celtic Sea.', 'tone': 'wind', 'map': {'paths': still, 'osm': True, 'still': True, 'pins': CELTIC_SEA, 'name': ''},
+        {'q': 'map', 'big': 'Floating wind is coming to the Celtic Sea', 'tone': 'wind', 'map': {'paths': still, 'osm': True, 'still': True, 'pins': CELTIC_SEA, 'name': ''},
          'line': "Next, floating wind farms in the Celtic Sea, planned to come ashore in North Devon. The grid is catching up, one region at a time."},
     ]
     return {'id': 'story-south-west', 'format': 'story', 'story': 'south-west', 'cover': 'Why does the South West still run on gas?',
@@ -478,23 +478,23 @@ def south_wales():
     sw, south_west = REGION_GAS['South Wales'], REGION_GAS['South West']
     floating = 'floating wind' if has_photo('floating wind') else None  # a floating wind farm off Scotland, labelled as a typical scene
     scenes = [
-        {'q': 'map', 'big': f'South Wales got {share_words(sw)} of its power from gas.', 'map': {'pins': [SOUTH_WALES, {'lat': 50.55, 'lon': -4.0, 'name': 'South West', 'fuel': 'gas'}], 'name': ''},
+        {'q': 'map', 'big': f'South Wales got {share_words(sw)} of its power from gas', 'map': {'pins': [SOUTH_WALES, {'lat': 50.55, 'lon': -4.0, 'name': 'South West', 'fuel': 'gas'}], 'name': ''},
          'line': f"Over the past year, about {share_words(sw)} of South Wales's electricity came from gas. That's more than anywhere else in Britain{', even the South West' if sw > south_west else ''}."},
-        {'q': 'South Hook LNG', 'place': 'South Hook', 'photo': 'gas_import', 'big': f"A Milford Haven terminal can bring in {SOUTH_HOOK} of Britain's gas.", 'tone': 'gas',
+        {'q': 'South Hook LNG', 'place': 'South Hook', 'photo': 'gas_import', 'big': f"{SOUTH_HOOK[0].upper()}{SOUTH_HOOK[1:]} of Britain's gas can land at Milford Haven", 'tone': 'gas',
          'line': f"Why? Gas arrives here by sea. Tankers unload at Milford Haven, and one terminal there can bring in about {SOUTH_HOOK} of the gas Britain uses."},
-        {'q': 'Pembroke', 'place': 'Pembroke', 'photo': 'gas', 'big': "Pembroke is one of Europe's biggest gas power stations.", 'tone': 'gas',
+        {'q': 'Pembroke', 'place': 'Pembroke', 'photo': 'gas', 'big': "Pembroke is one of Europe's biggest gas power stations", 'tone': 'gas',
          'line': f"Across the water stands Pembroke, one of the biggest gas power stations in Europe. It opened in {PEMBROKE_OPENED} and can make more than two gigawatts."},
-        {'q': 'Gwynt y Mor', 'place': 'Gwynt y Mor', 'photo': 'offshore', 'big': "Wales's offshore wind farms are all off the north coast.", 'tone': 'wind',
+        {'q': 'Gwynt y Mor', 'place': 'Gwynt y Mor', 'photo': 'offshore', 'big': "Wales's offshore wind farms are all off the north coast", 'tone': 'wind',
          'line': "So where's the wind? Wales's offshore wind farms are all off the north coast. South Wales doesn't have one yet."},
-        {'q': 'map', 'big': f"Erebus, Wales's first floating wind farm, is due in {EREBUS_DUE}.", 'tone': 'wind', 'map': {'pins': [EREBUS], 'name': ''},
+        {'q': 'map', 'big': f'A floating wind farm off Pembrokeshire is due in {EREBUS_DUE}', 'tone': 'wind', 'map': {'pins': [EREBUS], 'name': ''},
          'line': f"South Wales's first is on the way. Erebus will be seven floating turbines off Pembrokeshire. It won a government contract in {EREBUS_WON}, and is due in {EREBUS_DUE}."},
-        {'q': 'floating wind', 'place': floating, 'typical': True, 'photo': 'offshore', 'big': 'Floating wind starts with small test farms.', 'tone': 'wind',
+        {'q': 'floating wind', 'place': floating, 'typical': True, 'photo': 'offshore', 'big': 'Floating wind starts with small test farms', 'tone': 'wind',
          'line': "Why only seven? Floating turbines are still new, so small test farms prove them first. Bigger farms follow in the 2030s."},
-        {'q': 'map', 'big': 'Two big floating wind farms are planned to connect in South Wales.', 'tone': 'wind', 'map': {'pins': CELTIC_WALES, 'name': ''},
+        {'q': 'map', 'big': 'Two big floating wind farms are planned to connect in South Wales', 'tone': 'wind', 'map': {'pins': CELTIC_WALES, 'name': ''},
          'line': "Three big floating wind farms are planned in the Celtic Sea, and two of them are to come ashore in South Wales."},
-        {'q': 'map', 'big': f'A cable from Pembroke to Ireland opened in {GREENLINK_OPENED}.', 'map': {'cables': ['greenlink'], 'named': ['greenlink'], 'pins': GREENLINK, 'name': ''},
+        {'q': 'map', 'big': f'A cable from Pembroke to Ireland opened in {GREENLINK_OPENED}', 'map': {'cables': ['greenlink'], 'named': ['greenlink'], 'pins': GREENLINK, 'name': ''},
          'line': f"The grid here is already changing. In {GREENLINK_OPENED}, a new cable opened from Pembroke to County Wexford in Ireland, so the two can share power both ways."},
-        {'q': 'Aberthaw', 'place': 'Aberthaw', 'photo': 'pylons', 'big': 'Two new substations are proposed at the old Aberthaw coal plant.',
+        {'q': 'Aberthaw', 'place': 'Aberthaw', 'photo': 'pylons', 'big': 'Two new substations are proposed at the old Aberthaw coal plant',
          'line': f"And at Aberthaw, where a coal plant closed in {ABERTHAW_SHUT}, two new substations are proposed for solar farms, batteries and data centres. Where coal once burned, the grid is making room for what comes next."},
     ]
     return {'id': 'story-south-wales', 'format': 'story', 'story': 'south-wales', 'cover': 'Why does South Wales run on gas?',
@@ -522,21 +522,21 @@ def suffolk():
     a region with Hinkley Point C "doesn't need undersea cables"; Suffolk shows the opposite: wind now, nuclear next, and a
     new cable under the sea to carry both. Every title a full sentence (Max's readability rule)."""
     scenes = [
-        {'q': 'map', 'big': f'A new wind farm off Suffolk sent its first power in {EA3_FIRST}.', 'tone': 'wind', 'map': {'pins': [EA3], 'name': ''},
+        {'q': 'map', 'big': 'A new wind farm off Suffolk sent its first power', 'tone': 'wind', 'map': {'pins': [EA3], 'name': ''},
          'line': f"In {EA3_FIRST.split()[0]}, a new wind farm off Suffolk sent its first power. When it's finished, East Anglia Three's 95 turbines will make enough for over a million homes."},
-        {'q': 'Sizewell B', 'place': 'Sizewell B', 'photo': 'nuclear', 'big': f'Sizewell B will keep making power until {SIZEWELL_B_UNTIL}.', 'tone': 'nuclear',
+        {'q': 'Sizewell B', 'place': 'Sizewell B', 'photo': 'nuclear', 'big': f'Sizewell B will keep making power until {SIZEWELL_B_UNTIL}', 'tone': 'nuclear',
          'line': f"On the same coast, the Sizewell B nuclear plant makes about {SIZEWELL_B_SHARE} of Britain's electricity. It will now keep running until {SIZEWELL_B_UNTIL}."},
-        {'q': 'Sizewell C', 'place': 'Sizewell C', 'photo': 'nuclear', 'big': f'Sizewell C is due to start making power from {SIZEWELL_C_FROM}.', 'tone': 'nuclear',
+        {'q': 'Sizewell C', 'place': 'Sizewell C', 'photo': 'nuclear', 'big': f'Sizewell C is due to make power from {SIZEWELL_C_FROM}', 'tone': 'nuclear',
          'line': f"Next door, Sizewell C is being built. It's due to start making power from {SIZEWELL_C_FROM}, enough for the equivalent of {SIZEWELL_C_HOMES} homes."},
-        {'q': 'map', 'big': 'More power is coming to Suffolk than its lines can carry.', 'map': {'pins': [EA3, EA2, SIZEWELL], 'span': 3.2, 'name': ''},
+        {'q': 'map', 'big': 'More power is coming to Suffolk than its lines can carry', 'map': {'pins': [EA3, EA2, SIZEWELL], 'span': 3.2, 'name': ''},
          'line': f"And another wind farm, East Anglia Two, is due in {EA2_DUE}. That's more power coming ashore than Suffolk's lines can carry."},
-        {'q': 'map', 'big': f"Sea Link will carry power from Suffolk to Kent by {SEA_LINK['due']}.", 'map': {'cables': ['sealink'], 'named': ['sealink'], 'pins': SEA_LINK_ENDS, 'name': ''},
+        {'q': 'map', 'big': f"A cable from Suffolk to Kent is due by {SEA_LINK['due']}", 'map': {'cables': ['sealink'], 'named': ['sealink'], 'pins': SEA_LINK_ENDS, 'name': ''},
          'line': f"So the grid is building Sea Link: a {SEA_LINK['gw']} gigawatt cable from Suffolk to Kent, mostly under the sea. It got the go-ahead in {SEA_LINK['approved']}, and is due by {SEA_LINK['due']}."},
-        {'q': 'Galloper', 'place': 'Galloper', 'photo': 'offshore', 'big': "A cable under the sea skips some of the grid's pinch points.", 'tone': 'wind',
+        {'q': 'Galloper', 'place': 'Galloper', 'photo': 'offshore', 'big': "A cable under the sea skips some of the grid's pinch points", 'tone': 'wind',
          'line': "Why under the sea? A cable offshore gets round some of the grid's main pinch points."},
-        {'q': 'Sizewell', 'place': 'Sizewell Nuclear Power Station', 'photo': 'nuclear', 'big': "Sea Link will carry Sizewell's power too.", 'tone': 'nuclear',
+        {'q': 'Sizewell', 'place': 'Sizewell Nuclear Power Station', 'photo': 'nuclear', 'big': "The cable to Kent will help carry Sizewell's power", 'tone': 'nuclear',
          'line': "Why build it now, years before Sizewell C? Because the wind is arriving first. And when Sizewell C opens, the same cable will help carry its power too."},
-        {'q': 'map', 'big': 'Suffolk is getting wind now, nuclear next, and a cable for both.', 'map': {'cables': ['sealink'], 'pins': [EA3, SIZEWELL], 'name': ''},
+        {'q': 'map', 'big': 'Suffolk is getting wind now, nuclear next, and a cable for both', 'map': {'cables': ['sealink'], 'pins': [EA3, SIZEWELL], 'name': ''},
          'line': "A big new power station needs big new cables. Suffolk is getting wind now, nuclear next, and a cable to carry both."},
     ]
     return {'id': 'story-suffolk', 'format': 'story', 'story': 'suffolk', 'cover': 'Why does Suffolk need a cable to Kent?',
@@ -564,17 +564,17 @@ def anglesey():
     line = [dict(q, drawn=True) for q in osm_lines(lambda w: (w.get('tags') or {}).get('ref') == '4ZA')]
     nuclear = dict(WYLFA, fuel='nuclear')
     scenes = [
-        {'q': 'Wylfa', 'place': 'Wylfa', 'photo': 'nuclear', 'big': f'Wylfa made nuclear power on Anglesey for {WYLFA_YEARS[1] - WYLFA_YEARS[0]} years.', 'tone': 'nuclear',
+        {'q': 'Wylfa', 'place': 'Wylfa', 'photo': 'nuclear', 'big': f'Wylfa made nuclear power on Anglesey for {WYLFA_YEARS[1] - WYLFA_YEARS[0]} years', 'tone': 'nuclear',
          'line': f"From {WYLFA_YEARS[0]} to {WYLFA_YEARS[1]}, the Wylfa nuclear plant made power on Anglesey. Then it closed."},
-        {'q': 'Burbo Bank', 'place': 'Burbo Bank', 'photo': 'offshore', 'big': 'North Wales and Merseyside got over half their power from wind.', 'tone': 'wind',
+        {'q': 'Burbo Bank', 'place': 'Burbo Bank', 'photo': 'offshore', 'big': 'North Wales and Merseyside got over half their power from wind', 'tone': 'wind',
          'line': f"Today, wind does most of the work. Over the past year, North Wales and Merseyside got {'more than half' if NORTH_WALES_WIND > .5 else 'much'} of their electricity from wind."},
-        {'q': 'map', 'big': "Wylfa's big power line to the mainland is still there.", 'map': {'paths': [dict(q, drawn=False) for q in line], 'osm': True, 'pins': [WYLFA, PENTIR], 'name': ''},
+        {'q': 'map', 'big': "Wylfa's big power line to the mainland is still there", 'map': {'paths': [dict(q, drawn=False) for q in line], 'osm': True, 'pins': [WYLFA, PENTIR], 'name': ''},
          'line': f"But Wylfa's big power line, across to Pentir near Bangor, is still standing. A plan for a giant new nuclear plant there was dropped in {NEWYDD_DROPPED}."},
-        {'q': 'map', 'big': f"Wylfa was chosen for Britain's first small reactors in {SMR_CHOSEN.split()[-1]}.", 'tone': 'nuclear', 'map': {'paths': line, 'osm': True, 'still': True, 'pins': [nuclear], 'name': ''},
+        {'q': 'map', 'big': f"Wylfa was chosen for Britain's first small reactors in {SMR_CHOSEN.split()[-1]}", 'tone': 'nuclear', 'map': {'paths': line, 'osm': True, 'still': True, 'pins': [nuclear], 'name': ''},
          'line': f"Then, in {SMR_CHOSEN}, Wylfa was chosen for Britain's first small modular reactors. In {SMR_SIGNED}, Rolls-Royce signed up to build three of them."},
-        {'q': 'Hinkley Point C', 'place': 'Hinkley Point C', 'photo': 'nuclear', 'big': 'Small reactors are meant to be quicker to build than giant ones.', 'tone': 'nuclear',
+        {'q': 'Hinkley Point C', 'place': 'Hinkley Point C', 'photo': 'nuclear', 'big': 'Small reactors are meant to be quicker to build', 'tone': 'nuclear',
          'line': "Why small? Giant plants like Hinkley Point C take many years to build. Small reactors are made largely in factories, so they're meant to be quicker."},
-        {'q': 'map', 'big': "Wylfa's small reactors are due to power the grid from the mid-2030s.", 'tone': 'nuclear', 'map': {'pins': [nuclear], 'name': ''},
+        {'q': 'map', 'big': "Wylfa's small reactors are due in the mid-2030s", 'tone': 'nuclear', 'map': {'pins': [nuclear], 'name': ''},
          'line': f"The first three are due to send power to the grid from the mid 2030s, enough for the equivalent of {SMR_HOMES} homes. Anglesey's nuclear story is starting again."},
     ]
     return {'id': 'story-anglesey', 'format': 'story', 'story': 'anglesey', 'cover': "What comes next for Anglesey's old nuclear site?",
