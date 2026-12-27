@@ -187,5 +187,14 @@ class Drafts(unittest.TestCase):
         self.assertEqual([op for op, _ in self.calls], ['comment_draft'])
 
 
+    def test_every_page_of_comments_is_read(self):
+        a = FakeAgent({})
+        pages = {None: {'data': [{'id': '1'}, {'id': '2'}], 'paging': {'cursors': {'after': 'X'}, 'next': 'https://next'}},
+                 'X': {'data': [{'id': '3'}], 'paging': {'cursors': {'after': 'Y'}}}}
+        asked = []
+        a.graph = lambda path, method='GET', **p: asked.append(p.get('after')) or (200, pages[p.get('after')])
+        self.assertEqual([c['id'] for c in comments.post_comments(a, 'm1')], ['1', '2', '3'])
+        self.assertEqual(asked, [None, 'X'])  # the last page has no next link, so it stops there
+
 if __name__ == '__main__':
     unittest.main()

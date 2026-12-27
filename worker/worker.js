@@ -155,7 +155,18 @@ async function commentHistory(env) {
     const r = await fetch(next);
     if (!r.ok) return { posts, error: `Instagram ${r.status}` };
     const d = await r.json();
-    for (const m of d.data || []) if (m.comments_count) posts.push({ id: m.id, when: m.timestamp, caption: String(m.caption || '').split('\n')[0].slice(0, 160), link: m.permalink, likes: m.like_count, comments: (m.comments?.data || []).map((c) => ({ by: c.username, when: c.timestamp, likes: c.like_count, text: c.text, replies: (c.replies?.data || []).map((x) => ({ by: x.username, when: x.timestamp, likes: x.like_count, text: x.text })) })) });
+    for (const m of d.data || []) {
+      if (!m.comments_count) continue;
+      const all = [...(m.comments?.data || [])];  // the first 100 come with the post; a busy post has more pages (27 Dec 2026)
+      for (let more = m.comments?.paging?.next, n = 0; more && n < 10; n++) {
+        const r2 = await fetch(more);
+        if (!r2.ok) break;
+        const d2 = await r2.json();
+        all.push(...(d2.data || []));
+        more = d2.paging?.next || null;
+      }
+      posts.push({ id: m.id, when: m.timestamp, caption: String(m.caption || '').split('\n')[0].slice(0, 160), link: m.permalink, likes: m.like_count, count: m.comments_count, comments: all.map((c) => ({ by: c.username, when: c.timestamp, likes: c.like_count, text: c.text, replies: (c.replies?.data || []).map((x) => ({ by: x.username, when: x.timestamp, likes: x.like_count, text: x.text })) })) });
+    }
     next = d.paging?.next || null;
   }
   return { posts };

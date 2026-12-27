@@ -67,14 +67,31 @@ def recent_comments(a, now=None):
     for m in d.get('data', []):
         if not m.get('comments_count'):
             continue
-        s, c = a.graph(f"/{m['id']}/comments", fields='id,text,username,timestamp,like_count,replies{id,text,username,timestamp,like_count}', limit=50)
-        if s >= 300:
-            raise RuntimeError(f'comments: {s} {str(c)[:200]}')
+        c = {'data': post_comments(a, m['id'])}
         for x in c.get('data', []):
             item = latest_turn({**x, 'media': m})
             if item:
                 found.append(item)
     return [x for x in found if wants_reply(x, now)]
+
+
+COMMENT_FIELDS = 'id,text,username,timestamp,like_count,replies{id,text,username,timestamp,like_count}'
+MOST_COMMENTS = 1000  # a post with more than this is a very good problem
+
+
+def post_comments(a, media_id):
+    """Every comment on a post, following Instagram's pages. One page holds 50, and the 22 Dec switch-off Reel has over 100, so
+    reading one page left about half of its comments off the review page (found 27 Dec 2026)."""
+    out, after = [], None
+    while len(out) < MOST_COMMENTS:
+        s, c = a.graph(f'/{media_id}/comments', fields=COMMENT_FIELDS, limit=50, **({'after': after} if after else {}))
+        if s >= 300:
+            raise RuntimeError(f'comments: {s} {str(c)[:200]}')
+        out += c.get('data', [])
+        after = ((c.get('paging') or {}).get('cursors') or {}).get('after')
+        if not after or not (c.get('paging') or {}).get('next'):
+            break
+    return out
 
 
 def latest_turn(c):
@@ -165,9 +182,7 @@ def look_back(a):
     for m in every_post(a):
         if not m.get('comments_count'):
             continue
-        s, c = a.graph(f"/{m['id']}/comments", fields='id,text,username,timestamp,like_count,replies{id,text,username,timestamp,like_count}', limit=50)
-        if s >= 300:
-            raise RuntimeError(f'comments: {s} {str(c)[:200]}')
+        c = {'data': post_comments(a, m['id'])}
         for x in c.get('data', []):
             if x.get('username', '').lower() == ME or not x.get('text', '').strip():
                 continue
