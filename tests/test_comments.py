@@ -173,7 +173,34 @@ class Drafts(unittest.TestCase):
         self.assertEqual([x.split(' ')[0] for x in lines], ['COUNT', 'RULES', 'ITEM'])
         got = json.loads(lines[2][5:])
         self.assertEqual((got['owner_note'], got['your_last_draft']), ('shorter', 'Old.'))
-        self.assertEqual(self.calls, [('comment_queue', {'rules': comments.RULES})])
+        self.assertEqual(self.calls, [('comment_queue', {'rules': comments.RULES}), ('comment_lessons', {})])
+        self.assertEqual(json.loads(lines[1][6:]), comments.VOICE)  # no choices by the owner yet: the rules alone
+
+    def test_the_owners_choices_go_with_the_rules_as_examples(self):
+        out = io.StringIO()
+        item = {'id': '100001', 'user': 'amy', 'comment': 'Why?', 'thread': [], 'said': ['Cables first meant empty lines.']}
+        lessons = {'untouched': [{'user': 'bo', 'comment': 'Storage?', 'drafted': 'Some, yes.', 'posted': 'Some, yes.'}],
+                   'edited': [{'user': 'cy', 'comment': 'Scam', 'drafted': 'Is there one near you?', 'posted': 'See the new lines at the link in bio.'}],
+                   'noreply': [{'user': 'di', 'comment': '😂😂😂', 'drafted': 'It is odd.'}],
+                   'left': [{'user': 'ed', 'comment': 'Insanity', 'drafted': "It's a stage in the build."}]}
+        with self.relay({'comment_queue': {'items': [item]}, 'comment_lessons': lessons}), contextlib.redirect_stdout(out):
+            comment_drafts.export()
+        lines = out.getvalue().splitlines()
+        rules = json.loads(lines[1][6:])
+        self.assertTrue(rules.startswith(comments.VOICE))
+        for bit in ('Some, yes.', 'See the new lines at the link in bio.', 'Is there one near you?', '😂😂😂', 'set skip true', "It's a stage in the build."):
+            self.assertIn(bit, rules)
+        self.assertEqual(json.loads(lines[2][5:])['already_said_on_this_post'], ['Cables first meant empty lines.'])
+
+    def test_drafting_carries_on_without_lessons_from_an_older_relay(self):
+        def fake(op, **b):
+            if op == 'comment_lessons':
+                raise OSError('HTTP Error 400: unknown op')
+            return {'items': [{'id': '1', 'user': 'amy', 'comment': 'Why?'}]}
+        out = io.StringIO()
+        with mock.patch.object(comment_drafts, 'relay', fake), contextlib.redirect_stdout(out):
+            comment_drafts.export()
+        self.assertEqual(json.loads([x for x in out.getvalue().splitlines() if x.startswith('RULES')][0][6:]), comments.VOICE)
 
     def test_import_saves_good_drafts_and_leaves_bad_ones_queued(self):
         drafts = [{'id': '1', 'reply': 'Fair point.'}, {'id': '2', 'reply': 'See https://x.y'}, {'id': '3', 'skip': True}, {'id': '4', 'reply': ''}]
@@ -186,6 +213,15 @@ class Drafts(unittest.TestCase):
             comment_drafts.take([{'id': '1', 'reply': 'Fair point.'}])
         self.assertEqual([op for op, _ in self.calls], ['comment_draft'])
 
+
+    def test_every_page_of_comments_is_read(self):
+        a = FakeAgent({})
+        pages = {None: {'data': [{'id': '1'}, {'id': '2'}], 'paging': {'cursors': {'after': 'X'}, 'next': 'https://next'}},
+                 'X': {'data': [{'id': '3'}], 'paging': {'cursors': {'after': 'Y'}}}}
+        asked = []
+        a.graph = lambda path, method='GET', **p: asked.append(p.get('after')) or (200, pages[p.get('after')])
+        self.assertEqual([c['id'] for c in comments.post_comments(a, 'm1')], ['1', '2', '3'])
+        self.assertEqual(asked, [None, 'X'])  # the last page has no next link, so it stops there
 
 if __name__ == '__main__':
     unittest.main()

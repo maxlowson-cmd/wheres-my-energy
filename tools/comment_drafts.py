@@ -27,14 +27,58 @@ def brief(m):
         out['owner_note'] = m['note']
     if m.get('reply'):
         out['your_last_draft'] = m['reply']
+    if m.get('said'):
+        out['already_said_on_this_post'] = m['said']
     return out
+
+
+def _cut(text, n=300):
+    text = ' '.join(str(text or '').split())
+    return text if len(text) <= n else text[:n - 1] + '…'
+
+
+def lessons_text(got):
+    """The owner's latest choices on the review page, as examples the drafter learns from (Max, 27 Dec 2026: "we learn as we
+    progress"). Posting means the reply passed the owner's sense check; a skip or a draft left on the page means it didn't."""
+    def said(r):
+        return f'{r.get("user") or "someone"} said: "{_cut(r.get("comment"), 220)}"'
+    parts = []
+    if got.get('untouched'):
+        parts.append('Posted exactly as you drafted them. Keep doing this:\n' + '\n'.join(
+            f'- {said(r)} You: "{_cut(r.get("drafted"))}"' for r in got['untouched']))
+    if got.get('edited'):
+        parts.append('Edited by the owner before posting. Make the same kind of change yourself next time:\n' + '\n'.join(
+            f'- {said(r)} Your draft: "{_cut(r.get("drafted"))}" What the owner posted: "{_cut(r.get("posted"))}"' for r in got['edited']))
+    if got.get('notes'):
+        parts.append('Notes the owner wrote about a draft:\n' + '\n'.join(
+            f'- {said(r)} Your draft: "{_cut(r.get("drafted"))}" Note: "{_cut(r.get("note"), 200)}"' for r in got['notes']))
+    if got.get('wrong'):
+        parts.append('Skipped by the owner as not right. Don\'t write replies like these:\n' + '\n'.join(
+            f'- {said(r)} Your draft: "{_cut(r.get("drafted"))}"' for r in got['wrong']))
+    if got.get('noreply'):
+        parts.append('The owner chose no reply at all. For comments like these, set skip true:\n' + '\n'.join(
+            f'- {said(r)}' for r in got['noreply']))
+    if got.get('left'):
+        parts.append('Left on the review page for over a day without posting, so most likely not right. Try a clearly different reply, '
+                     'or skip if the comment doesn\'t need one:\n' + '\n'.join(
+            f'- {said(r)} Your draft: "{_cut(r.get("drafted"))}"' for r in got['left']))
+    if not parts:
+        return ''
+    return ('\n\nWHAT THE OWNER DID WITH YOUR RECENT DRAFTS. These are the best guide to what the owner wants, so learn from them '
+            'before writing anything. Copy the style of what was posted untouched, make the owner\'s usual edits yourself, and avoid '
+            'what was skipped or left.\n\n' + '\n\n'.join(parts))
 
 
 def export():
     items = relay('comment_queue', rules=comments.RULES)['items']
     print('COUNT', len(items))
     if items:
-        print('RULES', json.dumps(comments.VOICE, ensure_ascii=False))
+        try:  # the examples go with the rules but outside their hash, so a new choice by the owner doesn't redo every draft
+            extra = lessons_text(relay('comment_lessons'))
+        except Exception as e:  # an older relay, or a hiccup: draft with the rules alone
+            print('NOTE no lessons:', e)
+            extra = ''
+        print('RULES', json.dumps(comments.VOICE + extra, ensure_ascii=False))
     for m in items:
         print('ITEM', json.dumps(brief(m), ensure_ascii=False))
 

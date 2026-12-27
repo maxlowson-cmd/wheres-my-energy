@@ -155,7 +155,18 @@ async function commentHistory(env) {
     const r = await fetch(next);
     if (!r.ok) return { posts, error: `Instagram ${r.status}` };
     const d = await r.json();
-    for (const m of d.data || []) if (m.comments_count) posts.push({ id: m.id, when: m.timestamp, caption: String(m.caption || '').split('\n')[0].slice(0, 160), link: m.permalink, likes: m.like_count, comments: (m.comments?.data || []).map((c) => ({ by: c.username, when: c.timestamp, likes: c.like_count, text: c.text, replies: (c.replies?.data || []).map((x) => ({ by: x.username, when: x.timestamp, likes: x.like_count, text: x.text })) })) });
+    for (const m of d.data || []) {
+      if (!m.comments_count) continue;
+      const all = [...(m.comments?.data || [])];  // the first 100 come with the post; a busy post has more pages (27 Dec 2026)
+      for (let more = m.comments?.paging?.next, n = 0; more && n < 10; n++) {
+        const r2 = await fetch(more);
+        if (!r2.ok) break;
+        const d2 = await r2.json();
+        all.push(...(d2.data || []));
+        more = d2.paging?.next || null;
+      }
+      posts.push({ id: m.id, when: m.timestamp, caption: String(m.caption || '').split('\n')[0].slice(0, 160), link: m.permalink, likes: m.like_count, count: m.comments_count, comments: all.map((c) => ({ by: c.username, when: c.timestamp, likes: c.like_count, text: c.text, replies: (c.replies?.data || []).map((x) => ({ by: x.username, when: x.timestamp, likes: x.like_count, text: x.text })) })) });
+    }
     next = d.paging?.next || null;
   }
   return { posts };
@@ -403,6 +414,37 @@ async function allComments(env) {
 }
 const pick = (all, kind) => all.filter((m) => m.kind === kind && (m.reply || kind === 'answered') && !m.done)
   .sort((x, y) => (y.likes || 0) - (x.likes || 0) || y.made - x.made);
+/* Max, 27 Dec 2026: "we learn as we progress". Every choice on the review page is kept for good in comment_log (the drafts
+   themselves go after 3 days): what Claude drafted next to what went out, skips (not this reply, or no reply needed) and notes.
+   Each drafting round reads the latest as examples. */
+const LOG_TABLE = 'CREATE TABLE IF NOT EXISTS comment_log (id TEXT NOT NULL, at INTEGER NOT NULL, act TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (id, at))';
+async function logDecision(env, id, act, meta, extra = {}) {
+  await env.DB.prepare(LOG_TABLE).run();
+  const data = { user: meta.user, comment: String(meta.comment || '').slice(0, 600), post: meta.post || '', link: meta.link || '', likes: meta.likes || 0,
+    thread: (meta.thread || []).slice(-3), drafted: meta.drafted || meta.reply || '', rules: meta.rules || '', priority: meta.priority || null, ...extra };
+  await env.DB.prepare('INSERT OR REPLACE INTO comment_log (id, at, act, data) VALUES (?1, ?2, ?3, ?4)').bind(id, Date.now(), act, JSON.stringify(data)).run();
+}
+async function commentLog(env, since = 0, limit = 500) {
+  await env.DB.prepare(LOG_TABLE).run();
+  const { results } = await env.DB.prepare('SELECT id, at, act, data FROM comment_log WHERE at >= ?1 ORDER BY at DESC LIMIT ?2').bind(since, limit).all();
+  return results.map((r) => ({ id: r.id, at: r.at, act: r.act, ...JSON.parse(r.data) }));
+}
+/* The owner's latest choices, for the drafter: replies posted untouched, edits, skips, notes, and drafts still on the page a day
+   after the owner last dealt with others (Max: if he hasn't posted one, he has most likely read it and it wasn't right). */
+async function commentLessons(env) {
+  const log = await commentLog(env, Date.now() - 30 * 86400000, 400), take = (f, n) => log.filter(f).slice(0, n);
+  const last = log.length ? log[0].at : 0;
+  const left = last ? (await allComments(env)).filter((m) => m.kind === 'waiting' && m.reply && !m.done && !m.redo && m.made < last - 3600000 && m.made < Date.now() - 86400000)
+    .sort((x, y) => x.made - y.made).slice(0, 8).map((m) => ({ id: m.id, user: m.user, comment: String(m.comment || '').slice(0, 600), drafted: m.reply })) : [];
+  return {
+    untouched: take((r) => r.act === 'posted' && r.posted === r.drafted, 8),
+    edited: take((r) => r.act === 'posted' && r.posted !== r.drafted, 12),
+    wrong: take((r) => r.act === 'wrong', 8),
+    noreply: take((r) => r.act === 'noreply', 12),
+    notes: take((r) => r.act === 'note' && r.note, 8),
+    left,
+  };
+}
 /* the counter at the top of the review page (Max, 23 Dec 2026) */
 function commentCounts(all) {
   const n = { queued: 0, review: 0, posting: 0, replied: 0, skipped: 0, answered: 0, ignored: 0 };
@@ -436,14 +478,14 @@ async function reviewPage(url, env) {
   if (k !== await reviewKey(env)) return alertPage('That link is not right', 'Use the Review button in the newest Telegram.');
   const all = await allComments(env), list = pick(all, 'waiting'), answered = pick(all, 'answered'), n = commentCounts(all);
   const stat = (v, label) => `<div class="st"><b>${v}</b>${label}</div>`;
-  const counter = `<div class="stats">${stat(n.review, 'to review')}${n.queued ? stat(n.queued, 'no draft yet') : ''}${stat(n.replied, 'replied')}${n.posting ? stat(n.posting, 'posting') : ''}${stat(n.skipped, 'skipped')}${stat(n.answered, 'answered')}</div><div class="since">Last 3 days</div>`;
+  const counter = `<div class="stats">${stat(n.review, 'to review')}${n.queued ? stat(n.queued, 'no draft yet') : ''}${stat(n.replied, 'replied')}${n.posting ? stat(n.posting, 'posting') : ''}${stat(n.skipped, 'skipped')}${stat(n.answered, 'answered')}</div><div class="since">Last 3 days${n.ignored ? ` · Claude left ${n.ignored} alone` : ''}</div>`;
   const bubble = (t, mine) => `<div class="b${mine ? ' me' : ''}"><b>${escapeHtml(t.by)}</b> ${escapeHtml(t.text)}</div>`;
   const card = (m) => `<section data-id="${m.id}">
 <div class="post">${escapeHtml(m.post || 'Instagram post')}${m.link ? ` · <a href="${escapeHtml(m.link)}">open</a>` : ''}${m.likes ? ` · ♥ ${m.likes}` : ''}</div>
 ${(m.thread && m.thread.length ? m.thread : [{ by: m.user, text: m.comment }]).map((t) => bubble(t, t.by === 'wheresmyenergyfrom')).join('')}
 ${m.thread && m.thread.length ? bubble({ by: m.user, text: m.comment }, false) : ''}
 <label class="l">Your reply</label><textarea rows="4">${escapeHtml(m.reply)}</textarea>
-<div class="row"><button class="ok" data-act="post">✓ Post</button><button class="no" data-act="skip">✗ Skip</button></div>
+<div class="row"><button class="ok" data-act="post">✓ Post</button><button class="no" data-act="skip">✗ Not right</button><button class="nr" data-act="noreply">No reply</button></div>
 <div class="row"><input class="note" placeholder="How should Claude change it?"><button class="re" data-act="redraft">↻ New draft</button></div>
 <div class="msg">${m.redo ? 'A new draft is coming at the next round.' : ''}</div></section>`;
   const cards = [1, 2, 3].map((p) => { const these = list.filter((m) => priorityOf(m) === p); return these.length ? `<h2 class="pri p${p}">${PRIORITY[p]} (${these.length})</h2>${these.map(card).join('')}` : ''; }).join('');
@@ -457,7 +499,7 @@ section{background:#fff;border-radius:16px;padding:16px;margin:0 0 14px}.post{fo
 .b{background:#eef4f1;border-radius:12px;padding:9px 11px;margin:6px 0;font-size:15px;line-height:1.4;white-space:pre-wrap}.b.me{background:#dff3ea;margin-left:24px}
 .l{display:block;font-size:13px;font-weight:700;color:#06704b;margin:12px 0 4px}textarea,input.note{width:100%;box-sizing:border-box;font:inherit;font-size:16px;border:1px solid #b9cdc5;border-radius:10px;padding:9px}
 .row{display:flex;gap:8px;margin-top:8px}.row input{flex:1}
-button{font:inherit;font-size:16px;font-weight:700;border:0;border-radius:999px;padding:11px 16px;cursor:pointer}.ok{background:#06704b;color:#fff;flex:1}.no{background:#f3d9d4;color:#7a2416;flex:1}.re,.top{background:#e5eeea;color:#10302a}
+button{font:inherit;font-size:16px;font-weight:700;border:0;border-radius:999px;padding:11px 16px;cursor:pointer}.ok{background:#06704b;color:#fff;flex:1}.no{background:#f3d9d4;color:#7a2416;flex:1}.nr{background:#e5eeea;color:#10302a;flex:1}.row button{padding:11px 8px;white-space:nowrap}.re,.top{background:#e5eeea;color:#10302a}
 .stats{display:flex;gap:6px;margin:0 0 4px}.st{flex:1;min-width:0;background:#fff;border-radius:12px;padding:7px 4px;font-size:11px;line-height:1.2;color:#4c6a62;text-align:center}.st b{display:block;font-size:20px;color:#10302a}.pri{font-size:16px;margin:22px 4px 10px}.pri.p1{color:#b4441f}.pri.p2{color:#10302a}.pri.p3{color:#4c6a62}
 .since{font-size:12px;color:#4c6a62;margin:0 4px 14px}
 .msg{font-size:14px;color:#06704b;margin-top:8px}section.done{opacity:.45}</style>
@@ -479,25 +521,30 @@ async function reviewAct(request, url, env) {
   if (!meta) return say(404, 'That comment has gone. Refresh.');
   if (await env.DB.prepare('SELECT id FROM social_images WHERE id = ?1').bind(`c${id}-done`).first()) return say(409, 'Already done. Refresh.');
   const mark = () => env.DB.prepare('INSERT INTO social_images (id, data, created) VALUES (?1, ?2, ?3)').bind(`c${id}-done`, new Uint8Array([1]), Date.now()).run();
-  if (b.act === 'skip') {
-    await saveCommentMeta(env, id, { ...meta, kind: 'dismissed' });  // skipped by the owner, counted apart from spam Claude ignored
+  if (b.act === 'skip' || b.act === 'noreply') {  // Max, 27 Dec 2026: "not right" (this reply) and "no reply" (this kind of comment) teach different things
+    const why = b.act === 'noreply' ? 'noreply' : 'wrong';
+    await saveCommentMeta(env, id, { ...meta, kind: 'dismissed', why });  // skipped by the owner, counted apart from spam Claude ignored
     await mark();
+    await logDecision(env, id, why, meta);
     if (meta.tg) await draftGone(env, meta);
-    return say(200, 'Skipped. Nothing was posted.');
+    return say(200, why === 'noreply' ? 'Left without a reply. Claude learns to leave comments like this.' : "Skipped. Claude learns this reply wasn't right.");
   }
   if (b.act === 'redraft') {
     await saveCommentMeta(env, id, { ...meta, note: String(b.note || '').slice(0, 500), redo: true });  // the scheduled Claude task takes it next time
+    if (String(b.note || '').trim()) await logDecision(env, id, 'note', meta, { note: String(b.note).trim().slice(0, 500) });
     return say(200, 'Claude will redo it at the next round: about 7am, noon, 5pm or 9pm. For a quick change, edit the box and tap Post.');
   }
   if (b.act !== 'post') return say(400, 'Unknown button.');
   const text = String(b.text || '').trim().slice(0, 1000);
   if (!text) return say(400, 'The reply is empty.');
-  await saveCommentMeta(env, id, { ...meta, reply: text });  // posts exactly what the box held, edits and all
+  const drafted = meta.drafted || meta.reply;  // what Claude wrote, kept beside what went out, even if a first try failed
+  await saveCommentMeta(env, id, { ...meta, reply: text, drafted });  // posts exactly what the box held, edits and all
   await mark();
   if (!await rebuild(env, 'comments.yml', { reply_to: id })) {  // GitHub didn't take it: free the button rather than claim it's posting
     await env.DB.prepare('DELETE FROM social_images WHERE id = ?1').bind(`c${id}-done`).run();
     return say(502, 'GitHub did not answer. Tap Post again in a minute.');
   }
+  await logDecision(env, id, 'posted', { ...meta, drafted }, { posted: text });
   return say(200, 'Posting your reply. It leaves this list once it\'s on Instagram.');
 }
 /* Once a reply is on Instagram its draft leaves Telegram, so the chat shows only what's still to do. Telegram lets a bot delete its
@@ -586,7 +633,13 @@ async function socialOp(request, env) {
     await env.DB.prepare('UPDATE social_images SET data = ?2 WHERE id = ?1').bind(`c${id}-meta`, new TextEncoder().encode(JSON.stringify({ ...meta, kind: String(b.kind || 'approved').slice(0, 12) }))).run();
     return ok({ hidden: !!(meta.tg && await draftGone(env, meta)) });
   }
-  if (b.op === 'comment_queue') return ok({ items: (await commentQueue(env, String(b.rules || ''))).slice(0, 40).map(({ id, user, comment, likes, caption, posted, thread, note, reply }) => ({ id, user, comment, likes, caption, posted, thread, note, reply })) });
+  if (b.op === 'comment_queue') {
+    const items = (await commentQueue(env, String(b.rules || ''))).slice(0, 40), said = {};  // our replies on the same post this week, so the drafter doesn't repeat them
+    if (items.length) for (const r of await commentLog(env, Date.now() - 7 * 86400000, 400)) if (r.act === 'posted' && r.link) (said[r.link] = said[r.link] || []).push(r.posted);
+    return ok({ items: items.map(({ id, user, comment, likes, caption, posted, thread, note, reply, link }) => ({ id, user, comment, likes, caption, posted, thread, note, reply, said: (said[link] || []).slice(0, 6) })) });
+  }
+  if (b.op === 'comment_lessons') return ok(await commentLessons(env));
+  if (b.op === 'comment_log') return ok({ rows: await commentLog(env, Number(b.since) || 0, 2000) });
   if (b.op === 'comment_draft') return ok(await commentDraft(env, b));
   if (b.op === 'comment_digest') return (await commentDigest(env, b.morning === true)) ? ok() : new Response('not sent', { status: 502 });
   if (b.op === 'comment_retry') { if (COMMENT_ID.test(String(b.id || ''))) await env.DB.prepare('DELETE FROM social_images WHERE id = ?1').bind(`c${b.id}-done`).run(); return ok(); }  // Instagram turned it down: Reply works again
