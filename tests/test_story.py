@@ -214,7 +214,7 @@ class DeepDive(unittest.TestCase):
             two = [posted(30, 'reel|story|story:coal-to-ai'), posted(20, 'reel|story|story:gas-backup')]
             self.assertEqual(story.dig(two)['story'], 'south-west')
             told = two + [posted(10, 'reel|story|story:south-west')]
-            for nxt in ('south-wales', 'suffolk'):  # Max's card, 27 Dec: South Wales next, then Suffolk, then Anglesey, one a week
+            for nxt in ('south-wales', 'suffolk', 'anglesey'):  # Max's card, 27 Dec: South Wales next, then Suffolk, then Anglesey, one a week
                 self.assertEqual(story.dig(told)['story'], nxt)
                 told = [dict(p, posted=p['posted'] - 7 * 86400000) for p in told] + [posted(0, f'reel|story|story:{nxt}')]
                 self.assertIsNone(story.dig(told), 'one a week')
@@ -320,6 +320,26 @@ class DeepDive(unittest.TestCase):
         self.assertEqual({p['fuel'] for p in link['pins']}, {'none'}, 'cable ends make no power')
         fuels = {p['name']: p['fuel'] for s in t['scenes'] for p in s.get('map', {}).get('pins', ())}
         self.assertEqual((fuels['Sizewell'], fuels['East Anglia Three'], fuels['East Anglia Two']), ('nuclear', 'wind', 'wind'))
+
+    def test_anglesey_tells_what_comes_after_wylfa(self):  # the old plant, the wind now, the line still there, and why small reactors
+        t = story.anglesey()
+        said = ' '.join(s['line'] for s in t['scenes'])
+        self.assertEqual((t['format'], t['story'], t['kicker_full'], t['colour']), ('story', 'anglesey', 'Deep dive', 'nuclear'))
+        self.assertIn('Why small?', said, 'why it is done this way (Max, 27 Dec)')
+        self.assertIn('more than half of their electricity from wind', said)
+        self.assertTrue(t['scenes'][-1]['line'].endswith("Anglesey's nuclear story is starting again."), 'it ends on what is being built')
+        for word in ('government', 'minister', 'blame', 'failed', 'scandal', 'hitachi', 'neso', 'elexon', 'national grid'):
+            self.assertNotIn(word, (said + t['caption']).lower())
+        line = next(s['map'] for s in t['scenes'] if s.get('map', {}).get('paths'))
+        self.assertTrue(line['osm'] and footage.map_credit(line), "OpenStreetMap's line carries its credit")
+        self.assertEqual([(p['name'], p['fuel']) for p in line['pins']], [('Wylfa', 'none'), ('Pentir', 'none')], 'a closed plant and a substation make no power')
+        pts = [q for p in line['paths'] for q in p['pts']]
+        self.assertTrue(pts and all(53.1 < a < 53.5 and -4.6 < b < -4.0 for a, b in pts), 'the real Wylfa to Pentir line')
+        for s in t['scenes']:
+            self.assertTrue(s['q'] and s['line'] and s['big'])
+            self.assertTrue(s.get('map') or s.get('photo'), 'a typical photo to fall back on when the place has none')
+        kinds = ['map' if s.get('map') else 'photo' for s in t['scenes']]
+        self.assertFalse(any(kinds[i:i + 3] == ['map'] * 3 for i in range(len(kinds))), kinds)
 
     def test_a_typical_photo_says_so(self):  # a floating wind farm off Scotland must never pass for one off Wales
         real, label = footage.scene_photo({'place': 'Pembroke'})

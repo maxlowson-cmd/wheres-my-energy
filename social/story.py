@@ -548,7 +548,43 @@ def suffolk():
                        f"It got the go-ahead in {SEA_LINK['approved']} and is due by {SEA_LINK['due']}. The wind is arriving first, and when Sizewell C opens, the same cable will help carry its power too."}
 
 
-DIGS = {'coal-to-ai': coal_to_ai, 'gas-backup': gas_backup, 'south-west': south_west, 'south-wales': south_wales, 'suffolk': suffolk}  # researched deep dives: each told once, at most one a week (the plan's "once a week" investigations)
+WYLFA = {'lat': 53.415, 'lon': -4.478, 'name': 'Wylfa', 'fuel': 'none'}  # the end of its 400 kV line in data/lines.json (OpenStreetMap ref 4ZA, to Pentir)
+WYLFA_YEARS = (1971, 2015)  # "The original Wylfa nuclear power station generated electricity from 1971 until its closure in 2015" (Senedd Research)
+PENTIR = {'lat': 53.189, 'lon': -4.157, 'name': 'Pentir', 'fuel': 'none'}  # the line's mainland end, a substation near Bangor
+NEWYDD_DROPPED = 2020  # Hitachi "scrapped these plans in 2020" for Wylfa Newydd, a big new plant (Senedd Research)
+SMR_CHOSEN, SMR_SIGNED = 'November 2025', 'April 2026'  # Wylfa chosen for the UK's first SMRs, "3 SMR units" at first (the government, 13 Nov 2025); Rolls-Royce SMR and Great British Energy - Nuclear signed the contract for three 470 MW units (World Nuclear News, 13 Apr 2026)
+SMR_HOMES = 'around 3 million'  # "power for the equivalent of around 3 million homes", "supplying power to the grid from the mid-2030s"; SMRs are "smaller and quicker to build than some traditional nuclear power stations", with "a high level of factory build" (the government, 13 Nov 2025)
+NORTH_WALES_WIND = .543  # wind's share of North Wales and Merseyside's electricity over the 52 weeks to 27 Dec 2026 (gas 17.3%), from the regional mix our area pages show
+
+
+def anglesey():
+    """Deep dive (Max's card, 27 Dec 2026: South Wales, then Suffolk, then Anglesey). Wylfa closed in 2015; wind does most of
+    the work now; the big power line is still there; a giant plant fell through, so Britain's first small reactors go there,
+    small because they're meant to be quicker to build. Every title a full sentence (Max's readability rule)."""
+    line = [dict(q, drawn=True) for q in osm_lines(lambda w: (w.get('tags') or {}).get('ref') == '4ZA')]
+    nuclear = dict(WYLFA, fuel='nuclear')
+    scenes = [
+        {'q': 'Wylfa', 'place': 'Wylfa', 'photo': 'nuclear', 'big': f'Wylfa made nuclear power on Anglesey for {WYLFA_YEARS[1] - WYLFA_YEARS[0]} years.', 'tone': 'nuclear',
+         'line': f"From {WYLFA_YEARS[0]} to {WYLFA_YEARS[1]}, the Wylfa nuclear plant made power on Anglesey. Then it closed."},
+        {'q': 'Burbo Bank', 'place': 'Burbo Bank', 'photo': 'offshore', 'big': 'North Wales and Merseyside got over half their power from wind.', 'tone': 'wind',
+         'line': f"Today, wind does most of the work. Over the past year, North Wales and Merseyside got {'more than half' if NORTH_WALES_WIND > .5 else 'much'} of their electricity from wind."},
+        {'q': 'map', 'big': "Wylfa's big power line to the mainland is still there.", 'map': {'paths': [dict(q, drawn=False) for q in line], 'osm': True, 'pins': [WYLFA, PENTIR], 'name': ''},
+         'line': f"But Wylfa's big power line, across to Pentir near Bangor, is still standing. A plan for a giant new nuclear plant there was dropped in {NEWYDD_DROPPED}."},
+        {'q': 'map', 'big': f"Wylfa was chosen for Britain's first small reactors in {SMR_CHOSEN.split()[-1]}.", 'tone': 'nuclear', 'map': {'paths': line, 'osm': True, 'still': True, 'pins': [nuclear], 'name': ''},
+         'line': f"Then, in {SMR_CHOSEN}, Wylfa was chosen for Britain's first small modular reactors. In {SMR_SIGNED}, Rolls-Royce signed up to build three of them."},
+        {'q': 'Hinkley Point C', 'place': 'Hinkley Point C', 'photo': 'nuclear', 'big': 'Small reactors are meant to be quicker to build than giant ones.', 'tone': 'nuclear',
+         'line': "Why small? Giant plants like Hinkley Point C take many years to build. Small reactors are made largely in factories, so they're meant to be quicker."},
+        {'q': 'map', 'big': "Wylfa's small reactors are due to power the grid from the mid-2030s.", 'tone': 'nuclear', 'map': {'pins': [nuclear], 'name': ''},
+         'line': f"The first three are due to send power to the grid from the mid 2030s, enough for the equivalent of {SMR_HOMES} homes. Anglesey's nuclear story is starting again."},
+    ]
+    return {'id': 'story-anglesey', 'format': 'story', 'story': 'anglesey', 'cover': "What comes next for Anglesey's old nuclear site?",
+            'kicker_full': 'Deep dive', 'colour': 'nuclear', 'mapfuel': 'none', 'ask': 'What do you think of small nuclear reactors?', 'scenes': scenes,
+            'caption': f"From {WYLFA_YEARS[0]} to {WYLFA_YEARS[1]}, the Wylfa nuclear plant made power on Anglesey. Today wind does most of the work: over the past year, North Wales and Merseyside got more than half their electricity from wind. "
+                       f"Wylfa's big power line to the mainland is still standing, and after a plan for a giant new plant was dropped in {NEWYDD_DROPPED}, Wylfa was chosen in {SMR_CHOSEN} for Britain's first small modular reactors; Rolls-Royce signed up to build three in {SMR_SIGNED}. "
+                       f"Small reactors are made largely in factories, so they're meant to be quicker to build than giant plants. The first three are due to send power to the grid from the mid-2030s, enough for the equivalent of {SMR_HOMES} homes."}
+
+
+DIGS = {'coal-to-ai': coal_to_ai, 'gas-backup': gas_backup, 'south-west': south_west, 'south-wales': south_wales, 'suffolk': suffolk, 'anglesey': anglesey}  # researched deep dives: each told once, at most one a week (the plan's "once a week" investigations)
 DIG_EVERY_DAYS = 6
 
 

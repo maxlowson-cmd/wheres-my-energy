@@ -23,6 +23,7 @@ PLACES = {  # places the deep dives show that the live station list lacks (close
     # as a typical scene (footage.scene_photo labels those): key: (search, words of which one must be in the file's name)
     'pl:Aberthaw': ('Aberthaw power station', ['Aberthaw']),
     'pl:Wylfa': ('Wylfa nuclear power station', ['Wylfa']),
+    'pl:Hinkley Point C': ('Hinkley Point C construction', ['Hinkley']),
     'kind:floating wind Kincardine': ('Kincardine floating offshore wind farm', ['Kincardine']),
     'kind:floating wind Hywind': ('Hywind floating wind turbine', ['Hywind']),
 }
