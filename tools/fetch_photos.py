@@ -31,7 +31,7 @@ PLACES = {  # places the deep dives show that the live station list lacks (close
     # Short searches: the first run (27 Dec) found nothing big enough for the long ones, only Wylfa
     'pl:Aberthaw': ('Aberthaw power station', ['Aberthaw Power', 'Aberthaw A', 'Aberthaw B']),  # 'Aberthaw' alone found the cement works (blocked)
     'pl:Wylfa': ('Wylfa nuclear power station', ['Wylfa']),
-    'pl:Hinkley Point C': ('Hinkley Point C', ['Hinkley']),
+    'pl:Hinkley Point C': ('Hinkley Point C', ['Hinkley Point C', 'Hinkley C']),  # not Hinkley Point A or B, nor the fences around it (27 Dec)
     'pl:Pembroke': ('Pembroke Power Station', ['Pembroke']),  # the station list's own photo of it is from 2011, cranes and all (blocked)
     'kind:floating wind Kincardine': ('Kincardine Offshore Wind', ['Kincardine']),
     'kind:floating wind Hywind': ('Hywind', ['Hywind']),
