@@ -2,17 +2,23 @@
 reservoirs, rivers and underground, the company's nearest reservoirs, and all of it on a map with the big pipes.
 
 The data is data/water.json, made by hand with tools/make_water.py (sources and licences are listed there). The page loads it
-only when someone searches or reaches the map. It stands alone, so it can move to its own site later (Max, 27 Dec 2026).
+only when someone searches or reaches the map. How full the reservoirs are comes from data/levels.json, which tools/fetch_levels.py
+updates every day. It stands alone, so it can move to its own site later (Max, 27 Dec 2026).
 """
-import json, pathlib, shutil
+import collections, datetime as dt, json, pathlib
 
 import stations
-from places import esc
+from places import esc, miles, postcode_form, slug
 
 HERE = pathlib.Path(__file__).resolve().parent
 COLOURS = {'reservoir': '#2f7fb5', 'river': '#2aa198', 'ground': '#9a6b3f', 'other': '#8d8577'}
 NAMES = {'reservoir': 'Reservoirs', 'river': 'Rivers', 'ground': 'Underground', 'other': 'Other'}
 PIPE = '#c2257a'
+LEVELS = [(80, '#1b5f94', '80% full or more'), (60, '#4ba3d9', '60 to 79%'), (0, '#e39a26', 'Under 60%')]
+NO_LEVEL = '#8b979e'
+# the Met Office's three-month outlook, in our words. It gives a lean, not numbers we can use, so it sits beside the odds. Not shown after "until"
+OUTLOOK = {'until': '2027-01-31', 'text': 'The Met Office outlook for January to March leans dry, mostly in the north and west, so reservoirs there could fill later than this.',
+           'url': 'https://www.metoffice.gov.uk/services/government/contingency-planners'}
 
 CSS = """<style>
   .wres { margin: 1rem 0; } .wres h2 { margin-top: 0; } .wres h3 { font-size: 1.02rem; margin: 1.1rem 0 0; } .wres .bar { height: 22px; } .wres[hidden] { display: none; }
@@ -22,15 +28,27 @@ CSS = """<style>
   .wkey i { display: inline-block; width: .75em; height: .75em; border-radius: 50%; vertical-align: -.05em; margin-right: .3em; } .wkey i.l { width: 1.4em; height: 0; border-radius: 0; border-top: 3px solid; vertical-align: .25em; }
   .wkey span { white-space: nowrap; margin-right: .8em; }
   .wco { border-top: 1px solid var(--line); padding: .7rem 0; } .wco h3 { margin: 0; font-size: 1.05rem; } .wco .bar { height: 10px; margin: .4rem 0; } .wco p { margin: .2rem 0; }
+  .wlev { border-top: 1px solid var(--line); padding: .7rem 0; } .wlev h3 { margin: 0; font-size: 1.05rem; display: flex; justify-content: space-between; gap: .6rem; } .wlev .bar { height: 12px; margin: .4rem 0; background: var(--line); } .wlev p { margin: .2rem 0; }
+  .wpop p { margin: .35rem 0 0; }
   @media (prefers-reduced-motion: no-preference) { .wres.in { animation: wres .35s ease-out; } @keyframes wres { from { opacity: 0; transform: translateY(10px); } } }
 </style>"""
 
 JS = """<script>""" + stations.WHEEL_JS + """
 (function () {
-  var COL = __COL__, NAME = __NAME__, PIPE = '__PIPE__', form = document.getElementById('wform'), input = document.getElementById('pc'), err = document.getElementById('werr'), res = document.getElementById('wres');
+  var COL = __COL__, NAME = __NAME__, PIPE = '__PIPE__', LEV = __LEV__, form = document.getElementById('wform'), input = document.getElementById('pc'), err = document.getElementById('werr'), res = document.getElementById('wres');
   var box = document.getElementById('wmap'), data, map, ready, shown, turn = 0;
   function make(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-  function get() { return data || (data = fetch('/water/water.json').then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function (e) { data = null; throw e; })); }
+  function link(to, text) { var a = make('a'); a.href = '/water/' + to + '/'; a.appendChild(make('b', '', text)); return a; }
+  function more(to) { var p = make('p'), a = make('a', '', 'Read more \u203a'); a.href = '/water/' + to + '/'; p.appendChild(a); return p; }
+  function load(u) { return fetch(u).then(function (r) { if (!r.ok) throw 0; return r.json(); }); }
+  function get() {  /* the map still works if the levels can't be loaded */
+    return data || (data = Promise.all([load('/water/water.json'), load('/water/levels.json').catch(function () { return []; })]).then(function (x) {
+      x[1].forEach(function (p) { p.reservoirs.forEach(function (n) { x[0].reservoirs.forEach(function (r) { if (r[2] === n[0] && Math.abs(r[0] - n[1]) < .2) r.level = p; }); }); });
+      return x[0];
+    }).catch(function (e) { data = null; throw e; }));
+  }
+  function shade(r) { for (var i = 0; r.level && i < LEV.length; i++) if (r.level.full >= LEV[i][0]) return LEV[i][1]; return '__NO__'; }
+  function full(r) { return r.level ? (r.level.reservoirs.length > 1 ? r.level.name + ': ' : '') + r.level.full + '% full' : ''; }
   function miles(a, b, c, d) { var p = Math.PI / 180, h = Math.pow(Math.sin((c - a) * p / 2), 2) + Math.cos(a * p) * Math.cos(c * p) * Math.pow(Math.sin((d - b) * p / 2), 2); return 7917.5 * Math.asin(Math.sqrt(h)); }
   function size(ml) { return ml >= 1000 ? Math.round(ml / 1000).toLocaleString('en-GB') + ' billion litres' : ml ? ml + ' million litres' : ''; }
 
@@ -49,14 +67,18 @@ JS = """<script>""" + stations.WHEEL_JS + """
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
       wmeWheel(map, el);
       d.pipes.forEach(function (p) {
-        var pop = make('div'); pop.appendChild(make('b', '', p[0] || 'Water main')); pop.appendChild(make('br')); pop.appendChild(document.createTextNode(d.companies[p[1]].name + (p[0] ? ', about ' + Math.round(p[2]) + ' miles mapped' : '')));
+        var pop = make('div'); pop.appendChild(p[4] ? link(p[4], p[0]) : make('b', '', 'Water main')); pop.appendChild(make('br')); pop.appendChild(document.createTextNode(d.companies[p[1]].name + (p[0] ? ', about ' + Math.round(p[2]) + ' miles mapped' : '')));
+        if (p[4]) pop.appendChild(more(p[4]));
         L.polyline(p[3], { color: PIPE, weight: 3, opacity: .9 }).addTo(map).bindPopup(pop);
         L.polyline(p[3], { color: PIPE, weight: 16, opacity: 0 }).addTo(map).bindPopup(pop);
       });
       d.reservoirs.forEach(function (r) {
-        var pop = make('div'); pop.appendChild(make('b', '', r[2])); pop.appendChild(make('br'));
+        var pop = make('div'); pop.appendChild(link(r[5], r[2])); pop.appendChild(make('br'));
         pop.appendChild(document.createTextNode(r[4].map(function (c) { return d.companies[c].name; }).join(' and ') + (r[3] ? ', holds ' + size(r[3]) : '')));
-        L.circleMarker([r[0], r[1]], { radius: 4 + 12 * Math.sqrt(r[3] / 199180), color: '#fff', weight: 1.5, fillColor: COL.reservoir, fillOpacity: .9 }).addTo(map).bindPopup(pop);
+        pop.className = 'wpop'; pop.appendChild(make('p', '', r.level ? full(r) + ' on ' + r.level.on : 'How full: Unknown'));
+        if (r.level) r.level.say.slice(0, 1).forEach(function (t) { pop.appendChild(make('p', '', t)); });
+        pop.appendChild(more(r[5]));
+        L.circleMarker([r[0], r[1]], { radius: 4 + 12 * Math.sqrt(r[3] / 199180), color: '#fff', weight: 1.5, fillColor: shade(r), fillOpacity: .95 }).addTo(map).bindPopup(pop, { maxWidth: 230, autoPanPaddingTopLeft: [52, 10] });
       });
       return d;
     });
@@ -88,7 +110,7 @@ JS = """<script>""" + stations.WHEEL_JS + """
     if (near.length) {
       var list = function (title, rs) {
         res.appendChild(make('h3', '', title)); var ul = make('ul', 'wlist');
-        rs.forEach(function (r) { var li = make('li'), m = Math.max(1, Math.round(r[0])); li.appendChild(make('b', '', r[1][2])); li.appendChild(make('span', '', m + (m > 1 ? ' miles away' : ' mile away'))); ul.appendChild(li); });
+        rs.forEach(function (r) { var li = make('li'), m = Math.max(1, Math.round(r[0])); li.appendChild(link(r[1][5], r[1][2])); li.appendChild(make('span', '', (r[1].level ? r[1].level.full + '% full, ' : '') + m + (m > 1 ? ' miles away' : ' mile away'))); ul.appendChild(li); });
         res.appendChild(ul);
       };
       var close = near.slice(0, 3), rest = near.slice(3);
@@ -140,6 +162,73 @@ JS = """<script>""" + stations.WHEEL_JS + """
 </script>"""
 
 
+def say(p, today):
+    """What to tell people about one reservoir: when it's likely to fill, the rain that takes, and what's forecast. Plain sentences, each making sense alone."""
+    if p['full'] >= 97:
+        return ['Full now.' if p['full'] >= 99.5 else 'As good as full.']
+    if p.get('held'):
+        return ['Kept a little below full in winter, to leave room for flood water.']
+    if not p.get('odds'):
+        return []
+    e = next((e for e in p['odds'] if e['chance'] >= .6), p['odds'][-1])
+    month, n = f"{dt.date.fromisoformat(e['by']):%B}", min(9, max(1, round(10 * e['chance'])))
+    out = [f'Likely to be full by the end of {month}, with about {"an" if n == 8 else "a"} {n} in 10 chance.' if e['chance'] >= .6 else f'Could be full by the end of {month}, with roughly even odds.' if e['chance'] >= .4
+           else f'Unlikely to fill by the end of {month}, with about a {n} in 10 chance.']
+    if p['mm']:
+        out.append(f"It needs about {max(10, round(e['need'] * e['normal'], -1)):.0f} mm of rain by then. Normal is {round(e['normal'], -1):.0f} mm.")
+    else:
+        share = e['need']
+        out.append('It needs ' + ('about a quarter of' if share < .375 else 'about half' if share < .625 else 'about three quarters of' if share < .875 else 'about' if share < 1.125 else f'about {share:.1f} times') + ' the normal rain by then.')
+    if 'next' in p and p['mm']:
+        out.append(f"About {p['next']} mm is forecast in the next two weeks.")
+    return out
+
+
+def day(iso):
+    d = dt.date.fromisoformat(iso)
+    return f'{d.day} {d:%B}'
+
+
+def levels(today):
+    """Every reservoir we have a level for, fullest first, ready for the page and the map."""
+    f = HERE / 'data' / 'levels.json'
+    if not f.exists():
+        return []
+    d = json.loads(f.read_text(encoding='utf8'))
+    late = (today - dt.date.fromisoformat(d['made'])).days > 2  # the daily update has stopped, so its forecast is out of date
+    out = []
+    for key, p in d['places'].items():
+        if late:
+            p.pop('next', None)
+        if (today - dt.date.fromisoformat(p['on'])).days <= 45:
+            out.append({'key': key, 'seen': d['seen'].get(key, {}), 'raw': p, 'name': p['name'], 'reservoirs': p['reservoirs'], 'full': p['full'], 'on': day(p['on']), 'was': p.get('was'), 'say': say(p, today)})
+    return sorted(out, key=lambda p: (-p['full'], p['name']))
+
+
+def level(p, to=None):
+    colour = next(c for least, c, _ in LEVELS if p['full'] >= least)
+    return (f'<div class="wlev"><h3><span>{f'<a href="/water/{to}/">{esc(p["name"])}</a>' if to else esc(p["name"])}</span><span>{p["full"]}% full</span></h3><div class="bar" aria-hidden="true"><i style="width:{p["full"]}%;background:{colour}"></i></div>'
+            + ''.join(f'<p>{esc(t)}</p>' for t in p['say']) + '</div>')
+
+
+def how_full(ls, today, d):
+    """The levels section: six well-known big ones first, then all of them."""
+    if not ls:
+        return ''
+    at = {(r[2], r[0]): r[5] for r in d['reservoirs']}
+    to = {p['name']: at[tuple(p['reservoirs'][0])] for p in ls if len(p['reservoirs']) == 1}  # a group has no one page to go to
+    first = [p for n in ('Haweswater and Thirlmere', 'Elan Valley reservoirs', 'Derwent Valley', 'Rutland Water', 'Lower Thames group', 'Roadford Lake') for p in ls if p['name'] == n]
+    odds = any('by the end of' in t for p in ls for t in p['say'])
+    ahead = any('forecast' in t for p in ls for t in p['say'])
+    out = ['<h2>How full are the reservoirs?</h2>', ''.join(level(p, to.get(p['name'])) for p in first),
+           f'<details class="more"><summary>All {len(ls)} we have levels for</summary>' + ''.join(level(p, to.get(p['name'])) for p in ls) + '</details>']
+    if odds and today <= dt.date.fromisoformat(OUTLOOK['until']):
+        out.append(f'<p class="small">{esc(OUTLOOK["text"])} <a href="{esc(OUTLOOK["url"])}" rel="nofollow">Met Office</a></p>')
+    newest = max(ls, key=lambda p: ls and sum(q['on'] == p['on'] for q in ls))['on']
+    out.append(f'<p class="small">Most levels are from {newest} and are updated weekly.' + (' The chances are our estimates, from the level now, how fast it is rising' + (', the local forecast' if ahead else '') + ' and the rain in past winters.' if odds else ' Reservoirs usually fill up between October and April.') + '</p>')
+    return ''.join(out)
+
+
 def pct(v):
     return f'{100 * v:.0f}%'
 
@@ -149,7 +238,7 @@ def bar(split):
 
 
 def company(code, c, d):
-    """One supplier in the list: its split, its biggest reservoirs and its named pipes, as plain text that search engines can read."""
+    """One supplier in the list: its split, its reservoirs, biggest first, and its named pipes, each linked to its own page."""
     s, rs = c['split'], sorted((r for r in d['reservoirs'] if code in r[4]), key=lambda r: -r[3])
     out = [f'<div class="wco"><h3>{esc(c["name"])}</h3>']
     if s:
@@ -160,36 +249,164 @@ def company(code, c, d):
     else:
         out.append('<p>Split between reservoirs, rivers and underground water: Unknown</p>')
     if rs:
-        out.append(f'<p class="small">Reservoirs: {esc(", ".join(r[2] for r in rs[:6]))}{f" and {len(rs) - 6} more" if len(rs) > 6 else ""}</p>')
-    ps = [p[0] for p in d['pipes'] if p[1] == code and p[0]]
+        out.append(f'<p class="small">Reservoirs: {", ".join(f'<a href="/water/{r[5]}/">{esc(r[2])}</a>' for r in rs)}</p>')
+    ps = [p for p in d['pipes'] if p[1] == code and p[0]]
     if ps:
-        out.append(f'<p class="small">Big pipes: {esc(", ".join(ps[:6]))}</p>')
+        out.append(f'<p class="small">Big pipes: {", ".join(f'<a href="/water/{p[4]}/">{esc(p[0])}</a>' for p in ps)}</p>')
     return ''.join(out) + '</div>'
+
+
+def name_pages(d):
+    """Give every reservoir, and every pipe with a name, the address of its own page: r[5] and p[4]. Two with the same name get their company's name too."""
+    things = d['reservoirs'] + [p for p in d['pipes'] if p[0]]
+    name, co = (lambda t: slug(t[2] if len(t) == 5 else t[0])), (lambda t: t[4][0] if len(t) == 5 else t[1])
+    count = collections.Counter(map(name, things))
+    for t, s in [(t, name(t) + ('-' + slug(d['companies'][co(t)]['name']) if count[name(t)] > 1 else '')) for t in things]:
+        t.append(s)
+    assert len({t[-1] for t in things}) == len(things)
+
+
+def holds(ml):
+    return 'Unknown' if not ml else f'{ml / 1000:,.0f} billion litres' if ml >= 1000 else f'{ml} million litres'
+
+
+LIST_FROM_CEH = {'TWS', 'YWS', 'WXW', 'BWX', 'SEW', 'AFW', 'SCO', 'SWS'}  # as in tools/make_water.py: these companies' sizes come from the national inventory
+STREAM = ('The water companies, through Stream', 'https://www.streamwaterdata.co.uk/')
+CEH = ('UK Centre for Ecology & Hydrology, Inventory of reservoirs', 'https://doi.org/10.5285/f5a7d56c-cea0-4f00-b159-c3788a3b2b38')
+EA = ('Environment Agency weekly reports', 'https://www.gov.uk/government/publications/dry-weather-and-drought-in-england-2026-summary-reports')
+OSM = ('OpenStreetMap contributors', 'https://www.openstreetmap.org/copyright')
+
+
+def sources(rows):
+    """Where each figure on a page comes from, with a link to it."""
+    return '<h2>Where these figures come from</h2><ul class="list">' + ''.join(f'<li>{esc(what)}: <a href="{esc(url)}" rel="nofollow">{esc(name)}</a></li>' for what, (name, url) in rows) + '</ul>'
+
+
+def ending():
+    return (f'<div class="card">{postcode_form("Leeds")}<p class="small" style="margin:.6rem 0 0">See what\'s powering your area today.</p></div>'
+            '<p class="small"><a href="/water/">Find out where your water comes from</a></p>')
+
+
+def map_box(data, note):
+    return (f'<div class="maps osm" data-map="{esc(json.dumps(data, ensure_ascii=False))}"><p class="small">Loading the map&hellip;</p></div>'
+            f'<p class="mapnote">{note} Map &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>' + stations.OSM_JS)
+
+
+def reservoir_page(r, p, d):
+    """One reservoir: how full it is, when it's likely to fill, the levels so far, who it supplies, where it is and where the figures come from."""
+    names = [d['companies'][c]['name'] for c in r[4]]
+    who, group = ' and '.join(names), p and len(p['reservoirs']) > 1
+    what = f'{r[2]} is ' + (f'shared by {who}.' if len(names) > 1 else f'one of the reservoirs {who} uses.')
+    lead = what + (f' It holds {holds(r[3])} when full.' if r[3] else '')
+    e = p and next((e for e in p['raw'].get('odds', []) if e['chance'] >= .6), (p['raw'].get('odds') or [None])[-1])
+    tiles = [('How full', f"{p['full']}%" if p else 'Unknown', (f"across the {p['name']}, " if group else '') + f"on {p['on']}" if p else 'no current level is published', '')]
+    if p and p['was'] is not None:
+        tiles.append(('Six weeks earlier', f"{p['was']}%", f"{'up' if p['full'] > p['was'] else 'down'} {abs(p['full'] - p['was'])} points" if p['full'] != p['was'] else 'no change', ''))
+    if e:
+        month = f"{dt.date.fromisoformat(e['by']):%B}"
+        tiles.append((f'Full by the end of {month}', f"{min(9, max(1, round(10 * e['chance'])))} in 10", 'chance, our estimate', ''))
+        if p['raw']['mm']:
+            tiles.append(('Rain it needs', f"{max(10, round(e['need'] * e['normal'], -1)):.0f} mm", f"by the end of {month}. Normal is {round(e['normal'], -1):.0f} mm", ''))
+            if 'next' in p['raw']:
+                tiles.append(('Rain forecast', f"{p['raw']['next']} mm", 'in the next two weeks', ''))
+    tiles += [('Holds', holds(r[3]), 'when full' if r[3] else 'not published', ''), ('Company', who, '', '')]
+    body = [f'<h1>{esc(r[2])}</h1>', f'<p class="lead">{esc(lead)}</p>', stations.tile_grid(tiles)]
+    if p:
+        if not e and p['say']:
+            body.append(f'<p>{esc(p["say"][0])}</p>')
+        days = sorted(p['seen'])
+        if len(days) >= 6:
+            body.append(f'<h2>How full it has been</h2>' + (f'<p class="small">These levels are for the {esc(p["name"])}, {len(p["reservoirs"])} reservoirs counted together.</p>' if group else '')
+                        + chart(days, [p['seen'][k] for k in days], r[2]))
+    near = sorted(((miles(r[0], r[1], o[0], o[1]), o) for o in d['reservoirs'] if o is not r), key=lambda t: t[0])[:6]
+    colour = lambda o: next((c for least, c, _ in LEVELS if o[6] and o[6]['full'] >= least), NO_LEVEL)
+    line = lambda o: f"{o[6]['full']}% full" if o[6] else 'level unknown'
+    pts = [[o[0], o[1], o[2], f'/water/{o[5]}/', colour(o), line(o)] for _, o in near]
+    body.append(map_box({'lat': r[0], 'lon': r[1], 'name': r[2], 'c': colour(r), 'pts': pts}, 'The pin is the reservoir. Dots are the nearest others; tap one to see it.'))
+    body.append('<h2>The nearest reservoirs</h2><ul class="list">' + ''.join(f'<li><a href="/water/{o[5]}/">{esc(o[2])}</a> <span class="small">{line(o)}, {stations.distance(m)}</span></li>' for m, o in near) + '</ul>')
+    rows = []
+    if p:
+        rows.append(('How full it is', STREAM if p['key'] in ('darwell', 'powdermill', 'weirwood') else EA))
+    if e:
+        rows += [('Past rain', ('Environment Agency rain gauges', 'https://environment.data.gov.uk/hydrology/')), ('Rain forecast', ('Open-Meteo', 'https://open-meteo.com/'))][:2 if 'next' in p['raw'] else 1]
+    if r[3]:
+        rows.append(('How much it holds', CEH if r[4][0] in LIST_FROM_CEH else STREAM))
+    body.append(sources(rows + [('Where it is', CEH if r[4][0] in LIST_FROM_CEH else STREAM), ('The map', OSM)]))
+    if e:
+        body.append('<p class="small">The chance of filling is our own estimate, from the level now, how fast it is rising and the rain in past winters. <a href="/water/">How we tested it</a> is on the water page.</p>')
+    body.append(ending())
+    desc = what + ' ' + (f"It was {p['full']}% full on {p['on']}. See how much rain it needs, and where it is." if p and not group else 'See how much it holds, where it is and what is nearby.')
+    return r[5], f'{r[2]}: ' + ('how full it is, and map' if p else 'size, supplier and map'), desc, '\n'.join(body)
+
+
+def chart(days, values, name):
+    """A simple line of the levels so far, on a scale from empty to full."""
+    first, last = dt.date.fromisoformat(days[0]), dt.date.fromisoformat(days[-1])
+    at = [(34 + 300 * (dt.date.fromisoformat(k) - first).days / max(1, (last - first).days), 110 - v) for k, v in zip(days, values)]
+    line = ' '.join(f'{x:.1f},{y:.1f}' for x, y in at)
+    grid = ''.join(f'<path d="M34 {110 - v}H334" stroke="var(--line)"/><text x="28" y="{113 - v}" text-anchor="end">{v}%</text>' for v in (0, 50, 100))
+    return (f'<svg viewBox="0 0 346 130" role="img" aria-label="{esc(name)} went from {values[0]}% full on {day(days[0])} to {values[-1]}% on {day(days[-1])}" style="width:100%;max-width:640px;height:auto;font-size:9px;fill:var(--muted)">'
+            f'{grid}<polyline points="{line}" fill="none" stroke="{LEVELS[1][1]}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="{at[-1][0]:.1f}" cy="{at[-1][1]:.1f}" r="3.5" fill="{LEVELS[1][1]}"/>'
+            f'<text x="34" y="126">{day(days[0])}</text><text x="334" y="126" text-anchor="end">{day(days[-1])}</text></svg>')
+
+
+def pipe_page(p, d):
+    """One named pipe: whose it is, how much of it is mapped, its route, and the reservoirs close to it."""
+    who = d['companies'][p[1]]['name']
+    far = lambda r: min(miles(r[0], r[1], q[0], q[1]) for l in p[3] for q in l)
+    near = [(m, r) for m, r in sorted(((far(r), r) for r in d['reservoirs']), key=lambda t: t[0]) if m <= 5][:8]
+    body = [f'<h1>{esc(p[0])}</h1>', f'<p class="lead">{esc(p[0])} is one of the big pipes in the {esc(who)} network.</p>',
+            stations.tile_grid([('Mapped', f'{max(1, round(p[2]))} mile' + ('s' if round(p[2]) > 1 else ''), 'the full pipe may be longer', ''), ('Company', who, '', '')]),
+            map_box({'lat': p[3][0][0][0], 'lon': p[3][0][0][1], 'name': p[0], 'c': PIPE, 'pts': [], 'lines': p[3]}, 'The line is the part of the route that has been mapped.')]
+    if near:
+        body.append('<h2>Reservoirs close to the pipe</h2><ul class="list">' + ''.join(f'<li><a href="/water/{r[5]}/">{esc(r[2])}</a> <span class="small">{stations.distance(m)}</span></li>' for m, r in near) + '</ul>')
+    body.append(sources([('The route and name', OSM)]))
+    body.append(ending())
+    return p[4], f'{p[0]}: water pipe route and map', f'{p[0]} is a big water pipe in the {who} network. See its route on a map, and the reservoirs close to it.', '\n'.join(body)
+
+
+def pages(d, ls):
+    """(address, title, description, body) for every reservoir and every named pipe."""
+    known = {(n, lat): p for p in ls for n, lat in p['reservoirs']}
+    for r in d['reservoirs']:
+        r.append(known.get((r[2], r[0])))
+    return [reservoir_page(r, r[6], d) for r in d['reservoirs']] + [pipe_page(p, d) for p in d['pipes'] if p[0]]
 
 
 def build(site, icons, modified):
     """Writes site/water/index.html and the data file it reads. Returns the page's path for the sitemap."""
     d = json.loads((HERE / 'data' / 'water.json').read_text(encoding='utf8'))
+    name_pages(d)
     cos = sorted(((k, c) for k, c in d['companies'].items() if k != 'VWP'), key=lambda kc: kc[1]['name'])  # Veolia supplies one garrison town
     big = max(d['reservoirs'], key=lambda r: r[3])
     pipe_miles = sum(p[2] for p in d['pipes'])
+    today = dt.date.today()
+    ls = levels(today)
+    risen = [p for p in ls if p['was'] is not None]
+    up = sum(p['full'] > p['was'] for p in risen)
     form = ('<form class="pc card" id="wform"><label for="pc" style="flex-basis:100%;font-weight:700">Search your town or postcode</label>'
             '<input id="pc" name="pc" placeholder="e.g. Leeds or LS1" autocomplete="address-level2" enterkeyhint="search"><button type="submit">Show me</button>'
             '<p class="werr" id="werr" role="alert" style="flex-basis:100%" hidden></p>'
             '<button type="button" id="wex" style="background:none;color:var(--brand);padding:4px 0">Or try Buckingham Palace</button></form>')
-    key = (f'<p class="mapnote wkey"><span><i style="background:{COLOURS["reservoir"]}"></i>Reservoir or lake</span> <span><i class="l" style="color:{PIPE}"></i>Big pipe</span> '
+    key = (f'<p class="mapnote wkey">' + ' '.join(f'<span><i style="background:{c}"></i>{t}</span>' for _, c, t in LEVELS) + f' <span><i style="background:{NO_LEVEL}"></i>Level unknown</span> ' + f'<span><i class="l" style="color:{PIPE}"></i>Big pipe</span> '
            '<span><i style="background:#06704b"></i>Your supply area</span> Bigger dot = holds more water. Map &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>')
-    js = JS.replace('__COL__', json.dumps(COLOURS)).replace('__NAME__', json.dumps(NAMES)).replace('__PIPE__', PIPE)
+    js = JS.replace('__COL__', json.dumps(COLOURS)).replace('__NAME__', json.dumps(NAMES)).replace('__PIPE__', PIPE).replace('__LEV__', json.dumps([[a, c] for a, c, _ in LEVELS])).replace('__NO__', NO_LEVEL)
     body = (CSS + "<h1>Where does your water come from?</h1>" + form + '<div class="card wres" id="wres" aria-live="polite" hidden></div>'
             + f'<div class="stats"><div><b>{len(d["reservoirs"])}</b><span>reservoirs and lakes mapped</span></div><div><b>{round(pipe_miles, -1):,.0f} miles</b><span>of big pipes mapped</span></div>'
-              f'<div><b>{esc(big[2])}</b><span>holds the most, {big[3] / 1000:.0f} billion litres</span></div></div>'
+            + (f'<div><b>{up} of {len(risen)}</b><span>fuller than six weeks ago</span></div></div>' if risen and up * 2 > len(risen) else
+               f'<div><b>{esc(big[2])}</b><span>holds the most, {big[3] / 1000:.0f} billion litres</span></div></div>')
             + '<div id="wmap" class="allmap" style="margin-top:1rem;scroll-margin-top:12px"><p>Loading the map&hellip;</p></div>' + key
+            + how_full(ls, today, d)
             + '<h2>Who supplies the water</h2><details class="more" style="margin-top:.4rem"><summary>Every big water company, and where its water comes from</summary>'
             + ''.join(company(k, c, d) for k, c in cos) + '</details>'
             + '<details class="more"><summary>About these figures</summary>'
               '<p>We find your supplier from the first half of your postcode, so homes near a border can be with a neighbouring company, and some new estates have a smaller one. Your water bill has the final word.</p>'
               '<p>The reservoirs, rivers and underground split covers each company\'s whole area for a year. Underground water comes from wells and boreholes, which aren\'t on the map. '
               'The map leaves out small reservoirs, and most pipes, because companies don\'t publish where those run.</p>'
+              '<p>Most levels come from the Environment Agency\'s weekly map, and some are for a group of reservoirs together. "Needs about 200 mm of rain" means that much would make the reservoir as likely as not to be full by then. '
+              'We tested the chances on 24 past winters at 45 reservoirs: when we gave about a 7 in 10 chance, the reservoir filled 65% of the time. They can\'t see repairs or pumping plans.</p>'
+              '<p class="small">Reservoir levels: contains Environment Agency information &copy; Environment Agency and database rights, source: water companies, <a href="https://www.gov.uk/government/publications/dry-weather-and-drought-in-england-2026-summary-reports">weekly reports</a>, Open Government Licence; '
+              'and Southern Water, through Stream, CC BY 4.0. Past rain: Environment Agency hydrology data, Open Government Licence. Forecast: <a href="https://open-meteo.com/">Open-Meteo</a>, CC BY 4.0.</p>'
               '<p class="small">Supply areas: contains Environment Agency information &copy; Environment Agency and/or database rights; some information used is &copy; water companies; &copy; Crown copyright and database rights 2025 AC0000807064, '
               '<a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence</a>. '
               'Welsh supply area, company reports and reservoir lists: the water companies, through <a href="https://www.streamwaterdata.co.uk/">Stream</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, simplified by us. '
@@ -199,9 +416,16 @@ def build(site, icons, modified):
             + '<p>What about your electricity? <a href="/">See what\'s powering your area right now</a>.</p>' + js)
     out = site / 'water'
     out.mkdir(exist_ok=True)
-    shutil.copy(HERE / 'data' / 'water.json', out / 'water.json')
+    (out / 'water.json').write_text(json.dumps(d, ensure_ascii=False, separators=(',', ':')), encoding='utf8')
+    (out / 'levels.json').write_text(json.dumps([{k: p[k] for k in ('name', 'reservoirs', 'full', 'on', 'say')} for p in ls], ensure_ascii=False, separators=(',', ':')), encoding='utf8')
     html = stations.page("Where does my water come from? Search by postcode",
                          'Type your town or postcode to see which company supplies your tap water, how much comes from reservoirs, rivers and underground, and where it is on a map.',
                          'water/', body, [('Home', ''), ('Water', 'water/')], modified, icons)
     (out / 'index.html').write_text(html.replace('data-page="station"', 'data-page="water"', 1), encoding='utf8')
-    return ['water/']
+    paths = ['water/']
+    for to, title, desc, body in pages(d, ls):
+        html = stations.page(title, desc, f'water/{to}/', body, [('Home', ''), ('Water', 'water/'), (title.split(':')[0], f'water/{to}/')], modified, icons)
+        (out / to).mkdir(exist_ok=True)
+        (out / to / 'index.html').write_text(html.replace('data-page="station"', 'data-page="water"', 1), encoding='utf8')
+        paths.append(f'water/{to}/')
+    return paths

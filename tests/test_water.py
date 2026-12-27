@@ -41,7 +41,17 @@ class Water(unittest.TestCase):
 
     def test_page_builds(self):
         with tempfile.TemporaryDirectory() as t:
-            self.assertEqual(water.build(pathlib.Path(t), '', '2026-12-27T12:00:00Z'), ['water/'])
+            paths = water.build(pathlib.Path(t), '', '2026-12-27T12:00:00Z')
+            self.assertEqual(paths[0], 'water/')
+            self.assertEqual(len(paths), len(set(paths)))
+            self.assertEqual(len(paths), 1 + len(D['reservoirs']) + sum(bool(p[0]) for p in D['pipes']))  # one page each
+            every = {p: (pathlib.Path(t) / p / 'index.html').read_text(encoding='utf8') for p in paths}
+            for p, text in every.items():
+                for to in re.findall(r'href="/(water/[^"#]*)"', text):
+                    self.assertTrue(to in every or to == 'water/water.json', f'{p} links to {to}')
+                self.assertTrue(p == 'water/' or 'Where these figures come from' in text, p)
+            sent = json.loads((pathlib.Path(t) / 'water' / 'water.json').read_text(encoding='utf8'))
+            self.assertTrue(all(f'water/{r[5]}/' in every and len(r) == 6 for r in sent['reservoirs']))
             html = (pathlib.Path(t) / 'water' / 'index.html').read_text(encoding='utf8')
             self.assertTrue((pathlib.Path(t) / 'water' / 'water.json').exists())
         self.assertIn('data-page="water"', html)
