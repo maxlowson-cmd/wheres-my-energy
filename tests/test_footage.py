@@ -147,6 +147,17 @@ class Places(unittest.TestCase):
         path, _ = footage.place_photo('Pembroke')
         self.assertFalse(path and path.name == 'st-pembroke.jpg')
 
+    def test_a_wide_photo_crops_around_what_its_of(self):  # 27 Dec: the middle of the Hywind photo is empty sea
+        from PIL import ImageDraw
+        img = Image.new('RGB', (1500, 1000), 'white')
+        ImageDraw.Draw(img).rectangle((280, 400, 320, 600), fill='black')  # a turbine a fifth of the way across
+        self.assertEqual(cover.fill(img).getpixel((540, 960)), (255, 255, 255))
+        self.assertLess(sum(cover.fill(img, .2).getpixel((540, 960))), 100)
+        self.assertEqual(cover.fill(img, .5).tobytes(), cover.fill(img).tobytes())
+        reel = footage.HERE / 'photos' / 'reel'
+        self.assertLess(footage.focus_x(reel / 'kind-floating-wind-hywind.jpg'), .3)
+        self.assertEqual(footage.focus_x(reel / 'pl-wylfa.jpg'), .5)
+
     def test_people_clips_are_off_topic(self):
         self.assertTrue(footage.people('sea, surfer, waves'))
         self.assertTrue(footage.people('beach, wind turbine'))

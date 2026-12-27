@@ -262,10 +262,27 @@ def clip_frames(ff, clip, secs, into, first):
     return n
 
 
+def focus_x(photo):
+    """Where a photo's subject sits across it (0 to 1), when we set 'fx' by eye in its library: a tall frame cut from
+    the middle of a wide photo can miss it (27 Dec: both Hywind turbines fell outside, leaving empty sea)."""
+    libs = [(HERE / 'photos', PHOTOS)]
+    for sub in ('reel', 'stations'):
+        try:
+            libs.append((HERE / 'photos' / sub, json.loads((HERE / 'photos' / sub / f'{sub}.json').read_text(encoding='utf-8')).values()))
+        except (OSError, ValueError):
+            pass
+    want = pathlib.Path(photo).resolve()
+    for folder, lib in libs:
+        for p in lib:
+            if isinstance(p, dict) and p.get('fx') is not None and (folder / p.get('file', '')).resolve() == want:
+                return min(max(float(p['fx']), 0.), 1.)
+    return .5
+
+
 def photo_frames(photo, secs, into, first, seed):
     """A still photo with a slow push-in and drift, so it still moves."""
     n = round(secs * FPS)
-    img = cover.fill(Image.open(photo)).resize((int(W * 1.18), int(H * 1.18)), Image.LANCZOS)
+    img = cover.fill(Image.open(photo), focus_x(photo)).resize((int(W * 1.18), int(H * 1.18)), Image.LANCZOS)
     rnd = random.Random(seed)
     dx, dy = rnd.choice((-1, 1)), rnd.choice((-1, 1))
     for i in range(n):
