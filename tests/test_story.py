@@ -39,20 +39,21 @@ class Script(unittest.TestCase):
         said = ' '.join(s['line'] for s in t['scenes'])
         for place in ('Moray West', 'Seagreen', 'Peterhead', 'Seabank', "Connah's Quay"):
             self.assertIn(place, said)
-        self.assertIn('Cables full', [s['big'] for s in t['scenes']])
+        self.assertIn('The cables south were already full.', [s['big'] for s in t['scenes']])
         self.assertEqual(t['scenes'][-1]['line'], story.FIX['line'])
         self.assertEqual(t['scenes'][-1]['map']['cables'], ['egl1'])
 
     def test_maps_show_the_real_places_in_their_colours(self):  # Max, 23 Dec, frame by frame: blue gas pins, a cable over land
         t = story.topic(WINDY, 'Yesterday')
         by = {s['big']: s for s in t['scenes']}
-        self.assertEqual({p['fuel'] for p in by['Switched off']['map']['pins']}, {'wind'})
-        self.assertEqual({p['fuel'] for p in by['Gas turned up']['map']['pins']}, {'gas'})
-        self.assertEqual(footage.scene_tone(by['Gas turned up'], footage.cover.FUEL['wind']), footage.cover.FUEL['gas'])
-        full = by['Cables full']['map']
+        self.assertEqual({p['fuel'] for p in by["Scotland's wind farms took the biggest cuts."]['map']['pins']}, {'wind'})
+        up = by['The grid turned up gas plants further south.']
+        self.assertEqual({p['fuel'] for p in up['map']['pins']}, {'gas'})
+        self.assertEqual(footage.scene_tone(up, footage.cover.FUEL['wind']), footage.cover.FUEL['gas'])
+        full = by['The cables south were already full.']['map']
         self.assertEqual((full['lines'], full['cables']), (['west', 'east'], ['western']))  # the real links south, not two pins in a field
         self.assertNotIn('pins', full)
-        self.assertIn('pylons', by['Cables full']['line'])
+        self.assertIn('pylons', by['The cables south were already full.']['line'])
         fix = t['scenes'][-1]['map']
         cable = footage.routes()['cables'][fix['cables'][0]]['points']
         self.assertEqual([[p['lat'], p['lon']] for p in fix['pins']], [cable[0], cable[-1]], 'the new cable starts and ends at its pins')
@@ -98,15 +99,15 @@ class Script(unittest.TestCase):
     def test_free_power_maps(self):  # the farms in wind's colour, the gas plants in gas's, a real battery photo, and the two new cables between their real ends
         t = self.free()
         by = {s['big']: s for s in t['scenes']}
-        self.assertEqual({d['fuel'] for d in by['3 wind farms turned down']['map']['dots']}, {'wind'})
-        self.assertEqual(by['Sent south']['map']['lines'], ['west', 'east'])
-        gas = by['Gas fills the gap']['map']['pins']
+        self.assertEqual({d['fuel'] for d in by['The grid turned down 3 Scottish wind farms.']['map']['dots']}, {'wind'})
+        self.assertEqual(by['Scotland sends its spare wind south.']['map']['lines'], ['west', 'east'])
+        gas = by['Gas plants further south fill the gap.']['map']['pins']
         self.assertEqual([p['name'] for p in gas], ['Seabank', 'Damhead Creek', "Connah's Quay"])
         self.assertEqual({p['fuel'] for p in gas}, {'gas'})
-        self.assertEqual(by['Catching up']['photo'], 'battery')
-        path, label = footage.photo_for('battery', 0, by['Catching up']['near'])
+        self.assertEqual(by['The grid is catching up.']['photo'], 'battery')
+        path, label = footage.photo_for('battery', 0, by['The grid is catching up.']['near'])
         self.assertTrue(path and label.startswith('Typical scene'), 'a stand-in battery, labelled as one')
-        fix = by['Due in 2029']['map']
+        fix = by['Two new cables under the sea are due in 2029.']['map']
         R = footage.routes()['cables']
         ends = [q for k in fix['cables'] for q in (R[k]['points'][0], R[k]['points'][-1])]
         self.assertEqual(sorted([p['lat'], p['lon']] for p in fix['pins']), sorted(ends))
@@ -123,7 +124,7 @@ class Script(unittest.TestCase):
             self.assertEqual(story.pick([])['story'], 'freepower')
 
     def test_bills_said_calmly(self):  # 22 Dec 2026: Moray West and East paid the grid to be turned down, so "both" only when wind was paid
-        line = lambda pay: next(s['line'] for s in story.topic(dict(WINDY, pay=pay), 'Yesterday')['scenes'] if s['big'] == "On everyone's bills")
+        line = lambda pay: next(s['line'] for s in story.topic(dict(WINDY, pay=pay), 'Yesterday')['scenes'] if s['big'].startswith("Everyone's bills pay for"))
         self.assertIn('Switching wind off, and the gas that replaces it, both', line({'bid': {SG: 50000}, 'offer': {}}))
         self.assertEqual(line(PAID), "The gas that replaces it lands on everyone's bills.")
         self.assertEqual(line(None), "The gas that replaces it lands on everyone's bills.", "unknown: say only what's always true")
@@ -149,11 +150,29 @@ class Script(unittest.TestCase):
 
     def test_no_full_cables_claim_without_the_pattern(self):  # gas further south has to have filled the gap
         t = story.topic(dict(WINDY, gas_south=[], south_up=0), 'Yesterday')
-        self.assertNotIn('Cables full', [s['big'] for s in t['scenes']])
+        self.assertNotIn('The cables south were already full.', [s['big'] for s in t['scenes']])
 
     def test_homes_for_a_day(self):
         self.assertEqual(story.homes(11000), '1.5 million')
         self.assertEqual(story.homes(3000), '406,000')
+
+
+    def test_every_title_is_a_whole_sentence(self):
+        """Max, 27 Dec 2026: "the foundation is readability and story telling". Every title on screen is a full sentence that
+        makes sense alone ("Eastern Green Link 2 is due in 2029.", not "Due in 2029"), and it fits whole: the overlay used to
+        cut a title to two lines, dropping its last words."""
+        from PIL import Image, ImageDraw
+        d = ImageDraw.Draw(Image.new('RGB', (footage.W, footage.H)))
+        stories = [story.topic(dict(WINDY, pay=PAID), 'Yesterday'), story.topic(dict(WINDY, pay={'bid': {SG: 50000}, 'offer': {}}), 'Yesterday'), self.free()]
+        stories += [make() for make in story.DIGS.values()]
+        for t in stories:
+            for s in t['scenes']:
+                big = s['big']
+                self.assertRegex(big, r"^[A-Z0-9].*[.?!]$", f"{t['story']}: {big!r} is not a full sentence")
+                self.assertGreaterEqual(len(big.split()), 4, f"{t['story']}: {big!r} is a label, not a sentence")
+                f, lines = footage.title_lines(d, big)
+                self.assertEqual(' '.join(lines), ' '.join(big.split()), f'{big!r} lost words')
+                self.assertLessEqual(len(lines) * f.size, 300, f'{big!r} stands too tall over the map')
 
 
 class DeepDive(unittest.TestCase):
@@ -177,7 +196,7 @@ class DeepDive(unittest.TestCase):
         import datacentres
         self.assertEqual(story.STAGE_COLOUR, datacentres.COLOURS)
         t = story.coal_to_ai()
-        every = next(s for s in t['scenes'] if s['big'].endswith('planned'))['map']
+        every = next(s for s in t['scenes'] if s['big'].endswith('planned data centres.'))['map']
         self.assertTrue(all(d['colour'] in story.STAGE_COLOUR.values() for d in every['dots']))
         self.assertEqual([c for _, c in every['key']], list(story.STAGE_COLOUR.values()))
         pins = [p for s in t['scenes'] for p in s.get('map', {}).get('pins', ())]
@@ -224,13 +243,13 @@ class DeepDive(unittest.TestCase):
         t = story.south_west()
         hook = t['scenes'][0]['map']['pins']
         self.assertEqual([p['fuel'] for p in hook], ['wind', 'gas'])
-        built = next(s['map'] for s in t['scenes'] if s['big'].endswith('new lines'))
+        built = next(s['map'] for s in t['scenes'] if s['big'].endswith('new power lines and cables.'))
         self.assertEqual({p['colour'] for p in built['paths']} | {d['colour'] for d in built['dots']}, {story.FUTURE, story.FUTURE_PLANNED})
         self.assertEqual([c for _, c in built['key']], [story.FUTURE, story.FUTURE_PLANNED])
-        stop = next(s['map'] for s in t['scenes'] if s['big'] == 'The big lines stop here')
+        stop = next(s['map'] for s in t['scenes'] if s['big'].startswith("Britain's biggest lines stop at"))
         self.assertEqual(round(min(q[1] for p in stop['paths'] for q in p['pts']), 1), -4.9, 'the real 400 kV network ends at Indian Queens')
         self.assertTrue(stop['osm'] and footage.map_credit(stop), "OpenStreetMap's lines carry its credit")
-        hinkley = next(s['map'] for s in t['scenes'] if s['big'].startswith('Due in 20') and 'still' in s.get('map', {}))
+        hinkley = next(s['map'] for s in t['scenes'] if s['big'].startswith('Hinkley Point C is due in') and 'still' in s.get('map', {}))
         self.assertTrue(any(p.get('colour') == story.FUTURE for p in hinkley['paths']), 'the new line through Somerset stands out')
         self.assertEqual(hinkley['pins'][0]['fuel'], 'nuclear')
 
