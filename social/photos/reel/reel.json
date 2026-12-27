@@ -1,4 +1,19 @@
 {
+ "kind:floating wind Hywind": {
+  "file": "kind-floating-wind-hywind.jpg",
+  "credit": "Photo: Mike Pennington, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Hywind_Wind_Farm,_off_Peterhead_-_geograph.org.uk_-_7226685.jpg",
+  "title": "File:Hywind Wind Farm, off Peterhead - geograph.org.uk - 7226685.jpg",
+  "fx": 0.22
+ },
+ "pl:Wylfa": {
+  "file": "pl-wylfa.jpg",
+  "credit": "Photo: David Dixon, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Wylfa_nuclear_power_station_-_geograph.org.uk_-_1717137.jpg",
+  "title": "File:Wylfa nuclear power station - geograph.org.uk - 1717137.jpg"
+ },
  "platform": {
   "file": "platform.jpg",
   "credit": "Photo: Ian Mantel, CC BY-SA 4.0",

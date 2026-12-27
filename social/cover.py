@@ -52,12 +52,12 @@ def fit(draw, text, width, most=4, big=170, small=84):
     return f, wrap(draw, text, f, width)[:most]
 
 
-def fill(img):
-    """Scale and crop a picture to fill the cover."""
+def fill(img, fx=.5):
+    """Scale and crop a picture to fill the cover, centred on fx (0 to 1 across it) when its subject isn't in the middle."""
     img = img.convert('RGB')
     k = max(W / img.width, H / img.height)
     img = img.resize((round(img.width * k), round(img.height * k)), Image.LANCZOS)
-    x, y = (img.width - W) // 2, (img.height - H) // 2
+    x, y = int(min(max(img.width * fx - W / 2, 0), img.width - W)), (img.height - H) // 2
     return img.crop((x, y, x + W, y + H))
 
 

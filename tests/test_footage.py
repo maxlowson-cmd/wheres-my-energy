@@ -129,10 +129,11 @@ class Turns(unittest.TestCase):
         self.assertEqual(calls[0].get('cover_url'), 'https://x/c.jpg')
         self.assertNotIn('thumb_offset', calls[0])
 
-    def test_headline_falls_back_without_claude(self):
-        with mock.patch.dict(sys.modules, {'anthropic': None}), mock.patch.object(agent, '_claude', None):
-            h = agent.reel_headline({'voice': [[0, 'Quick one: how windy was Britain yesterday?']], 'caption': 'x'})
-        self.assertTrue(h.startswith('Quick one'))
+    def test_headline_falls_back_without_claude(self):  # whole words or none: 25 to 27 Dec covers read "Guess how much of Britain's power came"
+        with mock.patch.dict(sys.modules, {'anthropic': None}), mock.patch.object(agent, '_claude', None), mock.patch.object(agent, 'SUBSCRIPTION', False):
+            self.assertEqual(agent.reel_headline({'voice': [[0, 'Was Britain windy yesterday?']], 'caption': 'x'}), 'Was Britain windy yesterday?')
+            h = agent.reel_headline({'voice': [[0, 'Quick one: how windy was Britain yesterday, compared with the week before?']], 'caption': 'x'})
+        self.assertEqual(h, "Where Britain's power came from")
 
     def test_one_claude_client_per_run(self):  # 23 Dec: every new client signs in to Claude again, and a second sign-in in one run is refused
         made = []
@@ -142,6 +143,21 @@ class Turns(unittest.TestCase):
         self.assertEqual(len(made), 1)
 
 class Places(unittest.TestCase):
+    def test_a_blocked_photo_stays_out_of_a_scene(self):  # 27 Dec: Pembroke's 2011 photo shows cranes, a year before it opened
+        path, _ = footage.place_photo('Pembroke')
+        self.assertFalse(path and path.name == 'st-pembroke.jpg')
+
+    def test_a_wide_photo_crops_around_what_its_of(self):  # 27 Dec: the middle of the Hywind photo is empty sea
+        from PIL import ImageDraw
+        img = Image.new('RGB', (1500, 1000), 'white')
+        ImageDraw.Draw(img).rectangle((280, 400, 320, 600), fill='black')  # a turbine a fifth of the way across
+        self.assertEqual(cover.fill(img).getpixel((540, 960)), (255, 255, 255))
+        self.assertLess(sum(cover.fill(img, .2).getpixel((540, 960))), 100)
+        self.assertEqual(cover.fill(img, .5).tobytes(), cover.fill(img).tobytes())
+        reel = footage.HERE / 'photos' / 'reel'
+        self.assertLess(footage.focus_x(reel / 'kind-floating-wind-hywind.jpg'), .3)
+        self.assertEqual(footage.focus_x(reel / 'pl-wylfa.jpg'), .5)
+
     def test_people_clips_are_off_topic(self):
         self.assertTrue(footage.people('sea, surfer, waves'))
         self.assertTrue(footage.people('beach, wind turbine'))

@@ -76,6 +76,10 @@ def differs(a, b, by=4.0):
     return max(abs(x - y) for x, y in zip(mean(a), mean(b))) > by or sum(1 for p, q in zip(pixels(a), pixels(b)) if max(abs(x - y) for x, y in zip(p, q)) > 40) > 200
 
 
+DANGLING = {'a', 'an', 'the', 'of', 'to', 'in', 'on', 'at', 'by', 'for', 'from', 'with', 'and', 'or', 'but', 'than', 'as', 'into', 'its', 'their', 'your',
+            'our', 'is', 'was', 'were', 'did', 'came', "hadn't", 'it', 'that', 'this', 'which', 'who'}  # words no title can stop on
+
+
 def has_story(fmt):
     """Every format has a story on the fixture day, except that the price Reel needs eight hours of today's prices
     (16 half hours), so before 8am it rightly makes nothing. Reels go out in the evening."""
@@ -151,6 +155,18 @@ class FormatsAndLooks(Browser, unittest.TestCase):
         for fmt in filter(has_story, agent.REEL_FORMATS):
             self.assertTrue(differs(firsts[fmt, 'dark'], firsts[fmt, 'light'], 12), f'{fmt}: light should look different from dark')
         self.assertEqual(self.errors, [])
+
+    def test_every_cover_title_reads_whole(self):  # Max, 27 Dec: "A lot of the titles you're posting just don't read well"
+        for fmt in filter(has_story, agent.REEL_FORMATS):
+            with self.subTest(fmt=fmt):
+                info = self.page.evaluate('([f, b, s]) => WMESocial.reel(f, b, s)', [fmt, .5, 'dark'])
+                title = info['title']
+                self.assertTrue(title, 'every format has cover words that need no Claude')
+                self.assertLessEqual(len(title), 40, title)
+                self.assertRegex(title, r'^[A-Z0-9]')
+                self.assertNotRegex(title, r'undefined|null|NaN|\$\{|\[object')
+                self.assertNotIn(title.split()[-1].lower().strip('?'), DANGLING, f'{title!r} stops mid-phrase')
+                self.assertEqual(agent.stand_in_headline(info), title)
 
     def test_captions_never_name_the_sources(self):
         signoff = self.page.evaluate('WMESocial.signoff')
@@ -707,6 +723,18 @@ class PostStraightAway(unittest.TestCase):
         ok, calls = self.run_post([(400, {'error': {'message': 'bad'}}), (400, {'error': {'message': 'bad'}})])
         self.assertFalse(ok, 'False makes main() post a normal picture post instead')
         self.assertFalse(any(isinstance(c, tuple) and c[0] == 'log' for c in calls))
+
+
+class CoverWords(unittest.TestCase):
+    def test_a_cover_is_never_a_line_cut_short(self):  # 25 to 27 Dec, Claude's credit gone: "Guess how much of Britain's power came"
+        news = {'caption': "Wind made 64% of Britain's electricity on Saturday 26 December.",
+                'voice': [(0, "Guess how much of Britain's power came from wind yesterday."), (3, "Wind made 64 percent of Britain's power yesterday."),
+                          (9, "That's the most in 355 days. Normally it's about 32.")]}
+        with mock.patch.object(agent, 'claude', side_effect=RuntimeError('400 Your credit balance is too low')):
+            self.assertEqual(agent.reel_headline({**news, 'title': "Wind made 64% of Britain's power"}), "Wind made 64% of Britain's power")
+            self.assertEqual(agent.reel_headline(news), "Where Britain's power came from", 'no whole sentence is short enough, and none is cut')
+            self.assertEqual(agent.reel_headline({'caption': 'x.', 'voice': [(0, 'A year of power. Watch the lines.')]}), 'A year of power')
+            self.assertEqual(agent.reel_headline({'caption': 'x.', 'headline': 'Coming to Leeds'}), 'Coming to Leeds')
 
 
 if __name__ == '__main__':
