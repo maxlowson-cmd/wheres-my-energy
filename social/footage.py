@@ -614,6 +614,17 @@ def chunks(words, most=3):
     return out + ([cur] if cur else [])
 
 
+def title_lines(d, big, k=1.0):
+    """The scene's title in two lines at up to 150 px, else three at up to 100 px. Titles are full sentences (Max's
+    readability rule, 27 Dec 2026), so none may lose its last words, and three smaller lines stand no taller than two
+    big ones, clear of the map below."""
+    for most, top, least in ((2, 150, 96), (3, 100, 60)):
+        f, lines = cover.fit(d, big, W - 160, most=most, big=int(top * (.85 + .15 * k)), small=least)
+        if lines == cover.wrap(d, big, f, W - 160):
+            break
+    return f, lines
+
+
 def overlay(path, big, accent, caption, lit, t, kicker='', label=''):
     """Draw the scene's big number (pops in over the first few frames) and the spoken words onto one frame."""
     img = Image.open(path).convert('RGB')
@@ -624,7 +635,7 @@ def overlay(path, big, accent, caption, lit, t, kicker='', label=''):
     d = ImageDraw.Draw(img)
     if big:
         k = min(1, t / .25)
-        f, lines = cover.fit(d, big, W - 160, most=2, big=int(150 * (.85 + .15 * k)), small=70)
+        f, lines = title_lines(d, big, k)
         y = 300
         for line in lines:
             d.text((80, y), line, font=f, fill=accent if k >= 1 else tuple(int(c * k + 255 * (1 - k)) for c in accent),
