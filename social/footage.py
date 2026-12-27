@@ -308,7 +308,7 @@ def routes():
 
 def map_credit(spot):
     """The small corner credit a map needs: the pylon lines are OpenStreetMap data."""
-    return routes()['credit'] if spot.get('lines') else ''
+    return routes()['credit'] if spot.get('lines') or spot.get('osm') else ''
 
 
 def colour_of(thing, accent):
@@ -359,7 +359,10 @@ def locator_frames(spot, secs, into, first, accent):
     places and 'dots' for many unnamed ones, each in its fuel's colour. Real routes come by their keys in routes.json:
     'lines' (pylons, solid) and 'cables' (dashed, along the seabed, named on the map if in 'named'), drawn from their
     northern end as the voice speaks, with power then flowing along them if 'flow'. 'regions' names areas of the map;
-    'key' explains the dots' colours: [[label, '#hex'], ...]."""
+    'key' explains the dots' colours: [[label, '#hex'], ...]. 'paths' are routes given in full, [{'pts': [[lat, lon], ...],
+    'dash': under the sea, 'colour': '#hex', 'drawn': there from the first frame}], such as the new lines on /future/ or a
+    stretch of the real network ('osm': True when they are OpenStreetMap's, for its credit). 'still' starts in close, for a
+    map that carries on from the one before."""
     global LAND
     import math
     if LAND is None:
@@ -374,7 +377,9 @@ def locator_frames(spot, secs, into, first, accent):
                 rings.append([(lo * kx, -la) for lo, la in ring])
     rings.append([(lo * kx, -la) for la, lo in MANX])
     R = routes() if spot.get('lines') or spot.get('cables') else {}
-    paths = [{'pts': R['lines'][k], 'dash': False} for k in spot.get('lines', ())]
+    paths = [{'pts': [tuple(q) for q in p['pts']], 'dash': bool(p.get('dash')), 'colour': colour_of(p, (240, 248, 245)) if p.get('colour') else None,
+              'drawn': bool(p.get('drawn'))} for p in spot.get('paths', ())]
+    paths += [{'pts': R['lines'][k], 'dash': False} for k in spot.get('lines', ())]
     paths += [{'pts': R['cables'][k]['points'], 'dash': True, 'name': R['cables'][k]['name'] if k in spot.get('named', ()) else '',
                'at': R['cables'][k].get('label_at')} for k in spot.get('cables', ())]
     for p in paths:
@@ -401,7 +406,7 @@ def locator_frames(spot, secs, into, first, accent):
     sides = label_sides(pins, xy, near, font, [p['xy'] for p in paths])
     drawn_by = FPS * .5 + n * .55  # each route is drawn in from its start while the map zooms in, then the power flows
     for i in range(n):
-        t = min(1, max(0, i - FPS * .5) / max(1, n * .7 - FPS * .5))  # half a second of all Britain first
+        t = 1 if spot.get('still') else min(1, max(0, i - FPS * .5) / max(1, n * .7 - FPS * .5))  # half a second of all Britain first
         e = 1 - (1 - t) ** 3  # ease out
         lw = [a + (b - a) * e for a, b in zip(wide, near)]
         cx, cy = (lw[0] + lw[2]) / 2, (lw[1] + lw[3]) / 2
@@ -420,12 +425,13 @@ def locator_frames(spot, secs, into, first, accent):
         for p in paths:
             pts = [P(*q) for q in p['xy']]
             p['len'] = sum(math.dist(a, b) for a, b in zip(pts, pts[1:]))
-            part = pts if grow >= 1 else cut(pts, grow * p['len'])
+            part = pts if grow >= 1 or p.get('drawn') else cut(pts, grow * p['len'])
             if len(part) > 1:
+                ink = p.get('colour') or (240, 248, 245)
                 if p['dash']:  # under the sea: dashed, as on the picture posts
-                    dashed(d, part, (240, 248, 245), 6)
+                    dashed(d, part, ink, 6)
                 else:
-                    d.line(part, fill=(240, 248, 245), width=7, joint='curve')
+                    d.line(part, fill=ink, width=7, joint='curve')
             if spot.get('flow') and grow >= 1:  # power moving south along every route
                 for at in range(int((i - drawn_by) * 4) % 70, int(p['len']), 70):
                     x, y = cut(pts, at)[-1]

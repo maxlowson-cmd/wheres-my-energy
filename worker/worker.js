@@ -540,6 +540,26 @@ async function socialOp(request, env) {
     if (!b.once || await underLimit(env, `tg-${String(b.once).slice(0, 40)}`, 6 * 3600000, 1)) await alert(env, String(b.text));
     return ok();
   }
+  if (b.op === 'trial_views') {  // Max, 27 Dec 2026: a trial Reel past the view count gets one Telegram, to tap Share to everyone (social/trials.py)
+    const fresh = [], n = (v) => String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    for (const r of (Array.isArray(b.reels) ? b.reels : []).slice(0, 8)) {
+      const id = String(r.id || ''), link = String(r.link || '');
+      if (!/^\d{6,30}$/.test(id) || !/^https:\/\/www\.instagram\.com\/[\w\/-]+$/.test(link)) continue;
+      // slot 0 never comes round again, so the mark lasts (social_images forgets after 3 days): each Reel is told once
+      if (await env.DB.prepare('INSERT INTO limits (key, slot, n) VALUES (?1, 0, 1) ON CONFLICT (key, slot) DO NOTHING RETURNING n').bind(`trial-${id}`).first()) {
+        fresh.push({ id, link, title: String(r.title || 'Reel').replace(/\s+/g, ' ').slice(0, 60), views: Math.max(0, Math.round(Number(r.views)) || 0) });
+      }
+    }
+    if (!fresh.length) return ok({ sent: 0 });
+    const text = fresh.length === 1 ? `🎬 Trial Reel at ${n(fresh[0].views)} views: “${fresh[0].title}” If it's still under Trial reels on your profile, tap Share to everyone.`
+      : `🎬 ${fresh.length} trial Reels passed ${n(Math.round(Number(b.min)) || 500)} views. If they're still under Trial reels on your profile, tap Share to everyone.`;
+    const buttons = fresh.map((r) => [{ text: fresh.length === 1 ? 'Open the Reel' : `${r.title.slice(0, 40)} (${n(r.views)})`, url: r.link }]);
+    const sent = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT, text, disable_web_page_preview: true, reply_markup: { inline_keyboard: buttons } }) });
+    if (sent.ok) return ok({ sent: fresh.length });
+    for (const r of fresh) await env.DB.prepare('DELETE FROM limits WHERE key = ?1 AND slot = 0').bind(`trial-${r.id}`).run();  // not told: the next run tries again
+    return new Response('not sent', { status: 502 });
+  }
   if (b.op === 'spend') {  // what one Claude request cost, in millionths of a dollar, added to today's total for that kind of work
     const micros = Math.round(Number(b.micros));
     if (!SPEND_KINDS.includes(b.kind) || !(micros > 0 && micros < 1e8)) return new Response('bad spend', { status: 400 });

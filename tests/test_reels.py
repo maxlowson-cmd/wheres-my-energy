@@ -510,6 +510,24 @@ class WholeReel(unittest.TestCase):
         with mock.patch.object(agent, 'sound_secs', return_value=3.0), self.assertRaises(RuntimeError):
             agent.encode_reel(work, 5.0, ff, track, 0.0, [(3.8, line)])
 
+    def test_a_long_reel_may_take_more_room(self):
+        """A deep dive runs to 100 seconds. The South West one came out 17.4 MB at 2000k, over the 9 MB limit, so it was
+        never made (27 Dec 2026). A Reel over a minute may take up to 18 MB; a short one still keeps to 9 MB."""
+        work = TMP / 'long-room'
+        work.mkdir(exist_ok=True)
+
+        def ffmpeg(cmd, **kw):  # stands in for the encode: every attempt comes out the size the deep dive did
+            with open(cmd[-1], 'wb') as f:
+                f.truncate(17_371_791)
+            return mock.Mock(stderr='', returncode=0)
+        for secs, fits in ((106.0, True), (45.0, False)):
+            with mock.patch('subprocess.run', ffmpeg), mock.patch.object(agent, 'video_facts', return_value=(secs, True)), mock.patch.object(agent, 'sound_secs', return_value=secs):
+                if fits:
+                    self.assertEqual(len(agent.encode_reel(work, secs, 'ffmpeg')), 17_371_791)
+                else:
+                    with self.assertRaisesRegex(RuntimeError, 'too big'):
+                        agent.encode_reel(work, secs, 'ffmpeg')
+
 
 class Approval(unittest.TestCase):
     """What happens after the owner taps Post it."""
@@ -569,6 +587,7 @@ class Approval(unittest.TestCase):
             self.assertTrue(agent.post_approved_reel('2026-12-08-pm-reel-201530'))
         self.assertIn('trial_params', sent[0][2])
         self.assertNotIn('trial_params', sent[1][2])
+        self.assertTrue(self.calls[1][1]['type'].endswith('|trial:0'), 'everyone can see it already, so the trial view check leaves it alone')
 
 
 class StoredCover(unittest.TestCase):

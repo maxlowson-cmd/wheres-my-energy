@@ -384,7 +384,82 @@ def gas_backup():
                        f"Gas made {share[hi]:.0%} of our electricity in the week of {week(hi)} and {share[lo]:.0%} in the week of {week(lo)}. It has become the backup for still weeks."}
 
 
-DIGS = {'coal-to-ai': coal_to_ai, 'gas-backup': gas_backup}  # researched deep dives: each told once, at most one a week (the plan's "once a week" investigations)
+FUTURE = '#c2257a'  # the new lines' colour on /future/: magenta, which no fuel uses
+FUTURE_PLANNED = '#7e4f6c'  # the same, dimmed, for lines and substations not being built yet
+LINE_YEARS = '12 to 14'  # years from need to switch-on for a new transmission line, and "large wind farms are built in half this time" (the Electricity Networks Commissioner's report, Aug 2023)
+EGL2_STARTED = 2024  # Eastern Green Link 2's construction began in late 2024 (content-tone notes; National Grid marked two years of building in 2026)
+PENZANCE = {'lat': 50.118, 'lon': -5.537, 'name': 'Penzance', 'fuel': 'none'}  # the far end of Cornwall, so the map shows the half the big lines don't reach
+REGION_GAS = {'South West': .661, 'North Scotland': .009}  # gas's share of each region's electricity over the 52 weeks to 27 Dec 2026, from the regional mix our area pages show (North Scotland: 95.7% wind; Britain as a whole: 25.9% gas)
+HINKLEY_B_SHUT = 2022  # Hinkley Point B, Somerset's nuclear plant, stopped generating on 1 Aug 2022 (EDF)
+HINKLEY_C = {'lat': 51.207, 'lon': -3.135, 'name': 'Hinkley Point C', 'fuel': 'nuclear', 'due': 2030}  # unit 1 "operational in 2030" (EDF, reported 9 Oct 2026)
+NEW_SOMERSET_LINE = 'LD'  # OpenStreetMap's ref for the new T-pylon line from Hinkley towards Seabank, "fully energised 08-08-2026"; the gap in it is the stretch buried under the Mendips
+END_OF_LINE = {'lat': 50.395, 'lon': -4.9, 'name': 'Indian Queens', 'fuel': 'none'}  # where the 400 kV network ends, halfway into Cornwall (data/lines.json; the local MP and the energy minister said so in the Commons, 22 Oct 2024)
+CELTIC_SEA = [{'lat': 51.0, 'lon': -5.9, 'name': 'Celtic Sea', 'fuel': 'wind'}, {'lat': 51.03, 'lon': -4.13, 'name': 'North Devon', 'fuel': 'none'}]  # 1.5 GW of the Celtic Sea's floating wind is to connect into North Devon, ready "by 2035 or in some cases sooner" (the grid operator's Celtic Sea design, Sep 2024)
+DEVON_CORNWALL = lambda lat, lon: lat < 51.25 and lon < -3.2  # south of the Bristol Channel, west of Somerset
+SOUTH_WEST = lambda lat, lon: lat < 51.25 and lon < -2.9  # the stretch of the 400 kV network the map shows: Somerset, Devon and Cornwall
+
+
+def osm_lines(keep):
+    """The real 400 kV lines (data/lines.json, from OpenStreetMap) that keep(way) picks, as map paths, leaving out the short
+    bays inside substations."""
+    ways = json.loads((DATA / 'lines.json').read_text(encoding='utf8'))['elements']
+    return [{'pts': [[p['lat'], p['lon']] for p in w['geometry']]} for w in ways
+            if len(w.get('geometry') or ()) > 2 and (w.get('tags') or {}).get('line') != 'bay' and keep(w)]
+
+
+def south_west():
+    """Deep dive (Max, 27 Dec 2026): "where new cables are being put in, substations. The need for them, the lack of them
+    in some areas", "cornwall is most reliant on gas, but it doesn't seem like it's getting any cables built", and "show
+    it that progress is being made ... and the reason for why it's being done a certain way". The new lines and substations
+    are our /future/ list (data/future_grid.json), so the counts stay current; the real lines are OpenStreetMap's."""
+    G = json.loads((DATA / 'future_grid.json').read_text(encoding='utf8'))
+    lines, subs = G['lines'], G['substations']
+    reach = [l['name'] for l in lines if any(DEVON_CORNWALL(*q) for _, pts in l['parts'] for q in pts)]
+    building = [l for l in lines if l['stage'] == 'building']
+    egl2 = next(l for l in lines if l['name'] == 'Eastern Green Link 2')
+    sw, north = REGION_GAS['South West'], REGION_GAS['North Scotland']
+    ink = lambda stage: FUTURE if stage == 'building' else FUTURE_PLANNED  # what's being built now stands out (Max, 27 Dec: show the progress)
+    grid = osm_lines(lambda w: all(SOUTH_WEST(p['lat'], p['lon']) for p in w['geometry']))
+    somerset = [dict(p, colour=FUTURE) for p in osm_lines(lambda w: (w.get('tags') or {}).get('ref') == NEW_SOMERSET_LINE)]
+    still = [dict(p, drawn=True) for p in grid]  # the same stretch of network, already drawn, for the maps that follow it
+    gap = (f"But none of the {len(lines)} reach Devon or Cornwall." if not reach else
+           f"But only {len(reach)} of the {len(lines)} reach Devon or Cornwall.")
+    scenes = [
+        {'q': 'map', 'big': f'{share_words(sw).capitalize()} gas',
+         'map': {'pins': [{'lat': 57.6, 'lon': -4.4, 'name': 'North of Scotland', 'fuel': 'wind'}, {'lat': 50.55, 'lon': -4.0, 'name': 'South West', 'fuel': 'gas'}], 'name': ''},
+         'line': f"Over the past year, about {share_words(sw)} of the South West's electricity came from gas. In the North of Scotland, {'under 1%' if north < .01 else f'{north:.0%}'}."},
+        {'q': 'offshore wind', 'photo': 'offshore', 'near': 'Aberdeen', 'big': '1 in 8 switched off', 'tone': 'wind',
+         'line': f"Most of Britain's wind is up north, and the lines carrying it south are often full. Last year, about {YEAR_SHARE} units of British wind was switched off because of it."},
+        {'q': 'map', 'big': f'{len(lines)} new lines',
+         'map': {'paths': [{'pts': pts, 'dash': kind == 'sea', 'colour': ink(l['stage'])} for l in lines for kind, pts in l['parts']],
+                 'dots': [{'lat': s['lat'], 'lon': s['lon'], 'colour': ink(s['stage'])} for s in subs],
+                 'key': [['Being built', FUTURE], ['Planned', FUTURE_PLANNED]], 'osm': any(l.get('osm') for l in lines), 'name': ''},
+         'line': f"So Britain is building. We track {len(lines)} new lines and undersea cables, and {len(subs)} new substations. {len(building)} of the lines are being built right now."},
+        {'q': 'map', 'big': f"Due in {egl2['due']}", 'tone': 'wind', 'map': {'cables': ['egl2'], 'named': ['egl2'], 'pins': NEW_LINKS['pins'][2:], 'name': ''},
+         'line': f"Like Eastern Green Link 2: {egl2['km']} kilometres from Peterhead to Drax, mostly under the North Sea. Being built since {EGL2_STARTED}, due in {egl2['due']}."},
+        {'q': 'pylons', 'photo': 'pylons', 'near': 'Lincolnshire', 'big': f'{LINE_YEARS} years',
+         'line': f"Why this order? A big new power line takes {LINE_YEARS} years from plan to switch-on. A large wind farm, about half that. So the wind came first, and the lines are catching up."},
+        {'q': 'substation', 'photo': 'pylons', 'near': 'Osney', 'big': f'{len(subs)} new substations',
+         'line': "Substations are where big lines meet local ones. When one is full, new solar farms and batteries can wait years to connect."},
+        {'q': 'map', 'big': 'The big lines stop here', 'map': {'paths': grid, 'osm': True, 'pins': [END_OF_LINE, PENZANCE], 'name': ''},
+         'line': f"{gap} Britain's biggest power lines stop at Indian Queens, halfway into Cornwall."},
+        {'q': 'Seabank', 'place': 'Seabank', 'big': 'Gas fills the gap', 'tone': 'gas',
+         'line': f"Since the Hinkley Point B nuclear plant closed in {HINKLEY_B_SHUT}, gas plants at Langage, near Plymouth, and Seabank, near Bristol, have done much of the work."},
+        {'q': 'map', 'big': f"Due in {HINKLEY_C['due']}", 'map': {'paths': still + somerset, 'osm': True, 'still': True, 'pins': [{k: v for k, v in HINKLEY_C.items() if k != 'due'}], 'name': ''},
+         'line': f"The South West's big new power comes in the 2030s, and its grid is being built to match. New pylons now cross Somerset, ready for Hinkley Point C in {HINKLEY_C['due']}."},
+        {'q': 'map', 'big': 'Floating wind next', 'tone': 'wind', 'map': {'paths': still, 'osm': True, 'still': True, 'pins': CELTIC_SEA, 'name': ''},
+         'line': "Next, floating wind farms in the Celtic Sea, planned to come ashore in North Devon. The grid is catching up, one region at a time."},
+    ]
+    return {'id': 'story-south-west', 'format': 'story', 'story': 'south-west', 'cover': 'Why the South West still runs on gas',
+            'kicker_full': 'Deep dive', 'colour': 'gas', 'mapfuel': 'none', 'ask': "Where should Britain's next big power line go?", 'scenes': scenes,
+            'caption': f"Over the past year, about {share_words(sw)} of the South West's electricity came from gas, against under 1% in the North of Scotland. "
+                       f"Britain is building: we track {len(lines)} new power lines and undersea cables and {len(subs)} new substations, and {len(building)} of the lines are being built now. "
+                       f"They start where the wind is, because a big line takes {LINE_YEARS} years and a wind farm about half that. "
+                       f"{gap.replace('But n', 'N').replace('But o', 'O')} The big power lines stop at Indian Queens, halfway into Cornwall. "
+                       f"The South West's turn is coming: new pylons across Somerset for Hinkley Point C in {HINKLEY_C['due']}, then floating wind in the Celtic Sea, planned to come ashore in North Devon."}
+
+
+DIGS = {'coal-to-ai': coal_to_ai, 'gas-backup': gas_backup, 'south-west': south_west}  # researched deep dives: each told once, at most one a week (the plan's "once a week" investigations)
 DIG_EVERY_DAYS = 6
 
 

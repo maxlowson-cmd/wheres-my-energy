@@ -192,7 +192,47 @@ class DeepDive(unittest.TestCase):
             self.assertEqual(story.dig([])['story'], 'coal-to-ai')
             self.assertIsNone(story.dig([posted(3, 'reel|story|story:coal-to-ai')]), 'one a week')
             self.assertEqual(story.dig([posted(30, 'reel|story|story:coal-to-ai')])['story'], 'gas-backup', 'the next one, never the same twice')
-            self.assertIsNone(story.dig([posted(30, 'reel|story|story:coal-to-ai'), posted(20, 'reel|story|story:gas-backup')]), 'all told')
+            two = [posted(30, 'reel|story|story:coal-to-ai'), posted(20, 'reel|story|story:gas-backup')]
+            self.assertEqual(story.dig(two)['story'], 'south-west')
+            self.assertIsNone(story.dig(two + [posted(10, 'reel|story|story:south-west')]), 'all told')
+
+    def test_south_west_comes_from_our_lists(self):  # Max, 27 Dec: new cables and substations, where they aren't, and why
+        G = json.loads((ROOT / 'data' / 'future_grid.json').read_text(encoding='utf8'))
+        t = story.south_west()
+        said = ' '.join(s['line'] for s in t['scenes'])
+        self.assertEqual((t['format'], t['story'], t['kicker_full']), ('story', 'south-west', 'Deep dive'))
+        self.assertIn(f"We track {len(G['lines'])} new lines and undersea cables, and {len(G['substations'])} new substations", said)
+        self.assertIn(f"{sum(l['stage'] == 'building' for l in G['lines'])} of the lines are being built right now", said, 'the progress, not only the plans')
+        self.assertIn('Why this order?', said, 'and why it is done this way round')
+        self.assertIn(f"none of the {len(G['lines'])} reach Devon or Cornwall", said)
+        self.assertIn('stop at Indian Queens, halfway into Cornwall', said)
+        self.assertTrue(t['scenes'][-1]['line'].endswith('The grid is catching up, one region at a time.'), 'it ends on what is being built')
+        for word in ('government', 'minister', 'blame', 'failed', 'scandal'):
+            self.assertNotIn(word, said.lower() + t['caption'].lower())
+        for s in t['scenes']:
+            self.assertTrue(s['q'] and s['line'] and s['big'])
+            self.assertNotIn('clips', s)
+            m = s.get('map') or {}
+            for p in m.get('pins', []) + m.get('dots', []):
+                self.assertTrue(49.5 < p['lat'] < 61 and -8.7 < p['lon'] < 2.6, p)
+            for p in m.get('paths', []):
+                self.assertTrue(len(p['pts']) > 1 and all(49.5 < a < 61 and -8.7 < b < 2.6 for a, b in p['pts']), 'drawn along real routes, never two points')
+        kinds = ['map' if s.get('map') else 'photo' for s in t['scenes']]
+        self.assertFalse(any(kinds[i:i + 3] == ['map'] * 3 for i in range(len(kinds))), kinds)
+
+    def test_south_west_maps_in_their_colours(self):  # gas in gas's colour, wind in wind's, the new lines in /future/'s magenta
+        t = story.south_west()
+        hook = t['scenes'][0]['map']['pins']
+        self.assertEqual([p['fuel'] for p in hook], ['wind', 'gas'])
+        built = next(s['map'] for s in t['scenes'] if s['big'].endswith('new lines'))
+        self.assertEqual({p['colour'] for p in built['paths']} | {d['colour'] for d in built['dots']}, {story.FUTURE, story.FUTURE_PLANNED})
+        self.assertEqual([c for _, c in built['key']], [story.FUTURE, story.FUTURE_PLANNED])
+        stop = next(s['map'] for s in t['scenes'] if s['big'] == 'The big lines stop here')
+        self.assertEqual(round(min(q[1] for p in stop['paths'] for q in p['pts']), 1), -4.9, 'the real 400 kV network ends at Indian Queens')
+        self.assertTrue(stop['osm'] and footage.map_credit(stop), "OpenStreetMap's lines carry its credit")
+        hinkley = next(s['map'] for s in t['scenes'] if s['big'].startswith('Due in 20') and 'still' in s.get('map', {}))
+        self.assertTrue(any(p.get('colour') == story.FUTURE for p in hinkley['paths']), 'the new line through Somerset stands out')
+        self.assertEqual(hinkley['pins'][0]['fuel'], 'nuclear')
 
     def test_yesterdays_story_comes_first(self):
         with mock.patch.object(story, 'switch_off', return_value=WINDY):
@@ -245,6 +285,14 @@ class DeepDive(unittest.TestCase):
         path, credit = footage.place_photo('Cottam')
         self.assertIn('stations', str(path))
         self.assertTrue(credit.startswith('Photo:'))
+
+    def test_a_map_can_carry_on_from_the_one_before(self):  # full routes in their own colours, already drawn, starting in close
+        with tempfile.TemporaryDirectory() as d:
+            spot = {'paths': [{'pts': [[50.4, -4.9], [50.7, -3.5]], 'drawn': True}, {'pts': [[51.2, -3.1], [51.5, -2.7]], 'colour': '#c2257a'}],
+                    'still': True, 'osm': True, 'pins': [{'lat': 51.2, 'lon': -3.13, 'name': 'Hinkley Point C', 'fuel': 'nuclear'}], 'name': ''}
+            self.assertEqual(footage.locator_frames(spot, .5, pathlib.Path(d), 0, (224, 115, 92)), 15)
+            first = footage.Image.open(pathlib.Path(d) / 'f0000.jpg')
+            self.assertGreater(max(first.convert('L').getdata()), 200, 'the drawn route and the pin are there from the first frame')
 
     def test_dots_alone_keep_britain_in_shot(self):
         with tempfile.TemporaryDirectory() as d:
