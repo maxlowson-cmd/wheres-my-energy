@@ -221,8 +221,12 @@ def place_photo(place):
         lib = json.loads((HERE / 'photos' / 'reel' / 'reel.json').read_text(encoding='utf-8'))
     except (OSError, ValueError):
         lib = {}
-    for k, v in lib.items():
-        if want in k.lower() and (HERE / 'photos' / 'reel' / v['file']).exists():
+    try:
+        blocked = set((HERE / 'photos' / 'reel' / 'blocked.txt').read_text(encoding='utf-8').splitlines())
+    except OSError:
+        blocked = set()
+    for k, v in lib.items():  # a photo taken out by hand stays out, even before a new one is fetched (Pembroke's 2011 cranes, 27 Dec)
+        if want in k.lower() and v.get('title') not in blocked and (HERE / 'photos' / 'reel' / v['file']).exists():
             return HERE / 'photos' / 'reel' / v['file'], v.get('credit', '')
     try:  # the station pages' own photos (social/photos/stations), matched on whole words of the station's name
         stations = json.loads((HERE / 'photos' / 'stations' / 'stations.json').read_text(encoding='utf-8'))

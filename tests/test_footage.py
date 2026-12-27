@@ -143,6 +143,10 @@ class Turns(unittest.TestCase):
         self.assertEqual(len(made), 1)
 
 class Places(unittest.TestCase):
+    def test_a_blocked_photo_stays_out_of_a_scene(self):  # 27 Dec: Pembroke's 2011 photo shows cranes, a year before it opened
+        path, _ = footage.place_photo('Pembroke')
+        self.assertFalse(path and path.name == 'st-pembroke.jpg')
+
     def test_people_clips_are_off_topic(self):
         self.assertTrue(footage.people('sea, surfer, waves'))
         self.assertTrue(footage.people('beach, wind turbine'))
