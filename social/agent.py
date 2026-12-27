@@ -1060,6 +1060,7 @@ def render_reel(page, order, beat, style, work, history=()):
 
 
 REEL_MAX_BYTES = 9_000_000  # Telegram shows a video inline up to 20 MB and the relay keeps it in 1.8 MB pieces; keep well under
+REEL_LONG_SECS, REEL_LONG_BYTES = 60, 18_000_000  # a Reel over a minute may take twice the room, still under Telegram's 20 MB: the 106-second South West deep dive came out 17.4 MB at 2000k and was refused (27 Dec 2026)
 
 
 def video_facts(ff, path):
@@ -1102,14 +1103,15 @@ def encode_reel(work, secs, ff, track=None, first=0.0, voices=(), fx=None):
             lays += f"[{len(voices) + 2}:a]aresample=44100,pan=stereo|c0=c0|c1=c0,volume=.9,apad[fx];"
         ins = len(voices) + 1 + (1 if fx else 0)
         fade = ['-filter_complex', f"{music};{lays}[m]{''.join(f'[v{n}]' for n in range(len(voices)))}{'[fx]' if fx else ''}amix=inputs={ins}:duration=first,volume={ins}[a]", '-map', '0:v', '-map', '[a]']
-    fit = min(5000, int(8 * REEL_MAX_BYTES * .9 / max(secs, 1) / 1000) - 170)  # kbit/s of video that fits the size limit at this length (long, voiced Reels need it)
+    most = REEL_LONG_BYTES if secs > REEL_LONG_SECS else REEL_MAX_BYTES
+    fit = min(5000, int(8 * most * .9 / max(secs, 1) / 1000) - 170)  # kbit/s of video that fits the size limit at this length (long, voiced Reels need it)
     for rate in sorted({5000, 3000, 2000, fit, int(fit * .8)}, reverse=True):
         if rate < 600:
             continue
         subprocess.run([ff, '-y', '-loglevel', 'error', '-framerate', '30', '-i', str(work / 'f%04d.jpg'), *audio, '-t', f'{secs:.3f}', *fade,
                         '-c:v', 'libx264', '-preset', 'medium', '-crf', '23', '-maxrate', f'{rate}k', '-bufsize', f'{rate * 2}k', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-r', '30',
                         '-c:a', 'aac', '-b:a', '160k', '-ar', '44100', '-movflags', '+faststart', str(video)], check=True)
-        if video.stat().st_size <= REEL_MAX_BYTES:
+        if video.stat().st_size <= most:
             break
         print('reel', video.stat().st_size, 'bytes at', f'{rate}k', '- making it smaller')
     else:
