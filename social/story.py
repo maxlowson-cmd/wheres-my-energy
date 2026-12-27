@@ -476,7 +476,8 @@ def south_wales():
     then Suffolk, then Anglesey, one a week). One thread: South Wales runs on gas because gas lands there; its offshore
     wind is still to come, and floats; the grid is getting ready. Every title a full sentence (Max's readability rule)."""
     sw, south_west = REGION_GAS['South Wales'], REGION_GAS['South West']
-    floating = 'floating wind' if has_photo('floating wind') else None  # a floating wind farm off Scotland, labelled as a typical scene
+    # a floating wind turbine somewhere else, labelled as a typical scene: the WindFloat prototype off Portugal shows its float best
+    floating = next((k for k in ('floating wind WindFloat', 'floating wind') if has_photo(k)), None)
     scenes = [
         {'q': 'map', 'big': f'South Wales got {share_words(sw)} of its power from gas', 'map': {'pins': [SOUTH_WALES, {'lat': 50.55, 'lon': -4.0, 'name': 'South West', 'fuel': 'gas'}], 'name': ''},
          'line': f"Over the past year, about {share_words(sw)} of South Wales's electricity came from gas. That's more than anywhere else in Britain{', even the South West' if sw > south_west else ''}."},
