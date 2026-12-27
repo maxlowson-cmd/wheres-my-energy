@@ -361,10 +361,13 @@ class DeepDive(unittest.TestCase):
         real, label = footage.scene_photo(floating)
         self.assertEqual(real.name, 'kind-floating-wind-windfloat.jpg')
         self.assertTrue(label.startswith('Typical scene.'), 'WindFloat is off Portugal, not Wales')
-        pembroke = next(s for s in story.south_wales()['scenes'] if s.get('place') == 'Pembroke')
-        self.assertIsNone(footage.scene_photo(pembroke)[0], "the 2011 photo shows cranes, a year before it opened")
-        aberthaw = next(s for s in story.south_wales()['scenes'] if s.get('place') == 'Aberthaw')
-        self.assertIsNone(footage.scene_photo(aberthaw)[0], "the only 'Aberthaw' photo is of the cement works, not the power station")
+        lib = json.loads((footage.HERE / 'photos' / 'reel' / 'reel.json').read_text(encoding='utf-8'))
+        for place in ('Pembroke', 'Aberthaw'):  # not Pembroke's 2011 cranes photo, nor Aberthaw's cement works (both blocked)
+            scene = next(s for s in story.south_wales()['scenes'] if s.get('place') == place)
+            real, label = footage.scene_photo(scene)
+            self.assertEqual(real.name, f'pl-{place.lower()}.jpg')
+            self.assertIn('Power Station', lib[f'pl:{place}']['title'])
+            self.assertFalse(label.startswith('Typical'), 'the real place')
 
     def test_yesterdays_story_comes_first(self):
         with mock.patch.object(story, 'switch_off', return_value=WINDY):

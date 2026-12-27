@@ -20,7 +20,15 @@
   "credit": "Photo: Eirian Evans, CC BY-SA 2.0",
   "licence": "CC BY-SA 2.0",
   "page": "https://commons.wikimedia.org/wiki/File:Aberthaw_Power_Station_-_geograph.org.uk_-_7034744.jpg",
-  "title": "File:Aberthaw Power Station - geograph.org.uk - 7034744.jpg"
+  "title": "File:Aberthaw Power Station - geograph.org.uk - 7034744.jpg",
+  "fx": 0.36
+ },
+ "pl:Pembroke": {
+  "file": "pl-pembroke.jpg",
+  "credit": "Photo: David Medcalf, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Pembroke_Power_Station-Geograph-3601523-by-David-Medcalf.jpg",
+  "title": "File:Pembroke Power Station-Geograph-3601523-by-David-Medcalf.jpg"
  },
  "pl:Wylfa": {
   "file": "pl-wylfa.jpg",
