@@ -255,7 +255,7 @@ def free_power(day, when='Yesterday'):
          'map': {'pins': NEW_LINKS['pins'], 'cables': NEW_LINKS['cables'], 'name': ''}},
     ]
     # an answer to our followers' own comments goes to them first, not to a trial audience of strangers (Max chose this, 23 Dec)
-    return {'id': 'story-freepower', 'format': 'story', 'story': 'freepower', 'trial': False, 'cover': "Why Scotland's spare wind isn't free",
+    return {'id': 'story-freepower', 'format': 'story', 'story': 'freepower', 'trial': False, 'cover': "Why isn't Scotland's spare wind free?",
             'kicker_full': 'You asked', 'colour': 'wind', 'mapfuel': 'none', 'ask': "What would you do with Scotland's spare wind?", 'scenes': scenes,
             'caption': f"Why isn't Scotland's spare wind free for Scots, or at least cheaper? Scotland makes {TWICE} the electricity it uses, so on windy days "
                        f"the rest has to travel south. When the cables south are full, wind farms have to be turned down, as the power has nowhere to go. "
@@ -451,7 +451,7 @@ def south_west():
         {'q': 'map', 'big': 'Floating wind is coming to the Celtic Sea.', 'tone': 'wind', 'map': {'paths': still, 'osm': True, 'still': True, 'pins': CELTIC_SEA, 'name': ''},
          'line': "Next, floating wind farms in the Celtic Sea, planned to come ashore in North Devon. The grid is catching up, one region at a time."},
     ]
-    return {'id': 'story-south-west', 'format': 'story', 'story': 'south-west', 'cover': 'Why the South West still runs on gas',
+    return {'id': 'story-south-west', 'format': 'story', 'story': 'south-west', 'cover': 'Why does the South West still run on gas?',
             'kicker_full': 'Deep dive', 'colour': 'gas', 'mapfuel': 'none', 'ask': "Where should Britain's next big power line go?", 'scenes': scenes,
             'caption': f"Over the past year, about {share_words(sw)} of the South West's electricity came from gas, against under 1% in the North of Scotland. "
                        f"Britain is building: we track {len(lines)} new power lines and undersea cables and {len(subs)} new substations, and {len(building)} of the lines are being built now. "
