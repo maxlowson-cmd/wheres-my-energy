@@ -1817,7 +1817,8 @@ def main():
         caption = no_sources(with_credit(caption, credit))  # the photo credit stays: the licence asks for it
         head = (parts[0][1] or {}).get('cover') or {}
         story_words = head.get('text') or (lead_part[1] or {}).get('text') or spec.get('headline') or spec.get('sub') or re.split(r'(?<=[.!?])\s', spec.get('text', ''))[0]
-        story_part, story_over, story_label = choose_story(pick, spec, cover, label, (lead_part[0], story_over), story_words, head.get('eyebrow') or spec.get('eyebrow', ''), history, cat, f'{today}{slot}story')
+        story_spec = {**spec, 'big': (head if head.get('text') else {}).get('big') or spec.get('big')}  # a ready-made page keeps its figure on the page, not the spec (27 Dec: a Story began 'of gas imports' with no £5.9bn)
+        story_part, story_over, story_label = choose_story(pick, story_spec, cover, label, (lead_part[0], story_over), story_words, head.get('eyebrow') or spec.get('eyebrow', ''), history, cat, f'{today}{slot}story')
         print('story', story_label)
         kind += f'|cover:{label}|story:{story_label}|look:{feed_style}|subj:' + ','.join(subjects(pick))
         if plan and plan.get('shape'):

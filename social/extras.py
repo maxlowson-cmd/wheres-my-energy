@@ -287,7 +287,7 @@ def savings(now):
             continue
         pages = [{'photo_tag': s['photo_tag'], **pg} for pg in s['pages']]
         out.append({'id': 'savings', 'type': f"savings-{s['key']}", 'cat': 'history', 'art': 'pages', 'limit': 90, 'novelty': .7, 'pages': pages, 'source': s['source'],
-                    'shows': s['caption'], 'caption': s['caption'], 'alt': ' '.join(plain(f"{pg['big']} {pg['text']}") for pg in s['pages']), 'spec': {'art': 'pages'}})
+                    'shows': s['caption'], 'caption': s['caption'], 'alt': ' '.join(plain(f"{pg.get('big', '')} {pg['text']}".strip()) for pg in s['pages']), 'spec': {'art': 'pages'}})
     return out[:1]
 
 

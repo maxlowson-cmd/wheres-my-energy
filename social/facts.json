@@ -18,7 +18,7 @@
   "savings": [
     {"key": "hormuz-2026", "expires": "2027-01-31", "photo_tag": "offshore", "source": "Carbon Brief analysis, 30 September 2026", "url": "https://www.carbonbrief.org/analysis-wind-and-solar-save-uk-from-gas-imports-worth-5-9bn-during-hormuz-crisis",
      "pages": [
-       {"eyebrow": "WIND AND SOLAR", "big": "£5.9bn", "text": "of gas imports Britain didn't need, thanks to wind and solar, since the Hormuz crisis began in February 2026."},
+       {"eyebrow": "WIND AND SOLAR", "text": "Since the Hormuz crisis began in February 2026, wind and solar have saved Britain **£5.9bn** in gas imports."},
        {"photo_tag": "gas_import", "eyebrow": "WIND AND SOLAR", "big": "100+", "text": "tanker deliveries of liquefied gas that would otherwise have been needed."},
        {"photo_tag": "solar", "eyebrow": "WIND AND SOLAR", "big": "41%", "text": "of the UK's electricity came from wind and solar in 2026 up to late September. Gas made **25%**."}
      ],
