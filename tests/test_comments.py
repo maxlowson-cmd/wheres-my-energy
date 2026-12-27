@@ -70,6 +70,7 @@ class Comments(unittest.TestCase):
         self.run_main(a)
         got = a.store['100001']
         self.assertEqual((got['kind'], got['reply'], got['caption'], got['post']), ('queued', '', 'Gas made 17%', 'Gas made 17%'))
+        self.assertEqual(got['when'], STAMP(60)[:19])  # when they wrote, for checking what the site's live map showed then
         self.assertEqual((a.posted, [op for op, _ in a.sent]), ([], ['comment_ready']))  # nothing posts, and no Telegram until there is a draft
         got['made'] = 1
         self.run_main(a)
@@ -212,6 +213,64 @@ class Drafts(unittest.TestCase):
         with self.relay({'comment_draft': {'saved': True, 'fresh': False}}), contextlib.redirect_stdout(io.StringIO()):
             comment_drafts.take([{'id': '1', 'reply': 'Fair point.'}])
         self.assertEqual([op for op, _ in self.calls], ['comment_draft'])
+
+    def test_a_comment_that_says_we_are_wrong_comes_with_the_days_grid_figures(self):
+        # Max, 27 Dec 2026: "double check everything then once you are certain of the answer give a response back"
+        mixes = {'2026-12-24': {'Britain': {'renewable': 66.4}, 'East Midlands': {'renewable': 77.4}}}
+        items = [{'id': '1', 'user': 'martin', 'comment': '@wheresmyenergyfrom 66% shows east mids on the map', 'posted': '2026-12-24', 'when': '2026-12-27T19:02:11'},
+                 {'id': '2', 'user': 'amy', 'comment': 'Great news!', 'posted': '2026-12-24'}]
+        out = io.StringIO()
+        with self.relay({'comment_queue': {'items': items}}), mock.patch.object(comment_drafts, 'day_mix', mixes.get), contextlib.redirect_stdout(out):
+            comment_drafts.export()
+        lines = out.getvalue().splitlines()
+        self.assertEqual([x.split(' ')[0] for x in lines], ['COUNT', 'RULES', 'GRID', 'ITEM', 'ITEM'])
+        self.assertEqual(json.loads(lines[2][5:]), {'day': '2026-12-24', 'mix': mixes['2026-12-24']})
+        flagged, plain = json.loads(lines[3][5:]), json.loads(lines[4][5:])
+        self.assertEqual((flagged['may_say_we_are_wrong'], flagged['grid_days'], flagged['commented_at']), (True, ['2026-12-24'], '2026-12-27T19:02:11Z'))  # the 23rd's figures didn't come
+        self.assertNotIn('may_say_we_are_wrong', plain)
+        self.assertNotIn('grid_days', plain)
+
+    def test_the_days_figures_are_worked_out_as_the_posts_do(self):
+        def row(at, wind, gas):
+            return {'from': at, 'regions': [{'regionid': 18, 'shortname': 'GB', 'generationmix': [{'fuel': 'wind', 'perc': wind}, {'fuel': 'gas', 'perc': gas}, {'fuel': 'biomass', 'perc': 100 - wind - gas}]},
+                                            {'regionid': 8, 'shortname': 'West Midlands', 'generationmix': [{'fuel': 'wind', 'perc': 80}, {'fuel': 'nuclear', 'perc': 20}]}]}
+        rows = [row('2026-12-23T23:30Z', 0, 100), row('2026-12-24T00:00Z', 60, 30), row('2026-12-24T23:30Z', 70, 20)]  # the first is the day before
+        comment_drafts.day_mix.cache_clear()
+        with mock.patch.object(comment_drafts.news, '_pull', lambda span: rows):
+            got = comment_drafts.day_mix('2026-12-24')
+        comment_drafts.day_mix.cache_clear()
+        self.assertEqual(list(got), ['Britain', 'West Midlands'])
+        self.assertEqual(got['Britain'], {'renewable': 75.0, 'wind': 65.0, 'gas': 25.0, 'biomass': 10.0})
+        self.assertEqual(got['West Midlands']['renewable'], 80.0)
+
+    def test_a_checked_reply_goes_to_the_page_with_what_was_checked(self):
+        drafts = [{'id': '1', 'reply': 'The 66% is Britain as a whole. The East Midlands was 77% renewable that day.', 'priority': 2,
+                   'verdict': 'right', 'check': 'Britain 66.4%, East Midlands 77.4% on 24 Dec:\n https://example.org/a'},
+                  {'id': '2', 'reply': '', 'verdict': 'unsure', 'check': 'No source for the 0% claim found.'}]
+        with self.relay({'comment_draft': {'saved': True, 'fresh': True}}), contextlib.redirect_stdout(io.StringIO()):
+            comment_drafts.take(drafts)
+        sent = [b for op, b in self.calls if op == 'comment_draft']
+        self.assertEqual([(b['verdict'], b['priority'], b['reply'][:8]) for b in sent], [('right', 1, 'The 66% '), ('unsure', 1, '')])
+        self.assertEqual(sent[0]['check'], 'Britain 66.4%, East Midlands 77.4% on 24 Dec: https://example.org/a')
+
+    def test_no_reply_to_a_comment_that_says_we_are_wrong_without_a_check(self):
+        bad = [{'id': '1', 'reply': 'We were right.', 'verdict': 'right'},  # no check
+               {'id': '2', 'skip': True, 'verdict': 'wrong', 'check': 'x'},  # never skipped
+               {'id': '3', 'reply': 'Probably right.', 'verdict': 'unsure', 'check': 'x'},  # unsure means no reply yet
+               {'id': '4', 'reply': 'We were right.', 'verdict': 'correct', 'check': 'x'},
+               {'id': '5', 'reply': '', 'verdict': 'right', 'check': 'x'}]
+        out = io.StringIO()
+        with self.relay({}), contextlib.redirect_stdout(out):
+            comment_drafts.take(bad)
+        self.assertEqual(self.calls, [])
+        self.assertEqual([x.split(' ')[1] for x in out.getvalue().splitlines() if x.startswith('PROBLEM')], ['1', '2', '3', '4', '5'])
+
+    def test_the_dispute_hint(self):
+        for text in ('😂 every bit a lie', 'Lmao, tell the whole story', '66% shows east mids on the map', 'Pronounced Murray btw',
+                     'If wind supplies 10% but you turn everything else off', "Correction: Britain didn't switch anything off"):
+            self.assertTrue(comments.DISPUTE.search(text), text)
+        for text in ('Great news!', 'Insanity', 'Why do we need more cables?', 'Need battery storage!!'):
+            self.assertFalse(comments.DISPUTE.search(text), text)
 
 
     def test_every_page_of_comments_is_read(self):

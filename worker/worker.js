@@ -388,7 +388,7 @@ async function commentReady(env, b) {
     user: String(b.user || '').slice(0, 40), comment: String(b.comment || '').slice(0, 2200), reply: String(b.reply || '').slice(0, 1000),
     failed: !!b.failed, kind: String(b.kind || (b.skip ? 'skipped' : 'waiting')).slice(0, 12), made: Date.now(),
     likes: Number(b.likes) || 0,
-    caption: String(b.caption || '').slice(0, 2200), posted: String(b.posted || '').slice(0, 10),  // for the drafter
+    caption: String(b.caption || '').slice(0, 2200), posted: String(b.posted || '').slice(0, 10), when: String(b.when || '').slice(0, 19),  // for the drafter
     post: String(b.post || '').slice(0, 160), link: /^https:\/\/www\.instagram\.com\//.test(String(b.link || '')) ? String(b.link) : '',
     thread: Array.isArray(b.thread) ? b.thread.slice(-12).map((t) => ({ by: String(t.by || '').slice(0, 40), text: String(t.text || '').slice(0, 2200) })) : [],
   };
@@ -401,12 +401,18 @@ async function commentQueue(env, rules) {
   return (await allComments(env)).filter((m) => !m.done && (m.kind === 'queued' || (m.kind === 'waiting' && (m.redo || (m.rules || '') !== rules))))
     .sort((x, y) => (y.redo ? 1 : 0) - (x.redo ? 1 : 0) || (y.likes || 0) - (x.likes || 0) || y.made - x.made);
 }
+/* Max, 27 Dec 2026: a comment that says we're wrong is checked again from scratch before any reply. The drafter says what it found
+   (verdict) and how (check, with its sources) for the review page, and drafts no reply when it can't be sure ('unsure'). */
+const VERDICTS = ['right', 'wrong', 'partly', 'unsure'];
+const VERDICT = { right: 'Checked: we were right', partly: 'Checked: they have a point', wrong: 'Checked: we got it wrong, so fix the post too', unsure: 'Couldn\'t confirm either way, so no draft yet: your call' };
 /* A finished draft. It is dropped if the owner has dealt with the comment meanwhile. Returns whether it is new to the owner. */
 async function commentDraft(env, b) {
-  const id = String(b.id || ''), meta = COMMENT_ID.test(id) ? await commentMeta(env, id) : null, reply = String(b.reply || '').trim().slice(0, 1000);
-  if (!meta || !['queued', 'waiting'].includes(meta.kind) || (!reply && b.skip !== true)) return { saved: false };
+  const id = String(b.id || ''), meta = COMMENT_ID.test(id) ? await commentMeta(env, id) : null, verdict = VERDICTS.includes(b.verdict) ? b.verdict : '';
+  const reply = verdict === 'unsure' ? '' : String(b.reply || '').trim().slice(0, 1000);
+  if (!meta || !['queued', 'waiting'].includes(meta.kind) || (!reply && b.skip !== true && verdict !== 'unsure')) return { saved: false };
   if (await env.DB.prepare('SELECT id FROM social_images WHERE id = ?1').bind(`c${id}-done`).first()) return { saved: false };
-  const next = { ...meta, reply, priority: [1, 2, 3].includes(b.priority) ? b.priority : null, kind: b.skip === true ? 'skipped' : 'waiting', rules: String(b.rules || '').slice(0, 12), made: Date.now(), note: '', redo: false };
+  const next = { ...meta, reply, priority: verdict ? 1 : [1, 2, 3].includes(b.priority) ? b.priority : null, verdict, check: verdict ? String(b.check || '').slice(0, 900) : '',
+    kind: b.skip === true && !verdict ? 'skipped' : 'waiting', rules: String(b.rules || '').slice(0, 12), made: Date.now(), note: '', redo: false };
   await env.DB.prepare('UPDATE social_images SET data = ?2, created = ?3 WHERE id = ?1').bind(`c${id}-meta`, new TextEncoder().encode(JSON.stringify(next)), Date.now()).run();
   return { saved: true, fresh: meta.kind === 'queued' && b.skip !== true };
 }
@@ -434,7 +440,7 @@ async function allComments(env) {
   const gone = new Set(done.results.map((r) => r.id.slice(1, -5)));
   return metas.results.map((r) => { const id = r.id.slice(1, -5); return { id, done: gone.has(id), ...JSON.parse(new TextDecoder().decode(new Uint8Array(r.data))) }; });
 }
-const pick = (all, kind) => all.filter((m) => m.kind === kind && (m.reply || kind === 'answered') && !m.done)
+const pick = (all, kind) => all.filter((m) => m.kind === kind && (m.reply || m.verdict === 'unsure' || kind === 'answered') && !m.done)
   .sort((x, y) => (y.likes || 0) - (x.likes || 0) || y.made - x.made);
 /* Max, 27 Dec 2026: "we learn as we progress". Every choice on the review page is kept for good in comment_log (the drafts
    themselves go after 3 days): what Claude drafted next to what went out, skips (not this reply, or no reply needed) and notes.
@@ -443,7 +449,8 @@ const LOG_TABLE = 'CREATE TABLE IF NOT EXISTS comment_log (id TEXT NOT NULL, at 
 async function logDecision(env, id, act, meta, extra = {}) {
   await env.DB.prepare(LOG_TABLE).run();
   const data = { user: meta.user, comment: String(meta.comment || '').slice(0, 600), post: meta.post || '', link: meta.link || '', likes: meta.likes || 0,
-    thread: (meta.thread || []).slice(-3), drafted: meta.drafted || meta.reply || '', rules: meta.rules || '', priority: meta.priority || null, ...extra };
+    thread: (meta.thread || []).slice(-3), drafted: meta.drafted || meta.reply || '', rules: meta.rules || '', priority: meta.priority || null,
+    verdict: meta.verdict || '', check: String(meta.check || '').slice(0, 400), ...extra };
   await env.DB.prepare('INSERT OR REPLACE INTO comment_log (id, at, act, data) VALUES (?1, ?2, ?3, ?4)').bind(id, Date.now(), act, JSON.stringify(data)).run();
 }
 async function commentLog(env, since = 0, limit = 500) {
@@ -469,10 +476,10 @@ async function commentLessons(env) {
 }
 /* the counter at the top of the review page (Max, 23 Dec 2026) */
 function commentCounts(all) {
-  const n = { queued: 0, review: 0, posting: 0, replied: 0, skipped: 0, answered: 0, ignored: 0 };
+  const n = { queued: 0, review: 0, posting: 0, replied: 0, skipped: 0, answered: 0, ignored: 0, disputes: 0 };
   for (const m of all) {
     if (m.kind === 'queued') n.queued++;
-    else if (m.kind === 'waiting' && m.reply) n[m.done ? 'posting' : 'review']++;
+    else if (m.kind === 'waiting' && (m.reply || m.verdict === 'unsure')) { n[m.done ? 'posting' : 'review']++; if (m.verdict && !m.done) n.disputes++; }
     else if (m.kind === 'approved') n.replied++;
     else if (m.kind === 'dismissed' || (m.kind === 'skipped' && (m.reply || m.done))) n.skipped++;  // before 24 Dec the owner's skips were also stored as 'skipped'; Claude's own spam skips have no draft and no done marker
     else if (m.kind === 'answered' && !m.done) n.answered++;
@@ -486,7 +493,7 @@ async function commentDigest(env, morning = false) {
   const before = await env.DB.prepare('SELECT value FROM settings WHERE key = ?1').bind(REVIEW_SETTING).first();
   if (before) await draftGone(env, { tg: Number(before.value), user: 'Reviewed' });  // the older digest goes, so the newest is the only one
   if (!n && !morning) { await env.DB.prepare('DELETE FROM settings WHERE key = ?1').bind(REVIEW_SETTING).run(); return true; }
-  const text = `💬 ${morning ? 'Morning: ' : ''}${n} to review · ${c.replied} replied · ${c.skipped} skipped${c.queued ? ` · ${c.queued} waiting for a draft` : ''}`;
+  const text = `💬 ${morning ? 'Morning: ' : ''}${n} to review${c.disputes ? ` (${c.disputes} ${c.disputes === 1 ? 'says' : 'say'} we're wrong)` : ''} · ${c.replied} replied · ${c.skipped} skipped${c.queued ? ` · ${c.queued} waiting for a draft` : ''}`;
   const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT, text, reply_markup: { inline_keyboard: [[{ text: 'Review', url: `${RELAY_URL}/social/review?k=${await reviewKey(env)}` }]] } }),
@@ -506,11 +513,13 @@ async function reviewPage(url, env) {
 <div class="post">${escapeHtml(m.post || 'Instagram post')}${m.link ? ` · <a href="${escapeHtml(m.link)}">open</a>` : ''}${m.likes ? ` · ♥ ${m.likes}` : ''}</div>
 ${(m.thread && m.thread.length ? m.thread : [{ by: m.user, text: m.comment }]).map((t) => bubble(t, t.by === 'wheresmyenergyfrom')).join('')}
 ${m.thread && m.thread.length ? bubble({ by: m.user, text: m.comment }, false) : ''}
+${m.verdict ? `<div class="chk ${m.verdict}"><b>${VERDICT[m.verdict]}</b>${m.check ? `<br>${linkify(escapeHtml(m.check))}` : ''}</div>` : ''}
 <label class="l">Your reply</label><textarea rows="4">${escapeHtml(m.reply)}</textarea>
 <div class="row"><button class="ok" data-act="post">✓ Post</button><button class="no" data-act="skip">✗ Not right</button><button class="nr" data-act="noreply">No reply</button></div>
 <div class="row"><input class="note" placeholder="How should Claude change it?"><button class="re" data-act="redraft">↻ New draft</button></div>
 <div class="msg">${m.redo ? 'A new draft is coming at the next round.' : ''}</div></section>`;
-  const cards = [1, 2, 3].map((p) => { const these = list.filter((m) => priorityOf(m) === p); return these.length ? `<h2 class="pri p${p}">${PRIORITY[p]} (${these.length})</h2>${these.map(card).join('')}` : ''; }).join('');
+  const disputes = list.filter((m) => m.verdict), rest = list.filter((m) => !m.verdict);  // the ones that say we're wrong come first
+  const cards = (disputes.length ? `<h2 class="pri p1">Says we're wrong (${disputes.length})</h2>${disputes.map(card).join('')}` : '') + [1, 2, 3].map((p) => { const these = rest.filter((m) => priorityOf(m) === p); return these.length ? `<h2 class="pri p${p}">${PRIORITY[p]} (${these.length})</h2>${these.map(card).join('')}` : ''; }).join('');
   const done = answered.map((m) => `<section class="done">
 <div class="post">${escapeHtml(m.post || 'Instagram post')}${m.link ? ` · <a href="${escapeHtml(m.link)}">open</a>` : ''} · you had the last word</div>
 ${(m.thread || []).map((t) => bubble(t, t.by === 'wheresmyenergyfrom')).join('')}</section>`).join('');
@@ -524,6 +533,7 @@ section{background:#fff;border-radius:16px;padding:16px;margin:0 0 14px}.post{fo
 button{font:inherit;font-size:16px;font-weight:700;border:0;border-radius:999px;padding:11px 16px;cursor:pointer}.ok{background:#06704b;color:#fff;flex:1}.no{background:#f3d9d4;color:#7a2416;flex:1}.nr{background:#e5eeea;color:#10302a;flex:1}.row button{padding:11px 8px;white-space:nowrap}.re,.top{background:#e5eeea;color:#10302a}
 .stats{display:flex;gap:6px;margin:0 0 4px}.st{flex:1;min-width:0;background:#fff;border-radius:12px;padding:7px 4px;font-size:11px;line-height:1.2;color:#4c6a62;text-align:center}.st b{display:block;font-size:20px;color:#10302a}.pri{font-size:16px;margin:22px 4px 10px}.pri.p1{color:#b4441f}.pri.p2{color:#10302a}.pri.p3{color:#4c6a62}
 .since{font-size:12px;color:#4c6a62;margin:0 4px 14px}
+.chk{background:#eef4f1;border-radius:12px;padding:9px 11px;margin:10px 0 0;font-size:14px;line-height:1.45;overflow-wrap:anywhere}.chk.wrong{background:#fde7e1}.chk.unsure{background:#fff3d6}.chk a{color:#06704b}
 .msg{font-size:14px;color:#06704b;margin-top:8px}section.done{opacity:.45}</style>
 <body><main><h1><span>Comments</span><button class="top" onclick="location.reload()">↻ Refresh</button></h1>${counter}
 ${cards || '<section>Nothing waiting. Claude drafts replies at about 7am, noon, 5pm and 9pm.</section>'}
@@ -762,6 +772,8 @@ const stopLink = (token) => `${RELAY_URL}/alerts/stop?t=${token}`;
 
 /* emails use tables and inline styles because mail apps ignore most modern CSS; no images, as many apps block them */
 const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+/* web links in already escaped text, such as the sources under a fact check, made clickable */
+const linkify = (s) => s.replace(/https:\/\/[^\s<]+[^\s<.,;:)]/g, (u) => `<a href="${u}">${u.length > 50 ? `${u.slice(8, 48)}…` : u.slice(8)}</a>`);
 const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const capital = (s) => s[0].toUpperCase() + s.slice(1);
 const emailButton = (href, label) => `<a href="${href}" style="display:inline-block;background:#06704b;color:#f2fbf7;font-family:${FONT};font-size:17px;font-weight:700;line-height:1;text-decoration:none;padding:17px 28px;border-radius:999px">${label}</a>`;
