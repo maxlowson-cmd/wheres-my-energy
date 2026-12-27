@@ -506,7 +506,49 @@ def south_wales():
                        f"The grid is getting ready: a cable from Pembroke to Ireland opened in {GREENLINK_OPENED}, and two new substations are proposed at the old Aberthaw coal plant."}
 
 
-DIGS = {'coal-to-ai': coal_to_ai, 'gas-backup': gas_backup, 'south-west': south_west, 'south-wales': south_wales}  # researched deep dives: each told once, at most one a week (the plan's "once a week" investigations)
+EA3 = {'lat': 52.6, 'lon': 2.75, 'name': 'East Anglia Three', 'fuel': 'wind'}  # 1.4 GW, 95 turbines about 69 km out; first power reported 15 Dec 2026, "more than 1.3 million homes" once finished; ashore at Bawdsey, into the grid at Bramford (offshorewind.biz; Wikipedia "East Anglia Array")
+EA3_FIRST = 'December 2026'
+EA2 = {'lat': 52.22, 'lon': 2.15, 'name': 'East Anglia Two', 'fuel': 'wind'}  # 960 MW about 37 km off Lowestoft, cable landfall done Oct 2026, "commercial operation targeted for late 2028" (offshorewind.biz, 15 Oct 2026)
+EA2_DUE = 2028
+SIZEWELL = {'lat': 52.213, 'lon': 1.62, 'name': 'Sizewell', 'fuel': 'nuclear'}
+SIZEWELL_B_UNTIL, SIZEWELL_B_SHARE = 2055, '3%'  # "approximately 3% of the UK's total electricity needs", now to run "until 2055" instead of 2035 (the government, 8 Jul 2026)
+SIZEWELL_C_FROM, SIZEWELL_C_HOMES = 2038, 'six million'  # "expected to start producing electricity from 2038", "the equivalent of six million homes" (National Audit Office, 20 May 2026)
+SEA_LINK = {'gw': 2, 'approved': 'October 2026', 'due': 2031}  # 2 GW, 138 km "most of it offshore"; consented 30 Oct 2026, complete "by 2031"; needed because "more power is set to come into the network than it can transport", and it "must connect in the Sizewell area to transport power from generators like Sizewell and new offshore wind farms"; going by sea overcomes "some of the main pinch points in the network" (National Grid)
+SEA_LINK_ENDS = [{'lat': 52.2, 'lon': 1.495, 'name': 'Suffolk', 'fuel': 'none'}, {'lat': 51.329, 'lon': 1.33, 'name': 'Kent', 'fuel': 'none'}]  # its converter stations, near Saxmundham and Minster: the ends of its route in routes.json
+
+
+def suffolk():
+    """Deep dive (Max's card, 27 Dec 2026: South Wales, then Suffolk, then Anglesey). Max took from the South West dive that
+    a region with Hinkley Point C "doesn't need undersea cables"; Suffolk shows the opposite: wind now, nuclear next, and a
+    new cable under the sea to carry both. Every title a full sentence (Max's readability rule)."""
+    scenes = [
+        {'q': 'map', 'big': f'A new wind farm off Suffolk sent its first power in {EA3_FIRST}.', 'tone': 'wind', 'map': {'pins': [EA3], 'name': ''},
+         'line': f"In {EA3_FIRST.split()[0]}, a new wind farm off Suffolk sent its first power. When it's finished, East Anglia Three's 95 turbines will make enough for over a million homes."},
+        {'q': 'Sizewell B', 'place': 'Sizewell B', 'photo': 'nuclear', 'big': f'Sizewell B will keep making power until {SIZEWELL_B_UNTIL}.', 'tone': 'nuclear',
+         'line': f"On the same coast, the Sizewell B nuclear plant makes about {SIZEWELL_B_SHARE} of Britain's electricity. It will now keep running until {SIZEWELL_B_UNTIL}."},
+        {'q': 'Sizewell C', 'place': 'Sizewell C', 'photo': 'nuclear', 'big': f'Sizewell C is due to start making power from {SIZEWELL_C_FROM}.', 'tone': 'nuclear',
+         'line': f"Next door, Sizewell C is being built. It's due to start making power from {SIZEWELL_C_FROM}, enough for the equivalent of {SIZEWELL_C_HOMES} homes."},
+        {'q': 'map', 'big': 'More power is coming to Suffolk than its lines can carry.', 'map': {'pins': [EA3, EA2, SIZEWELL], 'span': 3.2, 'name': ''},
+         'line': f"And another wind farm, East Anglia Two, is due in {EA2_DUE}. That's more power coming ashore than Suffolk's lines can carry."},
+        {'q': 'map', 'big': f"Sea Link will carry power from Suffolk to Kent by {SEA_LINK['due']}.", 'map': {'cables': ['sealink'], 'named': ['sealink'], 'pins': SEA_LINK_ENDS, 'name': ''},
+         'line': f"So the grid is building Sea Link: a {SEA_LINK['gw']} gigawatt cable from Suffolk to Kent, mostly under the sea. It got the go-ahead in {SEA_LINK['approved']}, and is due by {SEA_LINK['due']}."},
+        {'q': 'Galloper', 'place': 'Galloper', 'photo': 'offshore', 'big': "A cable under the sea skips some of the grid's pinch points.", 'tone': 'wind',
+         'line': "Why under the sea? A cable offshore gets round some of the grid's main pinch points."},
+        {'q': 'Sizewell', 'place': 'Sizewell Nuclear Power Station', 'photo': 'nuclear', 'big': "Sea Link will carry Sizewell's power too.", 'tone': 'nuclear',
+         'line': "Why build it now, years before Sizewell C? Because the wind is arriving first. And when Sizewell C opens, the same cable will help carry its power too."},
+        {'q': 'map', 'big': 'Suffolk is getting wind now, nuclear next, and a cable for both.', 'map': {'cables': ['sealink'], 'pins': [EA3, SIZEWELL], 'name': ''},
+         'line': "A big new power station needs big new cables. Suffolk is getting wind now, nuclear next, and a cable to carry both."},
+    ]
+    return {'id': 'story-suffolk', 'format': 'story', 'story': 'suffolk', 'cover': 'Why does Suffolk need a cable to Kent?',
+            'kicker_full': 'Deep dive', 'colour': 'wind', 'mapfuel': 'none', 'ask': 'Did you know this much power comes ashore in Suffolk?', 'scenes': scenes,
+            'caption': f"In {EA3_FIRST}, East Anglia Three, a new wind farm off Suffolk, sent its first power; its 95 turbines will make enough for over a million homes. "
+                       f"On the same coast, Sizewell B makes about {SIZEWELL_B_SHARE} of Britain's electricity and will now run until {SIZEWELL_B_UNTIL}, and Sizewell C is due to start making power from {SIZEWELL_C_FROM}. "
+                       f"With East Anglia Two due in {EA2_DUE}, more power is coming ashore than Suffolk's lines can carry. "
+                       f"So the grid is building Sea Link, a {SEA_LINK['gw']} GW cable from Suffolk to Kent, mostly under the sea, which gets round some of the grid's main pinch points. "
+                       f"It got the go-ahead in {SEA_LINK['approved']} and is due by {SEA_LINK['due']}. The wind is arriving first, and when Sizewell C opens, the same cable will help carry its power too."}
+
+
+DIGS = {'coal-to-ai': coal_to_ai, 'gas-backup': gas_backup, 'south-west': south_west, 'south-wales': south_wales, 'suffolk': suffolk}  # researched deep dives: each told once, at most one a week (the plan's "once a week" investigations)
 DIG_EVERY_DAYS = 6
 
 

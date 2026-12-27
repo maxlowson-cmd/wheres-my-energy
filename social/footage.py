@@ -401,13 +401,14 @@ def locator_frames(spot, secs, into, first, accent):
     if paths:  # a route fills the space between the title and the caption, its pins included
         fit = xy + [q for p in paths for q in p['xy']]
         x0, x1, y0, y1 = min(x for x, _ in fit), max(x for x, _ in fit), min(y for _, y in fit), max(y for _, y in fit)
-        k = min(880 / max(x1 - x0, .01), 600 / max(y1 - y0, .01), W / (2.4 * kx))
-        mid = min(max(880, 680 + (y1 - y0) * k / 2), 1200 - (y1 - y0) * k / 2)  # the route's top below the title (27 Dec render: Greenlink's Irish end sat under it), its foot above the caption
+        top = min((y for _, y in xy), default=y1)  # the highest pin: it and its name need to sit below the title, a full sentence of up
+        k = min(880 / max(x1 - x0, .01), 600 / max(y1 - y0, .01), W / (2.4 * kx), 500 / max(y1 - top, .01))  # to three lines (27 Dec renders: Greenlink's Irish end and Sea Link's Suffolk end sat under it)
+        mid = max(880, 690 + (y1 - y0) * k / 2 - (top - y0) * k)  # the route's middle at y 880 unless that puts the highest pin above y 690
         cx, cy = (x0 + x1) / 2, (y0 + y1) / 2 + (H * .52 - mid) / k
         near = (cx - W / 2 / k, cy - H * .31 / k, cx + W / 2 / k, cy + H * .31 / k)
     elif xy:
         px, py = sum(x for x, _ in xy) / len(xy), sum(y for _, y in xy) / len(xy)
-        span = max(6.5 * kx, (max(x for x, _ in xy) - min(x for x, _ in xy)) * 1.6, (max(y for _, y in xy) - min(y for _, y in xy)) * 1.6 * W / H / .62)  # the close view: wide enough for every pin, and the coast stays in shot
+        span = max(spot.get('span', 6.5) * kx, (max(x for x, _ in xy) - min(x for x, _ in xy)) * 1.6, (max(y for _, y in xy) - min(y for _, y in xy)) * 1.6 * W / H / .62)  # the close view: wide enough for every pin, and the coast stays in shot ('span', degrees of longitude, closer for pins near each other)
         near = (px - span / 2, py - span * H / W / 2, px + span / 2, py + span * H / W / 2)
     dots = [((q['lon'] * kx, -q['lat']), colour_of(q, accent)) for q in spot.get('dots', ())]  # many places, unnamed: they light up one by one
     n = round(secs * FPS)

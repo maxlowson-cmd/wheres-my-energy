@@ -49,6 +49,13 @@ CABLES = {
     'greenlink': {'name': 'Greenlink', 'sea': [1, 7], 'label_at': [51.70, -6.05],
                   'points': [[51.683, -4.998], [51.653, -5.065], [51.630, -5.250], [51.680, -5.600], [51.850, -6.100],
                              [52.050, -6.550], [52.140, -6.750], [52.178, -6.829], [52.316, -6.987]]},
+    # Saxmundham, Suffolk to Minster, Kent: 2 GW, 138 km "most of it offshore", ashore between Aldeburgh and Thorpeness and
+    # at Pegwell Bay; consented 30 Oct 2026, building from early 2027, complete by 2031 (National Grid's Sea Link pages).
+    # The seabed path keeps east of Orford Ness and the Naze, and goes round North Foreland; Pegwell Bay sits on our map's
+    # simplified coast, which leaves the bay out.
+    'sealink': {'name': 'Sea Link', 'sea': [1, 9], 'label_at': [51.80, 2.05],
+                'points': [[52.200, 1.495], [52.172, 1.614], [52.13, 1.72], [51.98, 1.78], [51.80, 1.72], [51.62, 1.66],
+                           [51.47, 1.60], [51.37, 1.53], [51.325, 1.47], [51.318, 1.426], [51.329, 1.330]]},
     # Blyth, Northumberland to Kvilldal, Norway: 1.4 GW since 2021, ashore at Bucca headland by Cambois, then up the Suldal
     # fjords, through a tunnel to Lake Suldalsvatnet and across it to Kvilldal (Wikipedia "North Sea Link")
     'nsl': {'name': 'North Sea Link', 'sea': [1, 7], 'label_at': [56.4, 4.6],

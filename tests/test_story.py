@@ -213,9 +213,13 @@ class DeepDive(unittest.TestCase):
             self.assertEqual(story.dig([posted(30, 'reel|story|story:coal-to-ai')])['story'], 'gas-backup', 'the next one, never the same twice')
             two = [posted(30, 'reel|story|story:coal-to-ai'), posted(20, 'reel|story|story:gas-backup')]
             self.assertEqual(story.dig(two)['story'], 'south-west')
-            three = two + [posted(10, 'reel|story|story:south-west')]
-            self.assertEqual(story.dig(three)['story'], 'south-wales', "Max's card, 27 Dec: South Wales next, then Suffolk, then Anglesey")
-            self.assertIsNone(story.dig(three + [posted(8, 'reel|story|story:south-wales')]), 'all told')
+            told = two + [posted(10, 'reel|story|story:south-west')]
+            for nxt in ('south-wales', 'suffolk'):  # Max's card, 27 Dec: South Wales next, then Suffolk, then Anglesey, one a week
+                self.assertEqual(story.dig(told)['story'], nxt)
+                told = [dict(p, posted=p['posted'] - 7 * 86400000) for p in told] + [posted(0, f'reel|story|story:{nxt}')]
+                self.assertIsNone(story.dig(told), 'one a week')
+                told = [dict(p, posted=p['posted'] - 7 * 86400000) for p in told]
+            self.assertIsNone(story.dig(told), 'all told')
 
     def test_south_west_comes_from_our_lists(self):  # Max, 27 Dec: new cables and substations, where they aren't, and why
         G = json.loads((ROOT / 'data' / 'future_grid.json').read_text(encoding='utf8'))
@@ -288,6 +292,34 @@ class DeepDive(unittest.TestCase):
         self.assertEqual([[p['lat'], p['lon']] for p in link['pins']], [R['points'][0], R['points'][-1]])
         self.assertEqual({p['fuel'] for p in link['pins']}, {'none'}, 'cable ends make no power')
         self.assertNotIn('link', link, 'no straight lines for cables')
+
+    def test_suffolk_answers_the_hinkley_question(self):  # Max, 27 Dec: "they don't need undersea cables if they have hinkley point C"
+        t = story.suffolk()
+        said = ' '.join(s['line'] for s in t['scenes'])
+        self.assertEqual((t['format'], t['story'], t['kicker_full']), ('story', 'suffolk', 'Deep dive'))
+        self.assertIn('Why under the sea?', said, 'why it is done this way')
+        self.assertIn('Why build it now, years before Sizewell C? Because the wind is arriving first.', said, 'and why in this order (Max, 27 Dec)')
+        self.assertIn('the same cable will help carry its power too', said, 'a big new power station needs cables too')
+        self.assertTrue(t['scenes'][-1]['line'].endswith('a cable to carry both.'), 'it ends on what is being built')
+        for word in ('government', 'minister', 'blame', 'failed', 'scandal', 'neso', 'elexon', 'national grid', 'friston'):
+            self.assertNotIn(word, (said + t['caption']).lower())
+        for s in t['scenes']:
+            self.assertTrue(s['q'] and s['line'] and s['big'])
+            self.assertNotIn('clips', s)
+            self.assertTrue(s.get('map') or footage.scene_photo(s)[0], f"{s['q']}: a real photo of the place")
+            for p in (s.get('map') or {}).get('pins', []):
+                self.assertTrue(49.5 < p['lat'] < 61 and -8.7 < p['lon'] < 2.9, p)
+        kinds = ['map' if s.get('map') else 'photo' for s in t['scenes']]
+        self.assertFalse(any(kinds[i:i + 3] == ['map'] * 3 for i in range(len(kinds))), kinds)
+
+    def test_suffolk_maps(self):  # Sea Link on its real route between its converter stations; Sizewell in nuclear's colour
+        t = story.suffolk()
+        link = next(s['map'] for s in t['scenes'] if s.get('map', {}).get('named') == ['sealink'])
+        R = footage.routes()['cables']['sealink']
+        self.assertEqual([[p['lat'], p['lon']] for p in link['pins']], [R['points'][0], R['points'][-1]])
+        self.assertEqual({p['fuel'] for p in link['pins']}, {'none'}, 'cable ends make no power')
+        fuels = {p['name']: p['fuel'] for s in t['scenes'] for p in s.get('map', {}).get('pins', ())}
+        self.assertEqual((fuels['Sizewell'], fuels['East Anglia Three'], fuels['East Anglia Two']), ('nuclear', 'wind', 'wind'))
 
     def test_a_typical_photo_says_so(self):  # a floating wind farm off Scotland must never pass for one off Wales
         real, label = footage.scene_photo({'place': 'Pembroke'})
