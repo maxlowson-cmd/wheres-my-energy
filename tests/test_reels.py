@@ -569,6 +569,7 @@ class Approval(unittest.TestCase):
             self.assertTrue(agent.post_approved_reel('2026-12-08-pm-reel-201530'))
         self.assertIn('trial_params', sent[0][2])
         self.assertNotIn('trial_params', sent[1][2])
+        self.assertTrue(self.calls[1][1]['type'].endswith('|trial:0'), 'everyone can see it already, so the trial view check leaves it alone')
 
 
 class StoredCover(unittest.TestCase):
