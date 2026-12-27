@@ -147,6 +147,18 @@ class Places(unittest.TestCase):
         path, _ = footage.place_photo('Pembroke')
         self.assertFalse(path and path.name == 'st-pembroke.jpg')
 
+    def test_bars_grow_to_their_true_sizes(self):  # our own figures when no photo can show the thing (Anglesey, 27 Dec)
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            n = footage.bars_frames({'items': [['Big', 3260], ['Small', 470]], 'unit': 'MW'}, 2, d, 0, (154, 130, 214))
+            self.assertEqual(n, round(2 * footage.FPS))
+            last = Image.open(d / f'f{n - 1:04d}.jpg').convert('RGB')
+            def width(y):  # how far the purple bar reaches along a row
+                xs = [x for x in range(0, 1080, 2) if (lambda p: p[0] > 120 and p[2] > 180 and p[1] < 160)(last.getpixel((x, y)))]
+                return max(xs) - min(xs) if xs else 0
+            big, small = width(660 + 70 + 20), width(660 + 250 + 70 + 20)
+            self.assertAlmostEqual(small / big, 470 / 3260, delta=.03)
+
     def test_a_wide_photo_crops_around_what_its_of(self):  # 27 Dec: the middle of the Hywind photo is empty sea
         from PIL import ImageDraw
         img = Image.new('RGB', (1500, 1000), 'white')

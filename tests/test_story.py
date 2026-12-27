@@ -343,9 +343,16 @@ class DeepDive(unittest.TestCase):
         self.assertTrue(pts and all(53.1 < a < 53.5 and -4.6 < b < -4.0 for a, b in pts), 'the real Wylfa to Pentir line')
         for s in t['scenes']:
             self.assertTrue(s['q'] and s['line'] and s['big'])
-            self.assertTrue(s.get('map') or s.get('photo'), 'a typical photo to fall back on when the place has none')
-        kinds = ['map' if s.get('map') else 'photo' for s in t['scenes']]
+            self.assertTrue(s.get('map') or s.get('bars') or s.get('photo'), 'our own map or figures, or a typical photo to fall back on')
+        kinds = ['map' if s.get('map') else 'chart' if s.get('bars') else 'photo' for s in t['scenes']]
         self.assertFalse(any(kinds[i:i + 3] == ['map'] * 3 for i in range(len(kinds))), kinds)
+
+    def test_anglesey_shows_how_small_a_small_reactor_is(self):  # 27 Dec: no free photo shows a working one, and a big reactor won't do
+        s = next(s for s in story.anglesey()['scenes'] if s.get('bars'))
+        self.assertEqual(s['bars']['items'], [['Hinkley Point C', 3260], ['One small reactor at Wylfa', 470]])
+        self.assertEqual((s['bars']['unit'], s['tone']), ('MW', 'nuclear'))
+        self.assertNotIn('place', s, 'no stand-in photo of a big reactor under the small reactors title')
+        self.assertIn('Why small?', s['line'])
 
     def test_a_typical_photo_says_so(self):  # a floating wind farm off Scotland must never pass for one off Wales
         real, label = footage.scene_photo({'place': 'Wylfa'})

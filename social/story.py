@@ -555,6 +555,8 @@ PENTIR = {'lat': 53.189, 'lon': -4.157, 'name': 'Pentir', 'fuel': 'none'}  # the
 NEWYDD_DROPPED = 2020  # Hitachi "scrapped these plans in 2020" for Wylfa Newydd, a big new plant (Senedd Research)
 SMR_CHOSEN, SMR_SIGNED = 'November 2025', 'April 2026'  # Wylfa chosen for the UK's first SMRs, "3 SMR units" at first (the government, 13 Nov 2025); Rolls-Royce SMR and Great British Energy - Nuclear signed the contract for three 470 MW units (World Nuclear News, 13 Apr 2026)
 SMR_HOMES = 'around 3 million'  # "power for the equivalent of around 3 million homes", "supplying power to the grid from the mid-2030s"; SMRs are "smaller and quicker to build than some traditional nuclear power stations", with "a high level of factory build" (the government, 13 Nov 2025)
+SMR_MW, HINKLEY_C_MW = 470, 3260  # one Rolls-Royce SMR unit, "three 470 MW units" (World Nuclear News, 13 Apr 2026); Hinkley Point C,
+# two EPR units of 1,630 MW, "3.2GW" (EDF). No free photo shows a working small reactor, so the dive draws this instead.
 NORTH_WALES_WIND = .543  # wind's share of North Wales and Merseyside's electricity over the 52 weeks to 27 Dec 2026 (gas 17.3%), from the regional mix our area pages show
 
 
@@ -573,7 +575,8 @@ def anglesey():
          'line': f"But Wylfa's big power line, across to Pentir near Bangor, is still standing. A plan for a giant new nuclear plant there was dropped in {NEWYDD_DROPPED}."},
         {'q': 'map', 'big': f"Wylfa was chosen for Britain's first small reactors in {SMR_CHOSEN.split()[-1]}", 'tone': 'nuclear', 'map': {'paths': line, 'osm': True, 'still': True, 'pins': [nuclear], 'name': ''},
          'line': f"Then, in {SMR_CHOSEN}, Wylfa was chosen for Britain's first small modular reactors. In {SMR_SIGNED}, Rolls-Royce signed up to build three of them."},
-        {'q': 'Hinkley Point C', 'place': 'Hinkley Point C', 'photo': 'nuclear', 'big': 'Small reactors are meant to be quicker to build', 'tone': 'nuclear',
+        {'q': 'chart', 'big': 'Small reactors are meant to be quicker to build', 'tone': 'nuclear',
+         'bars': {'items': [['Hinkley Point C', HINKLEY_C_MW], ['One small reactor at Wylfa', SMR_MW]], 'unit': 'MW', 'note': 'Megawatts of power each one can make'},
          'line': "Why small? Giant plants like Hinkley Point C take many years to build. Small reactors are made largely in factories, so they're meant to be quicker."},
         {'q': 'map', 'big': "Wylfa's small reactors are due in the mid-2030s", 'tone': 'nuclear', 'map': {'pins': [nuclear], 'name': ''},
          'line': f"The first three are due to send power to the grid from the mid 2030s, enough for the equivalent of {SMR_HOMES} homes. Anglesey's nuclear story is starting again."},
