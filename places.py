@@ -356,7 +356,7 @@ def named(name, href):
 
 def postcode_form(example):
     return f"""<form class="pc" action="/" method="get"><label class="small" for="pc" style="flex-basis:100%">See what's powering your area now</label>
-<input id="pc" name="pc" placeholder="Town or postcode, e.g. {esc(example)}" autocomplete="address-level2" required><button type="submit">Show me</button></form>"""
+<input id="pc" name="pc" placeholder="Town or postcode, e.g. {esc(example)}" autocomplete="address-level2" data-suggest required><button type="submit">Show me</button></form><script defer src="/suggest.js"></script>"""
 
 
 def build(snapshot, geo, lookup, site, icons, facts, links=None):

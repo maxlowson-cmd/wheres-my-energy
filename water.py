@@ -185,7 +185,7 @@ JS = """<script>""" + stations.WHEEL_JS + """
   function search(raw) {
     err.hidden = true; if (raw.replace(/[^a-z0-9]/gi, '').length < 2) return fail('Type a town or a postcode, like Leeds or LS1.');
     var me = ++turn, code = district(raw), btn = form.querySelector('button'); btn.disabled = true;
-    Promise.all([get(), code ? { code: code, label: code } : town(raw)]).then(function (v) {
+    Promise.all([get(), input.dataset.label === raw && input.dataset.outcode ? { code: input.dataset.outcode, label: raw } : code ? { code: code, label: code } : town(raw)]).then(function (v) {
       if (me !== turn) return;
       var x = v[1] && find(v[0], v[1].code);
       return (x || !v[1] || /^BT/.test(v[1].code) ? Promise.resolve(x) : nearest(v[0], v[1].code)).then(function (x) {
@@ -531,9 +531,9 @@ def build(site, icons, modified):
     up = sum(p['full'] > p['was'] for p in risen)
     emptiest, notes = how_full(ls, today, d)
     form = ('<form class="pc card" id="wform"><label for="pc" style="flex-basis:100%;font-weight:700">Search your town or postcode</label>'
-            '<input id="pc" name="pc" placeholder="e.g. Leeds or LS1" autocomplete="address-level2" enterkeyhint="search"><button type="submit">Show me</button>'
+            '<input id="pc" name="pc" placeholder="e.g. Leeds or LS1" autocomplete="address-level2" enterkeyhint="search" data-suggest><button type="submit">Show me</button>'
             '<p class="werr" id="werr" role="alert" style="flex-basis:100%" hidden></p>'
-            '<button type="button" id="wex" style="background:none;color:var(--brand);padding:4px 0">Or try Buckingham Palace</button></form>')
+            '<button type="button" id="wex" style="background:none;color:var(--brand);padding:4px 0">Or try Buckingham Palace</button></form>' + '<script defer src="/suggest.js"></script>')
     key = (f'<p class="mapnote wkey">' + ' '.join(f'<span><i style="background:{c}"></i>{t}</span>' for _, c, t in LEVELS) + f' <span><i style="background:{NO_LEVEL}"></i>Level unknown</span> ' + f'<span><i class="l" style="color:{PIPE}"></i>Big pipe</span> '
            '<span><i style="background:#06704b"></i>Your supply area</span> Diamond = borehole near your search. Bigger dot = holds more water. Map &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>')
     js = JS.replace('__COL__', json.dumps(COLOURS)).replace('__NAME__', json.dumps(NAMES)).replace('__PIPE__', PIPE).replace('__LEV__', json.dumps([[a, c] for a, c, _ in LEVELS])).replace('__NO__', NO_LEVEL).replace('__DEEP__', json.dumps(DEEP))
