@@ -154,13 +154,19 @@ JS = """<script>""" + stations.WHEEL_JS + """
     return (m || t.match(/^([A-Z]{1,2}\\d[A-Z\\d]?)(\\s*\\d[A-Z]?)?$/) || [])[1];
   }
   function find(d, code) { return d.districts[code] || d.districts[code.replace(/[A-Z]$/, '')]; }
+  /* a town, with its county if typed (Melbourne, Derbyshire). Towns that share a name are labelled with their county, so people can see which one we found */
   function town(raw) {
-    var name = raw.split(',')[0].trim(), norm = function (x) { return (x || '').toLowerCase().replace(/[^a-z]/g, ''); }, rank = { City: 0, Town: 1, 'Suburban Area': 2, Village: 3, Hamlet: 4 };
+    var parts = raw.split(','), name = parts[0].trim(), norm = function (x) { return (x || '').toLowerCase().replace(/[^a-z]/g, ''); }, hint = norm(parts.slice(1).join(' ')), rank = { City: 0, Town: 1, 'Suburban Area': 2, Village: 3, Hamlet: 4 };
+    var called = function (p) { return norm(p.name_2) === norm(name) && norm(p.name_1) !== norm(name) ? p.name_2 : p.name_1; };
+    var county = function (p) { return [p.county_unitary, p.district_borough, p.region].filter(function (w) { return w && norm(w).indexOf(norm(called(p))) < 0; })[0] || ''; };
+    var fits = function (p) { return !!hint && [p.county_unitary, p.district_borough, p.region, p.name_2].some(function (w) { w = norm(w); return !!w && (w.indexOf(hint) >= 0 || hint.indexOf(w) >= 0); }); };
     return fetch('https://api.postcodes.io/places?q=' + encodeURIComponent(name) + '&limit=30').then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
       var exact = function (p) { return norm(p.name_1) === norm(name) || norm(p.name_2) === norm(name); };
       var all = (j.result || []).filter(function (p) { return p.outcode && p.country !== 'Northern Ireland'; });
-      all.sort(function (a, b) { return exact(b) - exact(a) || (rank[a.local_type] == null ? 9 : rank[a.local_type]) - (rank[b.local_type] == null ? 9 : rank[b.local_type]); });
-      return all[0] && { code: all[0].outcode.toUpperCase(), label: all[0].name_1 };
+      all.sort(function (a, b) { return fits(b) - fits(a) || exact(b) - exact(a) || (rank[a.local_type] == null ? 9 : rank[a.local_type]) - (rank[b.local_type] == null ? 9 : rank[b.local_type]); });
+      var r = function (q) { return rank[q.local_type] == null ? 9 : rank[q.local_type]; };
+      var p = all[0], twins = p && all.filter(function (q) { return q !== p && exact(q) && r(q) <= r(p) && county(q) !== county(p); }).length;
+      return p && { code: p.outcode.toUpperCase(), label: called(p) + ((twins || fits(p)) && county(p) ? ', ' + county(p) : '') };
     });
   }
   function fail(text) { err.textContent = text; err.hidden = false; res.hidden = true; }

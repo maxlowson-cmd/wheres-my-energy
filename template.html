@@ -864,17 +864,23 @@
 
   /* a town or area name, like Leeds or Brixton: find its postcode district. Only the name is sent, to postcodes.io */
   async function findPlace(raw) {
-    const name = raw.split(',')[0].trim(), norm = (x) => x.toLowerCase().replace(/[^a-z]/g, '');
+    /* a county typed after a comma (Melbourne, Derbyshire) picks that one; towns that share a name are labelled with their county */
+    const parts = raw.split(','), name = parts[0].trim(), norm = (x) => (x || '').toLowerCase().replace(/[^a-z]/g, ''), hint = norm(parts.slice(1).join(' '));
     if (norm(name).length < 2) return { none: true };
     const rank = { City: 0, Town: 1, 'Suburban Area': 2, Village: 3, Hamlet: 4, 'Other Settlement': 5 };
+    const called = (p) => (norm(p.name_2) === norm(name) && norm(p.name_1) !== norm(name) ? p.name_2 : p.name_1);
+    const county = (p) => [p.county_unitary, p.district_borough, p.region].find((w) => w && !norm(w).includes(norm(called(p)))) || '';
+    const fits = (p) => !!hint && [p.county_unitary, p.district_borough, p.region, p.name_2].some((w) => { w = norm(w); return !!w && (w.includes(hint) || hint.includes(w)); });
     try {
       const r = await fetch(`https://api.postcodes.io/places?q=${encodeURIComponent(name)}&limit=30`);
       if (!r.ok) return {};
       const all = ((await r.json()).result || []).filter((p) => p.outcode && p.country !== 'Northern Ireland');
       const exact = (p) => norm(p.name_1) === norm(name) || norm(p.name_2 || '') === norm(name);
-      all.sort((x, y) => exact(y) - exact(x) || (rank[x.local_type] ?? 9) - (rank[y.local_type] ?? 9));
+      all.sort((x, y) => fits(y) - fits(x) || exact(y) - exact(x) || (rank[x.local_type] ?? 9) - (rank[y.local_type] ?? 9));
       const p = all[0];
-      return p ? { outward: p.outcode.toUpperCase(), label: p.name_1 } : { none: true };
+      if (!p) return { none: true };
+      const tier = (q) => rank[q.local_type] ?? 9, twins = all.some((q) => q !== p && exact(q) && tier(q) <= tier(p) && county(q) !== county(p));
+      return { outward: p.outcode.toUpperCase(), label: called(p) + ((twins || fits(p)) && county(p) ? `, ${county(p)}` : '') };
     } catch (e) { return {}; }
   }
 
