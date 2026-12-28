@@ -1390,7 +1390,14 @@ def footage_reel(work, ff, history, url=None):
         return None
 
 
-COVER_FUELS = {'gas': 'gas', 'wind': 'offshore', 'solar': 'solar', 'nuclear': 'nuclear', 'hydro': 'hydro', 'biomass': 'biomass', 'imports': 'interconnector', 'other': 'battery'}
+# Cover photos and colours follow what the Reel is about. Max, 28 Dec 2026: "seems to be using very similar cover photos": every
+# Reel from the page was read as being about 'green' (its 'top' is a region, not a fuel), so covers took turns between the same
+# mint card and the same pylon photos.
+COVER_FUELS = {'gas': ['gas', 'gas_import'], 'wind': ['offshore', 'onshore'], 'solar': ['solar'], 'nuclear': ['nuclear'], 'hydro': ['hydro'],
+               'biomass': ['biomass'], 'imports': ['interconnector', 'pylons'], 'battery': ['battery'], 'other': ['battery']}
+COVER_TURNS = ['offshore', 'solar', 'hydro', 'onshore', 'battery', 'pylons']  # photos a cover takes in turn when its Reel is about no one fuel
+CARD_TURNS = ['green', 'wind', 'solar', 'hydro', 'nuclear', 'imports']  # and card colours, likewise (never coal's near-black)
+FUEL_WORD = re.compile(r'\b(wind|solar|nuclear|hydro|gas|batter(?:y|ies)|imports?|biomass)\b', re.I)
 HEADLINE = """Write the cover headline for an Instagram Reel from a British account about where electricity comes from. It shows on the profile grid, so it must make a stranger tap. 3 to 6 words, at most 34 characters. Plain British English, no hashtags, no emoji, no full stop, no quotation marks. Use only facts and numbers that appear in the Reel's lines; never invent one. Don't start with a date or a day. Make it about what's surprising, not a label (good: "Wind just beat gas by miles"; bad: "Wind share on Saturday")."""
 
 
@@ -1429,6 +1436,43 @@ def reel_headline(info):
     return stand_in_headline(info)
 
 
+def cover_fuel(info, headline):
+    """The fuel a Reel is about, for its cover: its own colour when that's a fuel, else the first fuel its headline names, else
+    the page's focus. None for a Reel about Britain's power as a whole."""
+    own = str(info.get('colour') or '').lower()
+    if own and own != 'green':
+        return own
+    word = FUEL_WORD.search(headline or '')
+    if word:
+        w = word.group(1).lower()
+        return 'battery' if w.startswith('batter') else 'imports' if w.startswith('import') else w
+    return info.get('focus') or None
+
+
+def last_cover(history, kind):
+    """What the latest Reel cover of that kind ('card' or 'photo') used: its colour or photo tag, from the log; '' if none says."""
+    for r in history:  # newest first
+        m = re.search(r'\|cover:(card|photo)-([a-z_]+)', str(r.get('type', '')))
+        if m and m.group(1) == kind:
+            return m.group(2)
+    return ''
+
+
+def cover_look(info, headline, n, history=()):
+    """(photo tags, card colour) for the n-th Reel's cover. Photos and cards take turns (even n a photo). Both follow the fuel the
+    Reel is about; otherwise each turns through its own list. Either way a cover never repeats the colour or the photo subject of
+    the last cover of its kind, so the grid never shows two blue cards or two wind farms one after the other."""
+    fuel, turn = cover_fuel(info, headline), n // 2
+    tags = list(COVER_FUELS.get(fuel) or [COVER_TURNS[turn % len(COVER_TURNS)]])
+    last = last_cover(history, 'photo')
+    if last in tags:
+        tags = [t for t in tags if t != last] or [COVER_TURNS[(COVER_TURNS.index(last) + 1) % len(COVER_TURNS)] if last in COVER_TURNS else COVER_TURNS[0]]
+    colour = fuel if fuel in ('wind', 'solar', 'nuclear', 'hydro', 'gas', 'imports', 'biomass') else CARD_TURNS[turn % len(CARD_TURNS)]
+    if colour == last_cover(history, 'card'):  # a Reel about a fuel keeps its meaning: our green, not another fuel's colour
+        colour = 'green' if fuel and colour == fuel else CARD_TURNS[(CARD_TURNS.index(colour) + 1) % len(CARD_TURNS)] if colour in CARD_TURNS else 'green'
+    return tags, colour
+
+
 def reel_cover(info, history, work):
     """JPEG bytes for the Reel's cover: a headline over a video frame or photo, or on a bold colour card, taking turns so the
     grid never shows the same cover twice in a row. None if it can't be drawn (Instagram then uses a frame of the video)."""
@@ -1436,14 +1480,17 @@ def reel_cover(info, history, work):
         import cover
         n = sum(1 for r in history if str(r.get('type', '')).startswith('reel'))
         headline = reel_headline(info)
-        fuel = info.get('colour') or str(info.get('top') or 'green').lower()
-        bg = info.pop('cover_frame', None)
+        tags, colour = cover_look(info, headline, n, history)
+        bg, photo = info.pop('cover_frame', None), None
         if bg is None and n % 2 == 0:
-            pool = [p for p in PHOTOS if p['tag'] == COVER_FUELS.get(fuel, 'pylons')]
+            pool = [p for p in PHOTOS if p['tag'] in tags]
             if pool:
-                f = pathlib.Path(__file__).resolve().parent / 'photos' / pool[n % len(pool)]['file']
+                photo = pool[(n // 2) % len(pool)]
+                f = pathlib.Path(__file__).resolve().parent / 'photos' / photo['file']
                 bg = f if f.exists() else None
-        data = cover.make(headline, bg, fuel, info.get('kicker', ''), seed=n)
+        told = {}
+        data = cover.make(headline, bg, colour, info.get('kicker', ''), seed=n, told=told)
+        info['cover_look'] = f'card-{colour}' if told.get('card') else f"photo-{photo['tag']}" if photo and bg else 'frame'  # logged, so the next cover differs
         (work / 'cover.jpg').write_bytes(data)
         info['headline'] = headline
         return data
@@ -1536,7 +1583,7 @@ def reel_post(today, slot, history=()):
         print('reel not posted:', str(e)[:300])
         relay_soft('telegram', text='Reel turned down by Instagram, posting a normal post.')
         return False
-    relay_soft('log', media_id=media, day=today, type=f"reel|{info['format']}|subj:regions|slot:{slot}" + (f"|hook:{info['format']}-{info['hook']}|hookstyle:{info.get('hookStyle')}" if info.get('hook') else '') + (f"|topic:{info['topic']}" if info.get('topic') else '') + (f"|story:{info['story']}" if info.get('story') else '') + ('' if trial else '|trial:0') + (f"|series:{info['series']}" if info.get('series') else '') + (f"|region:{info['region']}" if info.get('region') else '') + (f"|fuel:{info['focus']}" if info.get('focus') else '') + (f"|clips:{','.join(info['clips'])}" if info.get('clips') else '') + (f"|voice:{info['voice_name']}" if info.get('voice_name') else '') + ('|cover:headline' if cover_url else ''), caption=caption, novelty=0.5)
+    relay_soft('log', media_id=media, day=today, type=f"reel|{info['format']}|subj:regions|slot:{slot}" + (f"|hook:{info['format']}-{info['hook']}|hookstyle:{info.get('hookStyle')}" if info.get('hook') else '') + (f"|topic:{info['topic']}" if info.get('topic') else '') + (f"|story:{info['story']}" if info.get('story') else '') + ('' if trial else '|trial:0') + (f"|series:{info['series']}" if info.get('series') else '') + (f"|region:{info['region']}" if info.get('region') else '') + (f"|fuel:{info['focus']}" if info.get('focus') else '') + (f"|clips:{','.join(info['clips'])}" if info.get('clips') else '') + (f"|voice:{info['voice_name']}" if info.get('voice_name') else '') + (f"|cover:{info.get('cover_look') or 'headline'}" if cover_url else ''), caption=caption, novelty=0.5)
     relay_soft('telegram', text=f"Reel posted ({info['format']}): {short(caption.split(chr(10))[0], 60)}")
     print('posted reel', media)
     return True

@@ -42,14 +42,14 @@ def wrap(draw, text, fnt, width):
 
 
 def fit(draw, text, width, most=4, big=170, small=84):
-    """The biggest headline size at which the words fit in `most` lines."""
-    for size in range(big, small - 1, -6):
+    """The biggest headline size at which the words fit in `most` lines. It never drops a word: when even `small` is too big it
+    goes smaller still, and at worst takes an extra line, because a cut title reads worse than a small one (Max, 27 Dec)."""
+    for size in list(range(big, small - 1, -6)) + list(range(small - 6, max(small // 2, 24) - 1, -6)):
         f = font(size)
         lines = wrap(draw, text, f, width)
         if len(lines) <= most and all(draw.textlength(l, font=f) <= width for l in lines):
             return f, lines
-    f = font(small)
-    return f, wrap(draw, text, f, width)[:most]
+    return f, lines
 
 
 def fill(img, fx=.5):
@@ -84,14 +84,17 @@ def shade_words(img, d, f, lines, lh, top, kicker, bar, hand, pad=96):
     return Image.composite(black, img, shadow.filter(ImageFilter.GaussianBlur(9)))
 
 
-def make(headline, background=None, colour='green', kicker='', seed=0):
+def make(headline, background=None, colour='green', kicker='', seed=0, told=None):
     """headline: 3-6 words. background: a photo or video frame (path or PIL image), or None for a bold colour card.
-    colour: a fuel name (or 'green') for the highlight bar / card. kicker: a small label above the headline."""
+    colour: a fuel name (or 'green') for the highlight bar / card. kicker: a small label above the headline.
+    told: a dict that gets 'card': True when the cover came out as a colour card (no background, or one too dark to use)."""
     rnd = random.Random(seed)
     accent = FUEL.get(colour, FUEL['green'])
     if background is not None:
         img = fill(background if isinstance(background, Image.Image) else Image.open(background))
         background = None if too_dark(img) else background
+    if told is not None:
+        told['card'] = background is None
     if background is not None:
         img = ImageEnhance.Color(img).enhance(1.08)
         ink = INK

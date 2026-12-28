@@ -22,6 +22,15 @@ class Stories(unittest.TestCase):
                     self.assertNotIn('gigawatts battery', line)  # 'a 1.2 gigawatt battery'
                 self.assertNotIn('postcode', st['caption'].lower())
 
+    def test_each_cover_says_something_the_label_doesnt(self):  # Max, 28 Dec: covers read "JUST SWITCHED ON / Just switched on"
+        for name, fn in coming.SERIES.items():
+            st = fn(()) if name != 'coming' else fn((), 'East Midlands')
+            with self.subTest(name):
+                self.assertNotEqual(st['headline'].lower(), st['kicker'].lower())
+                self.assertLessEqual(len(st['headline']), 40, st['headline'])
+                if name != 'coming':
+                    self.assertRegex(st['headline'], r'\d', 'a number from the Reel itself')
+
     def test_regions_take_turns(self):
         first = coming.pick_region([])
         self.assertNotEqual(coming.pick_region([{'type': f'reel|coming|region:{first}', 'posted': 1}]), first)
