@@ -313,6 +313,11 @@
   @media (max-width: 360px) { .nav #next { font-size: 1rem; padding-inline: .6rem; } .nav { gap: .5rem; } }
   /* and the first result leans aside once, so the edge of the next one shows */
   @media (prefers-reduced-motion: no-preference) { .deck.peek .card { animation: peek 1.1s ease-in-out 1.4s; } @keyframes peek { 35%, 55% { transform: translateX(-3.5rem); } } .deck.peek .card + .card { border-left: 1px solid var(--line); } }
+  .ladder ol { display: flex; gap: 3px; margin: 0; padding: 1.5rem 0 0; list-style: none; }
+  .ladder li { position: relative; flex: 1; height: 1.5rem; border-radius: 4px; box-sizing: border-box; border: 1px solid var(--line); background: color-mix(in srgb, var(--go) var(--s), var(--panel)); }
+  .ladder li.me { outline: 3px solid var(--ink); outline-offset: 1px; z-index: 1; } .ladder li b { position: absolute; bottom: calc(100% + .4rem); left: 50%; transform: translateX(-50%); font-size: .85rem; line-height: 1; }
+  .ladder p { display: flex; justify-content: space-between; margin: .4rem 0 0; font-size: .85rem; color: var(--muted); }
+  .byfuel { display: grid; gap: .7rem; padding-top: .6rem; } .byfuel > * { margin: 0; }
   .stamp { margin: 0; font-size: .85rem; color: var(--muted); }
 
   /* a new answer is unveiled by a soft sweep, left to right, rather than swapped in */
@@ -531,8 +536,8 @@
     </dialog>
 
     <div class="seg wide gbfloat" id="gbFloat" role="group" aria-label="What to show for Britain">
-      <button type="button" data-view="stations" aria-pressed="true">Power stations</button>
-      <button type="button" data-view="regions" aria-pressed="false">Regions</button>
+      <button type="button" data-view="regions" aria-pressed="true">Regions</button>
+      <button type="button" data-view="stations" aria-pressed="false">Power stations</button>
     </div>
     <nav class="route" id="route" aria-label="Your power's journey"><ol id="routeStops"></ol><p class="sr" id="routeLeft" aria-live="polite"></p></nav>
     <div class="deck" id="deck" tabindex="0" aria-label="Your results, swipe for more">
@@ -568,21 +573,12 @@
         </section>
       </article>
 
-      <article class="card" id="gasCard" data-name="Your gas">
-        <h2 id="gasHead"></h2>
-        <div class="seg gastabs" id="gasTabs" role="group" aria-label="Where your gas came from"></div>
-        <div id="gasMap"></div>
-        <ol class="journey" id="gasSteps"></ol>
-        <details class="fold"><summary>More about this route</summary><p class="note" id="gasMore"></p><p class="note">An estimate: gas mixes in the pipes. <span id="gasTime"></span></p></details>
-        <p class="note">Pipelines &copy; OpenStreetMap contributors</p>
-      </article>
-
       <article class="card" data-name="Britain">
         <div class="seg wide" id="gbView" role="group" aria-label="What to show for Britain">
-          <button type="button" data-view="stations" aria-pressed="true">Power stations</button>
-          <button type="button" data-view="regions" aria-pressed="false">Regions</button>
+          <button type="button" data-view="regions" aria-pressed="true">Regions</button>
+          <button type="button" data-view="stations" aria-pressed="false">Power stations</button>
         </div>
-        <div class="gbpane" id="paneStations">
+        <div class="gbpane" id="paneStations" hidden>
         <h2>Britain's biggest source right now is <em id="gbFuel"></em>.</h2>
         <div class="strip thin" id="gbStrip"></div>
         <ul class="legend" id="gbLegend"></ul>
@@ -605,11 +601,15 @@
           </div>
         </div>
         </div>
-        <div class="gbpane" id="paneRegions" hidden>
+        <div class="gbpane" id="paneRegions">
+        <h2 id="rankHead"></h2>
+        <div class="ladder" id="ladder" aria-hidden="true"></div>
         <div class="regionwrap">
           <!--REGIONS_SVG-->
           <div class="side">
-            <h2 id="regionLine"></h2>
+            <p class="note" id="rankPick" role="status"></p>
+            <details class="fold" id="byFuel"><summary>Compare by fuel</summary><div class="byfuel">
+            <h3 id="regionLine"></h3>
             <div class="seg wide" role="group" aria-label="Time period">
               <button type="button" data-period="now" aria-pressed="true">Right now</button>
               <button type="button" data-period="year" aria-pressed="false">Last 12 months</button>
@@ -621,9 +621,19 @@
               <button type="button" data-metric="imports" aria-pressed="false"><span>Imports</span><strong id="stat-imports"></strong></button>
             </div>
             <p class="note">Tap a region to see its split. Renewable includes biomass.</p>
+            </div></details>
           </div>
         </div>
         </div>
+      </article>
+
+      <article class="card" id="gasCard" data-name="Your gas">
+        <h2 id="gasHead"></h2>
+        <div class="seg gastabs" id="gasTabs" role="group" aria-label="Where your gas came from"></div>
+        <div id="gasMap"></div>
+        <ol class="journey" id="gasSteps"></ol>
+        <details class="fold"><summary>More about this route</summary><p class="note" id="gasMore"></p><p class="note">An estimate: gas mixes in the pipes. <span id="gasTime"></span></p></details>
+        <p class="note">Pipelines &copy; OpenStreetMap contributors</p>
       </article>
 
       <article class="card" data-name="The world">
@@ -1301,7 +1311,7 @@
       + `<circle class="node" cx="${GX}" cy="${GY}" r="16"/><g class="glyph" transform="translate(${GX - 12} ${GY - 12})"><path d="M12 2 6 22M12 2l6 20M8.5 9h7M7 15h10M4 9h16"/></g><text x="${GX}" y="${GY + 32}" text-anchor="middle">The grid</text>`
       + `<circle class="node" cx="${RX}" cy="${GY}" r="11"/><text x="${RX}" y="${GY + 28}" text-anchor="middle">${esc(area)}</text>`
       + `<circle class="node" cx="${HX}" cy="${GY}" r="18"/><g class="glyph" transform="translate(${HX - 12} ${GY - 13})"><path d="M3 11 12 4l9 7M5 10v10h14V10M10 20v-6h4v6"/></g><text x="${HX}" y="${GY + 34}" text-anchor="middle">Your home</text>`;
-    $('tripGo').setAttribute('aria-label', 'See how your power gets from the power station to your home');
+    $('tripGo').setAttribute('aria-label', 'Your power, from the power station to your home. Next: how that compares');
   }
   $('tripGo').addEventListener('click', () => { countEvent('step', 'tap-journey'); go(Math.min(1, cards.length - 1)); });
   function drawDay(f, w, flat) {
@@ -1356,6 +1366,7 @@
     return Object.fromEntries(row.map((p, i) => [SNAPSHOT.fuels[i], p]));
   }
   function drawDetail() {
+    drawRank();
     const id = region.focus;
     const mix = regionMix(id);
     $('regionLine').textContent = id === GB ? 'Great Britain' : NAMES[id];
@@ -1368,17 +1379,33 @@
     const mix = regionMix(id);
     return METRICS[region.metric][1].reduce((a, k) => a + (mix[k] || 0), 0);
   }
+  /* the map opens as a league table: 1 is the cleanest region right now. "Compare by fuel" turns it into shares of each fuel */
+  const ranked = () => !$('byFuel').open && !!regionRank(region.mine);
+  function drawRank() {
+    const on = ranked(), r = on && regionRank(region.mine);
+    $('rankHead').hidden = $('ladder').hidden = $('rankPick').hidden = !on;
+    if (!on) return;
+    /* every region in a row, cleanest first, so "you" shows without scrolling down the map */
+    const order = Object.keys(NAMES).map((id) => ({ id: Number(id), at: regionRank(id) })).filter((x) => x.at).sort((a, b) => a.at.place - b.at.place || (b.id === region.mine) - (a.id === region.mine));
+    const tied = (x) => (order.filter((o) => o.at.place === x.place).length > 1 ? 'joint ' : '');
+    const place = (x) => (x.place === 1 ? `${tied(x) || 'the '}cleanest` : x.place === x.total ? 'the least clean' : `${tied(x)}${ordinal(x.place)} cleanest`);
+    $('rankHead').innerHTML = `Right now, ${esc(NAMES[region.mine])} is <em>${place(r)}</em> of Britain's ${r.total} regions.`;
+    $('ladder').innerHTML = `<ol>${order.map((x) => `<li${x.id === region.mine ? ' class="me"' : ''} style="--s:${8 + (x.at.total - x.at.place) / (x.at.total - 1) * 92}%">${x.id === region.mine ? '<b>You</b>' : ''}</li>`).join('')}</ol><p><span>Cleanest</span><span>Least clean</span></p>`;
+    const f = region.focus, pick = f !== region.mine && f !== GB && regionRank(f);
+    $('rankPick').textContent = pick ? `${NAMES[f]} is ${place(pick)}, and ${Math.round(RENEW.reduce((a, k) => a + (regionMix(f)[k] || 0), 0))}% renewable.` : 'Ranked by CO\u2082 for each unit of electricity. Tap a region.';
+  }
+  $('byFuel').addEventListener('toggle', () => { drawRegions(); fit(); });
   function drawRegions() {
-    const colour = METRICS[region.metric][2];
-    const shares = {};
-    Object.keys(NAMES).forEach((id) => { shares[id] = regionShare(id); });
+    const byRank = ranked(), colour = byRank ? 'var(--go)' : METRICS[region.metric][2];
+    const shares = {}, places = {};
+    Object.keys(NAMES).forEach((id) => { const r = byRank && regionRank(id); places[id] = r && r.place; shares[id] = r ? (r.total - r.place) / (r.total - 1) * 100 : regionShare(id); });
     document.querySelectorAll('.regions .reg').forEach((p) => {
       const s = shares[p.dataset.id];
       p.style.fill = `color-mix(in srgb, ${colour} ${8 + s * .92}%, var(--panel))`;
       p.classList.toggle('mine', Number(p.dataset.id) === region.mine);
       p.querySelector('title').textContent = NAMES[p.dataset.id];
     });
-    document.querySelectorAll('.regions .regval').forEach((t) => { t.textContent = `${Math.round(shares[t.dataset.id])}%`; });
+    document.querySelectorAll('.regions .regval').forEach((t) => { t.textContent = byRank ? places[t.dataset.id] : `${Math.round(shares[t.dataset.id])}%`; });
     drawDetail();
   }
   document.querySelectorAll('.side button[data-period], .side button[data-metric]').forEach((b) => b.addEventListener('click', () => {
@@ -1388,7 +1415,7 @@
   }));
 
   /* Britain slide: power stations or regions */
-  let gbView = 'stations';
+  let gbView = 'regions';
   function showGb(v) {
     gbView = v;
     $('paneStations').hidden = v !== 'stations'; $('paneRegions').hidden = v !== 'regions';
@@ -1500,7 +1527,7 @@
   function applyPause() {
     if (paused || !tooOld()) return;
     paused = true;
-    $('gbView').hidden = true; showGb('regions');
+    $('gbView').hidden = true; showGb('regions'); $('byFuel').open = true;
     $('cheapAt').closest('.block').hidden = true;
     document.querySelector('.side .seg.wide').hidden = true; /* only the 12-month view is left, so the switch has nothing to switch */
     document.querySelector('.side button[data-period="year"]').setAttribute('aria-pressed', 'true');
@@ -1537,9 +1564,8 @@
     $('stamp').textContent = `Updated ${whenText(f.updated)}`;
     $('staleLine').textContent = freshnessText(f); $('staleLine').hidden = !$('staleLine').textContent;
     if (GAS) $('gasTime').textContent = `Flows read ${whenText(Date.parse(GAS.taken))}.`;
-    const rank = regionRank(f.id);
     $('rankLine').hidden = false;
-    $('rankLine').textContent = !rank ? 'An estimate for your region.' : rank.place === 1 ? `An estimate for your region, the cleanest of ${rank.total} right now.` : rank.place === rank.total ? `An estimate for your region, the least clean of ${rank.total} right now.` : `An estimate for your region, ${ordinal(rank.place)} cleanest of ${rank.total} right now.`;
+    $('rankLine').textContent = 'An estimate for your region.';
     prepareShare(f, w, outward);
     placeNext(f, where, outward);
     setReminder(f, where, outward);
@@ -1645,8 +1671,8 @@
      The last card shows the lot with your share picture; the bar above the arrows shows how far you've got. */
   const SCORE = [
     { card: "Where it's from", label: 'Right now', get: (f, w) => { const mix = f.mix[Math.min(w.skip, f.mix.length - 1)], top = fuelRows(mix)[0]; return `${renewOfMix(mix)}% renewable, mostly ${(FUEL_NAME[top[0]] || top[0]).toLowerCase()}`; } },
-    { card: 'Your gas', label: 'Your gas', get: () => { if (!gasCtx) return null; const t = gasCtx.o.sources[0]; return `${Math.round(t.share * 100)}% from ${{ uk: 'the North Sea', norway: 'Norway', lng: 'tankers', europe: 'Europe' }[t.key] || t.key}`; } },
     { card: 'Britain', label: 'Across Britain', get: (f) => { const r = regionRank(f.id); return r ? `${r.place === 1 ? 'The' : ordinal(r.place)} cleanest of ${r.total} regions` : null; } },
+    { card: 'Your gas', label: 'Your gas', get: () => { if (!gasCtx) return null; const t = gasCtx.o.sources[0]; return `${Math.round(t.share * 100)}% from ${{ uk: 'the North Sea', norway: 'Norway', lng: 'tankers', europe: 'Europe' }[t.key] || t.key}`; } },
     { card: 'The world', label: 'The UK and the world', get: () => { const W = SNAPSHOT.world; if (!W) return null; const c = W.countries, ranked = Object.keys(c).filter((k) => k !== 'World' && c[k].renewables != null).sort((a, b) => c[b].renewables - c[a].renewables); return `The UK is ${ordinal(ranked.indexOf('United Kingdom') + 1)} of ${ranked.length} for renewables`; } },
     { card: 'Best times', label: 'Best time for washing', get: (f) => { const x = nextWindow(f, WASH_HOURS, 5); return !x ? null : isFlat(x, KWH.wash) ? 'Any time works today' : say(x.from, x.to); } },
     { card: 'Could you pay less?', label: 'Your bill', get: () => $('payResult').hidden ? null : $('payHead').textContent },
@@ -4168,6 +4194,7 @@
     if (!reached.size) deck.classList.add('peek');
     $('error').hidden = true;
     $('home').hidden = true; $('answer').hidden = false;
+    if (!paused) showGb('regions');
     render();
     current = 0; sync();
     deck.scrollTo({ left: 0, behavior: 'instant' });
@@ -4200,8 +4227,8 @@
   const STOP = {
     "Where it's from": { short: 'Source' },
     'Your gas': { short: 'Gas', next: "Where's your gas from?" },
-    Britain: { short: 'Grid', next: 'See the whole grid' },
-    'The world': { short: 'World', next: 'How do we compare?' },
+    Britain: { short: 'Rank', next: 'How does that compare?' },
+    'The world': { short: 'World', next: 'Britain vs the world' },
     'Best times': { short: 'Doorstep', next: "When's it cleanest?" },
     'Could you pay less?': { short: 'Bill', next: 'Could you pay less?' },
     'Your scorecard': { short: 'Score', next: 'See your scorecard' },
