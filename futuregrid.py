@@ -5,8 +5,8 @@ and each cable or line has its own page at /future/grid/<name>/. The list is cur
 """
 import datetime as dt, json, pathlib
 
-import stations
-from places import esc, miles, mw_words, postcode_form, slug
+import station_maps, stations
+from places import esc, miles, more, mw_words, postcode_form, rows, slug
 
 HERE = pathlib.Path(__file__).resolve().parent
 COLOUR = '#c2257a'  # no fuel uses it, so a line on the map can't be mistaken for a wind farm or gas station
@@ -72,7 +72,7 @@ def sub_item(t, data_f=''):
 def section(d):
     """The list for /future/: every line and cable by stage, then the substations."""
     f = ' data-f="grid"'
-    out = [f'<section id="cables"><h2>New cables and substations</h2><p>{WHY}</p>']
+    out = [f'<p>{WHY}</p>']
     for s in STAGES:
         gs = [g for g in d['lines'] if g['stage'] == s]
         if gs:
@@ -81,8 +81,8 @@ def section(d):
     order = sorted(d['substations'], key=lambda t: STAGES.index(t['stage']))
     out.append(f'<h3>New substations</h3><p class="small">Substations are the junctions of the grid. They join new lines, wind farms and big users to the network.</p><ul class="list">'
                + ''.join(sub_item(t, f) for t in order) + '</ul>'
-               f'<p class="small">The bigger high-voltage projects we could find, from the grid companies\' own pages and planning records, last checked {dt.date.fromisoformat(d["checked"]):%B %Y}. Dates are the companies\' targets and can move.</p></section>')
-    return ''.join(out)
+               f'<p class="small">The bigger high-voltage projects we could find, from the grid companies\' own pages and planning records, last checked {dt.date.fromisoformat(d["checked"]):%B %Y}. Dates are the companies\' targets and can move.</p>')
+    return more(f'{len(d["lines"])} new cables and lines, {len(d["substations"])} new substations', ''.join(out), ' id="cables"')
 
 
 MAPNOTE = ('<i style="display:inline-block;width:1.4em;border-top:3px solid {c};vertical-align:.25em"></i> new cable or line (dashed = not being built yet), '
@@ -111,18 +111,17 @@ def line_page(g, d, projects):
              ('Carries' if g['gw'] and 'volts' not in g['size'] else 'Voltage', g['size'], '', ''),
              ('From', *(g['from'].split(', ', 1) + [''])[:2], ''), ('To', *(g['to'].split(', ', 1) + [''])[:2], ''),
              ('Who is building it' if g['stage'] == 'building' else 'Who is planning it', g['who'], '', '')]
-    body = [f'<h1>{esc(g["name"])}</h1>', f'<p class="lead">{esc(lead)}</p>', stations.tile_grid(tiles),
+    body = [f'<h1>{esc(g["name"])}</h1>', f'<p class="lead">{esc(lead)}</p>', stations.fact_cards(tiles),
             f'<p class="more"><b>Read more:</b> <a href="{esc(g["source"])}" rel="nofollow">the source for these facts</a></p>',
             f'<div id="allmap" class="allmap" data-fit="1" data-map="[]" data-grid="{map_data([g], subs)}"><p>Loading the map&hellip;</p></div>'
             f'<p class="mapnote">{MAPNOTE} Map &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>' + stations.ALL_MAP_JS,
-            f'<h2>Why it matters</h2><p>{WHY}</p>']
+            more('Why it matters', f'<p>{WHY}</p>')]
     if subs:
-        body.append('<h2>New substations on this route</h2><ul class="list">' + ''.join(sub_item(t) for t in subs) + '</ul>')
+        body.append(more('New substations on this route', '<ul class="list">' + ''.join(sub_item(t) for t in subs) + '</ul>'))
     near = near_route(g, projects)
     if near:
-        body.append('<h2>New power projects near the route</h2><p class="small">The biggest within about 15 miles.</p><ul class="list">' + ''.join(
-            f'<li><a href="/station/{p["slug"]}/">{esc(p["name"])}</a>, {esc(mw_words(p["mw"]))} {esc(p["tech"])}, {stations.STAGE[p["stage"]]}</li>' for p in near) + '</ul>')
-    body.append(f'<div class="card">{postcode_form("Leeds")}<p class="small" style="margin:.6rem 0 0">See what\'s powering your area today.</p></div>')
+        body.append('<h2>New power projects near the route</h2>' + rows([(station_maps.colour_of(p), p['name'], f'/station/{p["slug"]}/', mw_words(p['mw']), 100 * p['mw'] / near[0]['mw']) for p in near[:5]]))
+    body.append(f'<div class="card">{postcode_form("Leeds")}</div>')
     body.append('<p class="small"><a href="/future/#grid">Every new cable and substation</a> &middot; <a href="/future/">Future energy in Britain</a> &middot; <a href="/station/">Every power station, live</a></p>')
     return '\n'.join(body)
 

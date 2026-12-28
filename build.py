@@ -169,6 +169,7 @@ shutil.copy(HERE / 'member.json', HERE / 'site' / 'member.json')
 (HERE / 'site' / 'manifest.webmanifest').write_text(json.dumps({'name': "Where's My Energy From?", 'short_name': 'My Energy', 'start_url': '/?from=home', 'display': 'standalone',
     'background_color': '#0a1b17', 'theme_color': '#0a1b17', 'icons': [{'src': '/icon-192.png', 'sizes': '192x192', 'type': 'image/png'}, {'src': '/icon-512.png', 'sizes': '512x512', 'type': 'image/png'}]}), encoding='utf8')  # the next build falls back to this if a price source fails
 shutil.copy(HERE / 'pages' / 'hit.js', HERE / 'site' / 'hit.js')
+shutil.copy(HERE / 'pages' / 'suggest.js', HERE / 'site' / 'suggest.js')  # place suggestions as you type a town
 shutil.copy(HERE / 'brand' / 'apple_touch_icon.png', HERE / 'site' / 'apple-touch-icon.png')  # the icon a phone shows when the site is added to the home screen
 # a page for every postcode area, written as plain text so search engines can read each area's answer
 import places, stations

@@ -11,7 +11,7 @@ permissions:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -19,10 +19,14 @@ jobs:
           python-version: '3.12'
       - run: pip install numpy pillow
       - run: python tools/fetch_levels.py
+      - run: python tools/fetch_heights.py
+        continue-on-error: true  # estimates for the reservoirs with no published level; the last ones stay if the satellite service is down
+      - run: python tools/fetch_ground.py
+        continue-on-error: true  # boreholes; the last readings stay if the service is down
       - name: Save the new levels
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/levels.json
+          git add data/levels.json data/heights.json data/ground.json
           git diff --staged --quiet || git commit -m "Update reservoir levels"
           git pull --rebase --quiet && git push

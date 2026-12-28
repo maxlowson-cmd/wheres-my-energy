@@ -12,6 +12,7 @@ API = 'https://api.carbonintensity.org.uk/regional/intensity/{}/{}'
 WEIGHT = {('wind', 'high'): 1.3, ('gas', 'low'): 1.3, ('solar', 'high'): 1.1, ('gas', 'high'): 1.1, ('wind', 'low'): 1.0,
           ('imports', 'high'): .9, ('nuclear', 'low'): .8, ('nuclear', 'high'): .6, ('imports', 'low'): .6}
 MIN_DAYS = 14  # a "most since" shorter than two weeks isn't news
+MAX_GAP = .1  # days missing from the data might have beaten a record, so one needs data for nine days in ten of the days it covers
 
 
 def _pull(span):
@@ -75,7 +76,11 @@ def story(slots, avoid=()):
         v = daily[yday][k]
         beaten = [d for d in past if (daily[d][k] >= v if way == 'high' else daily[d][k] <= v)]
         since = beaten[-1] if beaten else None
-        n = (yday - since).days - 1 if since else len(past)
+        # in days of the calendar, not days with data: Boxing Day 2026 was the windiest day in a year, but with 10 days
+        # missing from the data the Reel said "the most in 355 days" (found 28 Dec 2026)
+        n = (yday - since).days - 1 if since else (yday - past[0]).days
+        if n - sum(1 for d in past if not since or d > since) > MAX_GAP * n:
+            continue  # too much of that stretch is missing to be sure nothing beat it
         if fuel in avoid or (fuel == 'gas' and way == 'low' and 'wind' in avoid):  # a fuel the last Reels were about counts for less (Max, 14 Dec: too much wind)
             w *= .35
         if n >= MIN_DAYS and (best is None or n * w > best['score']):

@@ -11,7 +11,7 @@ import collections, concurrent.futures as cf, csv, datetime as dt, io, json, mat
 import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from refill import DAY, ENDS, SPAN, WEEKS, chance, fallen, features, winter  # noqa: E402
+from refill import DAY, ENDS, MOST, SPAN, WEEKS, chance, fallen, features, winter  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 STREAM = 'https://services-eu1.arcgis.com/XxS6FebPX29TRGDJ/arcgis/rest/services'
@@ -143,7 +143,7 @@ def gauge(work, key):
             if not m:
                 continue
             rows = csv.DictReader(io.StringIO(get(f"{RAIN}/measures/{m[0]['notation']}/readings.csv?mineq-date=2002-10-01&_limit=20000")))
-            w = winters({dt.date.fromisoformat(r['date']): float(r['value']) for r in rows if r.get('value')})
+            w = winters({dt.date.fromisoformat(r['date']): float(r['value']) for r in rows if r.get('value') and float(r['value']) <= MOST})
             if not best or len(w) > len(best['rain']):
                 best = {'gauge': s['label'] if isinstance(s['label'], str) else s['label'][0], 'lat': round(s['lat'], 3), 'lon': round(s['long'], 3), 'rain': w}
             if len(w) >= 15:

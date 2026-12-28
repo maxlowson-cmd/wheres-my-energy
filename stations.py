@@ -10,6 +10,7 @@ import collections, csv, datetime as dt, json, math, pathlib, re
 
 import places, shutil, station_maps
 from places import esc, mw_words, a_an, mix_bar, mix_words, clock, postcode_form, miles, slug, REGION, FUEL, NEAR_KM
+from places import more, row, rows
 
 HERE = pathlib.Path(__file__).resolve().parent
 D = HERE / 'data'
@@ -38,6 +39,32 @@ def display(name, fuel, pumped):
     if any(w in low for w in ('wind', 'power station', 'cascade', 'chp', 'energy', 'cogen')):
         return name
     return f'{name} Wind Farm' if fuel == 'wind' else f'{name} Power Station'
+
+
+# words that only say what a site is: 'Burtree Lane - Solar farm' is searched for as 'Burtree Lane Solar Farm'
+SITE_WORDS = set('solar farm farms park array arrays panel panels pv photovoltaic wind windfarm battery batteries energy storage system systems bess '
+                 'facility site scheme project electricity generation production and & the'.split())
+
+
+def tidy_site(n):
+    """A planning record's site name as people write and search for it. Only for show: the page's address comes from the record's own name."""
+    n = re.sub(r'\s+', ' ', n).strip()
+    n = re.sub(r'(?<=\S )(Of|And|On|In|At|To)(?= )', lambda m: m[0].lower(), n)
+    head, dash, tail = n.rpartition(' - ')
+    words = tail.replace(',', ' ').split()
+    if not dash or not words or any(w.lower() not in SITE_WORDS for w in words):
+        return n  # what follows the dash is a name of its own: 'Moray Firth - Caledonia North Offshore Wind Farm'
+    if head.lower().endswith(tail.lower()):
+        return head
+    return head + ' ' + ' '.join(w if w.isupper() or w.lower() in ('and', '&', 'the') else w[0].upper() + w[1:] for w in tail.split())
+
+
+def project_title(name, mw, stage, county):
+    """The line a search result shows: the name people search for, then whether it's built and how big it is, kept to about 60 characters."""
+    says = {'opened': 'now running', 'building': 'being built', 'approved': 'approved, not built yet', 'planned': 'planned'}[stage]
+    where = f' in {county}' if county and county.lower() != 'offshore' else ''
+    options = (f'{name}: {says}, {mw_words(mw)}{where}', f'{name}: {says}, {mw_words(mw)}', f'{name}: {says}', f"{name}: {says.split(',')[0]}")
+    return next((t for t in options if len(t) <= 60), options[-1])
 
 
 def kind(fuel, pumped, name):
@@ -127,7 +154,7 @@ def catalogue(facts):
         title = clean if says or g.get('curated') else f"{clean} {main['tech'].replace('onshore ', '')}"
         title = title[0].upper() + title[1:]
         sl = unique(slug(title), used, g['county'])
-        out.append({'type': 'project', 'name': title, 'short': clean, 'link_name': g['name'], 'slug': sl, 'lat': g['lat'], 'lon': g['lon'], 'mw': g['mw'], 'stage': g['stage'],
+        out.append({'type': 'project', 'name': tidy_site(title), 'short': tidy_site(clean), 'link_name': g['name'], 'slug': sl, 'lat': g['lat'], 'lon': g['lon'], 'mw': g['mw'], 'stage': g['stage'],
                     'when': g.get('when'), 'tech': g['tech'], 'county': g['county'], 'parts': g['parts'], 'curated': g.get('curated', False),
                     'summary': g.get('summary'), 'source': g.get('source'), 'url': g.get('url'), 'homes': g.get('homes') or sum(x.get('homes', 0) for x in g['parts'])})
     return out
@@ -286,12 +313,12 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
         data = esc(json.dumps({'lat': round(s['lat'], 4), 'lon': round(s['lon'], 4), 'name': s['name'], 'c': station_maps.colour_of(s), 'pts': pts}, ensure_ascii=False))
         html = (f'<div class="maps osm" data-map="{data}">{maps.close_up(s, cat, towns)}<div class="gb"><img src="/station/gb.svg" alt="" width="220" height="387" loading="lazy">'
                 f'<i style="left:{px:.1f}%;top:{py:.1f}%;background:{station_maps.colour_of(s)}" title="{esc(s["name"])}"></i></div></div>'
-                '<p class="mapnote">Map &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Drag to move, pinch or click then scroll to zoom; tap a dot to see that site.</p>' + OSM_JS)
+                '<p class="mapnote">Map &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Tap a dot to see that site.</p>' + OSM_JS)
         ph = photos.get(s['slug']) or photos.get(s.get('reel_key', ''))
         if ph:
             shutil.copy(ph['path'], out_dir / s['slug'] / 'photo.jpg')
             html = (f'<figure class="photo"><img src="/station/{s["slug"]}/photo.jpg" alt="{esc(s["name"])}" loading="lazy" width="1100" height="733">'
-                    f'<figcaption>{esc(ph["credit"])} (<a href="{esc(ph["page"])}">source</a>). The photo shows the site, which may have changed since.</figcaption></figure>') + html
+                    f'<figcaption>{esc(ph["credit"])} (<a href="{esc(ph["page"])}">source</a>)</figcaption></figure>') + html
         return html, bool(ph)
 
     def nearby(s, pool, n, within=None):
@@ -314,9 +341,8 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
         rid = area['region']
         Area = area['name'][0].upper() + area['name'][1:]
         region_card = (f'<div class="card"><strong>The {esc(REGION[rid])} grid right now</strong>{mix_bar(now_mix[rid])}'
-                       f'<p class="small" style="margin:.6rem 0 0">What\'s powering homes in the region around {esc(s["short"])} at {esc(stamp)}: {esc(mix_words(now_mix[rid]))}.</p></div>')
-        cta = (f'<h2>Where does your electricity come from?</h2><div class="card">{postcode_form(area["districts"][0] + " 1AA")}'
-               f'<p class="small" style="margin:.6rem 0 0">Type your postcode to see the power stations most likely supplying you right now, on a map, with where your gas came from and the cleanest time to run the washing.</p></div>')
+                       f'<p class="small" style="margin:.6rem 0 0"><a href="/area/{area["slug"]}/">Where {esc(area["name"])} gets its electricity</a></p></div>')
+        cta = (f'<h2>Where does your electricity come from?</h2><div class="card">{postcode_form(area["districts"][0] + " 1AA")}</div>')
         near_live = nearby(s, live, 5)
         near_new = nearby(s, projects, 6, NEAR_KM)
         extra = station_facts.get(s['slug'], {})
@@ -330,11 +356,11 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
                     f"No: it isn't sending power to the grid at {stamp}. " + IDLE.get(s['fuel'], ''))
             trends, sheet = trend_sheet(s, hist, per_home, g)
             tiles = [
-                ('Live now', mw_words(s['mw']) if on else 'Off', 'updated every 30 minutes' if on else 'Not running this half hour', 'live' if on else 'off', trends.get('out')),
+                ('Live now', mw_words(s['mw']) if on else 'Off', '', 'live' if on else 'off', trends.get('out')),
                 ('Rank now', f"#{rank[s['slug']]}" if on else 'Not running', f"of {len(rank)} stations running" if on else '', '', trends.get('rank')),
+                ('Homes it covers now', f"{homes:,.0f}" if on else '0', 'at average use, if kept up all year', '', trends.get('homes')),
                 ('Full power', mw_words(s['cap']), s['kind'].capitalize(), ''),
                 ('Carbon now', f"{tonnes:,.0f} t CO2/hour" if g else '0 t CO2/hour', f"{s['fuel'].capitalize()} at {g} g per kWh" if g else 'No carbon at the chimney', '', trends.get('co2')),
-                ('Homes it covers now', f"{homes:,.0f}" if on else '0', 'at average use, if kept up all year', '', trends.get('homes')),
                 ('Year commissioned', ', '.join(str(y) for y in s.get('years', [])) or 'Unknown', s.get('years_note', ''), ''),
                 ('Expected closure', extra.get('closure', 'Unknown'), '', ''),
                 ('Build cost', extra.get('cost', 'Unknown'), '', ''),
@@ -344,13 +370,13 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
             note = ('Live output is the station\'s own plan for this half hour, as sent to the grid; updated every 30 minutes. '
                     'Year commissioned from the government\'s list of UK power stations (DUKES 5.11). Carbon uses standard factors per fuel.'
                     + (f' Closure: <a href="{esc(extra["url"])}">{esc(extra["source"])}</a>.' if extra.get('url') else ''))
-            body = [f'<h1>Is {esc(s["name"])} running right now?</h1>', f'<p class="lead">{esc(lead)}</p>', gauges(pct, 100 * s['mw'] / grid_total if grid_total else 0, station_maps.colour_of(s), s['short'], trends) + tile_grid(tiles) + sheet, f'<p class="small">{note}</p>', pic]
+            body = [f'<h1>Is {esc(s["name"])} running right now?</h1>', f'<p class="lead">{esc(lead)}</p>', gauges(pct, 100 * s['mw'] / grid_total if grid_total else 0, station_maps.colour_of(s), trends) + fact_cards(tiles, f'<p class="small">{note}</p>') + sheet, pic]
             served = sorted(supply.get(s['geo_name'], []), key=lambda x: -x[0]) if on else []
             if served:
                 body.append(f'<h2>Where {esc(s["name"])}\'s power is most likely going</h2>'
                             '<p class="small">Darker = a bigger share of that area\'s electricity.</p>'
                             + maps.heat_svg(s, [(sh, a['ll'][0], a['ll'][1], a['name'][0].upper() + a['name'][1:], a['code']) for sh, a in served if a['ll']])
-                            + '<ol class="list">' + ''.join(f'<li><a href="/area/{a["slug"]}/">{esc(a["name"][0].upper() + a["name"][1:])}</a>: about {sh:.0f}% of the area\'s electricity</li>' for sh, a in served[:6]) + '</ol>')
+                            + more('Its share in each area', rows([(station_maps.colour_of(s), a['name'][0].upper() + a['name'][1:], f'/area/{a["slug"]}/', f'about {sh:.0f}%', 100 * sh / served[0][0]) for sh, a in served[:6]], 'ol')))
             body.append(region_card)
             body.append(cta)
             title = f"{s['name']}: is it running? Live output now"
@@ -383,18 +409,21 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
             tiles += [('Developer', main.get('operator') or 'Unknown', '', ''), ('Postcode area', f"{Area} ({area['code']})", REGION[rid], '')]
             note = (f'Source: <a href="{esc(s["url"])}">{esc(s["source"])}</a>' + (f'; cost: <a href="{esc(main["cost_url"])}">{esc(main["cost_source"])}</a>' if main.get('cost_url') else '') + '.'
                     if s['curated'] else 'From the government\'s renewable energy planning database, updated monthly. Homes figures use how often each kind of site actually runs over a year.')
-            body = [f'<h1>{esc(s["name"])}</h1>', f'<p class="lead">{esc(lead)}</p>', tile_grid(tiles), f'<p class="small">{note}</p>', pic]
-            body.append(f'<h2>The grid {esc(s["short"])} will feed</h2>' + region_card)
+            body = [f'<h1>{esc(s["name"])}</h1>', f'<p class="lead">{esc(lead)}</p>', fact_cards(tiles, f'<p class="small">{note}</p>'), pic]
+            body.append(region_card)
             body.append(cta)
-            title = f"{s['name']}: size, status and homes powered" if not s['curated'] else f"{s['name']}: what's planned and when"
+            title = project_title(s['name'], s['mw'], stage, s['county']) if not s['curated'] else f"{s['name']}: what's planned and when"
             description = (f"{s['name']} {where}: {what}, {STAGE[stage]}. Size, planning, when it makes power, homes it could power, and a map."
                            if not s['curated'] else f"{s['name']}: size, stage, cost and when it could make power, with a map and what's powering the grid around it now.")
             crumbs = [('Home', ''), ('Future energy', 'future/'), (s['name'], f"station/{s['slug']}/")]
-        if near_new:
-            body.append(f'<h2>Other new projects near {esc(s["short"])}</h2>' + link_list(near_new, proj_words))
+        near_row = lambda m, x: (station_maps.colour_of(x), x['name'], f'/station/{x["slug"]}/', distance(m).removesuffix(' away'))
         if near_live:
-            body.append('<h2>Power stations nearby</h2>' + link_list(near_live, live_words))
-        body.append(f'<p class="small"><a href="/area/{area["slug"]}/">Where {esc(area["name"])} gets its electricity</a> &middot; <a href="/station/">Every power station, live</a> &middot; <a href="/future/">Future energy in Britain</a></p>')
+            body.append('<h2>Power stations nearby</h2>' + rows([near_row(m, x) for m, x in near_live[:3]]))
+        if near_new:
+            body.append('<h2>New projects nearby</h2>' + rows([near_row(m, x) for m, x in near_new[:3]]))
+        rest = (link_list(near_live[3:], live_words) if near_live[3:] else '') + (link_list(near_new[3:], proj_words) if near_new[3:] else '')
+        if rest:
+            body.append(more('More nearby', rest))
         path = f"station/{s['slug']}/"
         html = page(title, description, path, '\n'.join(body), crumbs, modified, icons)
         if has_photo:  # shares of this page show the station, not the site's general picture
@@ -405,7 +434,7 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
     # every station ranked by what it's making right now
     running = [s for s in live if s['mw'] > 0]
     top = running[0]['mw'] if running else 1
-    rows = ''.join(f'<tr data-f="{s["fuel"]}"><td class="rk">{i}</td><td><i class="dot" style="background:{station_maps.colour_of(s)}" title="{esc(FUEL[s["fuel"]])}"></i><a href="/station/{s["slug"]}/">{esc(rank_name(s))}</a>'
+    table = ''.join(f'<tr data-f="{s["fuel"]}"{' class="far"' if i > 10 else ''}><td class="rk">{i}</td><td><i class="dot" style="background:{station_maps.colour_of(s)}" title="{esc(FUEL[s["fuel"]])}"></i><a href="/station/{s["slug"]}/">{esc(rank_name(s))}</a>'
                    f'<div class="rbar"><i style="width:{100 * s["mw"] / top:.1f}%;background:{station_maps.colour_of(s)}"></i></div></td>'
                    f'<td class="n">{s["mw"]:,.0f}</td><td class="n">{100 * s["mw"] / s["cap"]:.0f}%</td><td class="n">{100 * s["mw"] / grid_total:.1f}%</td></tr>' for i, s in enumerate(running, 1))
     rank_of = {x['slug']: i for i, x in enumerate(running, 1)}
@@ -430,11 +459,11 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
                          (esc(rank_name(running[0])) if running else '-', 'biggest right now', f'/station/{running[0]["slug"]}/' if running else ''),
                          (f'{100 * lead_mw / made:.0f}%' if made else '-', f'from {esc(FUEL[lead_fuel])}')])
              + '<div class="rankwrap"><i id="fsent"></i>' + filter_buttons(running) + allmap +
-             f'<table class="rank" id="rank"><thead><tr><th>#</th><th>Station</th><th class="n">MW now</th><th class="n">% full</th><th class="n">% of GB</th></tr></thead><tbody>{rows}</tbody></table></div>'
+             f'<table class="rank" id="rank"><thead><tr><th>#</th><th>Station</th><th class="n">MW now</th><th class="n">% full</th><th class="n">% of GB</th></tr></thead><tbody data-top="10">{table}</tbody></table><button type="button" class="showall" id="showall">Show all <span>{len(running)}</span></button></div>'
              + FILTER_JS + ALL_MAP_JS +
              f'<details class="more"><summary>Not running right now</summary><p class="small">{idle}</p></details>'
-             f'<div class="card">{postcode_form("Leeds")}</div>'
-             f'<p class="small">Stations that sell power straight to the national grid, {MIN_MW} MW and up. Rooftop solar and small local sites don\'t show here. <a href="/future/">See what\'s being built</a>.</p>')
+             + more('About this list', f'<p>Stations that sell power straight to the national grid, {MIN_MW} MW and up. Rooftop solar and small local sites don\'t show here.</p>')
+             + f'<div class="card">{postcode_form("Leeds")}</div>')
     (out_dir / 'index.html').write_text(page("Britain's power stations ranked live: which are running now? | Where's My Energy From?",
                                              "Every big power station and wind farm in Great Britain ranked by live output, updated every 30 minutes: nuclear, wind, gas, biomass and hydro.",
                                              'station/', index, [('Home', ''), ('Power stations', 'station/')], modified, icons), encoding='utf8')
@@ -472,10 +501,9 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
         grid_pages = futuregrid.build_pages(grid, site, projects, modified, icons)
         grid_map, grid_button, grid_list = futuregrid.map_data(grid['lines'], grid['substations']), futuregrid.button(grid), futuregrid.section(grid)
         grid_note = futuregrid.MAPNOTE + ' '
-        grid_lead = (f'<p>To move that power around, <a href="#grid" data-go="grid">{len(grid["lines"])} new cables and lines and {len(grid["substations"])} new substations</a> are being built or planned too.</p>')
     except Exception as e:
         print('future grid skipped:', repr(e))
-        grid_pages, grid_map, grid_button, grid_list, grid_note, grid_lead = [], '', '', '', '', ''
+        grid_pages, grid_map, grid_button, grid_list, grid_note = [], '', '', '', ''
     grid_attr = f' data-grid="{grid_map}"' if grid_map else ''
     futmap = (f'<div id="allmap" class="allmap" data-top="{by_size[0]["mw"] if by_size else 1:.0f}" data-map="{esc(json.dumps(futpts, ensure_ascii=False))}"{grid_attr}><p>Loading the map&hellip;</p></div>'
               '<p class="mapnote">Bigger dot = bigger project. Solid = being built, faded = approved or planned. ' + grid_note + 'Map &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>')
@@ -503,16 +531,17 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
                         (f'{sum(1 for p in coming if p["stage"] == "building"):,}', 'projects being built'),
                         ((f'{len(grid["lines"])} + {len(grid["substations"])}', 'new cables and substations', '#grid') if grid_map else ('-', 'new cables and substations'))])
             + '<div class="rankwrap"><i id="fsent"></i>' + filter_buttons(coming, project_kind, kinds, knames, what='project', extra=grid_button) + futmap +
-            '<div class="fl" id="flist"><section><h2>Likely next to switch on</h2><p class="small">Our estimate, from when building started.</p><ol class="list">'
-            + ''.join(f'<li data-f="{project_kind(p)}"><a href="/station/{p["slug"]}/">{esc(p["name"])}</a>, {esc(mw_words(p["mw"]))} <span class="small">building since {p["parts"][0]["started"]:%b %Y}, '
-                      f'{"due any time" if due(p) <= today else "due around " + format(due(p), "%B %Y")}</span></li>' for p in next_on) + '</ol></section>'
-            '<section><h2>The biggest projects</h2><ol class="list">'
-            + ''.join(f'<li data-f="{project_kind(p)}"><a href="/station/{p["slug"]}/">{esc(p["name"])}</a>, {proj_words(p)}</li>' for p in by_size[:10]) + '</ol></section>' + grid_list +
-            f'<div class="card">{postcode_form("Leeds")}</div>'
-            + '<details class="more"><summary>Every project, by region</summary>' + regions + '</details></div></div>' + FILTER_JS + ALL_MAP_JS +
-            f'<p class="small">Large-scale wind, solar, hydro, tidal and biomass sites from {PROJECT_MIN_DEFAULT} MW and batteries from {PROJECT_MIN["battery"]} MW, from the government\'s renewable energy planning database (updated monthly), '
-            'plus new nuclear. Approvals more than five years old are left out, as many of those never get built. Sites switched on in the last two years are listed too.</p>'
-            '<p>Who\'ll use all this power? <a href="/data-centres/">See the big data centres being planned</a>.</p>')
+            '<div class="fl" id="flist"><section><h2>Likely next to switch on</h2><ol class="rows" data-top="5">'
+            + ''.join(row(station_maps.colour_of(p), p['name'], f'/station/{p["slug"]}/', 'due now' if due(p) <= today else format(due(p), 'around %b %Y'),
+                          attrs=f' data-f="{project_kind(p)}"' + (' class="far"' if i >= 5 else '')) for i, p in enumerate(next_on)) + '</ol></section>'
+            '<section><h2>The biggest projects</h2><ol class="rows" data-top="5">'
+            + ''.join(row(station_maps.colour_of(p), p['name'], f'/station/{p["slug"]}/', gw(p['mw']), 100 * p['mw'] / by_size[0]['mw'],
+                          f' data-f="{project_kind(p)}"' + (' class="far"' if i >= 5 else '')) for i, p in enumerate(by_size[:10])) + '</ol></section>' + grid_list
+            + more('Every project, by region', regions) + '</div></div>' + FILTER_JS + ALL_MAP_JS +
+            more('About these figures', f'<p>Large-scale wind, solar, hydro, tidal and biomass sites from {PROJECT_MIN_DEFAULT} MW and batteries from {PROJECT_MIN["battery"]} MW, from the government\'s renewable energy planning database (updated monthly), '
+                 'plus new nuclear. Approvals more than five years old are left out, as many of those never get built. Sites switched on in the last two years are listed too. "Likely next" is our estimate, from when building started.</p>')
+            + f'<div class="card">{postcode_form("Leeds")}</div>'
+            '<p>Who\'ll use all this power? <a href="/data-centres/">See the data centres being planned</a>.</p>')
     (fut / 'index.html').write_text(page("Future energy in Britain: every wind, solar and nuclear project being built | Where's My Energy From?",
                                          "Every big wind farm, solar farm, battery and nuclear station being built or approved in Great Britain, plus the new cables, power lines and substations.",
                                          'future/', body, [('Home', ''), ('Future energy', 'future/')], modified, icons), encoding='utf8')
@@ -569,10 +598,16 @@ def project_kind(p):
 
 FILTER_JS = """<script>
 (function () {
-  var t = document.getElementById('rank') || document.getElementById('flist'), bs = document.querySelectorAll('.filters button');
+  var t = document.getElementById('rank') || document.getElementById('flist'), bs = document.querySelectorAll('.filters button'), all = document.getElementById('showall');
+  if (all) all.addEventListener('click', function () { document.querySelector('#rank tbody').classList.add('open'); all.hidden = true; });
   function show(f) {
-    var i = 0;
-    document.querySelectorAll('#rank tbody tr, .fl li[data-f]').forEach(function (r) { var on = f === 'all' || r.dataset.f === f; r.hidden = !on; var k = r.querySelector('.rk'); if (on && k) k.textContent = ++i; });
+    document.querySelectorAll('#rank tbody tr, .fl li[data-f]').forEach(function (r) { r.hidden = !(f === 'all' || r.dataset.f === f); });
+    // a short list shows its first few that match; the rest wait behind "Show all"
+    document.querySelectorAll('[data-top]:not(.allmap)').forEach(function (l) {
+      var i = 0; [].forEach.call(l.children, function (r) { if (r.hidden) return; i++; r.classList.toggle('far', i > +l.dataset.top); var k = r.querySelector('.rk'); if (k) k.textContent = i; });
+      if (all && l.parentNode.id === 'rank') { all.hidden = i <= +l.dataset.top || l.classList.contains('open'); all.querySelector('span').textContent = i; }
+    });
+    document.querySelectorAll('.fl details').forEach(function (d) { var any = d.querySelector('li[data-f]:not([hidden])'); d.hidden = !any; if (any && f === 'grid') d.open = true; });
     document.querySelectorAll('.fl section').forEach(function (g) { g.hidden = !g.querySelector('li[data-f]:not([hidden])'); });
     bs.forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.f === f); });
     window.wmeFuel = f; document.dispatchEvent(new CustomEvent('wme-fuel'));
@@ -618,19 +653,18 @@ FILTER_JS = """<script>
 </script>"""
 
 
-def gauges(pct, share, colour, name, trends=None):
+def gauges(pct, share, colour, trends=None):
     """Two big rings: how hard the station is running, and how much of Britain's electricity it makes right now. With trends, each opens its 12-month chart."""
     trends = trends or {}
-    def ring(v, big, label, sub, key):
+    def ring(v, big, label, key):
         c = 2 * 3.14159 * 42
         tag = (f'<button type="button" class="gauge trend" data-trend="{key}" aria-haspopup="dialog">' if trends.get(key) else '<div class="gauge">')
         return (f'{tag}<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" class="track"/>'
                 f'<circle cx="50" cy="50" r="42" class="val" stroke="{colour}" stroke-dasharray="{c * min(v, 100) / 100:.1f} {c:.1f}" transform="rotate(-90 50 50)"/>'
                 f'<text x="50" y="50" text-anchor="middle" dominant-baseline="central" class="gt">{big}</text></svg>'
-                f'<p><strong>{esc(label)}</strong><br><span>{esc(sub)}</span></p>' + ('<em>12-month trend &rsaquo;</em></button>' if trends.get(key) else '</div>'))
-    one_in = f'about 1 in every {round(100 / share):,} units' if share >= .2 else 'a small slice'
-    return ('<div class="gauges">' + ring(pct, f'{pct:.0f}%', 'of full power', f'how hard {name} is running now', 'pct')
-            + ring(share, f'{share:.1f}%' if share < 10 else f'{share:.0f}%', "of Britain's electricity", one_in + ' on the grid right now', 'share') + '</div>')
+                f'<p><strong>{esc(label)}</strong></p>' + ('<em>12-month trend &rsaquo;</em></button>' if trends.get(key) else '</div>'))
+    return ('<div class="gauges">' + ring(pct, f'{pct:.0f}%', 'of full power', 'pct')
+            + ring(share, f'{share:.1f}%' if share < 10 else f'{share:.0f}%', "of Britain's electricity", 'share') + '</div>')
 
 
 WHEEL_JS = """
@@ -768,14 +802,13 @@ def showcase(maps, live, running, top, coming, next_on, due, today, stamp):
     <p class="eyebrow">Power stations, live</p>
     <h2>{len(running)} big stations making {gw(sum(x["mw"] for x in running))} right now</h2>
     <div class="scbody"><div class="scmap">{live_map}</div><ol class="sclist">{rows}</ol></div>
-    <p class="note">Ranked by what they're making right now. Updated every 30 minutes.</p>
     <a class="scgo" href="/station/">See every station, live &rarr;</a>
   </div>
   <div class="sc">
     <p class="eyebrow">Future energy</p>
     <h2>{gw(sum(gw_by.values()))} being built right now</h2>
     <div class="scbody"><div class="scmap">{fut_map}</div><p class="chips">{chips}</p></div><p class="eyebrow small">Likely next to switch on</p><ol class="sclist">{soon}</ol>
-    <p class="note">Solid dots are being built; faded ones are approved or planned.</p>
+    <p class="note">Faded dots aren't being built yet.</p>
     <a class="scgo" href="/future/">See what's being built &rarr;</a>
   </div>
 </section>""" + SHOWCASE_CSS
@@ -787,12 +820,19 @@ def headline(big, sub, stats):
     return f'<div class="stat"><p class="big">{big}</p><p class="sub">{sub}</p><div class="stats">{cells}</div></div>'
 
 
+def fact_cards(tiles, about=''):
+    """The four most useful cards, and the rest behind a tap. Cards we have no answer for go last, still shown as Unknown."""
+    tiles = sorted(tiles, key=lambda t: t[1] == 'Unknown')
+    rest = (tile_grid(tiles[4:]) if tiles[4:] else '') + about
+    return tile_grid(tiles[:4]) + (more('More facts', rest) if rest else '')
+
+
 def tile_grid(tiles):
     """Fact cards. A card with a trend key is a button that opens its 12-month chart."""
     def one(k, v, sub, cls, trend=None):
         inner = f'<span>{esc(k)}</span><b>{esc(v)}</b>' + (f'<small>{esc(sub)}</small>' if sub else '')
         if trend:
-            return f'<button type="button" class="tile {cls} trend" data-trend="{trend}" aria-haspopup="dialog">{inner}<em>12-month trend &rsaquo;</em></button>'
+            return f'<button type="button" class="tile {cls} trend" data-trend="{trend}" aria-haspopup="dialog">{inner}<em title="12-month trend"><svg viewBox="0 0 24 24" aria-label="12-month trend"><path d="M4 5v14h16M7 15l4-5 3 3 5-7"/></svg></em></button>'
         return f'<div class="tile {cls}">{inner}</div>'
     return '<div class="tiles">' + ''.join(one(*t) for t in tiles) + '</div>'
 
@@ -970,7 +1010,8 @@ PAGE_CSS = """  .filters { display: grid !important; grid-template-columns: repe
   .gauge.trend em { display: block; font-style: normal; font-size: .76rem; font-weight: 700; color: var(--brand); margin-top: .35rem; }
   button.tile.trend { font: inherit; color: inherit; text-align: left; cursor: pointer; display: block; width: 100%; transition: transform .15s, border-color .15s; }
   button.tile.trend:hover { border-color: var(--brand); } button.tile.trend:active { transform: scale(.97); }
-  .tile.trend em { display: block; font-style: normal; font-size: .76rem; font-weight: 700; color: var(--brand); margin-top: .35rem; }
+  .tile.trend { position: relative; padding-right: 32px; } .tile.trend em { position: absolute; top: 8px; right: 9px; line-height: 0; } .tile.trend em svg { width: 19px; height: 19px; fill: none; stroke: var(--brand); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .showall { display: block; width: 100%; margin: .8rem 0 0; font: inherit; font-weight: 700; padding: 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--brand); cursor: pointer; } .showall[hidden] { display: none; }
   .tsheet { border: 0; border-radius: 18px; padding: 1.1rem 1.1rem 1rem; width: min(560px, 94vw); background: var(--bg); color: var(--ink); box-shadow: 0 20px 50px rgba(0,0,0,.35); }
   .tsheet::backdrop { background: rgba(0,0,0,.45); }
   .tsheet h2 { margin: .2rem 0 .5rem; font-size: 1.15rem; } .tsheet .eyebrow { margin: 0 2rem 0 0; font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }

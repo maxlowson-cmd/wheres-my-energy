@@ -117,18 +117,26 @@ async function stats(url, env) {
 
 /* plain daily totals of page opens, where visits came from, and how far through the slides people get; nothing about any one person is kept */
 const HIT_STEPS = new Set(['britain', 'the-world', 'your-scorecard', 'tap-scorebar', 'your-gas', 'the-whole-country', 'across-britain', 'cost-and-next-24-hours', 'your-area-s-history', 'best-times', 'free-alerts', 'could-you-pay-less', 'where-next', 'tap-next-place', 'tap-share-story', 'tap-welcome-back', 'tap-remind', 'tap-challenge', 'challenge-open', 'tap-moment-share', 'tap-install', 'tap-alerts', 'tap-cleanest-time', 'tap-journey', 'tap-next-stop', 'tap-home-league']);
-const HIT_SOURCES = new Set(['direct', 'ai', 'google', 'bing', 'instagram', 'facebook', 'search', 'x', 'whatsapp', 'telegram', 'reddit', 'tiktok', 'linkedin', 'other']);
+const HIT_SOURCES = new Set(['direct', 'ai', 'google', 'bing', 'instagram', 'facebook', 'search', 'x', 'whatsapp', 'telegram', 'reddit', 'tiktok', 'linkedin', 'other', 'share', 'email', 'calendar', 'app']); // the last four are our own labelled links (pages/hit.js)
+// kinds of page (pageKind in pages/hit.js); '-list' is the page that lists them all
+const HIT_KINDS = new Set(['home', 'area', 'area-list', 'station', 'station-list', 'future', 'future-list', 'data-centres', 'data-centres-list', 'water', 'water-list', 'about', 'other']);
+const HIT_OUT = new Set(['coffee', 'instagram', 'elsewhere']);
+const outOk = (d) => { const [from, to, more] = String(d).split('>'); return more === undefined && HIT_KINDS.has(from) && HIT_OUT.has(to); };
 const HIT_SQL = 'INSERT INTO hits (day, name, detail, n) VALUES (?1, ?2, ?3, 1) ON CONFLICT (day, name, detail) DO UPDATE SET n = n + 1';
 async function hit(request, env, headers) {
   if (/bot|crawl|spider|slurp|headless|lighthouse|preview/i.test(request.headers.get('User-Agent') || '')) return reply(204, headers);
   const b = await readJson(request);
   if (!b) return reply(400, headers, { error: 'bad request' });
-  const valid = b.e === 'view' ? ['home', 'method', 'privacy', 'area', 'station', 'future', 'water'].includes(b.d) : b.e === 'step' ? HIT_STEPS.has(b.d) : b.e === 'share' && b.d === 'open';
+  const valid = b.e === 'view' ? ['home', 'method', 'privacy', 'area', 'station', 'future', 'water'].includes(b.d) : b.e === 'step' ? HIT_STEPS.has(b.d) : b.e === 'search' ? b.d === 'link' || HIT_KINDS.has(b.d) : b.e === 'out' ? outOk(b.d) : b.e === 'share' && b.d === 'open';
   if (!valid) return reply(400, headers, { error: 'bad event' });
   const who = await sha(`${request.headers.get('CF-Connecting-IP') || ''}|${env.STATS_KEY}`);
   if (!await underLimit(env, `hit:${who}`, 3600000, 200)) return reply(204, headers); // stops one person inflating the numbers
   const day = today(), writes = [env.DB.prepare(HIT_SQL).bind(day, b.e, b.d)];
   if (b.e === 'view' && HIT_SOURCES.has(b.s)) writes.push(env.DB.prepare(HIT_SQL).bind(day, 'visit', b.s));
+  if (b.e === 'view' && HIT_KINDS.has(b.at)) {
+    if (HIT_SOURCES.has(b.s)) writes.push(env.DB.prepare(HIT_SQL).bind(day, 'land', b.at)); // the page a visit began on
+    else if (HIT_KINDS.has(b.p)) writes.push(env.DB.prepare(HIT_SQL).bind(day, 'move', `${b.p}>${b.at}`)); // from one page of ours to the next
+  }
   await env.DB.batch(writes);
   return reply(204, headers);
 }
@@ -183,12 +191,13 @@ async function dashboard(url, env) {
   if (ig) await keep('followers', ig.followers);
   if (ig && ig.following !== null) await keep('following', ig.following); // how many accounts we follow: if it stays flat, new followers are people we don't follow
   const all = (sql, ...args) => env.DB.prepare(sql).bind(...args).all().then((r) => r.results);
-  const [hits, searches, areas, alerts, posts] = await Promise.all([
+  const [hits, searches, areas, alerts, posts, ever] = await Promise.all([
     all('SELECT day, name, detail, n FROM hits WHERE day >= ?1', since),
     all(`SELECT day, SUM(n) AS n FROM counts WHERE day >= ?1 AND ${CLEAN(2, 3)} GROUP BY day`, since, ...tests),
     all(`SELECT district, SUM(n) AS n, COUNT(DISTINCT day) AS days, MAX(n) AS peak FROM counts WHERE day >= ?1 AND ${CLEAN(2, 3)} GROUP BY district ORDER BY n DESC LIMIT 3000`, month, ...tests),
     all('SELECT COUNT(*) AS n FROM subscribers WHERE confirmed = 1'),
     all('SELECT media_id, day, type, caption, posted, stats FROM social_posts ORDER BY posted DESC LIMIT 60'),
+    all("SELECT COALESCE(SUM(n), 0) AS n FROM hits WHERE name = 'visit'"),
   ]);
   const counted = hits.filter((h) => h.name === 'view').map((h) => h.day).sort()[0] || null;
   const total = (rows) => rows.reduce((a, h) => a + h.n, 0);
@@ -202,6 +211,11 @@ async function dashboard(url, env) {
   grouped('visit').forEach(([source, n]) => rows.push({ table: 'source', source, visits: n }));
   grouped('view').forEach(([page, n]) => rows.push({ table: 'page', page, views: n }));
   grouped('step').forEach(([step, n]) => rows.push({ table: 'step', step, people: n }));
+  // where people go: the page a visit began on, moves between our pages, links that leave the site, and the page an area search came from
+  grouped('land').forEach(([page, n]) => rows.push({ table: 'land', page, visits: n }));
+  grouped('move').forEach(([d, n]) => { const [from, to] = d.split('>'); rows.push({ table: 'move', from, to, n }); });
+  grouped('out').forEach(([d, n]) => { const [from, to] = d.split('>'); rows.push({ table: 'out', from, to, n }); });
+  grouped('search').forEach(([from, n]) => rows.push({ table: 'search_from', from, searches: n }));
   // days: how many different days it was searched on; peak: most searches in one day. Nothing says who searched.
   areas.forEach((a) => rows.push({ table: 'area', district: a.district, searches: a.n, days: a.days, peak: a.peak }));
   hits.filter((h) => h.name === 'spend').sort((a, b) => (a.day < b.day ? -1 : 1)).forEach((h) => rows.push({ table: 'spend', day: h.day, kind: h.detail, usd: h.n / 1e6 }));
@@ -210,12 +224,12 @@ async function dashboard(url, env) {
     const now = live.get(p.media_id), saved = p.stats ? JSON.parse(p.stats) : {};
     rows.push({ table: 'post', post: p.media_id, day: p.day, group: postGroup(p.type), likes: now ? now.like_count ?? 0 : saved.likes ?? null, comments: now ? now.comments_count ?? 0 : saved.comments ?? null, reach: saved.reach ?? null, views: saved.views ?? null, shares: saved.shares ?? null, saves: saved.saved ?? null, watch_s: saved.ig_reels_avg_watch_time != null ? Math.round(saved.ig_reels_avg_watch_time / 100) / 10 : null, kind: String(p.type || '').startsWith('reel') ? String(p.type).split('|')[1] || 'reel' : 'picture', topic: (String(p.type || '').match(/\|(?:topic|hook):([^|]+)/) || [])[1] || null, link: now ? now.permalink : null, caption: String(p.caption || '').split('\n')[0].slice(0, 120) });
   });
-  rows.push({ table: 'summary', followers: ig ? ig.followers : null, following: ig ? ig.following : null, instagram_posts: ig ? ig.posts : null, alert_signups: alerts[0].n, share_opens: grouped('share').reduce((a, s) => a + s[1], 0), counting_since: counted, taken: new Date().toISOString() });
+  rows.push({ table: 'summary', followers: ig ? ig.followers : null, following: ig ? ig.following : null, instagram_posts: ig ? ig.posts : null, alert_signups: alerts[0].n, share_opens: grouped('share').reduce((a, s) => a + s[1], 0), counting_since: counted, visits_all: ever[0].n, taken: new Date().toISOString() });
   return new Response(JSON.stringify(rows), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 }
 
 /* a Telegram message at each posting time saying what has changed since the last one, so nobody has to go and look. Silent if nothing changed. */
-const SOURCE_NAMES = { ai: 'AI assistants', google: 'Google', bing: 'Bing', instagram: 'Instagram', facebook: 'Facebook', search: 'other search engines', x: 'X', whatsapp: 'WhatsApp', telegram: 'Telegram', reddit: 'Reddit', tiktok: 'TikTok', linkedin: 'LinkedIn', other: 'other sites', direct: 'direct' };
+const SOURCE_NAMES = { ai: 'AI assistants', google: 'Google', bing: 'Bing', instagram: 'Instagram', facebook: 'Facebook', search: 'other search engines', x: 'X', whatsapp: 'WhatsApp', telegram: 'Telegram', reddit: 'Reddit', tiktok: 'TikTok', linkedin: 'LinkedIn', other: 'other sites', share: 'shared links', email: 'alert emails', calendar: 'calendar reminders', app: 'home screen icon', direct: 'direct' };
 const signed = (n, word) => `${n > 0 ? '+' : ''}${n} ${word}${Math.abs(n) === 1 ? '' : 's'}`;
 const tally = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 async function numbersUpdate(env, preview) {
@@ -950,7 +964,7 @@ function whenWords(w, now) {
 function morningMail(sub, f, now, fact) {
   const wash = bestWindow(f.rows, 5, (a, b) => a < b), car = bestWindow(f.rows, 12, (a, b) => a < b), worst = bestWindow(f.rows, 5, (a, b) => a > b);
   const flat = worst.avg - wash.avg < Math.max(5, worst.avg * 0.05);
-  const link = `${SITE_URL}/?pc=${sub.district}`, stop = stopLink(sub.token);
+  const link = `${SITE_URL}/?pc=${sub.district}&ref=email`, stop = stopLink(sub.token);
   const lines = flat
     ? [`Power around ${sub.district} stays about as clean all day, so there's no need to plan around it today.`]
     : [`The cleanest times to use electricity around ${sub.district} in the next 24 hours:`, '', `Washing and other short jobs: ${whenWords(wash, now)}`, `Charging a car: ${whenWords(car, now)}`, `Try to avoid: ${whenWords(worst, now)}`];
@@ -1007,7 +1021,7 @@ function ics(url) {
   if (!DISTRICT.test(d) || !Number.isFinite(s) || !Number.isFinite(e) || e <= s || e - s > 12 * 3600000 || s < now - 86400000 || s > now + 3 * 86400000) return new Response('Bad link', { status: 400 });
   const name = (url.searchParams.get('n') || d).replace(/[^\w '&-]/g, '').slice(0, 30).trim() || d;
   const z = (t) => new Date(t).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
-  const link = `https://www.wheresmyenergyfrom.co.uk/?pc=${d}`;
+  const link = `https://www.wheresmyenergyfrom.co.uk/?pc=${d}&ref=calendar`;
   const body = ['BEGIN:VCALENDAR', 'VERSION:2.0', "PRODID:-//Where's My Energy From//EN", 'METHOD:PUBLISH', 'BEGIN:VEVENT', `UID:${z(s)}-${d}@wheresmyenergyfrom.co.uk`, `DTSTAMP:${z(now)}`,
     `DTSTART:${z(s)}`, `DTEND:${z(e)}`, `SUMMARY:Greenest time for power in ${name}`, `DESCRIPTION:Good time to run the washing or charge up. See the latest: ${link}`, `URL:${link}`,
     'BEGIN:VALARM', 'TRIGGER:-PT10M', 'ACTION:DISPLAY', `DESCRIPTION:Greenest time for power in ${name} starts soon`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
