@@ -32,7 +32,10 @@ CSS = """<style>
   .wkey span { white-space: nowrap; margin-right: .8em; }
   .wco { border-top: 1px solid var(--line); padding: .7rem 0; } .wco h3 { margin: 0; font-size: 1.05rem; } .wco .bar { height: 10px; margin: .4rem 0; } .wco p { margin: .2rem 0; }
   .wlev { border-top: 1px solid var(--line); padding: .7rem 0; } .wlev h3 { margin: 0; font-size: 1.05rem; display: flex; justify-content: space-between; gap: .6rem; } .wlev .bar { height: 12px; margin: .4rem 0; background: var(--line); } .wlev p { margin: .2rem 0; }
-  .wlev { padding: .55rem 0; } .wlev h3 { font-size: 1rem; } .wlev .bar { position: relative; overflow: visible; } .wlev .bar i { border-radius: 6px; } .wlev .bar s { position: absolute; top: -3px; bottom: -3px; width: 3px; margin-left: -1px; border-radius: 2px; background: var(--ink); } .wlev p { position: relative; height: 1.25em; margin: .3rem 0 0; font-size: .85rem; line-height: 1.25; color: var(--muted); } .wlev p span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+  .wlev { padding: .55rem 0; } .wlev h3 { font-size: 1rem; }
+  /* blue is what's there, hatched is what's missing up to the normal level for now */
+  .wfull { position: relative; } .wfull i { background: #2f7fb5; } .wfull i + i { background: repeating-linear-gradient(135deg, var(--muted) 0 2px, transparent 2px 6px); } .wfull s { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; }
+  .wlev .wnorm, .wres .wnorm { position: relative; flex: 0 0 100%; height: 1.25em; margin: 0; font-size: .85rem; line-height: 1.25; color: var(--muted); } .wnorm span { position: absolute; transform: translateX(-100%); white-space: nowrap; }
   .wpop p { margin: .35rem 0 0; }
   @media (prefers-reduced-motion: no-preference) { .wres.in { animation: wres .35s ease-out; } @keyframes wres { from { opacity: 0; transform: translateY(10px); } } }
 </style>"""
@@ -121,7 +124,8 @@ JS = """<script>""" + stations.WHEEL_JS + """
       var list = function (title, rs) {
         res.appendChild(make('h3', '', title)); var ul = make('ul', 'wlist');
         rs.forEach(function (r) { var li = make('li'), m = Math.max(1, Math.round(r[0])); li.appendChild(link(r[1][5], r[1][2])); li.appendChild(make('span', '', (r[1].level ? (r[1].level.est ? 'about ' : '') + r[1].level.full + '% full, ' : 'level unknown, ') + m + (m > 1 ? ' miles away' : ' mile away')));
-          if (r[1].level) { var b = make('div', 'bar'), f = make('i'); b.setAttribute('aria-hidden', 'true'); f.style.cssText = 'width:' + r[1].level.full + '%;background:' + shade(r[1]); b.appendChild(f); li.appendChild(b); } ul.appendChild(li); });
+          if (r[1].level) { var v = r[1].level, b = make('div', 'bar wfull'), f = make('i'); b.setAttribute('aria-hidden', 'true'); f.style.width = v.full + '%'; b.appendChild(f); li.appendChild(b);
+            if (v.normal != null) { var up = v.normal > v.full, g = make(up ? 'i' : 's'), w = make('span', '', 'Usually ' + v.normal + '% by now'), wn = make('p', 'wnorm'); g.style[up ? 'width' : 'left'] = (up ? v.normal - v.full : v.normal) + '%'; b.appendChild(g); w.style.left = 'max(9rem,' + v.normal + '%)'; wn.appendChild(w); li.appendChild(wn); } } ul.appendChild(li); });
         res.appendChild(ul);
       };
       var close = near.slice(0, 3), rest = near.slice(3);
@@ -291,11 +295,11 @@ def about(p):
 
 
 def level(p, to=None):
-    """One bar, with a mark at the normal level for now. The words are on the reservoir's own page; a group has none, so it keeps them here."""
-    normal = p['raw'].get('normal')
-    colour = next(c for least, c, _ in LEVELS if p['full'] >= least)
-    return (f'<div class="wlev"><h3><span>{f'<a href="/water/{to}/">{esc(p["name"])}</a>' if to else esc(p["name"])}</span><span>{about(p)} full</span></h3><div class="bar" aria-hidden="true"><i style="width:{p["full"]}%;background:{colour}"></i>' + (f'<s style="left:{normal}%"></s>' if normal is not None else '') + '</div>'
-            + (f'<p><span style="left:clamp(4rem,{normal}%,100% - 4rem)">Usually {normal}% by now</span></p>' if normal is not None else '') + '</div>')
+    """One bar: blue for how full, hatched for what's missing up to normal for now. The words are on the reservoir's own page; a group has none, so it keeps them here."""
+    normal, full = p['raw'].get('normal'), p['full']
+    rest = '' if normal is None else f'<i style="width:{normal - full}%"></i>' if normal > full else f'<s style="left:{normal}%"></s>'
+    return (f'<div class="wlev"><h3><span>{f'<a href="/water/{to}/">{esc(p["name"])}</a>' if to else esc(p["name"])}</span><span>{about(p)} full</span></h3><div class="bar wfull" aria-hidden="true"><i style="width:{full}%"></i>{rest}</div>'
+            + (f'<p class="wnorm"><span style="left:max(9rem,{normal}%)">Usually {normal}% by now</span></p>' if normal is not None else '') + '</div>')
 
 
 def how_full(ls, today, d):
@@ -566,7 +570,7 @@ def build(site, icons, modified):
     out = site / 'water'
     out.mkdir(exist_ok=True)
     (out / 'water.json').write_text(json.dumps(d, ensure_ascii=False, separators=(',', ':')), encoding='utf8')
-    (out / 'levels.json').write_text(json.dumps([{**{k: p[k] for k in ('name', 'reservoirs', 'full', 'on', 'say')}, **({'est': 1} if p.get('est') else {})} for p in ls], ensure_ascii=False, separators=(',', ':')), encoding='utf8')
+    (out / 'levels.json').write_text(json.dumps([{**{k: p[k] for k in ('name', 'reservoirs', 'full', 'on', 'say')}, **({'est': 1} if p.get('est') else {}), **({'normal': p['raw']['normal']} if p['raw'].get('normal') is not None else {})} for p in ls], ensure_ascii=False, separators=(',', ':')), encoding='utf8')
     (out / 'ground.json').write_text(json.dumps(ground(today), ensure_ascii=False, separators=(',', ':')), encoding='utf8')
     html = stations.page("Where does my water come from? Search by postcode",
                          'Type your town or postcode to see which company supplies your tap water, how much comes from reservoirs, rivers and underground, and where it is on a map.',
