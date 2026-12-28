@@ -377,12 +377,15 @@ def build(snapshot, geo, lookup, site, icons, facts, links=None):
             supply[s['name']].append((s['share'], a))
         rows = rows[:6]
         first = a['districts'][0]
-        lead = f"Right now {name}'s electricity is most likely {mix_words(mix)}."
+        # people search for London as a whole, and the City's page is the one Google shows them (Search Console, Dec 2026). The mix is the
+        # whole London region's either way
+        asked = 'London' if a['code'] == 'EC' else name
+        lead = f"Right now {asked}'s electricity is most likely {mix_words(mix)}."
         if renew < 30:
             lead += f" Renewables are {renew:.0f}% of the mix at the moment."
         else:
             lead += f" That's {renew:.0f}% renewable."
-        body = [f'<h1>Where does {esc(name)} get its electricity from?</h1>',
+        body = [f'<h1>Where does {esc(asked)} get its electricity from?</h1>',
                 f'<p class="lead">{esc(lead)}</p>',
                 f'<p><a class="live" href="/?pc={esc(first)}">See {esc(name)} live, with the map</a></p>',
                 f'<div class="card"><strong>{esc(REGION[rid])} electricity region, at {esc(stamp)}</strong>{mix_bar(mix)}'
@@ -430,8 +433,11 @@ def build(snapshot, geo, lookup, site, icons, facts, links=None):
         neighbours = sorted((b for b in areas.values() if b['code'] != a['code']), key=lambda b: math.hypot(b['xy'][0] - a['xy'][0], b['xy'][1] - a['xy'][1]))[:6]
         body.append('<h2>Nearby areas</h2><ul class="list">' + ''.join(f'<li><a href="/area/{b["slug"]}/">Where {esc(b["name"])} gets its electricity</a></li>' for b in neighbours) + '</ul>')
         # Google keeps an old copy of the description, so it holds no live figures; words match what people search for (Search Console, Dec 2026)
-        title = f"{name} electricity: where it comes from now and power stations nearby"
+        title = f"{Name} electricity: where it comes from now and power stations nearby"
         description = f"Where {name}'s electricity is coming from right now: the power stations, wind farms and batteries most likely supplying {a['code']} postcodes, the cleanest time to use power today and what's being built nearby."
+        if a['code'] == 'EC':
+            title = 'Where does London get its electricity from? Live answer'
+            description = "Where London's electricity is coming from right now: the power stations and wind farms most likely supplying it, the cleanest time to use power today and what's being built nearby."
         path = f"area/{a['slug']}/"
         (out_dir / a['slug']).mkdir(exist_ok=True)
         (out_dir / a['slug'] / 'index.html').write_text(page(title, description, path, '\n'.join(body), [('Home', ''), ('Areas', 'area/'), (Name, path)], modified, icons), encoding='utf8')

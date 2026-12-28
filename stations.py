@@ -40,6 +40,32 @@ def display(name, fuel, pumped):
     return f'{name} Wind Farm' if fuel == 'wind' else f'{name} Power Station'
 
 
+# words that only say what a site is: 'Burtree Lane - Solar farm' is searched for as 'Burtree Lane Solar Farm'
+SITE_WORDS = set('solar farm farms park array arrays panel panels pv photovoltaic wind windfarm battery batteries energy storage system systems bess '
+                 'facility site scheme project electricity generation production and & the'.split())
+
+
+def tidy_site(n):
+    """A planning record's site name as people write and search for it. Only for show: the page's address comes from the record's own name."""
+    n = re.sub(r'\s+', ' ', n).strip()
+    n = re.sub(r'(?<=\S )(Of|And|On|In|At|To)(?= )', lambda m: m[0].lower(), n)
+    head, dash, tail = n.rpartition(' - ')
+    words = tail.replace(',', ' ').split()
+    if not dash or not words or any(w.lower() not in SITE_WORDS for w in words):
+        return n  # what follows the dash is a name of its own: 'Moray Firth - Caledonia North Offshore Wind Farm'
+    if head.lower().endswith(tail.lower()):
+        return head
+    return head + ' ' + ' '.join(w if w.isupper() or w.lower() in ('and', '&', 'the') else w[0].upper() + w[1:] for w in tail.split())
+
+
+def project_title(name, mw, stage, county):
+    """The line a search result shows: the name people search for, then whether it's built and how big it is, kept to about 60 characters."""
+    says = {'opened': 'now running', 'building': 'being built', 'approved': 'approved, not built yet', 'planned': 'planned'}[stage]
+    where = f' in {county}' if county and county.lower() != 'offshore' else ''
+    options = (f'{name}: {says}, {mw_words(mw)}{where}', f'{name}: {says}, {mw_words(mw)}', f'{name}: {says}', f"{name}: {says.split(',')[0]}")
+    return next((t for t in options if len(t) <= 60), options[-1])
+
+
 def kind(fuel, pumped, name):
     if fuel == 'wind':
         return 'offshore wind farm' if 'offshore' in name.lower() else 'wind farm'
@@ -127,7 +153,7 @@ def catalogue(facts):
         title = clean if says or g.get('curated') else f"{clean} {main['tech'].replace('onshore ', '')}"
         title = title[0].upper() + title[1:]
         sl = unique(slug(title), used, g['county'])
-        out.append({'type': 'project', 'name': title, 'short': clean, 'link_name': g['name'], 'slug': sl, 'lat': g['lat'], 'lon': g['lon'], 'mw': g['mw'], 'stage': g['stage'],
+        out.append({'type': 'project', 'name': tidy_site(title), 'short': tidy_site(clean), 'link_name': g['name'], 'slug': sl, 'lat': g['lat'], 'lon': g['lon'], 'mw': g['mw'], 'stage': g['stage'],
                     'when': g.get('when'), 'tech': g['tech'], 'county': g['county'], 'parts': g['parts'], 'curated': g.get('curated', False),
                     'summary': g.get('summary'), 'source': g.get('source'), 'url': g.get('url'), 'homes': g.get('homes') or sum(x.get('homes', 0) for x in g['parts'])})
     return out
@@ -386,7 +412,7 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
             body = [f'<h1>{esc(s["name"])}</h1>', f'<p class="lead">{esc(lead)}</p>', tile_grid(tiles), f'<p class="small">{note}</p>', pic]
             body.append(f'<h2>The grid {esc(s["short"])} will feed</h2>' + region_card)
             body.append(cta)
-            title = f"{s['name']}: size, status and homes powered" if not s['curated'] else f"{s['name']}: what's planned and when"
+            title = project_title(s['name'], s['mw'], stage, s['county']) if not s['curated'] else f"{s['name']}: what's planned and when"
             description = (f"{s['name']} {where}: {what}, {STAGE[stage]}. Size, planning, when it makes power, homes it could power, and a map."
                            if not s['curated'] else f"{s['name']}: size, stage, cost and when it could make power, with a map and what's powering the grid around it now.")
             crumbs = [('Home', ''), ('Future energy', 'future/'), (s['name'], f"station/{s['slug']}/")]

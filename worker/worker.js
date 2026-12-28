@@ -118,17 +118,25 @@ async function stats(url, env) {
 /* plain daily totals of page opens, where visits came from, and how far through the slides people get; nothing about any one person is kept */
 const HIT_STEPS = new Set(['britain', 'the-world', 'your-scorecard', 'tap-scorebar', 'your-gas', 'the-whole-country', 'across-britain', 'cost-and-next-24-hours', 'your-area-s-history', 'best-times', 'free-alerts', 'could-you-pay-less', 'where-next', 'tap-next-place', 'tap-share-story', 'tap-welcome-back', 'tap-remind', 'tap-challenge', 'challenge-open', 'tap-moment-share', 'tap-install', 'tap-alerts', 'tap-cleanest-time', 'tap-journey', 'tap-next-stop', 'tap-home-league']);
 const HIT_SOURCES = new Set(['direct', 'ai', 'google', 'bing', 'instagram', 'facebook', 'search', 'x', 'whatsapp', 'telegram', 'reddit', 'tiktok', 'linkedin', 'other', 'share', 'email', 'calendar', 'app']); // the last four are our own labelled links (pages/hit.js)
+// kinds of page (pageKind in pages/hit.js); '-list' is the page that lists them all
+const HIT_KINDS = new Set(['home', 'area', 'area-list', 'station', 'station-list', 'future', 'future-list', 'data-centres', 'data-centres-list', 'water', 'water-list', 'about', 'other']);
+const HIT_OUT = new Set(['coffee', 'instagram', 'elsewhere']);
+const outOk = (d) => { const [from, to, more] = String(d).split('>'); return more === undefined && HIT_KINDS.has(from) && HIT_OUT.has(to); };
 const HIT_SQL = 'INSERT INTO hits (day, name, detail, n) VALUES (?1, ?2, ?3, 1) ON CONFLICT (day, name, detail) DO UPDATE SET n = n + 1';
 async function hit(request, env, headers) {
   if (/bot|crawl|spider|slurp|headless|lighthouse|preview/i.test(request.headers.get('User-Agent') || '')) return reply(204, headers);
   const b = await readJson(request);
   if (!b) return reply(400, headers, { error: 'bad request' });
-  const valid = b.e === 'view' ? ['home', 'method', 'privacy', 'area', 'station', 'future', 'water'].includes(b.d) : b.e === 'step' ? HIT_STEPS.has(b.d) : b.e === 'share' && b.d === 'open';
+  const valid = b.e === 'view' ? ['home', 'method', 'privacy', 'area', 'station', 'future', 'water'].includes(b.d) : b.e === 'step' ? HIT_STEPS.has(b.d) : b.e === 'search' ? b.d === 'link' || HIT_KINDS.has(b.d) : b.e === 'out' ? outOk(b.d) : b.e === 'share' && b.d === 'open';
   if (!valid) return reply(400, headers, { error: 'bad event' });
   const who = await sha(`${request.headers.get('CF-Connecting-IP') || ''}|${env.STATS_KEY}`);
   if (!await underLimit(env, `hit:${who}`, 3600000, 200)) return reply(204, headers); // stops one person inflating the numbers
   const day = today(), writes = [env.DB.prepare(HIT_SQL).bind(day, b.e, b.d)];
   if (b.e === 'view' && HIT_SOURCES.has(b.s)) writes.push(env.DB.prepare(HIT_SQL).bind(day, 'visit', b.s));
+  if (b.e === 'view' && HIT_KINDS.has(b.at)) {
+    if (HIT_SOURCES.has(b.s)) writes.push(env.DB.prepare(HIT_SQL).bind(day, 'land', b.at)); // the page a visit began on
+    else if (HIT_KINDS.has(b.p)) writes.push(env.DB.prepare(HIT_SQL).bind(day, 'move', `${b.p}>${b.at}`)); // from one page of ours to the next
+  }
   await env.DB.batch(writes);
   return reply(204, headers);
 }
@@ -203,6 +211,11 @@ async function dashboard(url, env) {
   grouped('visit').forEach(([source, n]) => rows.push({ table: 'source', source, visits: n }));
   grouped('view').forEach(([page, n]) => rows.push({ table: 'page', page, views: n }));
   grouped('step').forEach(([step, n]) => rows.push({ table: 'step', step, people: n }));
+  // where people go: the page a visit began on, moves between our pages, links that leave the site, and the page an area search came from
+  grouped('land').forEach(([page, n]) => rows.push({ table: 'land', page, visits: n }));
+  grouped('move').forEach(([d, n]) => { const [from, to] = d.split('>'); rows.push({ table: 'move', from, to, n }); });
+  grouped('out').forEach(([d, n]) => { const [from, to] = d.split('>'); rows.push({ table: 'out', from, to, n }); });
+  grouped('search').forEach(([from, n]) => rows.push({ table: 'search_from', from, searches: n }));
   // days: how many different days it was searched on; peak: most searches in one day. Nothing says who searched.
   areas.forEach((a) => rows.push({ table: 'area', district: a.district, searches: a.n, days: a.days, peak: a.peak }));
   hits.filter((h) => h.name === 'spend').sort((a, b) => (a.day < b.day ? -1 : 1)).forEach((h) => rows.push({ table: 'spend', day: h.day, kind: h.detail, usd: h.n / 1e6 }));

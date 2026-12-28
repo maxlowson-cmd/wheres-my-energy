@@ -4192,7 +4192,21 @@
   const COUNTING = location.hostname.replace(/^www\./, '') === 'wheresmyenergyfrom.co.uk' && !navigator.webdriver;
   const notMe = () => { try { return new URLSearchParams(location.search).has('notme') ? new URLSearchParams(location.search).get('notme') !== '0' : localStorage.getItem('wme-notme') === '1'; } catch (e) { return false; } };  // the owner's own devices: set by hit.js from ?notme
   function countEvent(e, d) { if (API && COUNTING && !notMe()) fetch(`${API}/hit`, { method: 'POST', keepalive: true, body: JSON.stringify({ e, d }) }).catch(() => {}); }
-  function countDistrict(d) { if (API && !notMe()) fetch(`${API}/count`, { method: 'POST', keepalive: true, body: JSON.stringify({ d }) }).catch(() => {}); }
+  /* the kind of page an area search came from: another page of ours, a link that opens straight on an area, or the home page itself. Counted
+     once for each time the page opens, and nothing is saved. pageKind is the same as in pages/hit.js */
+  function pageKind(path) { var m = /^\/(area|station|future|data-centres|water)\/([^/]+\/)?/.exec(path); return m ? m[1] + (m[2] ? '' : '-list') : /^\/(index\.html)?$/.test(path) ? 'home' : /^\/(method|privacy|credits)/.test(path) ? 'about' : 'other'; }
+  let searchFrom = (() => {
+    try {
+      const from = new URL(document.referrer), nav = performance.getEntriesByType('navigation')[0];
+      if (nav && nav.type !== 'navigate') return '';
+      if (from.origin === location.origin) return pageKind(from.pathname);
+    } catch (e) { /* no referrer */ }
+    return new URLSearchParams(location.search).get('pc') ? 'link' : 'home';
+  })();
+  function countDistrict(d) {
+    if (searchFrom) { countEvent('search', searchFrom); searchFrom = ''; }
+    if (API && !notMe()) fetch(`${API}/count`, { method: 'POST', keepalive: true, body: JSON.stringify({ d }) }).catch(() => {});
+  }
 
   function openResults(render) {
     $('error').hidden = true;
