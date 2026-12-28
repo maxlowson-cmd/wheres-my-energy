@@ -4,6 +4,7 @@
   the numbers are read off it: every circle is always in the same place, and each digit is compared with examples in data/level_digits.json.
   A number that isn't clear, or has jumped too far in a week, is left out and the last good one stays, with its own date.
 - three more from Southern Water's daily file on Stream (CC BY 4.0)
+- last year's level and what's normal for the time of year: month-end levels since 2018 in data/level_history.json, then our own readings
 - rain since the reading and the next two weeks' forecast at each reservoir's rain gauge: Open-Meteo (CC BY 4.0). Without it, past winters alone are used.
 Run daily by .github/workflows/levels.yml, or by hand: pip install numpy pillow && python tools/fetch_levels.py
 """
@@ -23,7 +24,7 @@ CIRCLES = {'kielder': (952, 220), 'teesdale': (1025, 413), 'haweswater': (903, 4
 SOUTHERN = {'Darwell': 'darwell', 'Powdermill': 'powdermill', 'Weirwood': 'weirwood'}
 MONTHS = 'January February March April May June July August September October November December'.split()
 JUMP = 25  # points in a week; the fastest seen so far is 18
-KEEP = 30  # readings kept for each reservoir
+KEEP = 120  # readings kept for each reservoir: over two years, so last year's is always there
 
 
 def get(url, tries=3):
@@ -153,7 +154,27 @@ def rain(places):
         return {}
 
 
-def work_out(refill, seen, ahead, today):
+def level_on(readings, day, gap=45):
+    """The level on a day, on a straight line between the readings either side of it, or None if they're too far apart."""
+    before, after = max((d for d in readings if d <= day), default=None), min((d for d in readings if d >= day), default=None)
+    if not before or not after or (after - before).days > gap:
+        return None
+    return readings[before] + (readings[after] - readings[before]) * ((day - before).days / max(1, (after - before).days))
+
+
+def same_day(day, year):
+    return dt.date(year, day.month, min(day.day, 28) if day.month == 2 else day.day)
+
+
+def usual(readings, day):
+    """(this time last year, the average for this day over the years before, how many years), with None where there aren't enough."""
+    past = {y: level_on(readings, same_day(day, y)) for y in range(2018, day.year)}
+    past = {y: v for y, v in past.items() if v is not None}
+    last = past.get(day.year - 1)
+    return None if last is None else round(last), round(sum(past.values()) / len(past)) if len(past) >= 5 else None, len(past)
+
+
+def work_out(refill, seen, ahead, today, history):
     """The page's file: for each reservoir its latest level, and its chances if this is the season for filling up."""
     out = {}
     for key, p in refill['places'].items():
@@ -165,6 +186,10 @@ def work_out(refill, seen, ahead, today):
         before = [d for d in days if abs((on - dt.date.fromisoformat(d)).days - SPAN) <= 4]
         if before:
             row['was'] = seen[key][min(before, key=lambda d: abs((on - dt.date.fromisoformat(d)).days - SPAN))]
+        readings = {dt.date.fromisoformat(d): v for d, v in {**history.get(key, {}), **seen[key]}.items()}
+        row['year_ago'], row['normal'], row['years'] = usual(readings, on)
+        year = [on - DAY * n for n in range(364, -1, -14)]
+        row['line'] = [[d.isoformat(), v if v is None else round(v), usual(readings, d)[1]] for d in year for v in [level_on(readings, d)]]
         if ahead.get(key):
             row['next'] = round(sum(mm for d, mm in ahead[key].items() if d >= today))
         if p.get('held'):
@@ -181,6 +206,7 @@ def main():
     today = dt.date.today()
     file = DATA / 'levels.json'
     refill = json.loads((DATA / 'refill.json').read_text(encoding='utf8'))
+    history = json.loads((DATA / 'level_history.json').read_text(encoding='utf8'))['levels']
     old = json.loads(file.read_text(encoding='utf8')) if file.exists() else {'seen': {}}
     seen = old['seen']
     try:
@@ -199,7 +225,7 @@ def main():
     except Exception as e:
         print('Southern Water not read:', repr(e)[:160])
     ahead = rain(refill['places'])
-    file.write_text(json.dumps({'made': today.isoformat(), 'forecast': bool(ahead), 'map': old.get('map'), 'places': work_out(refill, seen, ahead, today), 'seen': seen},
+    file.write_text(json.dumps({'made': today.isoformat(), 'forecast': bool(ahead), 'map': old.get('map'), 'places': work_out(refill, seen, ahead, today, history), 'seen': seen},
                                ensure_ascii=False, separators=(',', ':')), encoding='utf8')
 
 
