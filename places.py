@@ -199,6 +199,27 @@ def mix_bar(mix):
     return f'<div class="bar" role="img" aria-label="{esc(mix_words(mix))}">{bar}</div><ul class="key">{key}</ul>'
 
 
+def strip(mix):
+    """The bar on its own, for where the colours are already explained."""
+    return mix_bar(mix).split('<ul class="key">')[0]
+
+
+def more(title, html, attrs=''):
+    """A line that opens to show the detail. The text is still in the page, so search engines read it."""
+    return f'<details class="more"{attrs}><summary>{title}</summary>{html}</details>'
+
+
+def rows(items, tag='ul'):
+    """One short line per place: (colour, name, link or '', value, bar width in % or None)."""
+    return f'<{tag} class="rows">' + ''.join(row(*x) for x in items) + f'</{tag}>'
+
+
+def row(colour, name, href, value, width=None, attrs=''):
+    label = f'<a href="{href}">{esc(name)}</a>' if href else f'<span class="n">{esc(name)}</span>'
+    return (f'<li{attrs}><i class="d" style="background:{colour}"></i>{label}<b>{esc(value)}</b>'
+            + (f'<div class="t" aria-hidden="true"><i style="width:{max(width, 1):.0f}%;background:{colour}"></i></div>' if width is not None else '') + '</li>')
+
+
 def mix_words(mix):
     top = [(f, p) for f, p in sorted(mix.items(), key=lambda x: -x[1]) if p >= 5][:3]
     words = [f'{p:.0f}% {FUEL[f]}' for f, p in top]
@@ -251,7 +272,19 @@ STYLE = """
   .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .stats > * { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: .6rem .55rem; text-decoration: none; color: var(--ink); min-width: 0; }
   .stats b { display: block; font-size: 1.15rem; line-height: 1.15; overflow-wrap: anywhere; } .stats span { display: block; font-size: .8rem; color: var(--muted); line-height: 1.25; margin-top: .15rem; }
-  details.more { margin: 1.6rem 0 0; border-top: 1px solid var(--line); padding-top: .8rem; } details.more > summary { cursor: pointer; font-weight: 700; color: var(--brand); padding: .3rem 0; }
+  /* pages lead with pictures: one short line per place, and anything longer waits behind a tap */
+  .stats.solo { margin: 1rem 0; } .card > strong + .bar { margin-top: .5rem; } .card ul.key + strong { display: block; margin-top: 1.1rem; }
+  ul.rows, ol.rows { list-style: none; padding: 0; margin: .6rem 0; }
+  .rows li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: .55rem; padding: .5rem 0; border-top: 1px solid var(--line); } .rows li:first-child { border-top: 0; } .rows li[hidden] { display: none; }
+  .rows .d { width: .7em; height: .7em; border-radius: 50%; } .rows a { font-weight: 600; text-decoration: none; padding: .15rem 0; } .rows a, .rows .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rows .n { font-weight: 600; }
+  .rows b { font-weight: 600; font-size: .92rem; color: var(--muted); white-space: nowrap; }
+  .rows .t { grid-column: 2 / -1; height: 7px; border-radius: 4px; background: var(--line); overflow: hidden; margin-top: .2rem; } .rows .t i { display: block; height: 100%; border-radius: 4px; }
+  [data-top]:not(.open) > .far { display: none; }
+  details.region { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: .7rem .9rem; margin: .5rem 0; }
+  details.region summary { cursor: pointer; list-style: none; } details.region summary::-webkit-details-marker { display: none; }
+  details.region h2 { margin: 0; font-size: 1.05rem; display: flex; justify-content: space-between; gap: .6rem; } details.region h2 span { font-weight: 400; font-size: .92rem; color: var(--muted); }
+  details.region .bar { height: 12px; margin: .45rem 0 .1rem; } details.region .districts { margin: .7rem 0 .2rem; }
+  details.more + details.more { margin-top: .8rem; } details.more { margin: 1.6rem 0 0; border-top: 1px solid var(--line); padding-top: .8rem; } details.more > summary { cursor: pointer; font-weight: 700; color: var(--brand); padding: .3rem 0; }
 """
 
 
@@ -313,12 +346,16 @@ def page(title, description, path, body, crumbs, modified, icons):
 """
 
 
+def tech_colour(tech):
+    return COLOUR['solar'] if 'solar' in tech else COLOUR['wind'] if 'wind' in tech else '#8d8577'
+
+
 def named(name, href):
     return f'<a href="{href}">{esc(name)}</a>' if href else esc(name)
 
 
 def postcode_form(example):
-    return f"""<form class="pc" action="/" method="get"><label class="small" for="pc" style="flex-basis:100%">See your own area, with your map, your gas and the cleanest times:</label>
+    return f"""<form class="pc" action="/" method="get"><label class="small" for="pc" style="flex-basis:100%">See what's powering your area now</label>
 <input id="pc" name="pc" placeholder="Town or postcode, e.g. {esc(example)}" autocomplete="address-level2" required><button type="submit">Show me</button></form>"""
 
 
@@ -368,46 +405,39 @@ def build(snapshot, geo, lookup, site, icons, facts, links=None):
         renew = sum(mix.get(f, 0) for f in RENEW)
         low = renew + mix.get('nuclear', 0)
         place = ranked.index(rid) + 1
-        rank = ('the cleanest of Britain\'s 14 regions right now' if place == 1 else 'the most carbon-heavy of Britain\'s 14 regions right now' if place == 14
-                else f"the {place}{'th' if 10 <= place % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(place % 10, 'th')} cleanest of Britain's 14 regions right now")
+        rank = f"{place}{'th' if 10 <= place % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(place % 10, 'th')}"
         series = intensity[rid][now_i:now_i + 48]
         best = min(range(len(series) - 3), key=lambda i: sum(series[i:i + 4])) if len(series) >= 4 else None
-        rows = [s for s in grid.likely(a['xy'], mix) if s['share'] >= 0.5]
-        for s in rows:
+        rows_ = [s for s in grid.likely(a['xy'], mix) if s['share'] >= 0.5]
+        for s in rows_:
             supply[s['name']].append((s['share'], a))
-        rows = rows[:6]
         first = a['districts'][0]
         # people search for London as a whole, and the City's page is the one Google shows them (Search Console, Dec 2026). The mix is the
         # whole London region's either way
         asked = 'London' if a['code'] == 'EC' else name
         lead = f"Right now {asked}'s electricity is most likely {mix_words(mix)}."
-        if renew < 30:
-            lead += f" Renewables are {renew:.0f}% of the mix at the moment."
-        else:
-            lead += f" That's {renew:.0f}% renewable."
-        body = [f'<h1>Where does {esc(asked)} get its electricity from?</h1>',
-                f'<p class="lead">{esc(lead)}</p>',
-                f'<p><a class="live" href="/?pc={esc(first)}">See {esc(name)} live, with the map</a></p>',
-                f'<div class="card"><strong>{esc(REGION[rid])} electricity region, at {esc(stamp)}</strong>{mix_bar(mix)}'
-                f'<p class="small" style="margin:.6rem 0 0">{esc(Name)} ({a["code"]} postcodes) is in the grid\'s {esc(REGION[rid])} region, {esc(rank)}. '
-                f'{low:.0f}% of its power is low-carbon: renewables plus nuclear. Updated every 30 minutes.</p></div>']
-        if rows:
-            items = ''.join(f"<li><strong>{named(s['name'], links.get(s['name']))}</strong>, {esc(FUEL[s['f']])}: about {s['share']:.0f}% of the area's power, {s['km']:,.0f} km away along the grid</li>" for s in rows)
-            body.append(f'<h2>Power stations near {esc(name)} most likely supplying it</h2>'
-                        f'<p>Electricity mixes once it\'s on the grid, so nobody can trace it exactly. This is our best estimate: each fuel\'s share of the region is split between the stations running now, '
-                        f'with bigger and closer ones along the real high-voltage lines counting for more.</p><ol class="list">{items}</ol>')
+        cells = [(f'{renew:.0f}%', 'renewable right now'), (rank, 'cleanest of 14 regions')]
         if best is not None:
             t0 = start + dt.timedelta(seconds=SLOT * (now_i + best))
-            body.append(f'<h2>The cleanest time to use power in {esc(name)}</h2>'
-                        f'<p>Over the next day, the cleanest two hours in {esc(REGION[rid])} start at <strong>{clock(t0)} {day_word(t0, taken)}</strong>. '
-                        f"That's the best time for the washing machine, the dishwasher or charging a car. Look up your postcode for your own day chart.</p>")
-        body.append(f'<h2>{esc(Name)} over the last 12 months</h2><div class="card">{mix_bar(year_mix[rid])}'
-                    f'<p class="small" style="margin:.6rem 0 0">The {esc(REGION[rid])} region\'s average mix, {esc(snapshot["year"]["from"][:7])} to {esc(snapshot["year"]["to"][:7])}.</p></div>')
+            cells.append((clock(t0), f"{day_word(t0, taken)}: start of the cleanest two hours"))
+        body = [f'<h1>Where does {esc(asked)} get its electricity from?</h1>',
+                f'<p class="lead">{esc(lead)}</p>',
+                f'<div class="card"><strong>Right now, {esc(clock(taken))}</strong>{mix_bar(mix)}<strong>Last 12 months</strong>{mix_bar(year_mix[rid])}</div>',
+                '<div class="stats solo">' + ''.join(f'<div><b>{esc(v)}</b><span>{esc(k)}</span></div>' for v, k in cells) + '</div>',
+                f'<p><a class="live" href="/?pc={esc(first)}">See {esc(name)} live, with the map</a></p>']
+        if rows_:
+            body.append(f'<h2>Power stations most likely supplying {esc(name)}</h2>'
+                        + rows([(COLOUR[s['f']], s['name'], links.get(s['name']), f"about {s['share']:.0f}%", 100 * s['share'] / rows_[0]['share']) for s in rows_[:5]], 'ol')
+                        + more('How we estimate this', '<p>Electricity mixes once it\'s on the grid, so nobody can trace it exactly. This is our best estimate: each fuel\'s share of the region is split between the stations running now, '
+                               'with bigger and closer ones along the real high-voltage lines counting for more.</p>'
+                               f'<p>{esc(Name)} ({a["code"]} postcodes) is in the grid\'s {esc(REGION[rid])} region, and the mix is the whole region\'s, updated every 30 minutes. {low:.0f}% of its power is low-carbon right now: renewables plus nuclear. '
+                               f'The 12 months run from {esc(snapshot["year"]["from"][:7])} to {esc(snapshot["year"]["to"][:7])}. The cleanest two hours are the best time for the washing machine, the dishwasher or charging a car.</p>'))
         if a['ll']:
             near = sorted(((miles(*a['ll'], p['lat'], p['lon']), p) for p in found), key=lambda x: x[0])
             near = [(d, p) for d, p in near if d <= NEAR_KM]
             groups = [('building', 'Being built now'), ('approved', 'Approved, not built yet'), ('opened', 'Switched on in the last two years')]
-            parts = []
+            parts, top3 = [], sorted((x for x in near if x[1]['stage'] in ('building', 'approved')), key=lambda x: -x[1]['mw'])
+            top3 = [p for i, (d, p) in enumerate(top3) if p['name'].lower() not in {q['name'].lower() for _, q in top3[:i]}][:3]
             for stage, label in groups:
                 sites = {}  # a site with solar and a battery is one place: one line, both parts
                 for d, p in sorted((x for x in near if x[1]['stage'] == stage), key=lambda x: -x[1]['mw']):
@@ -419,19 +449,18 @@ def build(snapshot, geo, lookup, site, icons, facts, links=None):
                     parts.append(f'<h3 style="margin:1.2rem 0 .2rem;font-size:1.05rem">{label}</h3><ul class="list">{li}</ul>')
             if parts:
                 total = sum(p['mw'] for d, p in near if p['stage'] in ('building', 'approved'))
-                intro = (f"There are {sum(1 for d, p in near if p['stage'] in ('building', 'approved'))} large renewable and battery projects being built or approved within {NEAR_KM} miles of {esc(name)}, "
-                         f"{mw_words(total)} between them." if total else f"New renewable and battery sites within {NEAR_KM} miles of {esc(name)}.")
-                body.append(f'<h2>What\'s being built near {esc(name)}</h2><p>{intro}</p>' + ''.join(parts)
-                            + '<p class="small">Large-scale sites only. Homes figures use how often each kind of site actually runs over a year.</p>')
-        others = [d for d in a['districts'] if region_of(d) != rid]
+                intro = (f"{sum(1 for d, p in near if p['stage'] in ('building', 'approved'))} big projects being built or approved within {NEAR_KM} miles, {mw_words(total)} between them. The biggest:" if total else f"New renewable and battery sites within {NEAR_KM} miles of {esc(name)}.")
+                body.append(f'<h2>What\'s being built near {esc(name)}</h2><p>{intro}</p>'
+                            + rows([(tech_colour(p['tech']), p['name'], links.get(p['name'].lower()), mw_words(p['mw']), 100 * p['mw'] / top3[0]['mw']) for p in top3])
+                            + more('More projects nearby', ''.join(parts) + '<p class="small">Large-scale sites only. Homes figures use how often each kind of site actually runs over a year.</p>'))
+        differ, others = '', [d for d in a['districts'] if region_of(d) != rid]
         if others:
             split = collections.Counter(region_of(d) for d in others)
-            body.append('<p class="small">' + '; '.join(f"{', '.join(d for d in others if region_of(d) == r)} {'is' if n == 1 else 'are'} in the {esc(REGION[r])} region" for r, n in split.items()) + ', so their mix differs. Your postcode page shows the right one.</p>')
+            differ = ('<p class="small">' + '; '.join(f"{', '.join(d for d in others if region_of(d) == r)} {'is' if n == 1 else 'are'} in the {esc(REGION[r])} region" for r, n in split.items()) + ', so their mix differs. Your postcode page shows the right one.</p>')
         body.append(f'<h2>Your own postcode</h2><div class="card">{postcode_form(first + " 1AA")}'
-                    f'<p class="small" style="margin:.8rem 0 .3rem">Or pick your district:</p><ul class="districts">'
-                    + ''.join(f'<li><a href="/?pc={d}">{d}</a></li>' for d in a['districts']) + '</ul></div>')
+                    + more('Or pick your district', '<ul class="districts">' + ''.join(f'<li><a href="/?pc={d}">{d}</a></li>' for d in a['districts']) + '</ul>' + differ) + '</div>')
         neighbours = sorted((b for b in areas.values() if b['code'] != a['code']), key=lambda b: math.hypot(b['xy'][0] - a['xy'][0], b['xy'][1] - a['xy'][1]))[:6]
-        body.append('<h2>Nearby areas</h2><ul class="list">' + ''.join(f'<li><a href="/area/{b["slug"]}/">Where {esc(b["name"])} gets its electricity</a></li>' for b in neighbours) + '</ul>')
+        body.append('<h2>Nearby areas</h2><ul class="districts">' + ''.join(f'<li><a href="/area/{b["slug"]}/">{esc(b["name"][0].upper() + b["name"][1:])}</a></li>' for b in neighbours) + '</ul>')
         # Google keeps an old copy of the description, so it holds no live figures; words match what people search for (Search Console, Dec 2026)
         title = f"{Name} electricity: where it comes from now and power stations nearby"
         description = f"Where {name}'s electricity is coming from right now: the power stations, wind farms and batteries most likely supplying {a['code']} postcodes, the cleanest time to use power today and what's being built nearby."
@@ -446,13 +475,14 @@ def build(snapshot, geo, lookup, site, icons, facts, links=None):
     by_region = collections.defaultdict(list)
     for a in areas.values():
         by_region[a['region']].append(a)
-    sections = ''.join(f'<h2>{esc(REGION[r])}</h2><p class="small">{esc(mix_words(now_mix[r]).capitalize())} right now.</p><ul class="cols">'
-                       + ''.join(f'<li><a href="/area/{a["slug"]}/">{esc(a["name"][0].upper() + a["name"][1:])}</a> <span class="small">{a["code"]}</span></li>' for a in sorted(by_region[r], key=lambda a: a['name'].removeprefix('the ')))
-                       + '</ul>' for r in sorted(by_region, key=lambda r: REGION[r]))
-    index = (f'<h1>Where does your area get its electricity from?</h1>'
-             f'<p class="lead">Pick your area to see what\'s powering it right now, the stations most likely supplying it, the cleanest time today and what\'s being built nearby. Updated every 30 minutes.</p>'
-             f'<div class="card">{postcode_form("Leeds")}</div>'
-             f'<p class="small">Areas are grouped by the grid\'s 14 electricity regions, which follow the local power networks rather than county lines.</p>{sections}')
+    sections = ''.join(f'<details class="region"><summary><h2>{esc(REGION[r])}<span>{esc(mix_words(dict([max(now_mix[r].items(), key=lambda x: x[1])])))}</span></h2>{strip(now_mix[r])}</summary><ul class="districts">'
+                       + ''.join(f'<li><a href="/area/{a["slug"]}/">{esc(a["name"][0].upper() + a["name"][1:])}</a></li>' for a in sorted(by_region[r], key=lambda a: a['name'].removeprefix('the ')))
+                       + '</ul></details>' for r in sorted(by_region, key=lambda r: REGION[r]))
+    seen = sorted({f for r in by_region for f, p in now_mix[r].items() if p >= 1}, key=lambda f: -sum(now_mix[r].get(f, 0) for r in by_region))
+    index = (f'<h1>Where does your area get its electricity from?</h1><div class="card">{postcode_form("Leeds")}</div>'
+             f'<p>Or tap your region. Each bar is its power right now, {esc(clock(taken))}.</p>'
+             '<ul class="key">' + ''.join(f'<li><i style="background:{COLOUR[f]}"></i>{esc(FUEL[f].capitalize())}</li>' for f in seen) + f'</ul>{sections}'
+             + more('About the regions', '<p>These are the grid\'s 14 electricity regions, which follow the local power networks rather than county lines. Updated every 30 minutes.</p>'))
     (out_dir / 'index.html').write_text(page("Where does your area get its electricity from? Every part of Great Britain | Where's My Energy From?",
                                              "Live electricity for every postcode area in Great Britain: what's powering it now, the likely power stations, the cleanest time today and what's being built nearby.",
                                              'area/', index, [('Home', ''), ('Areas', 'area/')], modified, icons), encoding='utf8')

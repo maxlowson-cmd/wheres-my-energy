@@ -8,7 +8,7 @@ updates every day. It stands alone, so it can move to its own site later (Max, 2
 import collections, datetime as dt, json, pathlib
 
 import stations
-from places import esc, miles, postcode_form, slug
+from places import esc, miles, more, postcode_form, rows, slug
 
 HERE = pathlib.Path(__file__).resolve().parent
 COLOURS = {'reservoir': '#2f7fb5', 'river': '#2aa198', 'ground': '#9a6b3f', 'other': '#8d8577'}
@@ -32,6 +32,7 @@ CSS = """<style>
   .wkey span { white-space: nowrap; margin-right: .8em; }
   .wco { border-top: 1px solid var(--line); padding: .7rem 0; } .wco h3 { margin: 0; font-size: 1.05rem; } .wco .bar { height: 10px; margin: .4rem 0; } .wco p { margin: .2rem 0; }
   .wlev { border-top: 1px solid var(--line); padding: .7rem 0; } .wlev h3 { margin: 0; font-size: 1.05rem; display: flex; justify-content: space-between; gap: .6rem; } .wlev .bar { height: 12px; margin: .4rem 0; background: var(--line); } .wlev p { margin: .2rem 0; }
+  .wlev { padding: .55rem 0; } .wlev h3 { font-size: 1rem; } .wlev .bar { position: relative; overflow: visible; } .wlev .bar i { border-radius: 6px; } .wlev .bar s, .wtick { position: absolute; top: -3px; bottom: -3px; width: 3px; margin-left: -1px; border-radius: 2px; background: var(--ink); } .wtick { position: static; display: inline-block; height: 1em; vertical-align: -.15em; margin-right: .3em; }
   .wpop p { margin: .35rem 0 0; }
   @media (prefers-reduced-motion: no-preference) { .wres.in { animation: wres .35s ease-out; } @keyframes wres { from { opacity: 0; transform: translateY(10px); } } }
 </style>"""
@@ -269,27 +270,29 @@ def about(p):
 
 
 def level(p, to=None):
+    """One bar, with a mark at the normal level for now. The words are on the reservoir's own page; a group has none, so it keeps them here."""
+    normal = p['raw'].get('normal')
     colour = next(c for least, c, _ in LEVELS if p['full'] >= least)
-    return (f'<div class="wlev"><h3><span>{f'<a href="/water/{to}/">{esc(p["name"])}</a>' if to else esc(p["name"])}</span><span>{about(p)} full</span></h3><div class="bar" aria-hidden="true"><i style="width:{p["full"]}%;background:{colour}"></i></div>'
-            + ''.join(f'<p>{esc(t)}</p>' for t in p['say']) + '</div>')
+    return (f'<div class="wlev"><h3><span>{f'<a href="/water/{to}/">{esc(p["name"])}</a>' if to else esc(p["name"])}</span><span>{about(p)} full</span></h3><div class="bar" aria-hidden="true"><i style="width:{p["full"]}%;background:{colour}"></i>' + (f'<s style="left:{normal}%"></s>' if normal is not None else '') + '</div></div>')
 
 
 def how_full(ls, today, d):
     """The levels section: the six emptiest, then all of them. People want to know which are low (Max, 28 Dec 2026)."""
     if not ls:
-        return ''
+        return '', ''
     at = {(r[2], r[0]): r[5] for r in d['reservoirs']}
     to = {p['name']: at[tuple(p['reservoirs'][0])] for p in ls if len(p['reservoirs']) == 1}  # a group has no one page to go to
     odds = any('by the end of' in t for p in ls for t in p['say'])
     ahead = any('forecast' in t for p in ls for t in p['say'])
-    out = ['<h2>Which reservoirs are emptiest?</h2>', ''.join(level(p, to.get(p['name'])) for p in [q for q in ls if not q.get('est') or q['checked']][:6]),
-           f'<details class="more"><summary>All {len(ls)} we have levels for, emptiest first</summary>' + ''.join(level(p, to.get(p['name'])) for p in ls) + '</details>']
+    out = ['<h2>Which reservoirs are emptiest?</h2><p class="small"><i class="wtick"></i>Normal for this time of year</p>', ''.join(level(p, to.get(p['name'])) for p in [q for q in ls if not q.get('est') or q['checked']][:6]),
+           f'<details class="more"><summary>All {len(ls)} we have levels for, emptiest first</summary>' + ''.join(level(p, to.get(p['name'])) + ('' if to.get(p['name']) else f'<p class="small">{esc(" ".join(p["say"]))}</p>') for p in ls) + '</details>']
+    notes = []
     if odds and today <= dt.date.fromisoformat(OUTLOOK['until']):
-        out.append(f'<p class="small">{esc(OUTLOOK["text"])} <a href="{esc(OUTLOOK["url"])}" rel="nofollow">Met Office</a></p>')
+        notes.append(f'<p>{esc(OUTLOOK["text"])} <a href="{esc(OUTLOOK["url"])}" rel="nofollow">Met Office</a></p>')
     ours = [p for p in ls if not p.get('est')] or ls
     newest = max(ours, key=lambda p: sum(q['on'] == p['on'] for q in ours))['on']
-    out.append(f'<p class="small">Most published levels are from {newest} and are updated weekly.' + (' Levels marked "about" are our estimates from satellite readings, updated every week or two.' if len(ours) < len(ls) else '') + (' The chances are our estimates, from the level now, how fast it is rising' + (', the local forecast' if ahead else '') + ' and the rain in past winters.' if odds else ' Reservoirs usually fill up between October and April.') + '</p>')
-    return ''.join(out)
+    notes.append(f'<p>Most published levels are from {newest} and are updated weekly.' + (' Levels marked "about" are our estimates from satellite readings, updated every week or two.' if len(ours) < len(ls) else '') + (' The chances are our estimates, from the level now, how fast it is rising' + (', the local forecast' if ahead else '') + ' and the rain in past winters.' if odds else ' Reservoirs usually fill up between October and April.') + '</p>')
+    return ''.join(out), ''.join(notes)
 
 
 def pct(v):
@@ -343,13 +346,13 @@ MONTHLY = ('Environment Agency monthly water situation reports', 'https://www.go
 OSM = ('OpenStreetMap contributors', 'https://www.openstreetmap.org/copyright')
 
 
-def sources(rows):
+def sources(used, note=''):
     """Where each figure on a page comes from, with a link to it."""
-    return '<h2>Where these figures come from</h2><ul class="list">' + ''.join(f'<li>{esc(what)}: <a href="{esc(url)}" rel="nofollow">{esc(name)}</a></li>' for what, (name, url) in rows) + '</ul>'
+    return more('Where these figures come from', '<ul class="list">' + ''.join(f'<li>{esc(what)}: <a href="{esc(url)}" rel="nofollow">{esc(name)}</a></li>' for what, (name, url) in used) + '</ul>' + note)
 
 
 def ending():
-    return (f'<div class="card">{postcode_form("Leeds")}<p class="small" style="margin:.6rem 0 0">See what\'s powering your area today.</p></div>'
+    return (f'<div class="card">{postcode_form("Leeds")}</div>'
             '<p class="small"><a href="/water/">Find out where your water comes from</a></p>')
 
 
@@ -383,10 +386,11 @@ def reservoir_page(r, p, d):
             if 'next' in p['raw']:
                 tiles.append(('Rain forecast', f"{p['raw']['next']} mm", 'in the next two weeks', ''))
     tiles.append(('Holds', holds(r[3]), 'when full' if r[3] else 'not published', ''))
-    body = [f'<h1>{esc(r[2])}</h1>', f'<p class="lead">{esc(lead)}</p>', stations.tile_grid(tiles)]
+    body = [f'<h1>{esc(r[2])}</h1>', f'<p class="lead">{esc(lead)}</p>', stations.fact_cards(tiles)]
+    how = ''
     if p:
         if est:
-            body.append('<p>No level is published for this reservoir, so we estimate it from ' + ('the Environment Agency\'s water height gauge there. ' if p['gauge'] else 'satellite readings of the water height. ')
+            how = ('<p>No level is published for this reservoir, so we estimate it from ' + ('the Environment Agency\'s water height gauge there. ' if p['gauge'] else 'satellite readings of the water height. ')
                         + ('We checked it here against the company\'s own past levels.' if p['checked'] else 'It hasn\'t been checked here against the company\'s own levels.') + '</p>')
         elif not e and p['say']:
             body.append(f'<p>{esc(next((t for t in p["say"] if "Normal" not in t), ""))}</p>')
@@ -399,20 +403,20 @@ def reservoir_page(r, p, d):
     colour = lambda o: next((c for least, c, _ in LEVELS if o[6] and o[6]['full'] >= least), NO_LEVEL)
     line = lambda o: f"{about(o[6])} full" if o[6] else 'level unknown'
     pts = [[o[0], o[1], o[2], f'/water/{o[5]}/', colour(o), line(o)] for _, o in near]
-    body.append(map_box({'lat': r[0], 'lon': r[1], 'name': r[2], 'c': colour(r), 'pts': pts}, 'The pin is the reservoir. Dots are the nearest others; tap one to see it.'))
-    body.append('<h2>The nearest reservoirs</h2><ul class="list">' + ''.join(f'<li><a href="/water/{o[5]}/">{esc(o[2])}</a> <span class="small">{line(o)}, {stations.distance(m)}</span></li>' for m, o in near) + '</ul>')
-    rows = []
+    body.append(map_box({'lat': r[0], 'lon': r[1], 'name': r[2], 'c': colour(r), 'pts': pts}, 'Dots are the nearest reservoirs.'))
+    body.append('<h2>The nearest reservoirs</h2>' + rows([(colour(o), o[2], f'/water/{o[5]}/', line(o) if o[6] else stations.distance(m).removesuffix(' away'), o[6]['full'] if o[6] else None) for m, o in near]))
+    used = []
     if p:
-        rows.append(('How full it is', GAUGE if est and p['gauge'] else SWOT if est else STREAM if p['key'] in ('darwell', 'powdermill', 'weirwood') else EA))
+        used.append(('How full it is', GAUGE if est and p['gauge'] else SWOT if est else STREAM if p['key'] in ('darwell', 'powdermill', 'weirwood') else EA))
     if p and p['raw'].get('normal') is not None:
-        rows.append(("Last year and normal levels", STREAM if p['key'] in ('darwell', 'powdermill', 'weirwood') else MONTHLY))
+        used.append(("Last year and normal levels", STREAM if p['key'] in ('darwell', 'powdermill', 'weirwood') else MONTHLY))
     if e or p and p['raw'].get('rain'):
-        rows += [('Past rain', ('Environment Agency rain gauges', 'https://environment.data.gov.uk/hydrology/')), ('Rain forecast', ('Open-Meteo', 'https://open-meteo.com/'))][:2 if 'next' in p['raw'] else 1]
+        used += [('Past rain', ('Environment Agency rain gauges', 'https://environment.data.gov.uk/hydrology/')), ('Rain forecast', ('Open-Meteo', 'https://open-meteo.com/'))][:2 if 'next' in p['raw'] else 1]
     if r[3]:
-        rows.append(('How much it holds', CEH if r[4][0] in LIST_FROM_CEH else STREAM))
-    body.append(sources(rows + [('Where it is', CEH if r[4][0] in LIST_FROM_CEH else STREAM), ('The map', OSM)]))
+        used.append(('How much it holds', CEH if r[4][0] in LIST_FROM_CEH else STREAM))
     if e or p and p['raw'].get('path'):
-        body.append('<p class="small">The likely range and the chance of filling are our own estimates, from the level now, how fast it is changing, the rain forecast and past years. <a href="/water/">How we tested it</a> is on the water page.</p>')
+        how += ('<p class="small">The likely range and the chance of filling are our own estimates, from the level now, how fast it is changing, the rain forecast and past years. <a href="/water/">How we tested it</a> is on the water page.</p>')
+    body.append(sources(used + [('Where it is', CEH if r[4][0] in LIST_FROM_CEH else STREAM), ('The map', OSM)], how))
     body.append(ending())
     desc = what + ' ' + (f"It was {about(p)} full on {p['on']}. " + ("See how that compares with last year, and where it is." if est else "See how much rain it needs, and where it is.") if p and not group else 'See how much it holds, where it is and what is nearby.')
     return r[5], f'{r[2]}: ' + ('how full it is, and map' if p else 'size, supplier and map'), desc, '\n'.join(body)
@@ -479,7 +483,7 @@ def pipe_page(p, d):
             stations.tile_grid([('Mapped', f'{max(1, round(p[2]))} mile' + ('s' if round(p[2]) > 1 else ''), 'the full pipe may be longer', ''), ('Company', who, '', '')]),
             map_box({'lat': p[3][0][0][0], 'lon': p[3][0][0][1], 'name': p[0], 'c': PIPE, 'pts': [], 'lines': p[3]}, 'The line is the part of the route that has been mapped.')]
     if near:
-        body.append('<h2>Reservoirs close to the pipe</h2><ul class="list">' + ''.join(f'<li><a href="/water/{r[5]}/">{esc(r[2])}</a> <span class="small">{stations.distance(m)}</span></li>' for m, r in near) + '</ul>')
+        body.append('<h2>Reservoirs close to the pipe</h2>' + rows([(COLOURS['reservoir'], r[2], f'/water/{r[5]}/', stations.distance(m).removesuffix(' away')) for m, r in near[:5]]))
     body.append(sources([('The route and name', OSM)]))
     body.append(ending())
     return p[4], f'{p[0]}: water pipe route and map', f'{p[0]} is a big water pipe in the {who} network. See its route on a map, and the reservoirs close to it.', '\n'.join(body)
@@ -504,6 +508,7 @@ def build(site, icons, modified):
     ls = levels(today)
     risen = [p for p in ls if p['was'] is not None and not p.get('est')]
     up = sum(p['full'] > p['was'] for p in risen)
+    emptiest, notes = how_full(ls, today, d)
     form = ('<form class="pc card" id="wform"><label for="pc" style="flex-basis:100%;font-weight:700">Search your town or postcode</label>'
             '<input id="pc" name="pc" placeholder="e.g. Leeds or LS1" autocomplete="address-level2" enterkeyhint="search"><button type="submit">Show me</button>'
             '<p class="werr" id="werr" role="alert" style="flex-basis:100%" hidden></p>'
@@ -516,10 +521,10 @@ def build(site, icons, modified):
             + (f'<div><b>{up} of {len(risen)}</b><span>fuller than six weeks ago</span></div></div>' if risen and up * 2 > len(risen) else
                f'<div><b>{esc(big[2])}</b><span>holds the most, {big[3] / 1000:.0f} billion litres</span></div></div>')
             + '<div id="wmap" class="allmap" style="margin-top:1rem;scroll-margin-top:12px"><p>Loading the map&hellip;</p></div>' + key
-            + how_full(ls, today, d)
-            + '<h2>Who supplies the water</h2><details class="more" style="margin-top:.4rem"><summary>Every big water company, and where its water comes from</summary>'
+            + emptiest
+            + '<details class="more"><summary>Every water company, and where its water comes from</summary>'
             + ''.join(company(k, c, d) for k, c in cos) + '</details>'
-            + '<details class="more"><summary>About these figures</summary>'
+            + '<details class="more"><summary>About these figures</summary>' + notes +
               '<p>We find your supplier from the first half of your postcode, so homes near a border can be with a neighbouring company, and some new estates have a smaller one. Your water bill has the final word.</p>'
               '<p>The reservoirs, rivers and underground split covers each company\'s whole area for a year. Underground water comes from wells and boreholes, which aren\'t on the map. '
               'The map leaves out small reservoirs, and most pipes, because companies don\'t publish where those run.</p>'
