@@ -4294,6 +4294,7 @@
     if (!d || d.dir !== 'x') return;
     const dx = (e.changedTouches[0] || {}).clientX - d.x || 0, quick = Date.now() - d.at < 250 && Math.abs(dx) > 25;
     const step = quick || Math.abs(dx) > deck.clientWidth * .15 ? (dx < 0 ? 1 : -1) : 0;
+    if (current === 0 && step < 0) { go(0, true); deck.style.scrollSnapType = ''; $('change').click(); return; }  /* swiping back from the first card goes back to the search (Max, 28 Dec) */
     go(Math.max(0, Math.min(cards.length - 1, current + step)));
     setTimeout(() => { if (!drag) deck.style.scrollSnapType = ''; }, 700);
   };
