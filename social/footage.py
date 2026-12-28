@@ -568,6 +568,38 @@ def chart_frames(spec, secs, into, first, accent):
     return n
 
 
+def bars_frames(spec, secs, into, first, accent):
+    """A few amounts as bars that grow while the voice explains them: our own figures, for when no photo can show the
+    thing (27 Dec: no free photo shows a working small reactor, so the Anglesey dive shows one beside Hinkley Point C).
+    spec = {'items': [[label, value], ...], 'unit': 'MW', 'note': 'what the bars measure', 'drawn': False}."""
+    items, unit = spec['items'], spec.get('unit', '')
+    L, R, T, row = 110, 970, 660, 250
+    top = max(v for _, v in items) or 1
+    name, big, small = cover.font(50, 700, 'Figtree.ttf'), cover.font(62, 800), cover.font(40, 700, 'Figtree.ttf')
+    base = Image.new('RGB', (W, H), (9, 26, 23))
+    d = ImageDraw.Draw(base)
+    for k, (text, _) in enumerate(items):
+        d.text((L, T + k * row), text, font=name, fill=(240, 248, 245))
+    if spec.get('note'):
+        d.text((L, T + len(items) * row - 30), spec['note'], font=small, fill=(170, 196, 186))
+    n = round(secs * FPS)
+    for i in range(n):
+        t = 1 if spec.get('drawn') else min(1, i / max(1, n * .45))
+        grown = 1 - (1 - t) ** 3
+        img = base.copy()
+        d = ImageDraw.Draw(img)
+        for k, (_, v) in enumerate(items):
+            y, w = T + k * row + 70, max(14, (R - L) * v / top * grown)
+            d.rounded_rectangle((L, y, L + w, y + 100), min(18, w / 2), fill=accent)
+            text = f'{round(v * grown):,} {unit}'.strip()
+            if w > d.textlength(text, font=big) + 60:
+                d.text((L + w - 30, y + 50), text, font=big, fill=(255, 255, 255), anchor='rm')
+            else:
+                d.text((L + w + 26, y + 50), text, font=big, fill=(240, 248, 245), anchor='lm')
+        img.save(into / f'f{first + i:04d}.jpg', quality=88)
+    return n
+
+
 def label_box(side, x, y, tw):
     """The box of a pin's name: above or below the pin (kept on screen), or to its left or right."""
     if side in ('above', 'below'):
@@ -755,6 +787,9 @@ def make(work, ff, history=(), say=None, topic=None, insert=None, insert_after=N
             src, label = 'map', map_credit(s['map'])
         elif s.get('chart'):  # our own figures, drawn while the voice explains them
             frame += chart_frames(s['chart'], length, work, frame, tone)
+            src, label = 'chart', ''
+        elif s.get('bars'):  # amounts side by side, our own figures too
+            frame += bars_frames(s['bars'], length, work, frame, tone)
             src, label = 'chart', ''
         elif real:
             frame += photo_frames(real, length, work, frame, seed + n)
