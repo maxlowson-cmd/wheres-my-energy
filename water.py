@@ -163,14 +163,29 @@ JS = """<script>""" + stations.WHEEL_JS + """
       return all[0] && { code: all[0].outcode.toUpperCase(), label: all[0].name_1 };
     });
   }
-  function fail(text) { err.textContent = text; err.hidden = false; }
+  function fail(text) { err.textContent = text; err.hidden = false; res.hidden = true; }
+  /* our district list misses some real districts, so ask postcodes.io where the district is and use the nearest one we have. Only the district is sent */
+  function nearest(d, code) {
+    return fetch('https://api.postcodes.io/outcodes/' + encodeURIComponent(code)).then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) {
+      var p = j.result, best = null, gap = Infinity;
+      if (!p || p.latitude == null) return null;
+      Object.keys(d.districts).forEach(function (k) {
+        var x = d.districts[k], dy = x[0] - p.latitude, dx = (x[1] - p.longitude) * Math.cos(p.latitude * Math.PI / 180), g = dx * dx + dy * dy;
+        if (g < gap) { gap = g; best = x; }
+      });
+      return gap < 0.04 ? best : null;  /* within about 20 km */
+    }).catch(function () { return null; });
+  }
   function search(raw) {
     err.hidden = true; if (raw.replace(/[^a-z0-9]/gi, '').length < 2) return fail('Type a town or a postcode, like Leeds or LS1.');
     var me = ++turn, code = district(raw), btn = form.querySelector('button'); btn.disabled = true;
     Promise.all([get(), code ? { code: code, label: code } : town(raw)]).then(function (v) {
       if (me !== turn) return;
       var x = v[1] && find(v[0], v[1].code);
-      if (x) answer(v[0], x, v[1].label); else fail(/^BT/.test(code || '') ? 'This only covers England, Scotland and Wales for now.' : "We couldn't find that place. Try a nearby town, or your postcode.");
+      return (x || !v[1] || /^BT/.test(v[1].code) ? Promise.resolve(x) : nearest(v[0], v[1].code)).then(function (x) {
+        if (me !== turn) return;
+        if (x) answer(v[0], x, v[1].label); else fail(/^BT/.test(code || '') ? 'This only covers England, Scotland and Wales for now.' : "We couldn't find that place. Try a nearby town, or your postcode.");
+      });
     }).catch(function () { if (me === turn) fail("The search isn't working right now. Please try again in a minute."); }).then(function () { if (me === turn) btn.disabled = false; });
   }
   form.addEventListener('submit', function (e) { e.preventDefault(); search(input.value); });
