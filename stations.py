@@ -280,6 +280,8 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
     taken = dt.datetime.fromisoformat(snapshot['taken'].replace('Z', '+00:00'))
     local = taken.astimezone(places.LONDON)
     stamp = f"{clock(taken)} on {local:%A} {local.day} {local:%B}"
+    global WHEN
+    WHEN = clock(taken) if local.date() == dt.datetime.now(places.LONDON).date() else stamp  # every "live" label says how old it is (Max, 28 Dec)
     modified = taken.isoformat().replace('+00:00', 'Z')
     start = dt.datetime.fromisoformat(snapshot['start'].replace('Z', '+00:00'))
     now_i = max(0, int((taken - start).total_seconds() // places.SLOT))
@@ -356,7 +358,7 @@ def build(cat, areas, supply, snapshot, site, icons, facts, grid_total):
                     f"No: it isn't sending power to the grid at {stamp}. " + IDLE.get(s['fuel'], ''))
             trends, sheet = trend_sheet(s, hist, per_home, g)
             tiles = [
-                ('Live now', mw_words(s['mw']) if on else 'Off', '', 'live' if on else 'off', trends.get('out')),
+                ('Live now', mw_words(s['mw']) if on else 'Off', f'Updated {WHEN}', 'live' if on else 'off', trends.get('out')),
                 ('Rank now', f"#{rank[s['slug']]}" if on else 'Not running', f"of {len(rank)} stations running" if on else '', '', trends.get('rank')),
                 ('Homes it covers now', f"{homes:,.0f}" if on else '0', 'at average use, if kept up all year', '', trends.get('homes')),
                 ('Full power', mw_words(s['cap']), s['kind'].capitalize(), ''),
@@ -762,6 +764,7 @@ ALL_MAP_JS = """<script>""" + WHEEL_JS + """
 
 
 SHOWCASE = ''
+WHEN = ''  # when the live station figures were taken: a time today, or the full day if older
 SHOWCASE_CSS = '''<style>
   .showcase { display: grid; gap: 12px; margin-top: 1.2rem; }
   @media (min-width: 760px) { .showcase { grid-template-columns: 1fr 1fr; } }
@@ -790,7 +793,6 @@ def showcase(maps, live, running, top, coming, next_on, due, today, stamp):
     fut_map = maps.gb_dots([(p['lat'], p['lon'], station_maps.colour_of(p), 1.2 + 7 * math.sqrt(p['mw'] / big), .9 if p['stage'] == 'building' else .3) for p in coming],
                            'Map of Britain with a dot for each new energy project')
     building = [p for p in coming if p['stage'] == 'building']
-    when = stamp.split(' on ')[0] if stamp.endswith(f"{today.day} {today:%B}") else stamp  # a "live" card always says how old it is (Max, 28 Dec)
     gw_by = collections.Counter()
     for p in building:
         gw_by[project_kind(p)] += p['mw']
@@ -800,7 +802,7 @@ def showcase(maps, live, running, top, coming, next_on, due, today, stamp):
                    f'<b>{"due now" if due(p) <= today else format(due(p), "%b %Y")}</b></li>' for p in next_on[:3])
     return f"""<section class="showcase" aria-label="Power stations and future energy">
   <div class="sc">
-    <p class="eyebrow">Power stations, live<span> &middot; updated {esc(when)}</span></p>
+    <p class="eyebrow">Power stations, live<span> &middot; updated {esc(WHEN)}</span></p>
     <h2>{len(running)} big stations making {gw(sum(x["mw"] for x in running))} right now</h2>
     <div class="scbody"><div class="scmap">{live_map}</div><ol class="sclist">{rows}</ol></div>
     <a class="scgo" href="/station/">See every station, live &rarr;</a>

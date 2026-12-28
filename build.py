@@ -201,7 +201,8 @@ if stations.SHOWCASE and datacentres.CARD:  # data centres get the third card
     stations.SHOWCASE = stations.SHOWCASE.replace('</section>', datacentres.CARD + '\n</section>', 1)
 if stations.SHOWCASE:  # the home page shows off the station and future pages, under the search
     home = HERE / 'site' / 'index.html'
-    home.write_text(home.read_text(encoding='utf8').replace('<!--SHOWCASE-->', stations.SHOWCASE, 1), encoding='utf8')
+    home.write_text(home.read_text(encoding='utf8').replace('<!--SHOWCASE-->', stations.SHOWCASE, 1)
+               .replace('<small>live now</small>', f'<small>live at {stations.WHEN}</small>', 1), encoding='utf8')
 PAGES = ['', 'method.html', 'privacy.html', 'credits.html'] + AREA_PAGES + STATION_PAGES
 (HERE / 'site' / 'robots.txt').write_text('User-agent: *\nAllow: /\n\nSitemap: https://www.wheresmyenergyfrom.co.uk/sitemap.xml\n', encoding='utf8')
 (HERE / 'site' / 'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
