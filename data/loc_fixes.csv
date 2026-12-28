@@ -17,10 +17,12 @@ dictionary_id,name,latitude,longitude,miles_moved,source
 10197,Glens of Foudland Wind Farm,57.425,-2.641,16.7,government power station list
 10163,Black Law Wind Farm,55.767,-3.738,15.7,government power station list
 10188,Edinbane Wind Farm,57.469,-6.431,15.1,government power station list
+10000,Rothes Bio-Plant CHP,57.527,-3.206,15.1,government renewables database
 10031,Coryton Power Station,51.512,0.507,14.3,government power station list
 10177,Clyde Wind Farm,55.487,-3.543,14.3,government power station list
 10201,Greater Gabbard Offshore Wind Farm,51.917,1.93,13.8,government power station list
 10244,Tullo Wind Farm,56.835,-2.4,13.8,Wikipedia list of power stations
+10151,An Suidhe Wind Farm,56.219,-5.218,13.8,government power station list
 10147,A'Chruach Wind Farm,56.153,-5.309,13.5,government renewables database
 10202,Griffin Wind Farm,56.581,-3.732,13.3,government power station list
 10051,Rye House Power Station,51.762,0.01,13.2,government power station list
@@ -29,6 +31,7 @@ dictionary_id,name,latitude,longitude,miles_moved,source
 10172,Cairn Uish / Rothes Wind Farm Extension,57.538,-3.361,11.3,government renewables database
 10014,West Burton Power Station,53.362,-0.81,11.2,government power station list
 10220,Lochluichart Wind Farm,57.655,-4.815,11.1,government power station list
+10297,Beatrice Wind Farm,58.247,-2.881,10.6,"marine licence boundary, centre"
 10039,Keadby Power Station,53.595,-0.751,10.5,government power station list
 10070,Immingham CHP,53.638,-0.235,10.3,government power station list
 10059,Sutton Bridge Power Station,52.757,0.195,10.1,government power station list
@@ -38,6 +41,7 @@ dictionary_id,name,latitude,longitude,miles_moved,source
 10252,Whitelee Wind Farm,55.681,-4.278,9.3,government power station list
 10240,Strathy North Wind Farm 1,58.49,-4.032,8.9,government power station list
 10158,Beinneun Wind Farm,57.096,-4.964,8.6,government power station list
+10115,Errochty Power Station,56.709,-4.006,8.4,Wikipedia list of power stations
 10242,Thanet Offshore Wind Farm,51.429,1.635,8.1,government power station list
 10052,Saltend South Power Station,53.735,-0.242,8.1,government power station list
 10190,Fallago Rig Wind Farm,55.831,-2.687,8.0,government power station list
@@ -49,7 +53,9 @@ dictionary_id,name,latitude,longitude,miles_moved,source
 10144,Dinorwig Power Station,53.118,-4.101,6.2,government power station list
 10221,London Array Wind Farm,51.621,1.498,6.1,government power station list
 10097,Indian Queens Power Station,50.388,-4.93,6.0,government power station list
+10013,Uskmouth,51.548,-2.948,6.0,government renewables database
 10058,Staythorpe Power Station,53.073,-0.857,5.9,government power station list
+10007,Fiddlers Ferry,53.372,-2.687,5.8,Wikipedia list of power stations
 10219,Lincs Offshore Wind Farm,53.184,0.5,5.7,government power station list
 10049,Rocksavage Power Station,53.315,-2.725,5.6,government power station list
 10181,Crystal Rig Wind Farm,55.9,-2.528,5.2,government power station list
@@ -68,3 +74,17 @@ dictionary_id,name,latitude,longitude,miles_moved,source
 10222,Mark Hill Wind Farm,55.128,-4.745,3.8,government power station list
 10125,Sloy Power Station,56.25,-4.709,3.6,government power station list
 10033,Damhead Creek Power Station,51.425,0.603,3.4,government power station list
+10179,Corriemoillie Wind Farm,57.669,-4.772,3.0,government power station list
+10284,Stronelairg Wind Farm,57.127,-4.525,3.0,government power station list
+10211,Harestanes Wind Farm,55.239,-3.573,2.6,government power station list
+10243,Toddleburn Wind Farm,55.769,-2.876,2.6,government power station list
+10067,Grain Power Station,51.442,0.71,2.3,government power station list
+10310,Whiteside Hill Wind Farm,55.357,-4.028,2.3,government power station list
+10193,Galawhistle Wind Farm,55.54,-3.974,2.1,government power station list
+10204,Gunfleet Sands Wind Farm,51.73,1.22,2.1,government power station list
+10145,Ffestiniog Power Station,52.98,-3.968,2.0,government power station list
+10044,Little Barford Power Station,52.204,-0.267,1.9,government power station list
+10153,Assel Valley Wind Farm,55.226,-4.778,1.9,government power station list
+10206,Gwynt y Mor Offshore Wind Farm,53.454,-3.625,1.7,government power station list
+10229,Ormonde Wind Farm,54.089,-3.437,1.7,government power station list
+10238,Sanquhar Community Wind Farm,55.344,-4.045,1.7,government power station list
