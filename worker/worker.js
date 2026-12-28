@@ -116,7 +116,7 @@ async function stats(url, env) {
 }
 
 /* plain daily totals of page opens, where visits came from, and how far through the slides people get; nothing about any one person is kept */
-const HIT_STEPS = new Set(['britain', 'the-world', 'your-scorecard', 'tap-scorebar', 'your-gas', 'the-whole-country', 'across-britain', 'cost-and-next-24-hours', 'your-area-s-history', 'best-times', 'free-alerts', 'could-you-pay-less', 'where-next', 'tap-next-place', 'tap-share-story', 'tap-welcome-back', 'tap-remind', 'tap-challenge', 'challenge-open', 'tap-moment-share', 'tap-install', 'tap-alerts', 'tap-cleanest-time', 'tap-journey', 'tap-next-stop', 'tap-home-league']);
+const HIT_STEPS = new Set(['britain', 'the-world', 'your-scorecard', 'tap-scorebar', 'your-gas', 'the-whole-country', 'across-britain', 'cost-and-next-24-hours', 'your-area-s-history', 'best-times', 'free-alerts', 'could-you-pay-less', 'where-next', 'tap-next-place', 'tap-share-story', 'tap-welcome-back', 'tap-remind', 'tap-challenge', 'challenge-open', 'tap-moment-share', 'tap-install', 'tap-alerts', 'tap-cleanest-time', 'tap-journey', 'tap-next-stop', 'tap-home-league', 'search-from-station']); // search-from-station: an area searched straight after a station or project page; compare with arrive-station
 const HIT_SOURCES = new Set(['direct', 'ai', 'google', 'bing', 'instagram', 'facebook', 'search', 'x', 'whatsapp', 'telegram', 'reddit', 'tiktok', 'linkedin', 'other', 'share', 'email', 'calendar', 'app']); // the last four are our own labelled links (pages/hit.js)
 const HIT_SQL = 'INSERT INTO hits (day, name, detail, n) VALUES (?1, ?2, ?3, 1) ON CONFLICT (day, name, detail) DO UPDATE SET n = n + 1';
 async function hit(request, env, headers) {
@@ -129,6 +129,7 @@ async function hit(request, env, headers) {
   if (!await underLimit(env, `hit:${who}`, 3600000, 200)) return reply(204, headers); // stops one person inflating the numbers
   const day = today(), writes = [env.DB.prepare(HIT_SQL).bind(day, b.e, b.d)];
   if (b.e === 'view' && HIT_SOURCES.has(b.s)) writes.push(env.DB.prepare(HIT_SQL).bind(day, 'visit', b.s));
+  if (b.e === 'view' && b.a === 'station' && HIT_SOURCES.has(b.s)) writes.push(env.DB.prepare(HIT_SQL).bind(day, 'step', 'arrive-station')); // visits that began on one station's page
   await env.DB.batch(writes);
   return reply(204, headers);
 }

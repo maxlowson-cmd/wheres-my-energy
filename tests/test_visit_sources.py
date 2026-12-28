@@ -15,9 +15,9 @@ for (const c of JSON.parse(process.argv[2])) {
   let sent = null;
   const at = new URL(c.now || c.url);
   new Function('location', 'navigator', 'performance', 'document', 'localStorage', 'matchMedia', 'fetch', code)(
-    { hostname: at.hostname, search: at.search }, { userAgent: c.ua || 'Safari' },
+    { hostname: at.hostname, search: at.search, pathname: at.pathname }, { userAgent: c.ua || 'Safari' },
     { getEntriesByType: () => [{ type: 'navigate', name: c.url }] }, { referrer: c.referrer || '', currentScript: { dataset: { page: 'home' } } },
-    { getItem: () => null, setItem() {}, removeItem() {} }, () => ({ matches: !!c.standalone }), (u, o) => { sent = JSON.parse(o.body).s; return Promise.resolve(); });
+    { getItem: () => null, setItem() {}, removeItem() {} }, () => ({ matches: !!c.standalone }), (u, o) => { sent = process.argv[3] ? JSON.parse(o.body).a || '' : JSON.parse(o.body).s; return Promise.resolve(); });
   out.push(sent);
 }
 console.log(JSON.stringify(out));
@@ -45,6 +45,16 @@ class VisitSources(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr[-2000:])
         for (case, want), got in zip(CASES, json.loads(done.stdout)):
             self.assertEqual(got, want, case)
+
+    @unittest.skipUnless(NODE, 'needs Node')
+    def test_visits_that_begin_on_a_station_page(self):
+        cases = [({'url': HOME + 'station/drax-power-station/', 'referrer': 'https://www.google.com/'}, 'station'),
+                 ({'url': HOME + 'station/drax-power-station/', 'referrer': HOME}, ''),  # already on the site
+                 ({'url': HOME + 'station/', 'referrer': 'https://www.google.com/'}, ''),  # the list, not one station
+                 ({'url': HOME, 'referrer': 'https://www.google.com/'}, '')]
+        done = subprocess.run([NODE, '-e', HARNESS, str(ROOT / 'pages' / 'hit.js'), json.dumps([c for c, _ in cases]), 'began'], capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 0, done.stderr[-2000:])
+        self.assertEqual(json.loads(done.stdout), [want for _, want in cases])
 
     def test_the_relay_knows_every_label(self):
         worker = (ROOT / 'worker' / 'worker.js').read_text(encoding='utf8')

@@ -4192,7 +4192,18 @@
   const COUNTING = location.hostname.replace(/^www\./, '') === 'wheresmyenergyfrom.co.uk' && !navigator.webdriver;
   const notMe = () => { try { return new URLSearchParams(location.search).has('notme') ? new URLSearchParams(location.search).get('notme') !== '0' : localStorage.getItem('wme-notme') === '1'; } catch (e) { return false; } };  // the owner's own devices: set by hit.js from ?notme
   function countEvent(e, d) { if (API && COUNTING && !notMe()) fetch(`${API}/hit`, { method: 'POST', keepalive: true, body: JSON.stringify({ e, d }) }).catch(() => {}); }
-  function countDistrict(d) { if (API && !notMe()) fetch(`${API}/count`, { method: 'POST', keepalive: true, body: JSON.stringify({ d }) }).catch(() => {}); }
+  /* did they come here from a power station's or project's page? Counted once, on the first area they look up. Only the page they just
+     left is looked at, and nothing is saved */
+  let stationSearch = (() => {
+    try {
+      const from = new URL(document.referrer), nav = performance.getEntriesByType('navigation')[0];
+      return from.origin === location.origin && /^\/station\/[^/]+\//.test(from.pathname) && (!nav || nav.type === 'navigate');
+    } catch (e) { return false; }
+  })();
+  function countDistrict(d) {
+    if (stationSearch) { stationSearch = false; countEvent('step', 'search-from-station'); }
+    if (API && !notMe()) fetch(`${API}/count`, { method: 'POST', keepalive: true, body: JSON.stringify({ d }) }).catch(() => {});
+  }
 
   function openResults(render) {
     $('error').hidden = true;

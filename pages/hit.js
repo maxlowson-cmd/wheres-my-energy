@@ -38,5 +38,6 @@
       : host ? 'other'
       : /^(share|whatsapp|email|calendar|app)$/.test(ref) ? ref : 'direct';
   }
-  fetch(API + '/hit', { method: 'POST', keepalive: true, body: JSON.stringify({ e: 'view', d: document.currentScript ? document.currentScript.dataset.page : 'home', s: from }) }).catch(function () {});
+  // a: this visit began on one power station's or project's page (the home page counts how many of those go on to search their area)
+  fetch(API + '/hit', { method: 'POST', keepalive: true, body: JSON.stringify({ e: 'view', d: document.currentScript ? document.currentScript.dataset.page : 'home', s: from, a: from && /^\/station\/[^/]+\//.test(location.pathname) ? 'station' : undefined }) }).catch(function () {});
 })();
