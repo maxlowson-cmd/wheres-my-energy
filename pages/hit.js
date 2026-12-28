@@ -51,3 +51,34 @@
     fetch(API + '/hit', { method: 'POST', keepalive: true, body: JSON.stringify({ e: 'out', d: at + '>' + to }) }).catch(function () {});
   }, true);
 })();
+
+/* Taps feel instant (Max, 28 Dec: pages "feel broken" while the next one loads): a link to another page of ours starts loading
+   as soon as a finger touches it, and a thin green bar runs along the top until the new page arrives. Maps say "Loading map..."
+   until their tiles come in, instead of sitting grey. */
+(function () {
+  if (typeof document.createElement !== 'function' || !document.head || typeof addEventListener !== 'function') return;  /* only in a real page */
+  var css = document.createElement('style');
+  css.textContent = '#wmeGo{position:fixed;top:0;left:0;height:3px;width:0;background:#2e7d52;z-index:9999;pointer-events:none;transition:width 6s cubic-bezier(.1,.8,.2,1)}#wmeGo.on{width:92%}'
+    + '.leaflet-container{background-color:#e3eae6!important;background-repeat:no-repeat!important;background-position:center!important;background-image:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27160%27 height=%2730%27%3E%3Ctext x=%2780%27 y=%2720%27 text-anchor=%27middle%27 font-family=%27sans-serif%27 font-size=%2715%27 fill=%27%235b6b64%27%3ELoading map%E2%80%A6%3C/text%3E%3C/svg%3E")!important}';
+  document.head.appendChild(css);
+  var bar = null, warmed = {};
+  function ours(e) {
+    var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+    return a && a.origin === location.origin && !a.target && !a.hasAttribute('download') && a.pathname !== location.pathname ? a : null;
+  }
+  function warm(e) {
+    var a = ours(e); if (!a || warmed[a.href]) return; warmed[a.href] = 1;
+    var l = document.createElement('link'); l.rel = 'prefetch'; l.href = a.href; document.head.appendChild(l);
+  }
+  document.addEventListener('touchstart', warm, { passive: true });
+  document.addEventListener('mouseover', warm);
+  document.addEventListener('click', function (e) {
+    var a = ours(e); if (!a || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    setTimeout(function () {
+      if (e.defaultPrevented) return;  /* the page handled the tap itself */
+      if (!bar) { bar = document.createElement('div'); bar.id = 'wmeGo'; document.body.appendChild(bar); }
+      bar.className = ''; void bar.offsetWidth; bar.className = 'on';
+    }, 0);
+  });
+  addEventListener('pageshow', function () { if (bar) bar.className = ''; });  /* coming back with the back button */
+})();

@@ -154,23 +154,44 @@ JS = """<script>""" + stations.WHEEL_JS + """
     return (m || t.match(/^([A-Z]{1,2}\\d[A-Z\\d]?)(\\s*\\d[A-Z]?)?$/) || [])[1];
   }
   function find(d, code) { return d.districts[code] || d.districts[code.replace(/[A-Z]$/, '')]; }
+  /* a town, with its county if typed (Melbourne, Derbyshire). Towns that share a name are labelled with their county, so people can see which one we found */
   function town(raw) {
-    var name = raw.split(',')[0].trim(), norm = function (x) { return (x || '').toLowerCase().replace(/[^a-z]/g, ''); }, rank = { City: 0, Town: 1, 'Suburban Area': 2, Village: 3, Hamlet: 4 };
+    var parts = raw.split(','), name = parts[0].trim(), norm = function (x) { return (x || '').toLowerCase().replace(/[^a-z]/g, ''); }, hint = norm(parts.slice(1).join(' ')), rank = { City: 0, Town: 1, 'Suburban Area': 2, Village: 3, Hamlet: 4 };
+    var called = function (p) { return norm(p.name_2) === norm(name) && norm(p.name_1) !== norm(name) ? p.name_2 : p.name_1; };
+    var county = function (p) { return [p.county_unitary, p.district_borough, p.region].filter(function (w) { return w && norm(w).indexOf(norm(called(p))) < 0; })[0] || ''; };
+    var fits = function (p) { return !!hint && [p.county_unitary, p.district_borough, p.region, p.name_2].some(function (w) { w = norm(w); return !!w && (w.indexOf(hint) >= 0 || hint.indexOf(w) >= 0); }); };
     return fetch('https://api.postcodes.io/places?q=' + encodeURIComponent(name) + '&limit=30').then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
       var exact = function (p) { return norm(p.name_1) === norm(name) || norm(p.name_2) === norm(name); };
       var all = (j.result || []).filter(function (p) { return p.outcode && p.country !== 'Northern Ireland'; });
-      all.sort(function (a, b) { return exact(b) - exact(a) || (rank[a.local_type] == null ? 9 : rank[a.local_type]) - (rank[b.local_type] == null ? 9 : rank[b.local_type]); });
-      return all[0] && { code: all[0].outcode.toUpperCase(), label: all[0].name_1 };
+      all.sort(function (a, b) { return fits(b) - fits(a) || exact(b) - exact(a) || (rank[a.local_type] == null ? 9 : rank[a.local_type]) - (rank[b.local_type] == null ? 9 : rank[b.local_type]); });
+      var r = function (q) { return rank[q.local_type] == null ? 9 : rank[q.local_type]; };
+      var p = all[0], twins = p && all.filter(function (q) { return q !== p && exact(q) && r(q) <= r(p) && county(q) !== county(p); }).length;
+      return p && { code: p.outcode.toUpperCase(), label: called(p) + ((twins || fits(p)) && county(p) ? ', ' + county(p) : '') };
     });
   }
-  function fail(text) { err.textContent = text; err.hidden = false; }
+  function fail(text) { err.textContent = text; err.hidden = false; res.hidden = true; }
+  /* our district list misses some real districts, so ask postcodes.io where the district is and use the nearest one we have. Only the district is sent */
+  function nearest(d, code) {
+    return fetch('https://api.postcodes.io/outcodes/' + encodeURIComponent(code)).then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) {
+      var p = j.result, best = null, gap = Infinity;
+      if (!p || p.latitude == null) return null;
+      Object.keys(d.districts).forEach(function (k) {
+        var x = d.districts[k], dy = x[0] - p.latitude, dx = (x[1] - p.longitude) * Math.cos(p.latitude * Math.PI / 180), g = dx * dx + dy * dy;
+        if (g < gap) { gap = g; best = x; }
+      });
+      return gap < 0.04 ? best : null;  /* within about 20 km */
+    }).catch(function () { return null; });
+  }
   function search(raw) {
     err.hidden = true; if (raw.replace(/[^a-z0-9]/gi, '').length < 2) return fail('Type a town or a postcode, like Leeds or LS1.');
     var me = ++turn, code = district(raw), btn = form.querySelector('button'); btn.disabled = true;
-    Promise.all([get(), code ? { code: code, label: code } : town(raw)]).then(function (v) {
+    Promise.all([get(), input.dataset.label === raw && input.dataset.outcode ? { code: input.dataset.outcode, label: raw } : code ? { code: code, label: code } : town(raw)]).then(function (v) {
       if (me !== turn) return;
       var x = v[1] && find(v[0], v[1].code);
-      if (x) answer(v[0], x, v[1].label); else fail(/^BT/.test(code || '') ? 'This only covers England, Scotland and Wales for now.' : "We couldn't find that place. Try a nearby town, or your postcode.");
+      return (x || !v[1] || /^BT/.test(v[1].code) ? Promise.resolve(x) : nearest(v[0], v[1].code)).then(function (x) {
+        if (me !== turn) return;
+        if (x) answer(v[0], x, v[1].label); else fail(/^BT/.test(code || '') ? 'This only covers England, Scotland and Wales for now.' : "We couldn't find that place. Try a nearby town, or your postcode.");
+      });
     }).catch(function () { if (me === turn) fail("The search isn't working right now. Please try again in a minute."); }).then(function () { if (me === turn) btn.disabled = false; });
   }
   form.addEventListener('submit', function (e) { e.preventDefault(); search(input.value); });
@@ -510,9 +531,9 @@ def build(site, icons, modified):
     up = sum(p['full'] > p['was'] for p in risen)
     emptiest, notes = how_full(ls, today, d)
     form = ('<form class="pc card" id="wform"><label for="pc" style="flex-basis:100%;font-weight:700">Search your town or postcode</label>'
-            '<input id="pc" name="pc" placeholder="e.g. Leeds or LS1" autocomplete="address-level2" enterkeyhint="search"><button type="submit">Show me</button>'
+            '<input id="pc" name="pc" placeholder="e.g. Leeds or LS1" autocomplete="address-level2" enterkeyhint="search" data-suggest><button type="submit">Show me</button>'
             '<p class="werr" id="werr" role="alert" style="flex-basis:100%" hidden></p>'
-            '<button type="button" id="wex" style="background:none;color:var(--brand);padding:4px 0">Or try Buckingham Palace</button></form>')
+            '<button type="button" id="wex" style="background:none;color:var(--brand);padding:4px 0">Or try Buckingham Palace</button></form>' + '<script defer src="/suggest.js"></script>')
     key = (f'<p class="mapnote wkey">' + ' '.join(f'<span><i style="background:{c}"></i>{t}</span>' for _, c, t in LEVELS) + f' <span><i style="background:{NO_LEVEL}"></i>Level unknown</span> ' + f'<span><i class="l" style="color:{PIPE}"></i>Big pipe</span> '
            '<span><i style="background:#06704b"></i>Your supply area</span> Diamond = borehole near your search. Bigger dot = holds more water. Map &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>')
     js = JS.replace('__COL__', json.dumps(COLOURS)).replace('__NAME__', json.dumps(NAMES)).replace('__PIPE__', PIPE).replace('__LEV__', json.dumps([[a, c] for a, c, _ in LEVELS])).replace('__NO__', NO_LEVEL).replace('__DEEP__', json.dumps(DEEP))
