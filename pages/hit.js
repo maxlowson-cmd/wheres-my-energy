@@ -56,6 +56,7 @@
    as soon as a finger touches it, and a thin green bar runs along the top until the new page arrives. Maps say "Loading map..."
    until their tiles come in, instead of sitting grey. */
 (function () {
+  if (typeof document.createElement !== 'function' || !document.head || typeof addEventListener !== 'function') return;  /* only in a real page */
   var css = document.createElement('style');
   css.textContent = '#wmeGo{position:fixed;top:0;left:0;height:3px;width:0;background:#2e7d52;z-index:9999;pointer-events:none;transition:width 6s cubic-bezier(.1,.8,.2,1)}#wmeGo.on{width:92%}'
     + '.leaflet-container{background-color:#e3eae6!important;background-repeat:no-repeat!important;background-position:center!important;background-image:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27160%27 height=%2730%27%3E%3Ctext x=%2780%27 y=%2720%27 text-anchor=%27middle%27 font-family=%27sans-serif%27 font-size=%2715%27 fill=%27%235b6b64%27%3ELoading map%E2%80%A6%3C/text%3E%3C/svg%3E")!important}';
