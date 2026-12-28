@@ -196,7 +196,8 @@
   .map .site { fill: none; stroke-linecap: round; opacity: .85; }
   .map .run { stroke: var(--panel); stroke-width: 1; }
   .mapkey { font-size: .8rem; gap: .1rem .75rem; }
-  .side .mapkey { flex-direction: column; font-size: .9rem; gap: .25rem; }
+  @media (min-width: 760px) { .side .mapkey { flex-direction: column; font-size: .9rem; gap: .25rem; } }
+  .fold > summary { cursor: pointer; font-size: .9rem; color: var(--muted); }
   .map .src { stroke: var(--panel); stroke-width: 2; }
   .map .ring { fill: none; stroke: var(--go); stroke-width: 2.5; }
   .map .you { fill: var(--go); }
@@ -252,11 +253,6 @@
   .score li.todo .linkbtn { justify-self: start; color: var(--muted); }
   #scoreShareBlock .pair > * { flex: 1 1 auto; }
   .scorepic { width: 62%; max-width: 15rem; margin: .2rem auto; border-radius: 12px; display: block; box-shadow: 0 6px 20px color-mix(in srgb, var(--ink) 18%, transparent); }
-  .scorebar { display: flex; align-items: center; gap: .6rem; width: 100%; margin: .6rem 0 0; padding: .3rem .1rem; font: inherit; font-size: .85rem; color: var(--muted); background: none; border: 0; cursor: pointer; text-align: left; }  /* a quiet progress line under Next, so it isn't mistaken for the way on */
-  .scorebar b { margin-left: auto; color: var(--muted); font-weight: 500; text-decoration: underline; white-space: nowrap; }
-  .scorebar .pips { display: flex; gap: .25rem; }
-  .scorebar .pips i { width: .55rem; height: .55rem; border-radius: 50%; background: var(--line); }
-  .scorebar .pips i.on { background: var(--go); }
   .wpick { margin: 0; font-size: 1rem; min-height: 1.4em; }
   .wpick b { font-weight: 700; }
   .worldmaps:not([hidden]) ~ .rows { display: none; }
@@ -375,7 +371,7 @@
   .paylink { display: flex; flex-direction: column; gap: .5rem; }
   .primary.fit { align-self: flex-start; }
   .support { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; font-size: .92rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: .75rem; }
-  .support span { flex: 1 1 14rem; min-width: 0; }
+  .support span { flex: 1 1 6rem; min-width: 0; }
   .support .next { flex: none; } /* keep the whole button label on phones */
   .factline { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: .8rem; margin-top: .8rem; }
   .factline .note { flex: 1 1 16rem; min-width: 0; margin: 0; }
@@ -543,7 +539,7 @@
           <h3>Right now your area's biggest source is <em id="topFuel"></em>.</h3>
           <div class="strip thin" id="strip"></div>
           <ul class="legend" id="legend"></ul>
-          <p class="note"><span id="hint"></span> An estimate for your whole region.</p>
+          <p class="note" id="hint" hidden></p>
           <p class="note" id="rankLine" hidden></p>
         </section>
         <section class="block trip" id="tripBlock">
@@ -584,7 +580,7 @@
         <div class="seg gastabs" id="gasTabs" role="group" aria-label="Where your gas came from"></div>
         <div id="gasMap"></div>
         <ol class="journey" id="gasSteps"></ol>
-        <p class="note">An estimate from where gas is landing right now. Gas mixes in the pipes, so these are likely routes. Pipelines &copy; OpenStreetMap contributors. <span id="gasTime"></span></p>
+        <p class="note">An estimate: gas mixes in the pipes. <span id="gasTime"></span> Pipelines &copy; OpenStreetMap contributors.</p>
       </article>
 
       <article class="card" data-name="Britain">
@@ -597,7 +593,7 @@
         <h2>Across Great Britain, the biggest source right now is <em id="gbFuel"></em>.</h2>
         <div class="strip thin" id="gbStrip"></div>
         <ul class="legend" id="gbLegend"></ul>
-        <p class="note" id="gbHint"></p>
+        <p class="note" id="gbHint" hidden></p>
         <p class="stamp" id="gbTime"></p>
         <div class="mapside">
           <!--MAP_ALL-->
@@ -613,7 +609,7 @@
             <li><button class="legbtn" type="button" data-f="other"><i style="background:var(--other)"></i>Battery and other</button></li>
           </ul>
             <p class="note"><span id="importLine"></span></p>
-            <p class="note">Bigger dots are stations running now. The smallest dots are every renewable site over 1 MW on the government's register. They show where sites are, not what they're generating right now.</p>
+            <p class="note">Big dots: stations running now. Small dots: every renewable site over 1 MW.</p>
           </div>
         </div>
         </div>
@@ -633,7 +629,7 @@
               <button type="button" data-metric="nuclear" aria-pressed="false"><span>Nuclear</span><strong id="stat-nuclear"></strong></button>
               <button type="button" data-metric="imports" aria-pressed="false"><span>Imports</span><strong id="stat-imports"></strong></button>
             </div>
-            <p class="note">Tap a region to see its split, or tap away from it for Great Britain. Tap a box to colour the map by it. Renewable includes biomass. Estimates only, and Northern Ireland isn't covered.</p>
+            <p class="note">Tap a region to see its split. Estimates, not covering Northern Ireland. Renewable includes biomass.</p>
           </div>
         </div>
         </div>
@@ -656,7 +652,7 @@
           </div>
           <p class="wpick" id="worldPick" role="status"></p>
           <div class="rows" id="worldRows"></div>
-          <p class="note" id="worldNote"></p>
+          <details class="fold"><summary>About these figures</summary><p class="note" id="worldNote"></p></details>
         </section>
       </article>
 
@@ -667,7 +663,7 @@
           <div class="bars" id="dayBars" aria-hidden="true"></div>
           <div class="ticks" id="dayTicks" aria-hidden="true"></div>
           <div class="key" id="dayKey"><span><i style="background:var(--go)"></i>Cleanest 2.5 hours</span><span><i style="background:var(--stop)"></i>Try to avoid</span><span><i style="background:color-mix(in srgb, var(--bar) 38%, transparent)"></i>Outside the next 24 hours</span></div>
-          <p class="note">Taller bars mean more CO<sub>2</sub> for each unit of electricity. It doesn't change your bill unless your tariff varies by the hour.</p>
+          <p class="note">Taller = more CO<sub>2</sub> for each unit.</p>
         </section>
         <section class="block">
           <p class="eyebrow" id="dayBasis"></p>
@@ -729,7 +725,7 @@
         <section class="block" id="alertsBlock" hidden>
           <p class="eyebrow">Free alerts</p>
           <h3>We'll tell you when.</h3>
-          <p class="lead">One email each morning with the cleanest time to run the washing or charge the car around your area. Unsubscribe in one click.</p>
+          <p class="lead">One email each morning with your cleanest time. Unsubscribe in one click.</p>
           <form id="alertForm" novalidate>
             <label for="alertEmail">Your email</label>
             <div class="field">
@@ -753,12 +749,11 @@
       <div class="dots" id="dots"></div>
       <button class="next" id="next" type="button"></button>
     </div>
-    <button class="scorebar" id="scoreBar" type="button" hidden></button>
-    <div class="factline">
+    <div class="factline" id="factLine" hidden>
       <p class="note"><b>Did you know?</b> <span id="factText"></span> <a id="factSource" target="_blank" rel="noopener"></a></p>
       <button class="linkbtn" id="factNext" type="button">Another one</button>
     </div>
-    <div class="support"><span id="supportText">This site is free. If it's useful, you can help keep it running.</span><a class="next" id="donate" href="https://ko-fi.com/wheresmyenergyfrom" target="_blank" rel="noopener">Buy me a coffee</a></div>
+    <div class="support"><span id="supportText">This site is free.</span><a class="next" id="donate" href="https://ko-fi.com/wheresmyenergyfrom" target="_blank" rel="noopener">Buy me a coffee</a></div>
   </section>
   <footer class="foot">
     <details class="contactbox" id="contactBox">
@@ -1010,18 +1005,17 @@
   }
 
   const FUEL_COUNT = { imports: ['import cable', 'import cables'], other: ['battery or other site', 'battery or other sites'] };
-  const HINT = 'Tap a colour to find it on the map.';
   function renderMix(m, stripId, legendId, mapEl, hintEl, views, keyEl) {
     const rows = Object.entries(m).filter(([, p]) => p >= 1).sort((a, b) => b[1] - a[1]);
     const strip = $(stripId), legend = $(legendId);
-    hintEl.textContent = HINT;
+    hintEl.hidden = true;
     strip.classList.remove('focus'); legend.classList.remove('focus'); keyEl.classList.remove('focus'); keyEl.querySelectorAll('.on').forEach((x) => x.classList.remove('on'));
     mapEl.classList.remove('focus'); mapEl.querySelectorAll('.on').forEach((x) => x.classList.remove('on'));
     const fuelViews = views ? [...views.querySelectorAll('.fuelview')] : [];
     mapEl.removeAttribute('hidden'); fuelViews.forEach((v) => v.setAttribute('hidden', ''));
     let picked = null;
     const pick = (fuel) => {
-      picked = picked === fuel ? null : fuel;
+      picked = picked === fuel ? null : fuel; hintEl.hidden = !picked;
       [strip, legend, keyEl].forEach((el) => el.classList.toggle('focus', !!picked));
       keyEl.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.f === picked));
       if (views) {
@@ -1043,7 +1037,7 @@
       legend.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.f === picked));
       let n = 0;
       mapEl.querySelectorAll('[data-f]').forEach((x) => { const on = x.dataset.f === picked; x.classList.toggle('on', on); if (on && x.dataset.n) n += Number(x.dataset.n); });
-      if (!picked) { hintEl.textContent = HINT; return; }
+      if (!picked) return;
       const w = FUEL_COUNT[picked] || [`${FUEL_WORD[picked]} site`, `${FUEL_WORD[picked]} sites`];
       hintEl.textContent = n ? `${n.toLocaleString('en-GB')} ${n === 1 ? w[0] : w[1]} on this map. Tap again to clear.` : `No ${w[1]} on this map. Tap again to clear.`;
     };
@@ -1520,7 +1514,7 @@
     const mapped = drawLocal(outward, f.mix[Math.min(w.skip, f.mix.length - 1)]) && !paused;
     $('mapOff').querySelector('h2').textContent = paused ? 'The station map is paused.' : "We couldn't place that postcode on the map.";
     $('mapOff').querySelector('.lead').textContent = paused ? 'It comes back with our next data update.' : 'Check the postcode and try again.';
-    $('mapOn').hidden = !mapped; $('mapOff').hidden = mapped; $('hint').hidden = !mapped;
+    $('mapOn').hidden = !mapped; $('mapOff').hidden = mapped;
     $('forArea').textContent = ` (${f.area} area)`;
     const flat = w.dish && w.avoid && w.avoid.avg - w.dish.avg < Math.max(5, w.avoid.avg * 0.05);
     drawMix(f, w.skip);
@@ -1534,8 +1528,8 @@
     $('staleLine').textContent = freshnessText(f); $('staleLine').hidden = !$('staleLine').textContent;
     if (GAS) $('gasTime').textContent = `Flows read ${whenText(Date.parse(GAS.taken))}.`;
     const rank = regionRank(f.id);
-    $('rankLine').hidden = !rank;
-    if (rank) $('rankLine').textContent = rank.place === 1 ? `Your area is the cleanest of Britain's ${rank.total} regions right now.` : rank.place === rank.total ? `Your area has the most carbon-heavy power of Britain's ${rank.total} regions right now.` : `Your area is the ${ordinal(rank.place)} cleanest of Britain's ${rank.total} regions right now.`;
+    $('rankLine').hidden = false;
+    $('rankLine').textContent = !rank ? 'An estimate for your region.' : rank.place === 1 ? `An estimate for your region, the cleanest of ${rank.total} right now.` : rank.place === rank.total ? `An estimate for your region, the least clean of ${rank.total} right now.` : `An estimate for your region, ${ordinal(rank.place)} cleanest of ${rank.total} right now.`;
     prepareShare(f, w, outward);
     placeNext(f, where, outward);
     setReminder(f, where, outward);
@@ -1706,11 +1700,7 @@
       return li;
     }));
     $('scoreLeft').textContent = got === rows.length ? '' : 'Lines fill in as you go through the cards.';
-    const bar = $('scoreBar'), last = names.length - 1;
-    bar.hidden = current === last;
-    bar.innerHTML = `<span class="pips"><i class="on"></i><i class="on"></i>${rows.map((r) => `<i class="${r.open ? 'on' : ''}"></i>`).join('')}</span><span>${got === rows.length ? 'Your scorecard is ready' : `Your scorecard: ${rows.length - got} to go`}</span><b>${got === rows.length ? 'Open it' : 'Skip to it'}</b>`;
   }
-  $('scoreBar').addEventListener('click', () => { countEvent('step', 'tap-scorebar'); go(cards.length - 1); });
   $('scoreVs').addEventListener('click', () => $('shareVs').click());
   function showScorePic(s) { if (!s.url) s.url = URL.createObjectURL(s.blob); $('scorePic').src = s.url; $('scorePic').hidden = false; }
 
@@ -4286,11 +4276,12 @@
     deck.scrollTo({ left: i * deck.clientWidth, behavior: instant || reduce ? 'instant' : 'smooth' });
   }
   function fit() { deck.style.height = `${cards[current].offsetHeight}px`; }
+  deck.addEventListener('toggle', fit, true);  // a note opened inside a card
   function sync() {
     fit();
     if (!seenCards.has(cards[current])) { seenCards.add(cards[current]); queueMicrotask(drawScore); }
     if (current > 0 && !reached.has(cards[current])) { reached.add(cards[current]); countEvent('step', cards[current].dataset.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')); }
-    $('prev').hidden = current === 0;
+    $('prev').hidden = current === 0; $('factLine').hidden = current !== cards.length - 1;
     [...$('dots').children].forEach((d, i) => d.setAttribute('aria-current', String(i === current)));
     [...$('routeStops').querySelectorAll('li:not(.pre)')].forEach((li, i) => { li.classList.toggle('done', i < current); li.classList.toggle('here', i === current); li.querySelector('button').toggleAttribute('aria-current', i === current); });
     const stops = $('routeStops').querySelectorAll('li');
@@ -4406,11 +4397,11 @@
     const from = say(w.from, w.to).replace(/^\w/, (x) => x.toLowerCase());
     if (isFlat(w, kwh)) {
       if (!w.worst) return '';
-      return w.priced ? `Prices barely move over the next day. If you want the cheapest, it's ${from}.`
-        : `The grid barely changes over the next day: every start time is within ${Math.max(1, Math.round(w.worst.c - w.c))} g of CO\u2082 per kWh. If you want the cleanest, it's ${from}.`;
+      return w.priced ? `Prices barely move today. Cheapest: ${from}.`
+        : `The grid barely changes today. Cleanest: ${from}.`;
     }
     if (w.priced) return `About ${money((w.worst.p - w.p) * kwh)} cheaper than starting at ${startAt(w.worst.t)}, the dearest time.`;
-    return `${Math.round((1 - w.c / w.worst.c) * 100)}% less CO\u2082 than starting at ${startAt(w.worst.t)}, the worst time. About ${Math.round(w.c)} g per kWh against ${Math.round(w.worst.c)} g.`;
+    return `${Math.round((1 - w.c / w.worst.c) * 100)}% less CO\u2082 than starting at ${startAt(w.worst.t)}, the worst time.`;
   }
   const whenText2 = (w, kwh) => !w ? 'No forecast yet' : isFlat(w, kwh) ? 'Any time works' : say(w.from, w.to);
   const pressed = (root, attr, value) => root.querySelectorAll(`button[${attr}]`).forEach((b) => b.setAttribute('aria-pressed', String(b.getAttribute(attr) === value)));

@@ -7,7 +7,7 @@ finds new candidates each month from planning records and permits; the two-month
 import collections, datetime as dt, json, pathlib, urllib.parse
 
 import stations
-from places import esc, miles, mw_words, postcode_form, slug
+from places import esc, miles, more, mw_words, postcode_form, row, rows, slug
 
 HERE = pathlib.Path(__file__).resolve().parent
 COLOURS = {'building': '#e4572e', 'approved': '#2aa952', 'planning': '#e0a91b', 'proposed': '#8a8fa3'}  # one colour per stage, so the map reads at a glance
@@ -76,8 +76,6 @@ def site_page(p, ps, per_home, grid_total, cat):
     """The body of one data centre's own page: fact cards, the link to read more, a map and what's nearby."""
     mw, stage = p['mw'], p['stage']
     lead = f"{p['name']} is {what(p)} {at(p)}" + {'approved': ', not built yet.', 'proposed': ', with no planning decision yet.'}.get(stage, '.')
-    lead += (f" It's planned to use up to {mw_words(mw)} of power: as much electricity as {homes(mw, per_home)} homes, if it ran flat out all year."
-             if mw else " Its developer hasn't said how much power it will need.")
     share = 100 * mw / grid_total if mw and grid_total else None
     tiles = [('Stage', *{'building': ('Being built', 'now'), 'approved': ('Approved', 'not built yet'), 'planning': ('In planning', 'waiting for a decision'),
                          'proposed': ('Proposed', 'no planning decision yet')}[stage], ''),
@@ -91,25 +89,24 @@ def site_page(p, ps, per_home, grid_total, cat):
     near = [(m, o) for m, o in near if m <= 30][:8]
     pts = [[round(o['lat'], 4), round(o['lon'], 4), o['name'], f"/data-centres/{slug(o['name'])}/", COLOURS[o['stage']], esc(f"{size(o)}, {LONG[o['stage']].lower()}")] for m, o in near]
     data = esc(json.dumps({'lat': p['lat'], 'lon': p['lon'], 'name': p['name'], 'c': COLOURS[stage], 'pts': pts}, ensure_ascii=False))
-    body = [f'<h1>{esc(p["name"])}</h1>', f'<p class="lead">{esc(lead)}</p>', stations.tile_grid(tiles),
-            (f'<p>{esc(note)}</p>' if note else '') + f'<p class="more"><b>Read more:</b> <a href="{esc(p["source"])}" rel="nofollow">{esc(source_name(p["source"]))}</a></p>',
+    body = [f'<h1>{esc(p["name"])}</h1>', f'<p class="lead">{esc(lead)}</p>', stations.fact_cards(tiles, (f'<p>{esc(note)}</p>' if note else '') + f'<p class="small">{ABOUT}</p>'),
+            f'<p class="more"><b>Read more:</b> <a href="{esc(p["source"])}" rel="nofollow">{esc(source_name(p["source"]))}</a></p>',
             f'<div class="maps osm" data-map="{data}"><p class="small">Loading the map&hellip;</p></div>'
-            '<p class="mapnote">The pin is the site. Dots are other data centres nearby; tap one to see it. Map &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>' + stations.OSM_JS]
+            '<p class="mapnote">Dots are other data centres nearby. Map &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>' + stations.OSM_JS]
     if near:
-        body.append('<h2>Other data centres nearby</h2><ul class="list">' + ''.join(
-            f'<li><a href="/data-centres/{slug(o["name"])}/">{esc(o["name"])}</a> <span class="small">{esc(size(o))}, {LONG[o["stage"]].lower()}, {stations.distance(m)}</span></li>'
-            for m, o in near) + '</ul>')
+        body.append('<h2>Other data centres nearby</h2>' + rows([(COLOURS[o['stage']], o['name'], f'/data-centres/{slug(o["name"])}/', stations.distance(m).removesuffix(' away')) for m, o in near[:4]]))
     live = [(m, x) for m, x in sorted(((miles(p['lat'], p['lon'], x['lat'], x['lon']), x) for x in cat or [] if x['type'] == 'station'), key=lambda t: t[0]) if m <= 30][:5]
     if live:
-        body.append('<h2>The nearest power stations</h2><ul class="list">' + ''.join(
-            f'<li><a href="/station/{x["slug"]}/">{esc(x["name"])}</a> <span class="small">{esc(stations.FUEL[x["fuel"]])}, {x["cap"]:,.0f} MW, {stations.distance(m)}</span></li>'
-            for m, x in live) + '</ul>')
-    body.append(f'<div class="card">{postcode_form("Leeds")}<p class="small" style="margin:.6rem 0 0">See what\'s powering your area today.</p></div>')
+        body.append('<h2>The nearest power stations</h2>' + rows([(stations.station_maps.colour_of(x), x['name'], f'/station/{x["slug"]}/', stations.distance(m).removesuffix(' away')) for m, x in live[:4]]))
+    body.append(f'<div class="card">{postcode_form("Leeds")}</div>')
     body.append('<p class="small"><a href="/data-centres/">Every planned data centre in Britain</a> &middot; <a href="/future/">Future energy in Britain</a> &middot; <a href="/station/">Every power station, live</a></p>')
-    body.append('<p class="small">Power is the most the site is planned for, so real use is often lower, and many sites are built in phases over years. '
-                '"Homes" uses the typical home\'s yearly electricity use. Contains data from <a href="https://datacentrewatch.uk/">Data Centre Watch</a>, '
-                '<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>; this page is shared under the same licence.</p>')
+    body.append('<p class="small">Data: <a href="https://datacentrewatch.uk/">Data Centre Watch</a>, '
+                '<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. This page is shared under the same licence.</p>')
     return '\n'.join(body)
+
+
+ABOUT = ('Power is the most the site is planned for, so real use is often lower, and many sites are built in phases over years. '
+         '"Homes" uses the typical home\'s yearly electricity use.')
 
 
 def buttons(projects):
@@ -142,7 +139,7 @@ def card(ps, by_size):
     <p class="eyebrow">Data centres, planned</p>
     <h2>{len(ps)} data centres planned, needing {stations.gw(sum(mw.values()))}</h2>
     <div class="scbody"><div class="scmap">{dmap}</div><p class="chips">{chips}</p></div><p class="eyebrow small">Biggest</p><ol class="sclist">{rows}</ol>
-    <p class="note">Each dot sits on the real site. Not all of them will get built.</p>
+    <p class="note">Not all of them will get built.</p>
     <a class="scgo" href="/data-centres/">See where AI will need power &rarr;</a>
   </div>
 <style>@media (min-width: 760px) {{ .sc.dc {{ grid-column: 1 / -1; }} .sc.dc .scbody {{ grid-template-columns: 24% 1fr; }} }}</style>"""
@@ -177,7 +174,7 @@ def build(site, icons, facts, grid_total, modified, cat=None):
            for p in by_size]
     dmap = (f'<div id="allmap" class="allmap" data-top="{top:.0f}" data-map="{esc(json.dumps(pts, ensure_ascii=False))}"><p>Loading the map&hellip;</p></div>'
             '<p class="mapnote">' + ' '.join(f'<span style="white-space:nowrap"><i style="display:inline-block;width:.7em;height:.7em;border-radius:50%;background:{COLOURS[s]};vertical-align:-.05em"></i> {NAMES[s]}</span>' for s in STAGES)
-            + '. Bigger dot = more power. Pins sit on each site. Map &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>')
+            + '. Bigger dot = more power. Map &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>')
     share = 100 * total / grid_total if grid_total else 0
     lead = (f'Data centres being built or planned in Britain would need about <b>{stations.gw(total)}</b> of power: as much as {homes(total, per_home)} homes'
             + (f', or {share:.0f}% of the {stations.gw(grid_total)} Britain is using right now' if share >= 1 else '') + '.')
@@ -191,20 +188,20 @@ def build(site, icons, facts, grid_total, modified, cat=None):
             + stations.headline(stations.gw(total), 'of power that planned data centres would need' + (f': {share:.0f}% of what Britain uses right now' if share >= 1 else ''),
                                 [(f'{len(ps)}', 'sites made public'), (stations.gw(built), 'being built now'), (f'{QUEUE["projects"]}', 'in the queue to join the grid')])
             + '<div class="rankwrap"><i id="fsent"></i>' + buttons(ps) + dmap
-            + '<div class="fl" id="flist"><h2>The biggest planned data centres</h2><ol class="list">'
-            + ''.join(f'<li data-f="{p["stage"]}"><b><a href="/data-centres/{slug(p["name"])}/">{esc(p["name"])}</a></b>, {esc(size(p))} <span class="small">{esc(p["place"])}</span></li>' for p in by_size[:10] if p['mw']) + '</ol>'
-            + f'<div class="card">{postcode_form("Leeds")}</div>'
-            + '<details class="more"><summary>Every site, by stage</summary>' + sections + '</details></div></div>' + stations.FILTER_JS + stations.ALL_MAP_JS
-            + f'<details class="more" id="about"><summary>About these figures</summary><p>{stations.gw(built)} is being built now. The rest is approved, in planning or proposed, and not all of it will get built.'
+            + '<div class="fl" id="flist"><section><h2>The biggest planned data centres</h2><ol class="rows" data-top="5">'
+            + ''.join(row(COLOURS[p['stage']], p['name'], f'/data-centres/{slug(p["name"])}/', stations.gw(p['mw']), 100 * p['mw'] / top, f' data-f="{p["stage"]}"' + (' class="far"' if i >= 5 else ''))
+                      for i, p in enumerate(x for x in by_size if x['mw'])) + '</ol></section>'
+            + more('Every site, by stage', sections) + '</div></div>' + stations.FILTER_JS + stations.ALL_MAP_JS
+            + more('About these figures', f'<p>{stations.gw(built)} is being built now. The rest is approved, in planning or proposed, and not all of it will get built.'
             + (f' {unknown} sites haven\'t said how much power they need, so the real total is higher.' if unknown else '')
             + f' And these are only the projects made public: the energy regulator counts <a href="{QUEUE["url"]}" rel="nofollow">{QUEUE["projects"]} data centre projects asking for {QUEUE["gw"]:g} GW</a>'
-            f' in the queue to connect to the grid ({QUEUE["when"]}), but keeps their names private. {lead}</p></details>'
-            + '<p>Where will the power come from? <a href="/future/">See the wind, solar and nuclear being built</a>, or <a href="/station/">every power station, live</a>.</p>'
-            f'<p class="small">Data centre projects in England, Scotland and Wales, from council and national planning records, environmental permits and company news, last checked {dt.date.fromisoformat(data["checked"]):%B %Y}. '
+            f' in the queue to connect to the grid ({QUEUE["when"]}), but keeps their names private. {lead}</p>'
+            f'<p>The list covers England, Scotland and Wales, from council and national planning records, environmental permits and company news, last checked {dt.date.fromisoformat(data["checked"]):%B %Y}. '
             'Power is the most each site is planned for (its total power where known, otherwise its computer load or grid connection), so real use is often lower, and many sites are built in phases over years. '
-            '"Homes" uses the typical home\'s yearly electricity use. '
-            'Contains data from <a href="https://datacentrewatch.uk/">Data Centre Watch</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>; '
-            'each "source" link goes to the record used, and this list is shared under the same licence.</p>')
+            '"Homes" uses the typical home\'s yearly electricity use. Each "source" link goes to the record used.</p>', ' id="about"')
+            + f'<div class="card">{postcode_form("Leeds")}</div>'
+            '<p>Where will the power come from? <a href="/future/">See what\'s being built</a>.</p>'
+            '<p class="small">Data: <a href="https://datacentrewatch.uk/">Data Centre Watch</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. This list is shared under the same licence.</p>')
     out = site / 'data-centres'
     out.mkdir(exist_ok=True)
     html = stations.page("Planned data centres in Britain: map of every big AI data centre | Where's My Energy From?",
