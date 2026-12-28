@@ -1,4 +1,5 @@
-/* Where's My Energy From? relay: contact form to Telegram, anonymous postcode district counts, morning email alerts, and the half-hourly rebuild trigger.
+/* Where's My Energy From? relay: contact form to Telegram, anonymous postcode district counts, morning email alerts, the half-hourly rebuild trigger,
+   and email from the site's own address (sent only after Max's OK; replies arrive at /mail/in).
    Secrets, set in Cloudflare and never in this file: TELEGRAM_TOKEN, TELEGRAM_CHAT, STATS_KEY, RESEND_KEY (optional), GITHUB_TOKEN (optional).
    Binding: DB (D1 database, see schema.sql). */
 
@@ -593,6 +594,87 @@ async function commentApprove(request, url, env) {
   return alertPage('Replying now', "Its draft leaves Telegram once the reply is on Instagram.");
 }
 
+/* email from the site's own address (Max, 27 Dec 2026: "I don't want to send it from my personal email", then that Claude may
+   send for them "after a check of course"). Each email is one Max saw on a card in their Claude thread, with its address, and
+   said send to; the private repo's Mail workflow passes it here, so no email shows in this public repo's logs. Replies come
+   back to the same address through Resend's receiving, as a webhook that carries only an id: the email is then fetched from
+   Resend with our own key, so a made-up call can't plant one. Max gets one Telegram line per reply, and the Mail workflow
+   reads them in full. No address but the site's own is written in this public code. */
+const MAIL_DOMAIN = 'mail.wheresmyenergyfrom.co.uk';  // the part of the site's domain that Resend already sends alerts from
+const MAIL_FROM = `Where's My Energy From? <hello@${MAIL_DOMAIN}>`;
+const MAIL_PER_DAY = 20;
+const MAIL_TABLE = 'CREATE TABLE IF NOT EXISTS mail (id TEXT PRIMARY KEY, at INTEGER NOT NULL, dir TEXT NOT NULL, peer TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL, data TEXT NOT NULL)';
+const MAIL_TO = /^[^\s@<>"',;:()[\]\\]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i;
+const RESEND_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const plainOf = (html) => String(html || '').replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, '').replace(/<br\s*\/?>|<\/p>|<\/div>/gi, '\n').replace(/<[^>]+>/g, '')
+  .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\n{3,}/g, '\n\n').trim();
+
+async function mailSend(env, b) {
+  const to = String(b.to || '').trim(), subject = String(b.subject || '').replace(/\s+/g, ' ').trim(), text = String(b.text || '').replace(/\r\n/g, '\n');
+  if (!MAIL_TO.test(to) || !subject || subject.length > 200 || !text.trim() || text.length > 20000) return { status: 400, error: 'not a sendable email' };
+  if (!env.RESEND_KEY) return { status: 503, error: 'not set up' };
+  await env.DB.prepare(MAIL_TABLE).run();
+  const key = String(b.key || '').slice(0, 100);
+  if (key) {  // each approved email is sent once, however often the workflow is run again
+    const done = await env.DB.prepare("SELECT id FROM mail WHERE dir = 'out' AND json_extract(data, '$.key') = ?1").bind(key).first();
+    if (done) return { status: 200, id: done.id, again: true };
+  }
+  const day = await env.DB.prepare("SELECT COUNT(*) AS n FROM mail WHERE dir = 'out' AND at >= ?1").bind(Date.now() - 86400000).first();
+  if ((day?.n || 0) >= MAIL_PER_DAY) return { status: 429, error: 'daily limit' };
+  const from = env.MAIL_FROM || MAIL_FROM, thread = String(b.in_reply_to || '');
+  const mail = { from, to: [to], subject, text, reply_to: env.MAIL_REPLY_TO || from.replace(/^.*<|>.*$/g, '') };
+  if (/^<[^<>\s]+>$/.test(thread)) mail.headers = { 'In-Reply-To': thread, References: thread };  // an answer stays in the same conversation
+  const r = await fetch('https://api.resend.com/emails', {
+    method: 'POST', body: JSON.stringify(mail),
+    headers: { Authorization: `Bearer ${env.RESEND_KEY}`, 'Content-Type': 'application/json', ...(key ? { 'Idempotency-Key': key } : {}) },
+  });
+  const out = await r.json().catch(() => ({}));
+  if (!r.ok || !out.id) return { status: 502, error: `resend ${r.status}: ${String(out.message || out.name || '').slice(0, 200)}` };
+  await env.DB.prepare('INSERT OR REPLACE INTO mail (id, at, dir, peer, subject, body, data) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)')
+    .bind(String(out.id), Date.now(), 'out', to, subject, text, JSON.stringify({ from, key, in_reply_to: thread || undefined })).run();
+  return { status: 200, id: out.id };
+}
+
+async function mailIn(request, env) {
+  const b = await readJson(request, 20000);
+  const id = String(b?.data?.email_id || '');
+  if (b?.type !== 'email.received' || !RESEND_ID.test(id)) return new Response('ignored');
+  if (!env.RESEND_KEY) return new Response('not set up', { status: 503 });
+  await env.DB.prepare(MAIL_TABLE).run();
+  if (await env.DB.prepare('SELECT id FROM mail WHERE id = ?1').bind(id).first()) return new Response('seen');  // Resend sends again when unsure
+  if (!(await underLimit(env, 'mail-in', 3600000, 60))) return new Response('busy', { status: 429 });  // made-up ids can't use up the Resend key; Resend tries again later
+  const r = await fetch(`https://api.resend.com/emails/receiving/${id}`, { headers: { Authorization: `Bearer ${env.RESEND_KEY}` } });
+  if (r.status === 404) return new Response('unknown');  // no such email at Resend: nothing kept
+  if (r.status === 401 || r.status === 403) {  // the key can only send: Max makes a full-access one, at most one nudge a day
+    if (await underLimit(env, 'mail-key', 86400000, 1)) await telegram(env, "An email came in to the site's address, but the Resend key can't read it: it needs full access.");
+    return new Response('key cannot read', { status: 502 });
+  }
+  if (!r.ok) return new Response('try again', { status: 502 });  // Resend tries the webhook again later
+  const m = await r.json();
+  const from = String(m.from || '').slice(0, 300), subject = String(m.subject || '(no subject)').replace(/\s+/g, ' ').slice(0, 300);
+  const data = { to: m.to, message_id: m.message_id, created_at: m.created_at, attachments: (m.attachments || []).map((a) => a.filename), auth: m.authentication };
+  const kept = await env.DB.prepare('INSERT OR IGNORE INTO mail (id, at, dir, peer, subject, body, data) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) RETURNING id')
+    .bind(id, Date.now(), 'in', from, subject, String(m.text || plainOf(m.html)).slice(0, 50000), JSON.stringify(data)).first();
+  if (kept) await telegram(env, `Email to the site from ${from}: ${subject}`);
+  return new Response('ok');
+}
+
+async function mailReady(env) {  // before anything is sent: can replies come in, and can the key read them?
+  if (!env.RESEND_KEY) return { key: 'missing' };
+  const r = await fetch('https://api.resend.com/domains', { headers: { Authorization: `Bearer ${env.RESEND_KEY}` } });
+  if (r.status === 401 || r.status === 403) return { key: 'sending only' };  // can send, but can't read a reply
+  if (!r.ok) return { key: 'unknown', status: r.status };
+  const d = ((await r.json().catch(() => ({}))).data || []).find((x) => x.name === MAIL_DOMAIN);
+  return { key: 'full', domain: MAIL_DOMAIN, found: !!d, status: d?.status, sending: d?.capabilities?.sending, receiving: d?.capabilities?.receiving };
+}
+
+async function mailList(env, b) {
+  await env.DB.prepare(MAIL_TABLE).run();
+  const since = Number(b.since) || Date.now() - 30 * 86400000;
+  const { results } = await env.DB.prepare('SELECT id, at, dir, peer, subject, body, data FROM mail WHERE at >= ?1 ORDER BY at DESC LIMIT 50').bind(since).all();
+  return results.map((r) => ({ ...r, data: JSON.parse(r.data || '{}') }));
+}
+
 const SPEND_KINDS = ['replies', 'posts', 'reels', 'archive'];
 async function socialOp(request, env) {
   if (request.headers.get('X-Key') !== env.SOCIAL_KEY || !env.SOCIAL_KEY) return new Response('Not found', { status: 404 });
@@ -666,6 +748,9 @@ async function socialOp(request, env) {
   if (b.op === 'comment_digest') return (await commentDigest(env, b.morning === true)) ? ok() : new Response('not sent', { status: 502 });
   if (b.op === 'comment_retry') { if (COMMENT_ID.test(String(b.id || ''))) await env.DB.prepare('DELETE FROM social_images WHERE id = ?1').bind(`c${b.id}-done`).run(); return ok(); }  // Instagram turned it down: Reply works again
   if (b.op === 'update') return ok({ text: await numbersUpdate(env, b.send !== true) }); // a preview unless told to send
+  if (b.op === 'mail_send') { const r = await mailSend(env, b); return new Response(JSON.stringify(r), { status: r.status, headers: { 'Content-Type': 'application/json' } }); }
+  if (b.op === 'mail_list') return ok({ mail: await mailList(env, b) });
+  if (b.op === 'mail_ready') return ok(await mailReady(env));
   return new Response('unknown op', { status: 400 });
 }
 
@@ -930,6 +1015,7 @@ export default {
     if (request.method === 'POST' && url.pathname === '/social/review/act') return reviewAct(request, url, env);
     if (request.method === 'POST' && url.pathname === '/social/image') return socialImage(request, url, env);
     if (request.method === 'POST' && url.pathname === '/social') return socialOp(request, env);
+    if (request.method === 'POST' && url.pathname === '/mail/in') return mailIn(request, env);
     if (['GET', 'POST'].includes(request.method) && url.pathname === '/alerts/confirm') return alertConfirm(request, url, env);
     if (['GET', 'POST'].includes(request.method) && url.pathname === '/alerts/stop') return alertStop(request, url, env);
     const headers = cors(request, env);

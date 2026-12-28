@@ -1,0 +1,42 @@
+# Public copy: wheres-my-energy/numbers/mail.yml. Lives in the PRIVATE repo, so no email ever shows in a public log.
+# Email from the site's own address (Max, 27 Dec 2026: never from their personal email, and only "after a check"): Claude runs
+# "send" only for an email Max has seen on a card in their thread, with its address, and said send to. "ready" says whether replies
+# can come in yet. "inbox" prints the last 30 days of email, in and out, in this private log, which is where Claude reads replies.
+name: Mail
+run-name: Mail ${{ inputs.mode }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'ready, inbox or send'
+        type: choice
+        options: [inbox, ready, send]
+        default: inbox
+      email:
+        description: 'send only: JSON {to, subject, text, key, in_reply_to}'
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mail
+
+jobs:
+  mail:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: maxlowson-cmd/wheres-my-energy
+          sparse-checkout: tools
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python tools/mail.py "$MODE"
+        env:
+          MODE: ${{ inputs.mode }}
+          EMAIL: ${{ inputs.email }}
+          SOCIAL_KEY: ${{ secrets.SOCIAL_KEY }}
