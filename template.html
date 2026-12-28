@@ -471,12 +471,12 @@
     <label for="address">Search your town or postcode</label>
     <p class="why">See which power stations feed your area now, and the cleanest times to use power.</p>
     <div class="field">
-      <input id="address" name="address" type="text" autocomplete="address-level2" enterkeyhint="search" placeholder="e.g. Leeds or LS1">
+      <input id="address" name="address" type="text" autocomplete="address-level2" enterkeyhint="search" placeholder="e.g. Leeds or LS1" data-suggest>
       <button class="primary" type="submit">Show me</button>
     </div>
     <p class="error" id="error" role="alert" hidden></p>
     <button class="example" id="exampleBtn" type="button">Or try Buckingham Palace</button>
-  </form>
+  </form><script defer src="/suggest.js"></script>
   <nav class="triage" aria-label="Explore">
     <a href="/station/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 22 11 3h2l2 19M9.6 16h4.8M10.3 10h3.4M6 6h12M7.5 9h9M9 22l5.5-6M15 22l-5.5-6"/></svg>Power stations<small>live now</small></a>
     <a href="/future/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11.4 9.5 10.8 22h2.4l-.6-12.5M8.5 22h7"/><path d="M12 8.6C14 6 13.8 2.4 12 .4 10.2 2.4 10 6 12 8.6Z" transform="rotate(0 12 8.6)" fill="var(--go)" fill-opacity=".18"/><path d="M12 8.6C14 6 13.8 2.4 12 .4 10.2 2.4 10 6 12 8.6Z" transform="rotate(120 12 8.6)" fill="var(--go)" fill-opacity=".18"/><path d="M12 8.6C14 6 13.8 2.4 12 .4 10.2 2.4 10 6 12 8.6Z" transform="rotate(240 12 8.6)" fill="var(--go)" fill-opacity=".18"/><circle cx="12" cy="8.6" r="1.1" fill="var(--go)"/></svg>Being built<small>future power</small></a>
@@ -852,17 +852,23 @@
 
   /* a town or area name, like Leeds or Brixton: find its postcode district. Only the name is sent, to postcodes.io */
   async function findPlace(raw) {
-    const name = raw.split(',')[0].trim(), norm = (x) => x.toLowerCase().replace(/[^a-z]/g, '');
+    /* a county typed after a comma (Melbourne, Derbyshire) picks that one; towns that share a name are labelled with their county */
+    const parts = raw.split(','), name = parts[0].trim(), norm = (x) => (x || '').toLowerCase().replace(/[^a-z]/g, ''), hint = norm(parts.slice(1).join(' '));
     if (norm(name).length < 2) return { none: true };
     const rank = { City: 0, Town: 1, 'Suburban Area': 2, Village: 3, Hamlet: 4, 'Other Settlement': 5 };
+    const called = (p) => (norm(p.name_2) === norm(name) && norm(p.name_1) !== norm(name) ? p.name_2 : p.name_1);
+    const county = (p) => [p.county_unitary, p.district_borough, p.region].find((w) => w && !norm(w).includes(norm(called(p)))) || '';
+    const fits = (p) => !!hint && [p.county_unitary, p.district_borough, p.region, p.name_2].some((w) => { w = norm(w); return !!w && (w.includes(hint) || hint.includes(w)); });
     try {
       const r = await fetch(`https://api.postcodes.io/places?q=${encodeURIComponent(name)}&limit=30`);
       if (!r.ok) return {};
       const all = ((await r.json()).result || []).filter((p) => p.outcode && p.country !== 'Northern Ireland');
       const exact = (p) => norm(p.name_1) === norm(name) || norm(p.name_2 || '') === norm(name);
-      all.sort((x, y) => exact(y) - exact(x) || (rank[x.local_type] ?? 9) - (rank[y.local_type] ?? 9));
+      all.sort((x, y) => fits(y) - fits(x) || exact(y) - exact(x) || (rank[x.local_type] ?? 9) - (rank[y.local_type] ?? 9));
       const p = all[0];
-      return p ? { outward: p.outcode.toUpperCase(), label: p.name_1 } : { none: true };
+      if (!p) return { none: true };
+      const tier = (q) => rank[q.local_type] ?? 9, twins = all.some((q) => q !== p && exact(q) && tier(q) <= tier(p) && county(q) !== county(p));
+      return { outward: p.outcode.toUpperCase(), label: called(p) + ((twins || fits(p)) && county(p) ? `, ${county(p)}` : '') };
     } catch (e) { return {}; }
   }
 
@@ -4286,7 +4292,8 @@
     goBtn.classList.add('busy'); goBtn.textContent = 'Finding your power…';
     let f, a;
     try {
-      a = parseAddress(raw) || await findPlace(raw);
+      const box = $('address');  /* a place picked from the suggestions (suggest.js) is used exactly */
+      a = box.dataset.label === raw && box.dataset.outcode ? { outward: box.dataset.outcode, label: raw } : parseAddress(raw) || await findPlace(raw);
       if (a && !a.outward) return fail(a.none ? `We couldn't find ${raw}. Try a nearby town, or a postcode like SW1A.` : "We can't search by place name right now. Try a postcode, like SW1A.");
       if (/^(BT|JE|GY|IM)\d/.test(a.outward)) return fail('This forecast covers England, Scotland and Wales only.');
       f = await liveForecast(a.outward); if (!f) f = storedForecast(a.outward);
