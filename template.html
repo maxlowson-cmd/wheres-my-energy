@@ -389,22 +389,6 @@
   .ct i { display: block; height: 100%; border-radius: 3px; }
   /* the journey: a pipe from the sources to your doorstep. The trip picture on the first card starts it, the route along the top
      shows where you are on it, and each card ends with the next section of pipe, saying what's at the next stop. */
-  .trip { gap: .5rem; }
-  .tripgo { display: grid; gap: .55rem; width: 100%; padding: .8rem .8rem .9rem; font: inherit; color: var(--ink); text-align: left; cursor: pointer; background: color-mix(in srgb, var(--go) 9%, var(--panel)); border: 2px solid var(--go); border-radius: 14px; }
-  .tripgo svg { width: 100%; height: auto; display: block; overflow: visible; }
-  .tripcta { display: grid; gap: .15rem; }
-  .tripcta b { font-size: 1.12rem; line-height: 1.25; }
-  .tripcta .go { color: var(--go); font-weight: 700; }
-  .tripgo text { fill: var(--ink); font: 600 11px Figtree, system-ui, sans-serif; }
-  .tripgo text.dim { fill: var(--muted); font-weight: 500; }
-  .tripgo .pipe { fill: none; stroke-linecap: round; }
-  .tripgo .flow, .nextstop .flow { fill: none; stroke: var(--go); stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 3 9; }
-  .tripgo .node { fill: var(--panel); stroke: var(--go); stroke-width: 2.5; }
-  .tripgo .glyph, .nextstop .glyph { fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  @media (prefers-reduced-motion: no-preference) {
-    .tripgo .flow, .nextstop .flow { animation: flow 1.1s linear infinite; }
-    @keyframes flow { to { stroke-dashoffset: -12; } }
-  }
   .route { position: sticky; top: 0; z-index: 5; margin: 0 0 .5rem; padding: .55rem .2rem .45rem; background: var(--bg); }
   .route ol { position: relative; display: flex; justify-content: space-between; margin: 0; padding: 0; list-style: none; }
   .route ol::before, .route .fill { content: ''; position: absolute; top: .55rem; left: .9rem; right: .9rem; height: 6px; margin-top: -3px; border-radius: 3px; background: var(--line); }
@@ -419,14 +403,12 @@
   .route li.pre button { cursor: default; } .route li.pre button i { position: relative; }
   .route li.pre button i::after { content: ""; position: absolute; left: 3px; top: 0; width: 3px; height: 6px; border: solid var(--go-ink); border-width: 0 2px 2px 0; transform: rotate(45deg); }
   @media (max-width: 440px) { .route button { font-size: .6rem; letter-spacing: 0; } .route ol { gap: 3px; } }  /* nine stops on a phone: keep the names apart */
-  .route .togo { margin: .35rem .2rem 0; text-align: right; font-size: .72rem; font-weight: 700; color: var(--go); letter-spacing: .02em; }
+  .route li:not(.here):not(:last-child) button span { visibility: hidden; }  /* name only where you are and where it ends */
+  .route button span { white-space: nowrap; } .route li.here button { gap: .45rem; }
+  #avoidWhen { font-weight: 400; }
+  .sr { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+  .fold[open] > summary { margin-bottom: .5rem; }
   .dots { display: none; }
-  .nextstop { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr) auto; align-items: center; gap: .7rem; width: 100%; margin-top: .4rem; padding: .75rem .85rem; font: inherit; color: var(--ink); text-align: left; cursor: pointer; background: color-mix(in srgb, var(--go) 9%, var(--panel)); border: 1px solid color-mix(in srgb, var(--go) 45%, var(--line)); border-radius: 14px; }
-  .nextstop svg { width: 2.6rem; height: 2.6rem; overflow: visible; }
-  .nextstop .ring { fill: var(--panel); stroke: var(--go); stroke-width: 2.5; }
-  .nextstop small { display: block; font-size: .72rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--go); }
-  .nextstop b { display: block; font-weight: 600; line-height: 1.3; }
-  .nextstop .arrowgo { font-size: 1.3rem; color: var(--go); }
 </style>
 
 <main class="page">
@@ -500,7 +482,7 @@
     </div>
     <div class="forrow">
       <div>
-        <p class="for"><span class="tag" id="exampleTag">Example</span>For <strong id="forWhere"></strong><span id="forArea"></span></p>
+        <p class="for"><span class="tag" id="exampleTag">Example</span><strong id="forWhere"></strong><span id="forArea"></span></p>
         <p class="stamp" id="stamp"></p>
         <p class="staleline" id="staleLine" role="status" hidden></p>
       </div>
@@ -531,30 +513,21 @@
       <button type="button" data-view="stations" aria-pressed="true">Power stations</button>
       <button type="button" data-view="regions" aria-pressed="false">Regions</button>
     </div>
-    <nav class="route" id="route" aria-label="Your power's journey"><ol id="routeStops"></ol><p class="togo" id="routeLeft" aria-live="polite"></p></nav>
+    <nav class="route" id="route" aria-label="Your power's journey"><ol id="routeStops"></ol><p class="sr" id="routeLeft" aria-live="polite"></p></nav>
     <div class="deck" id="deck" tabindex="0" aria-label="Your results, swipe for more">
       <article class="card" data-name="Where it's from">
         <section class="block first">
-          <p class="eyebrow">What your power is made of</p>
           <h3>Right now your area's biggest source is <em id="topFuel"></em>.</h3>
           <div class="strip thin" id="strip"></div>
           <ul class="legend" id="legend"></ul>
           <p class="note" id="hint" hidden></p>
           <p class="note" id="rankLine" hidden></p>
         </section>
-        <section class="block trip" id="tripBlock">
-          <p class="eyebrow">From the power station to your door</p>
-          <button class="tripgo" id="tripGo" type="button">
-            <svg id="tripSvg" viewBox="0 0 360 150" aria-hidden="true"></svg>
-            <span class="tripcta"><b id="tripHead">See how your power gets to your doorstep</b><span class="go">Start the journey &#8594;</span></span>
-          </button>
-        </section>
         <section class="block">
-          <p class="eyebrow">Likely coming from</p>
           <div class="mapOn" id="mapOn">
-            <h2>Right now your power is likely coming from <span id="likelyNames"></span>.</h2>
+            <h3>Likely coming from <span id="likelyNames"></span>.</h3>
             <div id="mapHolder"></div>
-            <ul class="legend mapkey">
+            <details class="fold"><summary>What the dots mean</summary><ul class="legend mapkey">
             <li><button class="legbtn" type="button" data-f="gas"><i style="background:var(--gas)"></i>Gas</button></li>
             <li><button class="legbtn" type="button" data-f="nuclear"><i style="background:var(--nuclear)"></i>Nuclear</button></li>
             <li><button class="legbtn" type="button" data-f="wind"><i style="background:var(--wind)"></i>Wind</button></li>
@@ -563,7 +536,7 @@
             <li><button class="legbtn" type="button" data-f="biomass"><i style="background:var(--biomass)"></i>Biomass and waste</button></li>
             <li><button class="legbtn" type="button" data-f="imports"><i style="background:var(--imports)"></i>Imports</button></li>
             <li><button class="legbtn" type="button" data-f="other"><i style="background:var(--other)"></i>Battery and other</button></li>
-          </ul>
+          </ul></details>
             <div class="rows" id="likelyRows" hidden></div><span id="likelyRest" hidden></span>
           </div>
           <div class="mapOff" id="mapOff" hidden>
@@ -571,16 +544,15 @@
             <p class="lead">Check the postcode and try again.</p>
           </div>
         </section>
-        <div id="hookBlock" hidden><button id="hookGo" type="button"><b id="hookHead"></b><span id="hookSub"></span></button></div>
       </article>
 
       <article class="card" id="gasCard" data-name="Your gas">
-        <p class="eyebrow">Your gas</p>
         <h2 id="gasHead"></h2>
         <div class="seg gastabs" id="gasTabs" role="group" aria-label="Where your gas came from"></div>
         <div id="gasMap"></div>
         <ol class="journey" id="gasSteps"></ol>
-        <p class="note">An estimate: gas mixes in the pipes. <span id="gasTime"></span> Pipelines &copy; OpenStreetMap contributors.</p>
+        <details class="fold"><summary>More about this route</summary><p class="note" id="gasMore"></p><p class="note">An estimate: gas mixes in the pipes. <span id="gasTime"></span></p></details>
+        <p class="note">Pipelines &copy; OpenStreetMap contributors</p>
       </article>
 
       <article class="card" data-name="Britain">
@@ -589,16 +561,14 @@
           <button type="button" data-view="regions" aria-pressed="false">Regions</button>
         </div>
         <div class="gbpane" id="paneStations">
-        <p class="eyebrow">The whole country</p>
-        <h2>Across Great Britain, the biggest source right now is <em id="gbFuel"></em>.</h2>
+        <h2>Britain's biggest source right now is <em id="gbFuel"></em>.</h2>
         <div class="strip thin" id="gbStrip"></div>
         <ul class="legend" id="gbLegend"></ul>
         <p class="note" id="gbHint" hidden></p>
-        <p class="stamp" id="gbTime"></p>
         <div class="mapside">
           <!--MAP_ALL-->
           <div class="side">
-            <ul class="legend mapkey">
+            <details class="fold"><summary>About this map</summary><ul class="legend mapkey">
             <li><button class="legbtn" type="button" data-f="gas"><i style="background:var(--gas)"></i>Gas</button></li>
             <li><button class="legbtn" type="button" data-f="nuclear"><i style="background:var(--nuclear)"></i>Nuclear</button></li>
             <li><button class="legbtn" type="button" data-f="wind"><i style="background:var(--wind)"></i>Wind</button></li>
@@ -609,12 +579,11 @@
             <li><button class="legbtn" type="button" data-f="other"><i style="background:var(--other)"></i>Battery and other</button></li>
           </ul>
             <p class="note"><span id="importLine"></span></p>
-            <p class="note">Big dots: stations running now. Small dots: every renewable site over 1 MW.</p>
+            <p class="note">Big dots: stations running now. Small dots: every renewable site over 1 MW.</p><p class="note" id="gbTime"></p></details>
           </div>
         </div>
         </div>
         <div class="gbpane" id="paneRegions" hidden>
-        <p class="eyebrow">Across Britain</p>
         <div class="regionwrap">
           <!--REGIONS_SVG-->
           <div class="side">
@@ -629,7 +598,7 @@
               <button type="button" data-metric="nuclear" aria-pressed="false"><span>Nuclear</span><strong id="stat-nuclear"></strong></button>
               <button type="button" data-metric="imports" aria-pressed="false"><span>Imports</span><strong id="stat-imports"></strong></button>
             </div>
-            <p class="note">Tap a region to see its split. Estimates, not covering Northern Ireland. Renewable includes biomass.</p>
+            <p class="note">Tap a region to see its split. Renewable includes biomass.</p>
           </div>
         </div>
         </div>
@@ -637,7 +606,7 @@
 
       <article class="card" data-name="The world">
         <section class="block first">
-          <p class="eyebrow" id="worldEyebrow">The UK and the world</p>
+          
           <h3 id="worldLine"></h3>
           <div class="seg wide four" id="worldSeg" role="group" aria-label="Compare countries by">
             <button type="button" data-world="renewables" aria-pressed="true">Renewable</button>
@@ -658,25 +627,23 @@
 
       <article class="card" data-name="Best times">
       <section class="block first">
-          <p class="eyebrow">The next 24 hours</p>
           <h3 id="dayLine"></h3>
           <div class="bars" id="dayBars" aria-hidden="true"></div>
           <div class="ticks" id="dayTicks" aria-hidden="true"></div>
-          <div class="key" id="dayKey"><span><i style="background:var(--go)"></i>Cleanest 2.5 hours</span><span><i style="background:var(--stop)"></i>Try to avoid</span><span><i style="background:color-mix(in srgb, var(--bar) 38%, transparent)"></i>Outside the next 24 hours</span></div>
-          <p class="note">Taller = more CO<sub>2</sub> for each unit.</p>
+          <div class="key" id="dayKey"><span><i style="background:var(--go)"></i>Cleanest 2.5 hours</span><span id="avoidLine"><i style="background:var(--stop)"></i><b id="avoidWhen"></b></span></div>
+          <p class="note">Shorter bars are cleaner.</p>
         </section>
         <section class="block">
           <p class="eyebrow" id="dayBasis"></p>
-          <div class="slot"><span class="what">Washing <span>2.5 hour cycle</span></span><span class="when" id="myWashWhen"></span><span class="gain" id="myWashGain"></span></div>
-          <div class="slot"><span class="what">Electric car <span>6 hour charge</span></span><span class="when" id="myCarWhen"></span><span class="gain" id="myCarGain"></span></div>
+          <div class="slot"><span class="what">Washing</span><span class="when" id="myWashWhen"></span><span class="gain" id="myWashGain"></span></div>
+          <div class="slot"><span class="what">Charging a car</span><span class="when" id="myCarWhen"></span><span class="gain" id="myCarGain"></span></div>
           <p class="note" id="priceNote" hidden>Tonight's exact prices arrive about 4pm. Until then this is our best guess.</p>
-          <p class="avoid" id="avoidLine"><b>Try to avoid:</b> <span id="avoidWhen"></span></p>
-          <a class="next fit remind" id="remindBest" download="greenest-time.ics">Put the cleanest time in my calendar</a>
+          <a class="next fit remind" id="remindBest" download="greenest-time.ics">Add to my calendar</a>
         </section>
       </article>
 
       <article class="card" data-name="Could you pay less?">
-        <p class="eyebrow">Could you pay less?</p>
+        <h2>Could you pay less?</h2>
         <section class="block first">
           <span class="askline">Do you have an electric car?</span>
           <div class="seg pick two" id="carSeg" role="group" aria-label="Do you have an electric car?">
@@ -704,7 +671,6 @@
       </article>
       <article class="card finale" data-name="Your scorecard">
         <section class="block first">
-          <p class="eyebrow">Your scorecard</p>
           <h2 id="scoreHead"></h2>
           <ol class="score" id="scoreList"></ol>
           <p class="note" id="scoreLeft"></p>
@@ -718,13 +684,11 @@
           </div>
         </section>
         <section class="block">
-          <h3>Come back at the best time.</h3>
-          <p class="lead" id="remindLine"></p>
-          <a class="next fit remind" id="remindNext" download="greenest-time.ics">Put it in my calendar</a>
+          <h3 id="remindLine"></h3>
+          <a class="next fit remind" id="remindNext" download="greenest-time.ics">Add to my calendar</a>
         </section>
         <section class="block" id="alertsBlock" hidden>
-          <p class="eyebrow">Free alerts</p>
-          <h3>We'll tell you when.</h3>
+          <details class="fold"><summary>Get the cleanest time by email</summary>
           <p class="lead">One email each morning with your cleanest time. Unsubscribe in one click.</p>
           <form id="alertForm" novalidate>
             <label for="alertEmail">Your email</label>
@@ -736,6 +700,7 @@
             <p class="note">We only use your email for these alerts. <a href="privacy.html">Privacy</a></p>
             <p class="note" id="alertMsg" role="status"></p>
           </form>
+          </details>
         </section>
         <section class="block">
           <h3 id="nextHead">See how somewhere else compares right now.</h3>
@@ -1217,7 +1182,7 @@
     const term = o.terminals.find((x) => x.name === src.via[0]);
     const from = term.from[sel];
     const st = stations[0];
-    $('gasHead').innerHTML = `Right now <em>${Math.round(pct)}%</em> of your power is made from gas. Here's where it's been.`;
+    $('gasHead').innerHTML = `<em>${Math.round(pct)}%</em> of your power is made from gas. Here's its journey.`;
     const tabs = $('gasTabs');
     tabs.style.gridTemplateColumns = `repeat(${o.sources.length}, minmax(0, 1fr))`;
     tabs.replaceChildren(...o.sources.map((s) => { const b = make('button'); b.type = 'button'; b.setAttribute('aria-pressed', String(s.key === sel)); b.append(make('strong', '', `${Math.round(s.share * 100)}%`), make('span', '', GAS_TAB[s.key])); b.addEventListener('click', () => { gasCtx.sel = s.key; renderGas(); fit(); }); return b; }));
@@ -1235,7 +1200,8 @@
       [`Burned at ${st.short}`, `Roughly ${miles(distKm(term.xy, st.xy))} miles through the gas network.${others.length ? ` Also likely ${andList(others)}.` : ''}`],
       ['Reached you as electricity', `About ${miles(st.km)} miles along the power lines.`],
     ];
-    $('gasSteps').replaceChildren(...steps.map(([h, p], i) => { const li = make('li', i === 3 ? 'end' : ''); const n = make('span', 'num', String(i + 1)); const box = make('div'); box.append(make('b', '', h), make('span', '', p)); li.append(n, box); return li; }));
+    $('gasSteps').replaceChildren(...steps.map(([h, p], i) => { const li = make('li', i === 3 ? 'end' : ''); const n = make('span', 'num', String(i + 1)); const box = make('div'); box.append(make('b', '', h)); li.append(n, box); return li; }));
+    $('gasMore').textContent = steps.map(([h, p]) => `${h}. ${p}`).join(' ');
   }
 
   function fuelSvg(model, fuel, pct) {
@@ -1306,7 +1272,7 @@
       return { v: v == null ? null : v, cls: v == null ? 'dim' : cls, title: v == null ? '' : `${clock.format(new Date(t))}: ${v} g per kWh` };
     });
     drawBars($('dayBars'), $('dayTicks'), slots, times, nowI, 'Now');
-    $('dayKey').querySelectorAll('span').forEach((s, i) => { s.hidden = !!flat && i < 2; });
+    $('dayKey').querySelectorAll('span').forEach((s, i) => { if (i === 0) s.hidden = !!flat; });
   }
 
   function drawGrid() {
@@ -1416,7 +1382,6 @@
     const pick = m.low ? ranked.slice(-3) : ranked.slice(0, 3);
     const shown = [...new Set([...pick, 'United Kingdom', 'World', 'United States', 'China'])].filter((k) => k in c).sort((a, b) => c[b] - c[a]);
     const uk = Math.round(c['United Kingdom']), place = m.low ? ranked.length - ranked.indexOf('United Kingdom') : ranked.indexOf('United Kingdom') + 1;
-    $('worldEyebrow').textContent = `The UK and the world, ${W.year}`;
     $('worldLine').textContent = m.head(uk, Math.round(c.World), W.year);
     const top = Math.max(...shown.map((k) => c[k]));
     const val = (v) => (Math.round(v) < 0 ? `sold ${Math.round(-v)}%` : `${Math.max(0, Math.round(v))}%`);
@@ -1515,16 +1480,13 @@
     $('mapOff').querySelector('h2').textContent = paused ? 'The station map is paused.' : "We couldn't place that postcode on the map.";
     $('mapOff').querySelector('.lead').textContent = paused ? 'It comes back with our next data update.' : 'Check the postcode and try again.';
     $('mapOn').hidden = !mapped; $('mapOff').hidden = mapped;
-    $('forArea').textContent = ` (${f.area} area)`;
+    $('forArea').textContent = where === f.area ? '' : `, ${f.area}`;
     const flat = w.dish && w.avoid && w.avoid.avg - w.dish.avg < Math.max(5, w.avoid.avg * 0.05);
     drawMix(f, w.skip);
     if (w.dish) drawDay(f, w, flat);
-    drawHook(where, w, flat);
-    drawTrip(f, f.mix[Math.min(w.skip, f.mix.length - 1)], where);
-    queueMicrotask(drawStops);
     region.mine = f.id; region.focus = f.id; drawRegions();
     lastF = f; renderMember();
-    $('stamp').textContent = `Forecast updated ${whenText(f.updated)}.`;
+    $('stamp').textContent = `Updated ${whenText(f.updated)}`;
     $('staleLine').textContent = freshnessText(f); $('staleLine').hidden = !$('staleLine').textContent;
     if (GAS) $('gasTime').textContent = `Flows read ${whenText(Date.parse(GAS.taken))}.`;
     const rank = regionRank(f.id);
@@ -1535,49 +1497,6 @@
     setReminder(f, where, outward);
     if (!example && !exploring) rememberArea(f, where, outward);
   }
-  /* the end of the first slide: tells you there's a better time coming, but the when is on the Best times slide, one tap away.
-     The answer stays first (search engines and people both want it); this gives a reason to keep going. */
-  function drawHook(where, w, flat) {
-    const d = w.dish;
-    $('hookHead').textContent = '';
-    if (!d) return;
-    const cut = Math.round((1 - d.avg / d.nowAvg) * 100), { diff } = dayWord(d.from), hour = Number(hourOf.format(new Date(d.from)));
-    const when = diff === 0 ? (hour >= 18 ? 'Tonight' : 'Later today') : hour < 6 ? 'Overnight' : 'Tomorrow';
-    if (flat || cut < 5) {
-      $('hookHead').textContent = `Power in ${where} stays about as clean all day.`;
-      $('hookSub').textContent = 'See the next 24 hours \u2192';
-    } else if (d.isNow) {
-      $('hookHead').textContent = `Right now is the cleanest it gets in ${where} for the next day.`;
-      $('hookSub').textContent = 'See when to avoid \u2192';
-    } else {
-      $('hookHead').textContent = `${when}, power in ${where} gets ${cut}% cleaner than now.`;
-      $('hookSub').textContent = 'See exactly when \u2192';
-    }
-  }
-  /* the trip picture: today's biggest sources on the left, piped into the grid, then your region, then your home */
-  function drawTrip(f, m, where) {
-    const src = Object.entries(m || {}).filter(([, p]) => p >= 3).sort((a, b) => b[1] - a[1]).slice(0, 4);
-    const ys = src.map((_, i) => src.length === 1 ? 70 : 18 + i * (104 / (src.length - 1)));
-    const GX = 178, GY = 70, RX = 262, HX = 334;
-    const label = (k) => ({ imports: 'Imports', other: 'Other', biomass: 'Biomass' }[k] || k[0].toUpperCase() + k.slice(1));
-    const pipes = src.map(([k, p], i) => `<path class="pipe" stroke="var(--${k})" stroke-width="${(3 + p / 6).toFixed(1)}" d="M100 ${ys[i]} C140 ${ys[i]} 140 ${GY} ${GX - 16} ${GY}"/><path class="flow" d="M100 ${ys[i]} C140 ${ys[i]} 140 ${GY} ${GX - 16} ${GY}"/>`).join('');
-    const nodes = src.map(([k, p], i) => `<circle cx="92" cy="${ys[i]}" r="9" fill="var(--${k})"/><text x="0" y="${ys[i] + 4}">${label(k)} <tspan class="dim">${Math.round(p)}%</tspan></text>`).join('');
-    const area = f.area.length > 14 ? 'Your region' : f.area;
-    $('tripSvg').innerHTML = pipes
-      + `<path class="pipe" stroke="var(--line)" stroke-width="9" d="M${GX + 16} ${GY} H${HX - 18}"/><path class="flow" d="M${GX + 16} ${GY} H${HX - 18}"/>`
-      + nodes
-      + `<circle class="node" cx="${GX}" cy="${GY}" r="16"/><g class="glyph" transform="translate(${GX - 12} ${GY - 12})"><path d="M12 2 6 22M12 2l6 20M8.5 9h7M7 15h10M4 9h16"/></g><text x="${GX}" y="${GY + 32}" text-anchor="middle">The grid</text>`
-      + `<circle class="node" cx="${RX}" cy="${GY}" r="11"/><text x="${RX}" y="${GY + 28}" text-anchor="middle">${esc(area)}</text>`
-      + `<circle class="node" cx="${HX}" cy="${GY}" r="18"/><g class="glyph" transform="translate(${HX - 12} ${GY - 13})"><path d="M3 11 12 4l9 7M5 10v10h14V10M10 20v-6h4v6"/></g><text x="${HX}" y="${GY + 34}" text-anchor="middle">Your home</text>`;
-    $('tripHead').textContent = `See how your power gets to ${where === f.area ? 'your doorstep' : `your doorstep in ${where.split(',')[0]}`}`;
-  }
-  $('tripGo').addEventListener('click', () => { countEvent('step', 'tap-journey'); go(Math.min(1, cards.length - 1)); });
-  $('hookGo').addEventListener('click', () => {
-    countEvent('step', 'tap-cleanest-time');
-    const i = cards.findIndex((c) => c.dataset.name === 'Best times');
-    if (i >= 0) go(i);
-  });
-
   /* where next: a nearby big city on a different part of the grid, and the place most unlike yours right now. Keeps people
      looking around, and every tap is a fresh reason to share. */
   const CITIES = [['Glasgow', 'G1'], ['Edinburgh', 'EH1'], ['Aberdeen', 'AB10'], ['Inverness', 'IV1'], ['Newcastle', 'NE1'], ['Carlisle', 'CA1'],
@@ -1598,7 +1517,7 @@
     if (p) picks.push(options.slice().sort((a, b) => pull(a) - pull(b))[0]);
     const unlike = options.filter((c) => !picks.some((x) => x.id === c.id)).sort((a, b) => Math.abs(renewNow(b.id) - mine) - Math.abs(renewNow(a.id) - mine))[0];
     if (unlike) picks.push(unlike);
-    $('nextHead').textContent = `${where} is ${mine}% renewable right now. How about somewhere else?`;
+    $('nextHead').textContent = 'Now see somewhere else.';
     const back = [];
     if (rival && rival.code !== outward && renewNow(regionFor(rival.code)) != null) {
       const rv = renewNow(regionFor(rival.code)), rb = make('button', 'place');
@@ -1617,8 +1536,7 @@
     box.replaceChildren(...back, ...picks.map((c, i) => {
       const v = renewNow(c.id), b = make('button', 'place');
       b.type = 'button';
-      const versus = Math.abs(v - mine) < 3 ? `about the same as ${exploring ? where : 'you'}` : `against ${mine}% ${exploring ? `in ${where}` : 'for you'}`;
-      b.append(make('b', '', i === 0 && p ? `Nearby: ${c.name}` : `Very different: ${c.name}`), make('span', '', `${v}% renewable right now, ${versus}.`));
+      b.append(make('b', '', i === 0 && p ? `Nearby: ${c.name}` : `Very different: ${c.name}`), make('span', '', `${v}% renewable right now`));
       b.addEventListener('click', () => { countEvent('step', 'tap-next-place'); nextTap = true; $('address').value = `${c.name}, ${c.code}`; $('lookup').requestSubmit(); });
       return b;
     }));
@@ -1662,7 +1580,7 @@
   function setReminder(f, where, outward) {
     const win = nextWindow(f, WASH_HOURS, 5);
     ['remindBest', 'remindNext'].forEach((id) => { $(id).hidden = !win; });
-    $('remindLine').textContent = win ? `The greenest time to use power in ${where} is ${say(win.from, win.to).replace(/^\w/, (x) => x.toLowerCase())}.` : 'Check back later for the greenest time.';
+    $('remindLine').textContent = win ? `Greenest time: ${say(win.from, win.to).replace(/^\w/, (x) => x.toLowerCase())}.` : 'Check back later for the greenest time.';
     if (!win) return;
     const z = (t) => new Date(t).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
     const link = labelled(`${pageLink().replace(/\/?$/, '/')}?pc=${outward}`, 'calendar');
@@ -4228,40 +4146,17 @@
       b.addEventListener('click', () => go(i));
       li.append(b); return li;
     }));
-    deck.querySelectorAll('.nextstop').forEach((x) => x.remove());
-    cards.forEach((c, i) => {
-      const to = cards[i + 1];
-      if (i === 0 || !to) return;  // the first card has the trip picture, the last is the end of the line
-      const s = STOP[to.dataset.name] || { short: to.dataset.name, icon: '' };
-      const b = make('button', 'nextstop'); b.type = 'button'; b.dataset.to = to.dataset.name;
-      b.innerHTML = `<svg viewBox="0 0 40 40" aria-hidden="true"><path class="flow" d="M20 -14 V4"/><circle class="ring" cx="20" cy="20" r="16"/><g class="glyph" transform="translate(8 8)">${s.icon}</g></svg><span><small>Next stop: ${esc(s.short)}</small><b class="nsline"></b></span><span class="arrowgo" aria-hidden="true">&#8594;</span>`;
-      b.addEventListener('click', () => { countEvent('step', 'tap-next-stop'); go(i + 1); });
-      c.append(b);
-    });
-    drawStops();
   }
-  /* each stop on the pipe: a short name for the route, a little picture, and what the card before it says to pull you on */
+  /* each stop on the route: a short name, and the question on the button that leads to it */
   const STOP = {
-    "Where it's from": { short: 'Source', icon: '<path d="M12 21V11M12 11 4 7M12 11l8-4M12 11V3"/><circle cx="12" cy="11" r="1.6"/>' },
-    'Your gas': { short: 'Gas', icon: '<path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-5 3-7 1 2 2 3 3 3 0-2-1-4 0-7z"/>' },
-    Britain: { short: 'Grid', icon: '<path d="M12 2 6 22M12 2l6 20M8.5 9h7M7 15h10M4 9h16"/>' },
-    'The world': { short: 'World', icon: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>' },
-    'Best times': { short: 'Doorstep', icon: '<path d="M3 11 12 4l9 7M5 10v10h14V10M10 20v-6h4v6"/>' },
-    'Could you pay less?': { short: 'Bill', icon: '<path d="M16 6a4 4 0 0 0-7 3v10M6 13h7M6 19h11"/>' },
-    'Your scorecard': { short: 'Score', icon: '<path d="M12 3l2.7 5.6 6.1.8-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.8z"/>' },
+    "Where it's from": { short: 'Source' },
+    'Your gas': { short: 'Gas', next: 'Where did your gas come from?' },
+    Britain: { short: 'Grid', next: 'See the whole grid' },
+    'The world': { short: 'World', next: 'How does Britain compare?' },
+    'Best times': { short: 'Doorstep', next: 'When is power cleanest?' },
+    'Could you pay less?': { short: 'Bill', next: 'Could you pay less?' },
+    'Your scorecard': { short: 'Score', next: 'See your scorecard' },
   };
-  function stopLine(name) {
-    const f = lastF; if (!f) return '';
-    const m = f.mix[Math.min(windows(f).skip, f.mix.length - 1)] || {}, gb = renewNow(18);
-    if (name === 'Your gas') return `${Math.round(m.gas || 0)}% of your power is made from gas. Follow it back to where it came out of the ground.`;
-    if (name === 'Britain') return 'Zoom out to the whole grid: every power station running right now.';
-    if (name === 'The world') return gb == null ? 'How does Britain compare with the rest of the world?' : `Britain is ${gb}% renewable right now. Is that good? See how other countries compare.`;
-    if (name === 'Best times') return $('hookHead').textContent || 'Find the cleanest time to use power at home.';
-    if (name === 'Could you pay less?') return 'Two taps to see if a different tariff could cost you less.';
-    if (name === 'Your scorecard') return 'Pick up your scorecard: everything you found on the way, in one place.';
-    return '';
-  }
-  function drawStops() { deck.querySelectorAll('.nextstop').forEach((b) => { b.querySelector('.nsline').textContent = stopLine(b.dataset.to); }); }
   let moving = null;
   /* a new slide starts at its top: if you'd scrolled down the last one, bring the top of the slides back into view */
   function toTop() {
@@ -4288,7 +4183,7 @@
     const left = cards.length - 1 - current;
     $('routeLeft').textContent = left ? `${left} to go` : 'Journey complete';
     if (stops.length > 1) { const a = stops[0].offsetLeft + stops[0].offsetWidth / 2, z = stops[stops.length - 1].offsetLeft + stops[stops.length - 1].offsetWidth / 2, here = stops[current + 2]; $('routeStops').querySelector('.fill').style.width = `${here.offsetLeft + here.offsetWidth / 2 - a}px`; $('routeStops').querySelector('.fill').style.left = `${a}px`; $('routeStops').querySelector('.fill').dataset.end = z; }
-    $('next').textContent = current === cards.length - 1 ? 'Back to the start' : `Next stop: ${(STOP[cards[current + 1].dataset.name] || { short: cards[current + 1].dataset.name }).short}`;
+    $('next').textContent = current === cards.length - 1 ? 'Back to the start' : `${(STOP[cards[current + 1].dataset.name] || {}).next || cards[current + 1].dataset.name} \u2192`;
     gbFloat();
   }
   deck.addEventListener('scroll', () => { if (moving) return; const i = Math.round(deck.scrollLeft / deck.clientWidth); if (i !== current) { current = i; sync(); toTop(); } }, { passive: true });
@@ -4400,14 +4295,14 @@
       return w.priced ? `Prices barely move today. Cheapest: ${from}.`
         : `The grid barely changes today. Cleanest: ${from}.`;
     }
-    if (w.priced) return `About ${money((w.worst.p - w.p) * kwh)} cheaper than starting at ${startAt(w.worst.t)}, the dearest time.`;
-    return `${Math.round((1 - w.c / w.worst.c) * 100)}% less CO\u2082 than starting at ${startAt(w.worst.t)}, the worst time.`;
+    if (w.priced) return `About ${money((w.worst.p - w.p) * kwh)} cheaper than at ${startAt(w.worst.t)}`;
+    return `${Math.round((1 - w.c / w.worst.c) * 100)}% less CO\u2082 than at ${startAt(w.worst.t)}`;
   }
   const whenText2 = (w, kwh) => !w ? 'No forecast yet' : isFlat(w, kwh) ? 'Any time works' : say(w.from, w.to);
   const pressed = (root, attr, value) => root.querySelectorAll(`button[${attr}]`).forEach((b) => b.setAttribute('aria-pressed', String(b.getAttribute(attr) === value)));
 
   function drawMyDay(f, w) {
-    $('dayBasis').textContent = S.tariff === 'agile' ? 'Your cheapest times' : 'Your cleanest times';
+    $('dayBasis').textContent = S.tariff === 'agile' ? 'Your cheapest times' : ''; $('dayBasis').hidden = S.tariff !== 'agile';
     const wash = nextWindow(f, WASH_HOURS, 5), car = nextWindow(f, CAR_HOURS, 12);
     lastDay = { wash, car };
     $('myWashWhen').textContent = whenText2(wash, KWH.wash);
@@ -4417,7 +4312,7 @@
     $('priceNote').hidden = !(S.tariff === 'agile' && car && !car.priced);
     /* on a flat day the chart drops its red bars, so the avoid line goes too */
     $('avoidLine').hidden = !w.avoid || (w.dish && w.avoid.avg - w.dish.avg < Math.max(5, w.avoid.avg * 0.05));
-    if (w.avoid) $('avoidWhen').textContent = say(w.avoid.from, w.avoid.to);
+    if (w.avoid) $('avoidWhen').textContent = `Avoid ${say(w.avoid.from, w.avoid.to).replace(/^\w/, (x) => x.toLowerCase())}`;
   }
 
   function drawPay(f) {
