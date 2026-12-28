@@ -17,6 +17,8 @@ from fetch_heights import ask, full, heights  # noqa: E402
 from fetch_levels import level_on  # noqa: E402
 from make_refill import ROOT, cached, levels, near  # noqa: E402
 
+# read from its own gauge instead: the satellite sees it too rarely, but the 13 days both have agree closely. (Lower Rivington's gauge doesn't match the company's levels, so it isn't used.)
+GAUGED = {('Derwent Reservoir', 54.869): {'gauge': '3594facd-dd19-474b-9dc8-60d56873b04b-level-max-86400-m-qualified', 'live': '023060-level-stage-i-15_min-m', 'top': -.11}}  # top: its 95th percentile since 2018
 LEAST = 60  # good readings since July 2023
 
 
@@ -55,6 +57,9 @@ def main(work):
     names = collections.Counter(plain(n) for n, _ in found)
     out, tests, why = [], [], collections.Counter()
     for (name, lat), p in found.items():
+        if (name, lat) in GAUGED:
+            out.append({'name': name, 'lat': lat, 'depth': round(p['depth'], 2), 'checked': False, **GAUGED[name, lat]})
+            continue
         seen = heights(texts[name, lat])
         if len(seen) < LEAST:
             why['few readings'] += 1
