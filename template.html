@@ -1657,7 +1657,7 @@
   $('shareVs').addEventListener('click', async () => {
     if (!shareBase) return;
     const m = shareBase.main, place = m.place || shareBase.d;
-    const url = `${pageLink().replace(/\/?$/, '/')}?vs=${shareBase.d}&n=${encodeURIComponent(place)}`;
+    const url = labelled(`${pageLink().replace(/\/?$/, '/')}?vs=${shareBase.d}&n=${encodeURIComponent(place)}`, 'share');
     const text = `${place} is ${m.big} renewable right now. Can your area beat it?`;
     countEvent('step', 'tap-challenge');
     try { if (navigator.share) { await navigator.share({ text, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
@@ -1671,7 +1671,7 @@
     $('remindLine').textContent = win ? `The greenest time to use power in ${where} is ${say(win.from, win.to).replace(/^\w/, (x) => x.toLowerCase())}.` : 'Check back later for the greenest time.';
     if (!win) return;
     const z = (t) => new Date(t).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
-    const link = `${pageLink().replace(/\/?$/, '/')}?pc=${outward}`;
+    const link = labelled(`${pageLink().replace(/\/?$/, '/')}?pc=${outward}`, 'calendar');
     const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', "PRODID:-//Where's My Energy From//EN", 'BEGIN:VEVENT', `UID:${z(win.from)}-${outward}@wheresmyenergyfrom.co.uk`, `DTSTAMP:${z(Date.now())}`,
       `DTSTART:${z(win.from)}`, `DTEND:${z(win.to)}`, `SUMMARY:Greenest time for power in ${where}`, `DESCRIPTION:Good time to run the washing or charge up. See the latest: ${link}`, `URL:${link}`,
       'BEGIN:VALARM', 'TRIGGER:-PT10M', 'ACTION:DISPLAY', `DESCRIPTION:Greenest time for power in ${where} starts soon`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
@@ -1738,6 +1738,7 @@
   let share = null;
   const sheet = $('shareSheet');
   const pageLink = () => (/^https?:$/.test(location.protocol) && !location.hostname.includes('claude') ? location.origin + location.pathname : SITE);
+  const labelled = (link, ref) => `${link}${link.includes('?') ? '&' : '?'}ref=${ref}`; /* so the visit counter can tell a shared link from a typed-in address (pages/hit.js) */
   let lastMap = null, lastDay = null;
   function wrapText(c, text, width) {
     const lines = []; let cur = '';
@@ -2308,7 +2309,7 @@
   }
   function setShareLinks(s) {
     const enc = encodeURIComponent, say2 = s.messageText || s.text;
-    $('shareWa').href = `https://wa.me/?text=${enc(`${say2} ${s.link}`)}`;
+    $('shareWa').href = `https://wa.me/?text=${enc(`${say2} ${labelled(s.link, 'whatsapp')}`)}`;
     $('shareFb').href = `https://www.facebook.com/sharer/sharer.php?u=${enc(s.link)}`;
     $('shareX').href = `https://x.com/intent/post?text=${enc(say2)}&url=${enc(s.link)}`;
   }
@@ -4163,17 +4164,18 @@
   $('shareInsta').addEventListener('click', () => {
     const s = share;
     if (!s || !s.blob) return;
-    if (navigator.clipboard) navigator.clipboard.writeText(s.link).catch(() => {});
+    if (navigator.clipboard) navigator.clipboard.writeText(labelled(s.link, 'share')).catch(() => {});
     if (!canShareFile(s)) return saveForInstagram(s);
     sheetSay('Choose Instagram from the list. Your link is copied too, ready for a story link sticker.');
     navigator.share({ files: [shareFile(s)] }).catch((e) => { if (e.name !== 'AbortError') saveForInstagram(s); });
   });
   $('shareMore').addEventListener('click', () => {
     const s = share;
-    if (s && s.blob) navigator.share({ files: [shareFile(s)], text: `${s.messageText || s.text} ${s.link}` }).catch((e) => { if (e.name !== 'AbortError') sheetSay('That did not work on this device. Try Save image or Copy link.'); });
+    if (s && s.blob) navigator.share({ files: [shareFile(s)], text: `${s.messageText || s.text} ${labelled(s.link, 'share')}` }).catch((e) => { if (e.name !== 'AbortError') sheetSay('That did not work on this device. Try Save image or Copy link.'); });
   });
   $('shareCopy').addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(share.link); sheetSay('Link copied.'); } catch (e) { sheetSay(share.link); }
+    const link = labelled(share.link, 'share');
+    try { await navigator.clipboard.writeText(link); sheetSay('Link copied.'); } catch (e) { sheetSay(link); }
   });
   /* a page left open must not keep saying "right now" */
   async function refreshIfOld() {

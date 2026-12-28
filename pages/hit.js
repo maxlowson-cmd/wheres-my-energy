@@ -13,8 +13,14 @@
   if (nav && nav.type === 'reload') return;
   var host = '';
   try { host = new URL(document.referrer).hostname.replace(/^www\./, ''); } catch (e) {}
-  var ua = navigator.userAgent, from = '', utm = '';
-  try { utm = (new URLSearchParams(location.search).get('utm_source') || '').toLowerCase(); } catch (e) {}
+  var ua = navigator.userAgent, from = '', utm = '', ref = '';
+  try {
+    // the address as it was opened: the home page tidies its own address bar before this runs
+    var opened = new URLSearchParams(nav && nav.name ? new URL(nav.name).search : location.search);
+    utm = (opened.get('utm_source') || '').toLowerCase();
+    // our own links say where they were put (?ref=share); the home screen icon opens ?from=home
+    ref = opened.get('from') === 'home' || matchMedia('(display-mode: standalone)').matches ? 'app' : (opened.get('ref') || '').toLowerCase();
+  } catch (e) {}
   if (host !== home && !(nav && nav.type === 'back_forward')) {
     // AI assistants first: gemini.google.com would otherwise count as Google. ChatGPT often sends no referrer, only utm_source.
     from = /(^|\.)(chatgpt\.com|openai\.com|perplexity\.ai|claude\.ai|gemini\.google\.com|copilot\.microsoft\.com|^copilot\.|you\.com|phind\.com|meta\.ai|deepseek\.com|grok\.com)$/.test(host) || /chatgpt|openai|perplexity|claude|gemini|copilot/.test(utm) ? 'ai'
@@ -29,7 +35,8 @@
       : /reddit\.com$/.test(host) ? 'reddit'
       : /tiktok\.com$/.test(host) ? 'tiktok'
       : /linkedin\.com$|^lnkd\.in$/.test(host) ? 'linkedin'
-      : host ? 'other' : 'direct';
+      : host ? 'other'
+      : /^(share|whatsapp|email|calendar|app)$/.test(ref) ? ref : 'direct';
   }
   fetch(API + '/hit', { method: 'POST', keepalive: true, body: JSON.stringify({ e: 'view', d: document.currentScript ? document.currentScript.dataset.page : 'home', s: from }) }).catch(function () {});
 })();
