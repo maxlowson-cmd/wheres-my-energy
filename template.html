@@ -304,6 +304,15 @@
     .dots { order: -1; flex: 1 0 100%; justify-content: center; }
     .next { flex: 1 1 0; }
   }
+  /* the way on stays at the bottom of the screen: people read the first result as the whole page when it sat below the fold */
+  .nav { position: sticky; bottom: 0; z-index: 6; padding: .6rem 0 max(.7rem, env(safe-area-inset-bottom, 0px)); background: var(--bg); box-shadow: 0 -10px 12px -6px var(--bg); }
+  .nav.end { position: static; box-shadow: none; }
+  .nav #next { font-size: 1.08rem; padding: .8rem .9rem; white-space: normal; line-height: 1.2; }
+  .count { flex: none; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; } .count b { color: var(--go); font-size: 1.25em; }
+  .card :is(a, button, summary, input, select) { scroll-margin-bottom: 6rem; }
+  @media (max-width: 360px) { .nav #next { font-size: 1rem; padding-inline: .6rem; } .nav { gap: .5rem; } }
+  /* and the first result leans aside once, so the edge of the next one shows */
+  @media (prefers-reduced-motion: no-preference) { .deck.peek .card { animation: peek 1.1s ease-in-out 1.4s; } @keyframes peek { 35%, 55% { transform: translateX(-3.5rem); } } .deck.peek .card + .card { border-left: 1px solid var(--line); } }
   .stamp { margin: 0; font-size: .85rem; color: var(--muted); }
 
   /* a new answer is unveiled by a soft sweep, left to right, rather than swapped in */
@@ -724,6 +733,7 @@
 
     <div class="nav">
       <button class="arrow" id="prev" type="button" aria-label="Previous card">&#8592;</button>
+      <span class="count" id="count" aria-hidden="true"></span>
       <div class="dots" id="dots"></div>
       <button class="next" id="next" type="button"></button>
     </div>
@@ -4149,6 +4159,7 @@
   }
 
   function openResults(render) {
+    if (!reached.size) deck.classList.add('peek');
     $('error').hidden = true;
     $('home').hidden = true; $('answer').hidden = false;
     render();
@@ -4182,10 +4193,10 @@
   /* each stop on the route: a short name, and the question on the button that leads to it */
   const STOP = {
     "Where it's from": { short: 'Source' },
-    'Your gas': { short: 'Gas', next: 'Where did your gas come from?' },
+    'Your gas': { short: 'Gas', next: "Where's your gas from?" },
     Britain: { short: 'Grid', next: 'See the whole grid' },
-    'The world': { short: 'World', next: 'How does Britain compare?' },
-    'Best times': { short: 'Doorstep', next: 'When is power cleanest?' },
+    'The world': { short: 'World', next: 'How do we compare?' },
+    'Best times': { short: 'Doorstep', next: "When's it cleanest?" },
     'Could you pay less?': { short: 'Bill', next: 'Could you pay less?' },
     'Your scorecard': { short: 'Score', next: 'See your scorecard' },
   };
@@ -4215,7 +4226,10 @@
     const left = cards.length - 1 - current;
     $('routeLeft').textContent = left ? `${left} to go` : 'Journey complete';
     if (stops.length > 1) { const a = stops[0].offsetLeft + stops[0].offsetWidth / 2, z = stops[stops.length - 1].offsetLeft + stops[stops.length - 1].offsetWidth / 2, here = stops[current + 2]; $('routeStops').querySelector('.fill').style.width = `${here.offsetLeft + here.offsetWidth / 2 - a}px`; $('routeStops').querySelector('.fill').style.left = `${a}px`; $('routeStops').querySelector('.fill').dataset.end = z; }
-    $('next').textContent = current === cards.length - 1 ? 'Back to the start' : `${(STOP[cards[current + 1].dataset.name] || {}).next || cards[current + 1].dataset.name} \u2192`;
+    $('next').textContent = current === cards.length - 1 ? 'Back to the start' : `${(STOP[cards[current + 1].dataset.name] || {}).next || cards[current + 1].dataset.name}\u00a0\u2192`;
+    $('count').innerHTML = `<b>${current + 1}</b>/${cards.length}`;
+    document.querySelector('.nav').classList.toggle('end', !left);
+    if (current) deck.classList.remove('peek');
     gbFloat();
   }
   deck.addEventListener('scroll', () => { if (moving) return; const i = Math.round(deck.scrollLeft / deck.clientWidth); if (i !== current) { current = i; sync(); toTop(); } }, { passive: true });
@@ -4223,6 +4237,7 @@
      swipe is handled here. The card follows the finger, and letting go always lands on a whole card: past 15% of the
      width, or a quick flick, moves one card; anything less springs back. Up-and-down scrolling is left to the browser. */
   let drag = null;
+  deck.addEventListener('touchstart', () => deck.classList.remove('peek'), { passive: true });
   deck.addEventListener('touchstart', (e) => {
     if (e.touches.length !== 1) { drag = null; return; }
     const t = e.touches[0];
