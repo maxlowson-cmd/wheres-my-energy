@@ -3,10 +3,12 @@ from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT), str(ROOT / 'tools')]
-import fetch_levels, refill, water
+import fetch_levels, path, refill, water
 
 R = json.loads((ROOT / 'data' / 'refill.json').read_text(encoding='utf8'))
 L = json.loads((ROOT / 'data' / 'levels.json').read_text(encoding='utf8'))
+H = json.loads((ROOT / 'data' / 'level_history.json').read_text(encoding='utf8'))['levels']
+P = json.loads((ROOT / 'data' / 'level_path.json').read_text(encoding='utf8'))
 ON = dt.date(2026, 12, 22)
 
 
@@ -68,7 +70,7 @@ class Levels(unittest.TestCase):
     def test_forecast_service_down_still_gives_an_answer(self):
         with mock.patch.object(fetch_levels, 'load', side_effect=OSError('busy')):
             self.assertEqual(fetch_levels.rain(R['places']), {})
-        out = fetch_levels.work_out(R, L['seen'], {}, dt.date(2026, 12, 27))
+        out = fetch_levels.work_out(R, L['seen'], {}, dt.date(2026, 12, 27), H, P, {})
         self.assertTrue(out['roadford']['odds'])
         self.assertNotIn('next', out['roadford'])
 
@@ -77,13 +79,51 @@ class Levels(unittest.TestCase):
         reply = [{'daily': {'time': days, 'precipitation_sum': [2.0] * 35}} for _ in R['places']]
         with mock.patch.object(fetch_levels, 'load', return_value=reply):
             ahead = fetch_levels.rain(R['places'])
-        out = fetch_levels.work_out(R, L['seen'], ahead, dt.date(2026, 12, 27))
+        out = fetch_levels.work_out(R, L['seen'], ahead, dt.date(2026, 12, 27), H, P, {})
         self.assertEqual(out['roadford']['next'], 28)
+
+    def test_last_year_and_normal(self):
+        at = {dt.date(y, m, d): v for y in range(2018, 2026) for m, d, v in ((11, 30, 60), (12, 31, 91))}
+        at[dt.date(2025, 11, 30)], at[dt.date(2025, 12, 31)] = 20, 51
+        self.assertEqual(fetch_levels.usual(at, dt.date(2026, 12, 21)), (41, 76, 8))  # 21 of the 31 days between the two readings
+        self.assertEqual(fetch_levels.usual({dt.date(2025, 12, 22): 50}, ON), (50, None, 1))  # one year isn't a normal
+        self.assertEqual(fetch_levels.usual({}, dt.date(2028, 2, 29))[1], None)
+        for key, past in H.items():
+            self.assertTrue(all(0 <= v <= 100 for v in past.values()), key)
+            self.assertGreaterEqual(fetch_levels.usual({dt.date.fromisoformat(d): v for d, v in past.items()}, ON)[2], 7, key)
+
+    def test_the_likely_range(self):
+        months = [60] * 12
+        ahead = {ON + dt.timedelta(i): 1.9 for i in range(1, 15)}
+        go = lambda level, rain=ahead: path.path(P['weights'], ON, level, level - 5, lambda d: 80, months, rain)
+        for q in go(50):
+            self.assertTrue(0 <= q[1] <= q[2] <= q[3] <= 100)
+        self.assertEqual([q[0] for q in go(50)], ['2027-01-21', '2027-02-20', '2027-03-22', '2027-04-21'])
+        self.assertGreater(go(70)[0][2], go(40)[0][2])  # fuller now, fuller next month
+        self.assertGreater(go(50, {d: 6 for d in ahead})[0][2], go(50, {d: 0 for d in ahead})[0][2])  # a wet forecast lifts it
+        self.assertEqual(len(go(50, {})), 4)  # still works with no forecast
+        self.assertEqual(path.path(P['weights'], ON, 50, None, lambda d: 80, months, ahead), [])
+        for c in P['check']:  # 8 in 10, as the page says, and closer than guessing the normal level
+            self.assertTrue(.75 <= c['inside'] <= .85 and c['off'] < c['normal_off'], c)
+
+    def test_rain_by_month(self):
+        today = dt.date(2026, 12, 28)
+        past = {dt.date(2025, 12, 1) + dt.timedelta(i): 2 for i in range(390)}
+        past = {d: mm for d, mm in past.items() if d < dt.date(2026, 12, 26) and d.month != 6}
+        got = fetch_levels.by_month(past, {dt.date(2026, 12, 20) + dt.timedelta(i): 3 for i in range(20)}, [50] * 12, today)
+        self.assertEqual((got[0], got[6]), (['2025-12', 62, 0, 50], ['2026-06', None, 0, 50]))
+        self.assertEqual(got[-2:], [['2026-12', 56, 12, 50], ['2027-01', 0, 24, 50]])  # 25 days at 2 mm and 2 at 3 mm, then the forecast
+        self.assertEqual(fetch_levels.by_month({}, {}, [50] * 12, today), [])
+
+    def test_emptiest_come_first(self):
+        full = [p['full'] for p in water.levels(dt.date.fromisoformat(L['made']))]
+        self.assertEqual(full, sorted(full))
 
     def test_what_the_page_says(self):
         p = {'full': 65, 'mm': True, 'next': 30, 'odds': [{'by': '2027-01-31', 'chance': .2, 'normal': 60, 'need': 2.8}, {'by': '2027-03-31', 'chance': .71, 'normal': 163, 'need': .6}]}
         self.assertEqual(water.say(p, ON), ['Likely to be full by the end of March, with about a 7 in 10 chance.', 'It needs about 100 mm of rain by then. Normal is 160 mm.', 'About 30 mm is forecast in the next two weeks.'])
         self.assertEqual(water.say({'full': 60, 'mm': True}, ON), [])
+        self.assertEqual(water.say({'full': 60, 'mm': True, 'normal': 84, 'year_ago': 77}, ON), ['Normal for this time of year is 84%. This time last year it was 77%.'])
         self.assertEqual(water.say({'full': 87, 'mm': True, 'held': True}, ON), ['Kept a little below full in winter, to leave room for flood water.'])
 
 

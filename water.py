@@ -22,8 +22,9 @@ OUTLOOK = {'until': '2027-01-31', 'text': 'The Met Office outlook for January to
 
 CSS = """<style>
   .wres { margin: 1rem 0; } .wres h2 { margin-top: 0; } .wres h3 { font-size: 1.02rem; margin: 1.1rem 0 0; } .wres .bar { height: 22px; } .wres[hidden] { display: none; }
-  .wlist { list-style: none; padding: 0; margin: .5rem 0 0; } .wlist li { display: flex; gap: .6rem; justify-content: space-between; border-top: 1px solid var(--line); padding: .45rem 0; }
+  .wlist { list-style: none; padding: 0; margin: .5rem 0 0; } .wlist li { display: flex; flex-wrap: wrap; gap: .1rem .6rem; justify-content: space-between; border-top: 1px solid var(--line); padding: .45rem 0; }
   .wlist span { color: var(--muted); white-space: nowrap; font-size: .92rem; }
+  .wlist li > a { flex: 1 1 0; } .wres .wlist .bar { flex: 0 0 100%; height: 10px; margin: .3rem 0 .15rem; background: var(--line); }
   .werr { color: #b3261e; margin: .5rem 0 0; } :root[data-theme="dark"] .werr { color: #ffb4ab; } @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .werr { color: #ffb4ab; } }
   .wkey i { display: inline-block; width: .75em; height: .75em; border-radius: 50%; vertical-align: -.05em; margin-right: .3em; } .wkey i.l { width: 1.4em; height: 0; border-radius: 0; border-top: 3px solid; vertical-align: .25em; }
   .wkey span { white-space: nowrap; margin-right: .8em; }
@@ -76,7 +77,7 @@ JS = """<script>""" + stations.WHEEL_JS + """
         var pop = make('div'); pop.appendChild(link(r[5], r[2])); pop.appendChild(make('br'));
         pop.appendChild(document.createTextNode(r[4].map(function (c) { return d.companies[c].name; }).join(' and ') + (r[3] ? ', holds ' + size(r[3]) : '')));
         pop.className = 'wpop'; pop.appendChild(make('p', '', r.level ? full(r) + ' on ' + r.level.on : 'How full: Unknown'));
-        if (r.level) r.level.say.slice(0, 1).forEach(function (t) { pop.appendChild(make('p', '', t)); });
+        if (r.level) r.level.say.slice(0, 2).forEach(function (t) { pop.appendChild(make('p', '', t)); });
         pop.appendChild(more(r[5]));
         L.circleMarker([r[0], r[1]], { radius: 4 + 12 * Math.sqrt(r[3] / 199180), color: '#fff', weight: 1.5, fillColor: shade(r), fillOpacity: .95 }).addTo(map).bindPopup(pop, { maxWidth: 230, autoPanPaddingTopLeft: [52, 10] });
       });
@@ -110,7 +111,8 @@ JS = """<script>""" + stations.WHEEL_JS + """
     if (near.length) {
       var list = function (title, rs) {
         res.appendChild(make('h3', '', title)); var ul = make('ul', 'wlist');
-        rs.forEach(function (r) { var li = make('li'), m = Math.max(1, Math.round(r[0])); li.appendChild(link(r[1][5], r[1][2])); li.appendChild(make('span', '', (r[1].level ? r[1].level.full + '% full, ' : '') + m + (m > 1 ? ' miles away' : ' mile away'))); ul.appendChild(li); });
+        rs.forEach(function (r) { var li = make('li'), m = Math.max(1, Math.round(r[0])); li.appendChild(link(r[1][5], r[1][2])); li.appendChild(make('span', '', (r[1].level ? r[1].level.full + '% full, ' : 'level unknown, ') + m + (m > 1 ? ' miles away' : ' mile away')));
+          if (r[1].level) { var b = make('div', 'bar'), f = make('i'); b.setAttribute('aria-hidden', 'true'); f.style.cssText = 'width:' + r[1].level.full + '%;background:' + shade(r[1]); b.appendChild(f); li.appendChild(b); } ul.appendChild(li); });
         res.appendChild(ul);
       };
       var close = near.slice(0, 3), rest = near.slice(3);
@@ -164,16 +166,19 @@ JS = """<script>""" + stations.WHEEL_JS + """
 
 def say(p, today):
     """What to tell people about one reservoir: when it's likely to fill, the rain that takes, and what's forecast. Plain sentences, each making sense alone."""
+    out = []
+    if p.get('normal') is not None:
+        out.append(f"Normal for this time of year is {p['normal']}%." + (f" This time last year it was {p['year_ago']}%." if p.get('year_ago') is not None else ''))
     if p['full'] >= 97:
-        return ['Full now.' if p['full'] >= 99.5 else 'As good as full.']
+        return ['Full now.' if p['full'] >= 99.5 else 'As good as full.'] + out
     if p.get('held'):
-        return ['Kept a little below full in winter, to leave room for flood water.']
+        return out + ['Kept a little below full in winter, to leave room for flood water.']
     if not p.get('odds'):
-        return []
+        return out
     e = next((e for e in p['odds'] if e['chance'] >= .6), p['odds'][-1])
     month, n = f"{dt.date.fromisoformat(e['by']):%B}", min(9, max(1, round(10 * e['chance'])))
-    out = [f'Likely to be full by the end of {month}, with about {"an" if n == 8 else "a"} {n} in 10 chance.' if e['chance'] >= .6 else f'Could be full by the end of {month}, with roughly even odds.' if e['chance'] >= .4
-           else f'Unlikely to fill by the end of {month}, with about a {n} in 10 chance.']
+    out.append(f'Likely to be full by the end of {month}, with about {"an" if n == 8 else "a"} {n} in 10 chance.' if e['chance'] >= .6 else f'Could be full by the end of {month}, with roughly even odds.' if e['chance'] >= .4
+           else f'Unlikely to fill by the end of {month}, with about a {n} in 10 chance.')
     if p['mm']:
         out.append(f"It needs about {max(10, round(e['need'] * e['normal'], -1)):.0f} mm of rain by then. Normal is {round(e['normal'], -1):.0f} mm.")
     else:
@@ -190,7 +195,7 @@ def day(iso):
 
 
 def levels(today):
-    """Every reservoir we have a level for, fullest first, ready for the page and the map."""
+    """Every reservoir we have a level for, emptiest first, ready for the page and the map."""
     f = HERE / 'data' / 'levels.json'
     if not f.exists():
         return []
@@ -202,7 +207,7 @@ def levels(today):
             p.pop('next', None)
         if (today - dt.date.fromisoformat(p['on'])).days <= 45:
             out.append({'key': key, 'seen': d['seen'].get(key, {}), 'raw': p, 'name': p['name'], 'reservoirs': p['reservoirs'], 'full': p['full'], 'on': day(p['on']), 'was': p.get('was'), 'say': say(p, today)})
-    return sorted(out, key=lambda p: (-p['full'], p['name']))
+    return sorted(out, key=lambda p: (p['full'], p['name']))
 
 
 def level(p, to=None):
@@ -212,16 +217,15 @@ def level(p, to=None):
 
 
 def how_full(ls, today, d):
-    """The levels section: six well-known big ones first, then all of them."""
+    """The levels section: the six emptiest, then all of them. People want to know which are low (Max, 28 Dec 2026)."""
     if not ls:
         return ''
     at = {(r[2], r[0]): r[5] for r in d['reservoirs']}
     to = {p['name']: at[tuple(p['reservoirs'][0])] for p in ls if len(p['reservoirs']) == 1}  # a group has no one page to go to
-    first = [p for n in ('Haweswater and Thirlmere', 'Elan Valley reservoirs', 'Derwent Valley', 'Rutland Water', 'Lower Thames group', 'Roadford Lake') for p in ls if p['name'] == n]
     odds = any('by the end of' in t for p in ls for t in p['say'])
     ahead = any('forecast' in t for p in ls for t in p['say'])
-    out = ['<h2>How full are the reservoirs?</h2>', ''.join(level(p, to.get(p['name'])) for p in first),
-           f'<details class="more"><summary>All {len(ls)} we have levels for</summary>' + ''.join(level(p, to.get(p['name'])) for p in ls) + '</details>']
+    out = ['<h2>Which reservoirs are emptiest?</h2>', ''.join(level(p, to.get(p['name'])) for p in ls[:6]),
+           f'<details class="more"><summary>All {len(ls)} we have levels for, emptiest first</summary>' + ''.join(level(p, to.get(p['name'])) for p in ls) + '</details>']
     if odds and today <= dt.date.fromisoformat(OUTLOOK['until']):
         out.append(f'<p class="small">{esc(OUTLOOK["text"])} <a href="{esc(OUTLOOK["url"])}" rel="nofollow">Met Office</a></p>')
     newest = max(ls, key=lambda p: ls and sum(q['on'] == p['on'] for q in ls))['on']
@@ -274,6 +278,7 @@ LIST_FROM_CEH = {'TWS', 'YWS', 'WXW', 'BWX', 'SEW', 'AFW', 'SCO', 'SWS'}  # as i
 STREAM = ('The water companies, through Stream', 'https://www.streamwaterdata.co.uk/')
 CEH = ('UK Centre for Ecology & Hydrology, Inventory of reservoirs', 'https://doi.org/10.5285/f5a7d56c-cea0-4f00-b159-c3788a3b2b38')
 EA = ('Environment Agency weekly reports', 'https://www.gov.uk/government/publications/dry-weather-and-drought-in-england-2026-summary-reports')
+MONTHLY = ('Environment Agency monthly water situation reports', 'https://www.gov.uk/government/collections/water-situation-reports-for-england')
 OSM = ('OpenStreetMap contributors', 'https://www.openstreetmap.org/copyright')
 
 
@@ -300,6 +305,12 @@ def reservoir_page(r, p, d):
     lead = what + (f' It holds {holds(r[3])} when full.' if r[3] else '')
     e = p and next((e for e in p['raw'].get('odds', []) if e['chance'] >= .6), (p['raw'].get('odds') or [None])[-1])
     tiles = [('How full', f"{p['full']}%" if p else 'Unknown', (f"across the {p['name']}, " if group else '') + f"on {p['on']}" if p else 'no current level is published', '')]
+    if p and p['raw'].get('normal') is not None:
+        gap = p['full'] - p['raw']['normal']
+        tiles.append(('Normal for now', f"{p['raw']['normal']}%", (f"it's {abs(gap)} points {'above' if gap > 0 else 'below'} that" if abs(gap) > 1 else f"it's {abs(gap)} point {'above' if gap > 0 else 'below'} that" if gap else "it's spot on"), ''))
+    if p and p['raw'].get('year_ago') is not None:
+        gap = p['full'] - p['raw']['year_ago']
+        tiles.append(('This time last year', f"{p['raw']['year_ago']}%", f"it's {abs(gap)} point{'s' if abs(gap) > 1 else ''} {'higher' if gap > 0 else 'lower'} now" if gap else 'the same as now', ''))
     if p and p['was'] is not None:
         tiles.append(('Six weeks earlier', f"{p['was']}%", f"{'up' if p['full'] > p['was'] else 'down'} {abs(p['full'] - p['was'])} points" if p['full'] != p['was'] else 'no change', ''))
     if e:
@@ -309,15 +320,16 @@ def reservoir_page(r, p, d):
             tiles.append(('Rain it needs', f"{max(10, round(e['need'] * e['normal'], -1)):.0f} mm", f"by the end of {month}. Normal is {round(e['normal'], -1):.0f} mm", ''))
             if 'next' in p['raw']:
                 tiles.append(('Rain forecast', f"{p['raw']['next']} mm", 'in the next two weeks', ''))
-    tiles += [('Holds', holds(r[3]), 'when full' if r[3] else 'not published', ''), ('Company', who, '', '')]
+    tiles.append(('Holds', holds(r[3]), 'when full' if r[3] else 'not published', ''))
     body = [f'<h1>{esc(r[2])}</h1>', f'<p class="lead">{esc(lead)}</p>', stations.tile_grid(tiles)]
     if p:
         if not e and p['say']:
-            body.append(f'<p>{esc(p["say"][0])}</p>')
-        days = sorted(p['seen'])
-        if len(days) >= 6:
-            body.append(f'<h2>How full it has been</h2>' + (f'<p class="small">These levels are for the {esc(p["name"])}, {len(p["reservoirs"])} reservoirs counted together.</p>' if group else '')
-                        + chart(days, [p['seen'][k] for k in days], r[2]))
+            body.append(f'<p>{esc(next((t for t in p["say"] if "Normal" not in t), ""))}</p>')
+        line = [x for x in p['raw'].get('line', []) if x[1] is not None]
+        if len(line) >= 6:
+            body.append(f'<h2>The past year and what\'s next</h2>' + (f'<p class="small">These levels are for the {esc(p["name"])}, {len(p["reservoirs"])} reservoirs counted together.</p>' if group else '')
+                        + chart(p['raw'], r[2])
+                        + (f'<p class="small">Rain is measured at {esc(p["raw"]["gauge"][0])}, {stations.distance(miles(r[0], r[1], *p["raw"]["gauge"][1:]))}.</p>' if p['raw'].get('rain') else ''))
     near = sorted(((miles(r[0], r[1], o[0], o[1]), o) for o in d['reservoirs'] if o is not r), key=lambda t: t[0])[:6]
     colour = lambda o: next((c for least, c, _ in LEVELS if o[6] and o[6]['full'] >= least), NO_LEVEL)
     line = lambda o: f"{o[6]['full']}% full" if o[6] else 'level unknown'
@@ -327,27 +339,70 @@ def reservoir_page(r, p, d):
     rows = []
     if p:
         rows.append(('How full it is', STREAM if p['key'] in ('darwell', 'powdermill', 'weirwood') else EA))
-    if e:
+    if p and p['raw'].get('normal') is not None:
+        rows.append(("Last year and normal levels", STREAM if p['key'] in ('darwell', 'powdermill', 'weirwood') else MONTHLY))
+    if e or p and p['raw'].get('rain'):
         rows += [('Past rain', ('Environment Agency rain gauges', 'https://environment.data.gov.uk/hydrology/')), ('Rain forecast', ('Open-Meteo', 'https://open-meteo.com/'))][:2 if 'next' in p['raw'] else 1]
     if r[3]:
         rows.append(('How much it holds', CEH if r[4][0] in LIST_FROM_CEH else STREAM))
     body.append(sources(rows + [('Where it is', CEH if r[4][0] in LIST_FROM_CEH else STREAM), ('The map', OSM)]))
-    if e:
-        body.append('<p class="small">The chance of filling is our own estimate, from the level now, how fast it is rising and the rain in past winters. <a href="/water/">How we tested it</a> is on the water page.</p>')
+    if e or p and p['raw'].get('path'):
+        body.append('<p class="small">The likely range and the chance of filling are our own estimates, from the level now, how fast it is changing, the rain forecast and past years. <a href="/water/">How we tested it</a> is on the water page.</p>')
     body.append(ending())
     desc = what + ' ' + (f"It was {p['full']}% full on {p['on']}. See how much rain it needs, and where it is." if p and not group else 'See how much it holds, where it is and what is nearby.')
     return r[5], f'{r[2]}: ' + ('how full it is, and map' if p else 'size, supplier and map'), desc, '\n'.join(body)
 
 
-def chart(days, values, name):
-    """A simple line of the levels so far, on a scale from empty to full."""
-    first, last = dt.date.fromisoformat(days[0]), dt.date.fromisoformat(days[-1])
-    at = [(34 + 300 * (dt.date.fromisoformat(k) - first).days / max(1, (last - first).days), 110 - v) for k, v in zip(days, values)]
-    line = ' '.join(f'{x:.1f},{y:.1f}' for x, y in at)
-    grid = ''.join(f'<path d="M34 {110 - v}H334" stroke="var(--line)"/><text x="28" y="{113 - v}" text-anchor="end">{v}%</text>' for v in (0, 50, 100))
-    return (f'<svg viewBox="0 0 346 130" role="img" aria-label="{esc(name)} went from {values[0]}% full on {day(days[0])} to {values[-1]}% on {day(days[-1])}" style="width:100%;max-width:640px;height:auto;font-size:9px;fill:var(--muted)">'
-            f'{grid}<polyline points="{line}" fill="none" stroke="{LEVELS[1][1]}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="{at[-1][0]:.1f}" cy="{at[-1][1]:.1f}" r="3.5" fill="{LEVELS[1][1]}"/>'
-            f'<text x="34" y="126">{day(days[0])}</text><text x="334" y="126" text-anchor="end">{day(days[-1])}</text></svg>')
+RAIN = '#2aa39a'
+
+
+def chart(p, name):
+    """The past year and the next four months. On top, how full it was, what's normal for the date and the likely range ahead; below, the rain in each month."""
+    line, path, rain = [x for x in p['line'] if x[1] is not None], p.get('path') or [], p.get('rain') or []
+    date = dt.date.fromisoformat
+    first = date(rain[0][0] + '-01') if rain else date(line[0][0])
+    first, now = min(first, date(line[0][0])), date(line[-1][0])
+    last = max([now] + [date(x[0]) for x in path] + [month_end(x[0]) for x in rain])
+    x = lambda d: 40 + 294 * (d - first).days / max(1, (last - first).days)
+    at = lambda pairs: ' '.join(f'{x(date(d)):.1f},{118 - v}' for d, v in pairs)
+    usual = [(d, n) for d, _, n in line if n is not None] + [(q[0], q[4]) for q in path]
+    out = [f'<path d="M40 {118 - v}H334" stroke="var(--line)"/><text x="35" y="{121 - v}" text-anchor="end">{v}%</text>' for v in (0, 50, 100)]
+    if path:
+        here = (line[-1][0], line[-1][1])
+        out.append(f'<polygon points="{at([here] + [(q[0], q[3]) for q in path])} {at([(q[0], q[1]) for q in reversed(path)])}" fill="{LEVELS[1][1]}" opacity=".28"/>'
+                   f'<polyline points="{at([here] + [(q[0], q[2]) for q in path])}" fill="none" stroke="{LEVELS[1][1]}" stroke-width="2" stroke-dasharray="1 4" stroke-linecap="round"/>')
+    out.append(f'<polyline points="{at(usual)}" fill="none" stroke="var(--muted)" stroke-width="1.3" stroke-dasharray="4 3"/>'
+               f'<polyline points="{at((d, v) for d, v, _ in line)}" fill="none" stroke="{LEVELS[1][1]}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>'
+               f'<circle cx="{x(now):.1f}" cy="{118 - line[-1][1]}" r="3.5" fill="{LEVELS[1][1]}"/>')
+    foot = 118
+    if rain:
+        foot = 196
+        top = max(50, max((r[1] or 0) + r[2] for r in rain), max(r[3] for r in rain))
+        out.append(f'<path d="M40 {foot}H334" stroke="var(--line)"/><text x="35" y="{foot + 3}" text-anchor="end">0</text><text x="35" y="{foot - 52}" text-anchor="end">{top} mm</text>')
+        for m, fell, soon, normal in rain:
+            left, wide = x(date(m + '-01')) + 1, x(month_end(m)) - x(date(m + '-01')) - 1
+            tall, more = 55 * (fell or 0) / top, 55 * soon / top
+            out.append((f'<text x="{left + wide / 2:.1f}" y="{foot - 4}" text-anchor="middle">?</text>' if fell is None else '')
+                       + (f'<rect x="{left:.1f}" y="{foot - tall:.1f}" width="{wide:.1f}" height="{tall:.1f}" fill="{RAIN}"/>' if fell else '')
+                       + (f'<rect x="{left:.1f}" y="{foot - tall - more:.1f}" width="{wide:.1f}" height="{more:.1f}" fill="{RAIN}" opacity=".4"/>' if soon else '')
+                       + f'<path d="M{left:.1f} {foot - 55 * normal / top:.1f}h{wide:.1f}" stroke="var(--muted)" stroke-width="1.3" stroke-dasharray="4 3"/>')
+    d = first.replace(day=1)
+    while d <= last:  # a label every three months, with the year where it changes
+        if d >= first and x(d) < 315:
+            out.append(f'<text x="{x(d):.1f}" y="{foot + 13}">{d:%b}{f" {d.year}" if d == first or d.month <= 3 and d.year > first.year and (d - first).days < 460 and d.month + 12 * (d.year - first.year) - first.month <= 3 else ""}</text>')
+        d = (d.replace(day=28) + dt.timedelta(days=80)).replace(day=1)
+    if path:
+        out.append(f'<path d="M{x(now):.1f} 14V{foot}" stroke="var(--muted)" stroke-width=".8"/><text x="{x(now) - 3:.1f}" y="10" text-anchor="end">{day(line[-1][0])}</text><text x="{x(now) + 3:.1f}" y="10">Forecast</text>')
+    told = f'{name} went from {line[0][1]}% full on {day(line[0][0])} {date(line[0][0]).year} to {line[-1][1]}% on {day(line[-1][0])} {now.year}.' + (f' It is likely to be {path[-1][1]}% to {path[-1][3]}% full by {day(path[-1][0])}.' if path else '')
+    key = [(f'background:{LEVELS[1][1]}', 'How full')] + ([(f'background:{LEVELS[1][1]};opacity:.4', 'Likely range')] if path else [])
+    key += [(f'background:{RAIN}', 'Rain each month')] * bool(rain) + [(f'background:{RAIN};opacity:.4', 'Rain forecast')] * any(r[2] for r in rain) + [('height:0;border-top:2px dashed var(--muted);border-radius:0;vertical-align:.25em', 'Normal')]
+    return (f'<svg viewBox="0 0 346 {foot + 18}" role="img" aria-label="{esc(told)}" style="width:100%;max-width:640px;height:auto;font-size:9px;fill:var(--muted)">' + ''.join(out) + '</svg>'
+            '<p class="mapnote">' + ' '.join(f'<span style="white-space:nowrap;margin-right:.6rem"><i style="display:inline-block;width:.8rem;height:.6rem;border-radius:2px;margin-right:.3rem;{c}"></i>{t}</span>' for c, t in key) + '</p>'
+            + (f'<p>Likely to be between {path[-1][1]}% and {path[-1][3]}% full by {day(path[-1][0])}. Normal is {path[-1][4]}%.</p>' if path else ''))
+
+
+def month_end(month):
+    return (dt.date.fromisoformat(month + '-28') + dt.timedelta(days=4)).replace(day=1)
 
 
 def pipe_page(p, d):
@@ -403,8 +458,8 @@ def build(site, icons, modified):
               '<p>We find your supplier from the first half of your postcode, so homes near a border can be with a neighbouring company, and some new estates have a smaller one. Your water bill has the final word.</p>'
               '<p>The reservoirs, rivers and underground split covers each company\'s whole area for a year. Underground water comes from wells and boreholes, which aren\'t on the map. '
               'The map leaves out small reservoirs, and most pipes, because companies don\'t publish where those run.</p>'
-              '<p>Most levels come from the Environment Agency\'s weekly map, and some are for a group of reservoirs together. "Needs about 200 mm of rain" means that much would make the reservoir as likely as not to be full by then. '
-              'We tested the chances on 24 past winters at 45 reservoirs: when we gave about a 7 in 10 chance, the reservoir filled 65% of the time. They can\'t see repairs or pumping plans.</p>'
+              '<p>Most levels come from the Environment Agency\'s weekly map, and some are for a group of reservoirs together. Normal is the average level on the same date in each year since 2018, from the agency\'s monthly reports. "Needs about 200 mm of rain" means that much would make the reservoir as likely as not to be full by then. '
+              'We tested the chances on 24 past winters at 45 reservoirs: when we gave about a 7 in 10 chance, the reservoir filled 65% of the time. The likely range on each reservoir\'s graph was tested on every month since 2018: about 8 in 10 levels landed inside it. Neither can see repairs or pumping plans.</p>'
               '<p class="small">Reservoir levels: contains Environment Agency information &copy; Environment Agency and database rights, source: water companies, <a href="https://www.gov.uk/government/publications/dry-weather-and-drought-in-england-2026-summary-reports">weekly reports</a>, Open Government Licence; '
               'and Southern Water, through Stream, CC BY 4.0. Past rain: Environment Agency hydrology data, Open Government Licence. Forecast: <a href="https://open-meteo.com/">Open-Meteo</a>, CC BY 4.0.</p>'
               '<p class="small">Supply areas: contains Environment Agency information &copy; Environment Agency and/or database rights; some information used is &copy; water companies; &copy; Crown copyright and database rights 2025 AC0000807064, '
