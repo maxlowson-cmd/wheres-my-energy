@@ -28,7 +28,7 @@ class Heights(unittest.TestCase):
 
     def test_the_list(self):
         published = {tuple(r) for p in json.loads((ROOT / 'data' / 'levels.json').read_text(encoding='utf8'))['places'].values() for r in p['reservoirs']}
-        self.assertEqual(len({p['lake'] for p in LIST['places']}), len(LIST['places']))
+        self.assertEqual(len({p.get('lake') or p['gauge'] for p in LIST['places']}), len(LIST['places']))
         self.assertFalse(published & {(p['name'], p['lat']) for p in LIST['places']})  # a published level always wins
         self.assertTrue(LIST['check']['typical'] <= 5 and LIST['check']['within10'] >= .85)
 
