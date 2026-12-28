@@ -32,7 +32,7 @@ CSS = """<style>
   .wkey span { white-space: nowrap; margin-right: .8em; }
   .wco { border-top: 1px solid var(--line); padding: .7rem 0; } .wco h3 { margin: 0; font-size: 1.05rem; } .wco .bar { height: 10px; margin: .4rem 0; } .wco p { margin: .2rem 0; }
   .wlev { border-top: 1px solid var(--line); padding: .7rem 0; } .wlev h3 { margin: 0; font-size: 1.05rem; display: flex; justify-content: space-between; gap: .6rem; } .wlev .bar { height: 12px; margin: .4rem 0; background: var(--line); } .wlev p { margin: .2rem 0; }
-  .wlev { padding: .55rem 0; } .wlev h3 { font-size: 1rem; } .wlev .bar { position: relative; overflow: visible; } .wlev .bar i { border-radius: 6px; } .wlev .bar s, .wtick { position: absolute; top: -3px; bottom: -3px; width: 3px; margin-left: -1px; border-radius: 2px; background: var(--ink); } .wtick { position: static; display: inline-block; height: 1em; vertical-align: -.15em; margin-right: .3em; }
+  .wlev { padding: .55rem 0; } .wlev h3 { font-size: 1rem; } .wlev .bar { position: relative; overflow: visible; } .wlev .bar i { border-radius: 6px; } .wlev .bar s { position: absolute; top: -3px; bottom: -3px; width: 3px; margin-left: -1px; border-radius: 2px; background: var(--ink); } .wlev p { position: relative; height: 1.25em; margin: .3rem 0 0; font-size: .85rem; line-height: 1.25; color: var(--muted); } .wlev p span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
   .wpop p { margin: .35rem 0 0; }
   @media (prefers-reduced-motion: no-preference) { .wres.in { animation: wres .35s ease-out; } @keyframes wres { from { opacity: 0; transform: translateY(10px); } } }
 </style>"""
@@ -294,7 +294,8 @@ def level(p, to=None):
     """One bar, with a mark at the normal level for now. The words are on the reservoir's own page; a group has none, so it keeps them here."""
     normal = p['raw'].get('normal')
     colour = next(c for least, c, _ in LEVELS if p['full'] >= least)
-    return (f'<div class="wlev"><h3><span>{f'<a href="/water/{to}/">{esc(p["name"])}</a>' if to else esc(p["name"])}</span><span>{about(p)} full</span></h3><div class="bar" aria-hidden="true"><i style="width:{p["full"]}%;background:{colour}"></i>' + (f'<s style="left:{normal}%"></s>' if normal is not None else '') + '</div></div>')
+    return (f'<div class="wlev"><h3><span>{f'<a href="/water/{to}/">{esc(p["name"])}</a>' if to else esc(p["name"])}</span><span>{about(p)} full</span></h3><div class="bar" aria-hidden="true"><i style="width:{p["full"]}%;background:{colour}"></i>' + (f'<s style="left:{normal}%"></s>' if normal is not None else '') + '</div>'
+            + (f'<p><span style="left:clamp(4rem,{normal}%,100% - 4rem)">Usually {normal}% by now</span></p>' if normal is not None else '') + '</div>')
 
 
 def how_full(ls, today, d):
@@ -305,7 +306,7 @@ def how_full(ls, today, d):
     to = {p['name']: at[tuple(p['reservoirs'][0])] for p in ls if len(p['reservoirs']) == 1}  # a group has no one page to go to
     odds = any('by the end of' in t for p in ls for t in p['say'])
     ahead = any('forecast' in t for p in ls for t in p['say'])
-    out = ['<h2>Which reservoirs are emptiest?</h2><p class="small"><i class="wtick"></i>Normal for this time of year</p>', ''.join(level(p, to.get(p['name'])) for p in [q for q in ls if not q.get('est') or q['checked']][:6]),
+    out = ['<h2>Which reservoirs are emptiest?</h2>', ''.join(level(p, to.get(p['name'])) for p in [q for q in ls if not q.get('est') or q['checked']][:6]),
            f'<details class="more"><summary>All {len(ls)} we have levels for, emptiest first</summary>' + ''.join(level(p, to.get(p['name'])) + ('' if to.get(p['name']) else f'<p class="small">{esc(" ".join(p["say"]))}</p>') for p in ls) + '</details>']
     notes = []
     if odds and today <= dt.date.fromisoformat(OUTLOOK['until']):
