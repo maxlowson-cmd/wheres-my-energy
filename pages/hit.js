@@ -38,6 +38,16 @@
       : host ? 'other'
       : /^(share|whatsapp|email|calendar|app)$/.test(ref) ? ref : 'direct';
   }
-  // a: this visit began on one power station's or project's page (the home page counts how many of those go on to search their area)
-  fetch(API + '/hit', { method: 'POST', keepalive: true, body: JSON.stringify({ e: 'view', d: document.currentScript ? document.currentScript.dataset.page : 'home', s: from, a: from && /^\/station\/[^/]+\//.test(location.pathname) ? 'station' : undefined }) }).catch(function () {});
+  // the kind of page this is, and the kind of page on our site they came from, so daily totals show where people go next
+  function pageKind(path) { var m = /^\/(area|station|future|data-centres|water)\/([^/]+\/)?/.exec(path); return m ? m[1] + (m[2] ? '' : '-list') : /^\/(index\.html)?$/.test(path) ? 'home' : /^\/(method|privacy|credits)/.test(path) ? 'about' : 'other'; }
+  var at = pageKind(location.pathname), prev = '';
+  try { if (host === home && (!nav || nav.type === 'navigate')) prev = pageKind(new URL(document.referrer).pathname); } catch (e) {}
+  fetch(API + '/hit', { method: 'POST', keepalive: true, body: JSON.stringify({ e: 'view', d: document.currentScript ? document.currentScript.dataset.page : 'home', s: from, at: at, p: prev }) }).catch(function () {});
+  // links that leave the site: only the kind of page and the kind of place, never the address
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href]');
+    if (!a || !/^https?:$/.test(a.protocol) || a.hostname.replace(/^www\./, '') === home) return;
+    var to = /(^|\.)ko-fi\.com$/.test(a.hostname) ? 'coffee' : /(^|\.)instagram\.com$/.test(a.hostname) ? 'instagram' : 'elsewhere';
+    fetch(API + '/hit', { method: 'POST', keepalive: true, body: JSON.stringify({ e: 'out', d: at + '>' + to }) }).catch(function () {});
+  }, true);
 })();

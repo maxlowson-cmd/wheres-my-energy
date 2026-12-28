@@ -16,8 +16,8 @@ for (const c of JSON.parse(process.argv[2])) {
   const at = new URL(c.now || c.url);
   new Function('location', 'navigator', 'performance', 'document', 'localStorage', 'matchMedia', 'fetch', code)(
     { hostname: at.hostname, search: at.search, pathname: at.pathname }, { userAgent: c.ua || 'Safari' },
-    { getEntriesByType: () => [{ type: 'navigate', name: c.url }] }, { referrer: c.referrer || '', currentScript: { dataset: { page: 'home' } } },
-    { getItem: () => null, setItem() {}, removeItem() {} }, () => ({ matches: !!c.standalone }), (u, o) => { sent = process.argv[3] ? JSON.parse(o.body).a || '' : JSON.parse(o.body).s; return Promise.resolve(); });
+    { getEntriesByType: () => [{ type: 'navigate', name: c.url }] }, { referrer: c.referrer || '', currentScript: { dataset: { page: 'home' } }, addEventListener() {} },
+    { getItem: () => null, setItem() {}, removeItem() {} }, () => ({ matches: !!c.standalone }), (u, o) => { sent = process.argv[3] ? [JSON.parse(o.body).at, JSON.parse(o.body).p] : JSON.parse(o.body).s; return Promise.resolve(); });
   out.push(sent);
 }
 console.log(JSON.stringify(out));
@@ -47,14 +47,24 @@ class VisitSources(unittest.TestCase):
             self.assertEqual(got, want, case)
 
     @unittest.skipUnless(NODE, 'needs Node')
-    def test_visits_that_begin_on_a_station_page(self):
-        cases = [({'url': HOME + 'station/drax-power-station/', 'referrer': 'https://www.google.com/'}, 'station'),
-                 ({'url': HOME + 'station/drax-power-station/', 'referrer': HOME}, ''),  # already on the site
-                 ({'url': HOME + 'station/', 'referrer': 'https://www.google.com/'}, ''),  # the list, not one station
-                 ({'url': HOME, 'referrer': 'https://www.google.com/'}, '')]
-        done = subprocess.run([NODE, '-e', HARNESS, str(ROOT / 'pages' / 'hit.js'), json.dumps([c for c, _ in cases]), 'began'], capture_output=True, text=True, timeout=60)
+    def test_where_people_go_next(self):
+        cases = [({'url': HOME + 'station/drax-power-station/', 'referrer': 'https://www.google.com/'}, ['station', '']),
+                 ({'url': HOME + '?pc=LS1', 'referrer': HOME + 'station/drax-power-station/'}, ['home', 'station']),
+                 ({'url': HOME + 'station/', 'referrer': HOME}, ['station-list', 'home']),
+                 ({'url': HOME + 'method.html', 'referrer': HOME + 'area/hull/'}, ['about', 'area'])]
+        done = subprocess.run([NODE, '-e', HARNESS, str(ROOT / 'pages' / 'hit.js'), json.dumps([c for c, _ in cases]), 'moves'], capture_output=True, text=True, timeout=60)
         self.assertEqual(done.returncode, 0, done.stderr[-2000:])
         self.assertEqual(json.loads(done.stdout), [want for _, want in cases])
+
+    def test_page_kinds_agree(self):
+        kind = lambda *p: re.search(r'function pageKind.*', (ROOT.joinpath(*p)).read_text(encoding='utf8')).group(0).strip()
+        self.assertEqual(kind('pages', 'hit.js'), kind('template.html'))
+        known = re.search(r'HIT_KINDS = new Set\(\[(.*?)\]', (ROOT / 'worker' / 'worker.js').read_text(encoding='utf8')).group(1)
+        for page in ('area', 'station', 'future', 'data-centres', 'water'):
+            self.assertIn(f"'{page}'", known)
+            self.assertIn(f"'{page}-list'", known)
+        for page in ('home', 'about', 'other'):
+            self.assertIn(f"'{page}'", known)
 
     def test_the_relay_knows_every_label(self):
         worker = (ROOT / 'worker' / 'worker.js').read_text(encoding='utf8')
