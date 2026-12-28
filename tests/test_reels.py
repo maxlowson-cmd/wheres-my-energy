@@ -737,5 +737,56 @@ class CoverWords(unittest.TestCase):
             self.assertEqual(agent.reel_headline({'caption': 'x.', 'headline': 'Coming to Leeds'}), 'Coming to Leeds')
 
 
+class CoverLook(unittest.TestCase):  # Max, 28 Dec: "seems to be using very similar cover photos" (mint cards and pylons, turn about)
+    def test_a_cover_follows_what_its_reel_is_about(self):
+        self.assertEqual(agent.cover_look({'top': 'North Scotland'}, 'Wind overtook gas, coal hit zero', 4), (['offshore', 'onshore'], 'wind'),
+                         "'top' is a region, not a fuel")
+        self.assertEqual(agent.cover_look({}, 'Gas sets the price again', 5)[1], 'gas')
+        self.assertEqual(agent.cover_look({'focus': 'solar'}, 'When is power cleanest?', 4), (['solar'], 'solar'))
+        self.assertEqual(agent.cover_look({'colour': 'nuclear'}, 'Why small?', 4), (['nuclear'], 'nuclear'), "a story's own colour comes first")
+        self.assertEqual(agent.cover_look({}, '60 GW of batteries on the way', 4)[0], ['battery'])
+        self.assertEqual(agent.cover_look({}, 'Sunday was a big day', 4)[0], agent.cover_look({}, 'A big day', 4)[0], "'Sunday' isn't solar")
+
+    def test_covers_about_nothing_in_particular_take_turns(self):
+        looks = [agent.cover_look({'colour': 'green'}, "A year of Britain's power, month by month", n) for n in range(12)]
+        photos = [tags[0] for n, (tags, _) in enumerate(looks) if n % 2 == 0]
+        cards = [colour for n, (_, colour) in enumerate(looks) if n % 2]
+        self.assertEqual(len(set(photos)), 6, photos)
+        self.assertEqual(len(set(cards)), 6, cards)
+        self.assertTrue(all(a != b for a, b in zip(cards, cards[1:])), 'no two cards in a row share a colour')
+        self.assertNotIn('coal', cards, "coal's near-black would make a dark tile")
+
+    def test_no_two_covers_of_a_kind_in_a_row_look_alike(self):
+        wind = 'Wind overtook gas, coal hit zero'
+        self.assertEqual(agent.cover_look({}, wind, 5, [{'type': 'reel|trend|cover:card-wind'}])[1], 'green', 'not two blue cards running, nor a wind Reel in solar yellow')
+        self.assertEqual(agent.cover_look({}, wind, 4, [{'type': 'reel|news|cover:photo-offshore'}])[0], ['onshore'])
+        self.assertEqual(agent.cover_look({}, 'A big day', 0, [{'type': 'reel|x|cover:photo-offshore'}])[0], ['solar'])
+        self.assertEqual(agent.cover_look({}, wind, 5, [{'type': 'reel|x|cover:card-green'}, {'type': 'reel|y|cover:card-wind'}])[1], 'wind',
+                         'only the latest card counts')
+        self.assertEqual(agent.last_cover([{'type': 'reel|x|cover:headline'}], 'card'), '', 'Reels from before 28 Dec say no look')
+
+    def test_each_cover_logs_its_look(self):  # so the next one can differ
+        with tempfile.TemporaryDirectory() as tmp:
+            info = {'caption': 'x.', 'headline': 'Wind overtook gas, coal hit zero'}
+            self.assertTrue(agent.reel_cover(info, [], pathlib.Path(tmp)))
+            self.assertRegex(info['cover_look'], r'^photo-(offshore|onshore)$')
+            info = {'caption': 'x.', 'headline': 'Wind overtook gas, coal hit zero'}
+            self.assertTrue(agent.reel_cover(info, [{'type': 'reel|trend|cover:card-green'}], pathlib.Path(tmp)))
+            self.assertEqual(info['cover_look'], 'card-wind')
+
+    def test_every_photo_in_a_pool_gets_a_turn(self):  # photos come on even turns only, so n % len would skip half an even pool
+        pool = [p for p in agent.PHOTOS if p['tag'] == 'pylons']
+        used = {(n // 2) % len(pool) for n in range(0, 4 * len(pool), 2)}
+        self.assertEqual(used, set(range(len(pool))))
+
+    def test_a_long_title_is_made_smaller_not_cut(self):
+        import cover
+        from PIL import Image, ImageDraw
+        d = ImageDraw.Draw(Image.new('RGB', (cover.W, cover.H)))
+        words = 'When is the cleanest time of day to run the washing machine in Britain this winter'
+        f, lines = cover.fit(d, words, cover.W - 192)
+        self.assertEqual(' '.join(lines), words)
+
+
 if __name__ == '__main__':
     unittest.main()

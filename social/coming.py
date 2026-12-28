@@ -247,7 +247,7 @@ def story_switched(history=()):
     f = {'projects': ps, 'legend': [(f"{KIND[k][0].capitalize()} {size(m, True)}", KIND[k][2]) for k, m in kinds[:4]], 'scatter': False}
     month = lambda p: p['on'].strftime('%B %Y')
     return {'series': 'switched', 'topic': end.isoformat(), 'kicker': 'Just switched on', 'accent': KIND[kinds[0][0]][2], 'f': f, 'ask': 'Has one opened near you?',
-            'headline': 'Just switched on', 'scenes': [
+            'headline': f"{size(total, True)} of new power in a year", 'scenes': [  # the cover says what, not the label again (Max, 28 Dec)
                 ('New this year', f"In the last year, Britain switched on {len(ps)} new solar farms, wind farms and batteries. Watch them appear.", (GB, GB, (0, .15), None, False)),
                 (size(total, True), f"{size(total).capitalize()} of new power. Most of it {KIND[kinds[0][0]][0]}: {size(kinds[0][1])}.", (GB, GB, (.15, 1), None, False)),
                 (size(big['mw'], True), f"The biggest: a {size(big['mw'], adj=True)} {big['what']} at {place(big)}. It went live in {month(big)}.", (GB, near(big, 1.6), (1, 1), big, False)),
@@ -273,7 +273,7 @@ def story_batteries(history=()):
                 f"The biggest: a {size(big['mw'], adj=True)} battery at {place(big)}.")
     share = round(len(run) / len(run + pipe), 3)
     return {'series': 'batteries', 'topic': 'batteries', 'kicker': 'The battery boom', 'accent': lit, 'f': f, 'ask': 'Would you have one at home?',
-            'headline': 'The battery boom', 'scenes': [
+            'headline': f"{size(mp, True)} of batteries on the way", 'scenes': [
                 ('The battery boom', "Britain is building batteries faster than anything else. Here's why.", (GB, GB, (0, 0), None, False)),
                 (f"{size(mr, True)} running", f"{len(run)} big batteries already run, {size(mr)} of them.", (GB, GB, (0, share), None, False)),
                 (f"{size(mp, True)} coming", f"Now look at what has permission, or is being built: {len(pipe)} more. {size(mp).capitalize()}.", (GB, GB, (share, 1), None, False)),
@@ -310,7 +310,7 @@ def story_blocked(history=()):
     m = since.strftime('%B %Y')
     share = round(len(yes) / len(yes + no), 3)
     return {'series': 'blocked', 'topic': end.isoformat(), 'kicker': 'Built vs blocked', 'accent': red, 'f': f, 'ask': 'Should planners say yes more often?',
-            'headline': 'Built vs blocked', 'scenes': [
+            'headline': f"{len(yes)} approved, {len(no)} refused", 'scenes': [
                 ('Approved or refused?', f"Since {m}, planners across Britain have decided on {len(yes) + len(no)} energy projects. Here's how it went.", (GB, GB, (0, 0), None, False)),
                 (f"{len(yes)} approved", f"{len(yes)} got permission. {size(sum(p['mw'] for p in yes)).capitalize()}.", (GB, GB, (0, share), None, False)),
                 (f"{len(no)} refused", f"{len(no)} were refused. {size(sum(p['mw'] for p in no)).capitalize()} that won't be built, for now.", (GB, GB, (share, 1), None, False)),
