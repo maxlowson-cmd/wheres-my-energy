@@ -790,6 +790,7 @@ def showcase(maps, live, running, top, coming, next_on, due, today, stamp):
     fut_map = maps.gb_dots([(p['lat'], p['lon'], station_maps.colour_of(p), 1.2 + 7 * math.sqrt(p['mw'] / big), .9 if p['stage'] == 'building' else .3) for p in coming],
                            'Map of Britain with a dot for each new energy project')
     building = [p for p in coming if p['stage'] == 'building']
+    when = stamp.split(' on ')[0] if stamp.endswith(f"{today.day} {today:%B}") else stamp  # a "live" card always says how old it is (Max, 28 Dec)
     gw_by = collections.Counter()
     for p in building:
         gw_by[project_kind(p)] += p['mw']
@@ -799,7 +800,7 @@ def showcase(maps, live, running, top, coming, next_on, due, today, stamp):
                    f'<b>{"due now" if due(p) <= today else format(due(p), "%b %Y")}</b></li>' for p in next_on[:3])
     return f"""<section class="showcase" aria-label="Power stations and future energy">
   <div class="sc">
-    <p class="eyebrow">Power stations, live</p>
+    <p class="eyebrow">Power stations, live<span> &middot; updated {esc(when)}</span></p>
     <h2>{len(running)} big stations making {gw(sum(x["mw"] for x in running))} right now</h2>
     <div class="scbody"><div class="scmap">{live_map}</div><ol class="sclist">{rows}</ol></div>
     <a class="scgo" href="/station/">See every station, live &rarr;</a>
