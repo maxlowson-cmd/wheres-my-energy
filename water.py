@@ -132,9 +132,9 @@ JS = """<script>""" + stations.WHEEL_JS + """
   }
 
   /* the district is all that's needed, and it's looked up in our own file; only a town's name goes to postcodes.io */
-  function district(raw) {
-    var t = raw.toUpperCase().trim(), m = t.match(/\\b([A-Z]{1,2}\\d[A-Z\\d]?)\\s*\\d[A-Z]{2}$/) || t.match(/^([A-Z]{1,2}\\d[A-Z\\d]?)(\\s*\\d[A-Z]?)?$/);
-    return m && m[1];
+  function district(raw) {  /* a full postcode anywhere, even inside an address, gives its first half; no need to shorten it */
+    var t = raw.toUpperCase().trim(), all = t.match(/\\b[A-Z]{1,2}\\d[A-Z\\d]?\\s*\\d[A-Z]{2}\\b/g), m = all && all[all.length - 1].match(/^([A-Z]{1,2}\\d[A-Z\\d]?)\\s*\\d[A-Z]{2}$/);
+    return (m || t.match(/^([A-Z]{1,2}\\d[A-Z\\d]?)(\\s*\\d[A-Z]?)?$/) || [])[1];
   }
   function find(d, code) { return d.districts[code] || d.districts[code.replace(/[A-Z]$/, '')]; }
   function town(raw) {
@@ -153,7 +153,7 @@ JS = """<script>""" + stations.WHEEL_JS + """
     Promise.all([get(), code ? { code: code, label: code } : town(raw)]).then(function (v) {
       if (me !== turn) return;
       var x = v[1] && find(v[0], v[1].code);
-      if (x) answer(v[0], x, v[1].label); else fail(/^BT/.test(code || '') ? 'This only covers England, Scotland and Wales for now.' : "We couldn't find that place. Try the first half of a postcode, like LS1.");
+      if (x) answer(v[0], x, v[1].label); else fail(/^BT/.test(code || '') ? 'This only covers England, Scotland and Wales for now.' : "We couldn't find that place. Try a nearby town, or your postcode.");
     }).catch(function () { if (me === turn) fail("The search isn't working right now. Please try again in a minute."); }).then(function () { if (me === turn) btn.disabled = false; });
   }
   form.addEventListener('submit', function (e) { e.preventDefault(); search(input.value); });
