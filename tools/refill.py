@@ -13,6 +13,7 @@ WEEKS = 31  # weekly rain totals per winter, from 1 October into early May
 SPAN = 42   # days of change in level that count as "lately"
 ENDS = ((1, 31), (2, 28), (3, 31), (4, 30))
 DAY = dt.timedelta(days=1)
+MOST = 160  # mm in a day; the wettest real one at these gauges was 157 (Burnbanks, December 2015), and a few faulty readings say 300 to 600
 
 
 def features(short, rain, days, rise):
