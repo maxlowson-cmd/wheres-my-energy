@@ -36,7 +36,7 @@ const DB = { prepare: (sql) => ({ run: async () => ({}), bind: (...a) => ({
   },
 }) }) };
 const RECEIVED = {
-  '11111111-1111-4111-8111-111111111111': { status: 200, body: { from: 'Press Office <press@example.com>', to: ['hello@mail.wheresmyenergyfrom.co.uk'], subject: 'Re: Hinkley photos', text: 'Yes, go ahead.', message_id: '<abc@example.com>', attachments: [{ filename: 'hpc.jpg' }] } },
+  '11111111-1111-4111-8111-111111111111': { status: 200, body: { from: 'Press Office <press@example.com>', to: ['hello@wheresmyenergyfrom.co.uk'], subject: 'Re: Hinkley photos', text: 'Yes, go ahead.', message_id: '<abc@example.com>', attachments: [{ filename: 'hpc.jpg' }] } },
   '22222222-2222-4222-8222-222222222222': { status: 200, body: { from: 'x@example.org', subject: 'Html only', text: null, html: '<p>Hello &amp; thanks</p><script>bad()</script><p>Second</p>' } },
   '33333333-3333-4333-8333-333333333333': { status: 403, body: { message: 'restricted' } },
 };
@@ -47,7 +47,7 @@ globalThis.fetch = async (url, init = {}) => {
   if (url === 'https://api.resend.com/emails') return new Response(JSON.stringify({ id: `sent-${calls.length}` }), { status: 200 });
   if (url === 'https://api.resend.com/domains') return init.headers.Authorization === 'Bearer re_send_only'
     ? new Response('{"name":"restricted_api_key"}', { status: 401 })
-    : new Response(JSON.stringify({ data: [{ name: 'example.org', capabilities: { sending: 'enabled', receiving: 'enabled' } }, { name: 'mail.wheresmyenergyfrom.co.uk', status: 'verified', capabilities: { sending: 'enabled', receiving: 'disabled' } }] }));
+    : new Response(JSON.stringify({ data: [{ name: 'mail.wheresmyenergyfrom.co.uk', status: 'verified', capabilities: { sending: 'enabled', receiving: 'enabled' } }, { name: 'wheresmyenergyfrom.co.uk', status: 'verified', capabilities: { sending: 'enabled', receiving: 'disabled' } }] }));
   const got = RECEIVED[url.split('/').pop()];
   return got ? new Response(JSON.stringify(got.body), { status: got.status }) : new Response('{"message":"not found"}', { status: 404 });
 };
@@ -95,8 +95,8 @@ class RelayMail(unittest.TestCase):
     def test_an_approved_email_goes_from_the_sites_address(self):
         first, call = self.out['first'], self.out['firstCall']
         self.assertEqual(first['status'], 200)
-        self.assertEqual(call['body']['from'], "Where's My Energy From? <hello@mail.wheresmyenergyfrom.co.uk>")
-        self.assertEqual(call['body']['reply_to'], 'hello@mail.wheresmyenergyfrom.co.uk', 'replies come back to the site, not to Max')
+        self.assertEqual(call['body']['from'], "Where's My Energy From? <hello@wheresmyenergyfrom.co.uk>", 'the bare domain (Max, 28 Dec)')
+        self.assertEqual(call['body']['reply_to'], 'hello@wheresmyenergyfrom.co.uk', 'replies come back to the site, not to Max')
         self.assertEqual(call['body']['to'], ['press@example.com'])
         self.assertEqual(call['headers'].get('Idempotency-Key'), 'edf-1')
 
@@ -148,7 +148,8 @@ class RelayMail(unittest.TestCase):
 
 
     def test_ready_says_whether_replies_can_come_in(self):
-        self.assertEqual(self.out['ready'], {'key': 'full', 'domain': 'mail.wheresmyenergyfrom.co.uk', 'found': True, 'status': 'verified',
+        # the bare domain itself, not the mail. part that the alerts use (where receiving may be on)
+        self.assertEqual(self.out['ready'], {'key': 'full', 'domain': 'wheresmyenergyfrom.co.uk', 'found': True, 'status': 'verified',
                                              'sending': 'enabled', 'receiving': 'disabled'})
         self.assertEqual(self.out['readySendOnly'], {'key': 'sending only'})
 
@@ -167,7 +168,7 @@ class MailScript(unittest.TestCase):
         self.assertEqual(self.mail.problems('not a dict'), ['not a JSON object'])
 
     def test_ready_only_when_receiving_is_on_and_the_key_can_read(self):
-        on = {'key': 'full', 'domain': 'mail.wheresmyenergyfrom.co.uk', 'found': True, 'status': 'verified', 'sending': 'enabled', 'receiving': 'enabled'}
+        on = {'key': 'full', 'domain': 'wheresmyenergyfrom.co.uk', 'found': True, 'status': 'verified', 'sending': 'enabled', 'receiving': 'enabled'}
         for answer, good in ((on, True), ({**on, 'receiving': 'disabled'}, False), ({'key': 'sending only'}, False)):
             with mock.patch.object(self.mail, 'relay', return_value=(200, answer)), mock.patch('builtins.print'):
                 self.assertIs(self.mail.ready(), good)

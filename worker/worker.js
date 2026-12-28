@@ -600,7 +600,8 @@ async function commentApprove(request, url, env) {
    back to the same address through Resend's receiving, as a webhook that carries only an id: the email is then fetched from
    Resend with our own key, so a made-up call can't plant one. Max gets one Telegram line per reply, and the Mail workflow
    reads them in full. No address but the site's own is written in this public code. */
-const MAIL_DOMAIN = 'mail.wheresmyenergyfrom.co.uk';  // the part of the site's domain that Resend already sends alerts from
+const MAIL_DOMAIN = 'wheresmyenergyfrom.co.uk';  // the bare domain (Max, 28 Dec: smarter than mail.), verified in Resend to send and
+  // receive; the morning alerts still go from alerts@mail.
 const MAIL_FROM = `Where's My Energy From? <hello@${MAIL_DOMAIN}>`;
 const MAIL_PER_DAY = 20;
 const MAIL_TABLE = 'CREATE TABLE IF NOT EXISTS mail (id TEXT PRIMARY KEY, at INTEGER NOT NULL, dir TEXT NOT NULL, peer TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL, data TEXT NOT NULL)';
