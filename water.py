@@ -15,6 +15,8 @@ COLOURS = {'reservoir': '#2f7fb5', 'river': '#2aa198', 'ground': '#9a6b3f', 'oth
 NAMES = {'reservoir': 'Reservoirs', 'river': 'Rivers', 'ground': 'Underground', 'other': 'Other'}
 PIPE = '#c2257a'
 LEVELS = [(80, '#1b5f94', '80% full or more'), (60, '#4ba3d9', '60 to 79%'), (0, '#e39a26', 'Under 60%')]
+DEEP = [('much lower than normal for the time of year', '#b4530a', 'much lower'), ('lower than normal for the time of year', '#e39a26', 'lower'), ('normal for the time of year', '#4ba3d9', 'normal'),
+        ('higher than normal for the time of year', '#1b5f94', 'higher'), ('much higher than normal for the time of year', '#0f3a5f', 'much higher')]
 NO_LEVEL = '#8b979e'
 # the Met Office's three-month outlook, in our words. It gives a lean, not numbers we can use, so it sits beside the odds. Not shown after "until"
 OUTLOOK = {'until': '2027-01-31', 'text': 'The Met Office outlook for January to March leans dry, mostly in the north and west, so reservoirs there could fill later than this.',
@@ -37,16 +39,16 @@ CSS = """<style>
 
 JS = """<script>""" + stations.WHEEL_JS + """
 (function () {
-  var COL = __COL__, NAME = __NAME__, PIPE = '__PIPE__', LEV = __LEV__, form = document.getElementById('wform'), input = document.getElementById('pc'), err = document.getElementById('werr'), res = document.getElementById('wres');
+  var COL = __COL__, NAME = __NAME__, PIPE = '__PIPE__', LEV = __LEV__, DEEP = __DEEP__, form = document.getElementById('wform'), input = document.getElementById('pc'), err = document.getElementById('werr'), res = document.getElementById('wres');
   var box = document.getElementById('wmap'), data, map, ready, shown, turn = 0;
   function make(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function link(to, text) { var a = make('a'); a.href = '/water/' + to + '/'; a.appendChild(make('b', '', text)); return a; }
   function more(to) { var p = make('p'), a = make('a', '', 'Read more \u203a'); a.href = '/water/' + to + '/'; p.appendChild(a); return p; }
   function load(u) { return fetch(u).then(function (r) { if (!r.ok) throw 0; return r.json(); }); }
   function get() {  /* the map still works if the levels can't be loaded */
-    return data || (data = Promise.all([load('/water/water.json'), load('/water/levels.json').catch(function () { return []; })]).then(function (x) {
+    return data || (data = Promise.all([load('/water/water.json'), load('/water/levels.json').catch(function () { return []; }), load('/water/ground.json').catch(function () { return []; })]).then(function (x) {
       x[1].forEach(function (p) { p.reservoirs.forEach(function (n) { x[0].reservoirs.forEach(function (r) { if (r[2] === n[0] && Math.abs(r[0] - n[1]) < .2) r.level = p; }); }); });
-      return x[0];
+      x[0].ground = x[2]; return x[0];
     }).catch(function (e) { data = null; throw e; }));
   }
   function shade(r) { for (var i = 0; r.level && i < LEV.length; i++) if (r.level.full >= LEV[i][0]) return LEV[i][1]; return '__NO__'; }
@@ -85,12 +87,18 @@ JS = """<script>""" + stations.WHEEL_JS + """
       return d;
     });
   }
+  /* boreholes near the search: [latitude, longitude, name, -2 (much lower than normal) to 2, day] */
+  function wells(d, x) { return d.ground.map(function (g) { return [miles(x[0], x[1], g[0], g[1]), g]; }).filter(function (g) { return g[0] <= 20; }).sort(function (a, b) { return a[0] - b[0]; }).slice(0, 3); }
   function mark(d, x, near) {
     if (shown) shown.remove();
     shown = L.featureGroup();
     var b = L.latLngBounds([[x[0], x[1]]]);
     if (x[2] >= 0) { var a = L.polygon(d.areas[x[2]][2], { color: '#06704b', weight: 2.5, fillColor: '#06704b', fillOpacity: .15, interactive: false }); shown.addLayer(a); b.extend(a.getBounds()); }
     shown.addLayer(L.circleMarker([x[0], x[1]], { radius: 8, color: '#fff', weight: 3, fillColor: '#e4572e', fillOpacity: 1 }).bindPopup('Your search'));
+    wells(d, x).forEach(function (g) {
+      var pop = make('div', 'wpop'); pop.appendChild(make('b', '', g[1][2] + ' borehole')); pop.appendChild(make('p', '', 'Underground water: ' + DEEP[g[1][3] + 2][0] + ' on ' + g[1][4])); b.extend([g[1][0], g[1][1]]);
+      shown.addLayer(L.marker([g[1][0], g[1][1]], { icon: L.divIcon({ className: '', iconSize: [16, 16], html: '<i style="display:block;width:12px;height:12px;border:2px solid #fff;transform:rotate(45deg);background:' + DEEP[g[1][3] + 2][1] + '"></i>' }), title: g[1][2] + ' borehole', alt: g[1][2] + ' borehole' }).bindPopup(pop));
+    });
     near.slice(0, 3).concat(near.slice().sort(function (p, q) { return q[1][3] - p[1][3]; }).slice(0, 1)).forEach(function (r) { b.extend([r[1][0], r[1][1]]); });
     shown.addTo(map); map.fitBounds(b, { padding: [24, 24], maxZoom: 11 });
   }
@@ -124,6 +132,14 @@ JS = """<script>""" + stations.WHEEL_JS + """
       }
       res.appendChild(make('p', 'small', 'Companies mix water from several places, so yours could come from any of their reservoirs, a river or a borehole.'));
     } else if (apart) res.appendChild(make('p', 'small', "Your area isn't joined to the company's big reservoirs, so none are listed."));
+    var deep = wells(d, x);
+    if (deep.length && !(s && s.ground < .005)) {
+      var all = deep.map(function (g) { return g[1][3]; }).sort(function (a, b) { return a - b; }), half = all.length / 2, mid = Math.trunc((all[Math.ceil(half) - 1] + all[Math.floor(half)]) / 2), dl = make('ul', 'wlist');
+      res.appendChild(make('h3', '', 'Is the water under you high or low?'));
+      res.appendChild(make('p', '', all[0] < 0 && all[all.length - 1] > 0 ? 'It depends where you measure: near you, some underground water is higher than normal for the time of year and some is lower.' : 'Underground water near you is ' + DEEP[mid + 2][0] + '.'));
+      deep.forEach(function (g) { var li = make('li'), n = make('b', '', g[1][2]), dot = make('i'), m = Math.max(1, Math.round(g[0])); dot.style.cssText = 'display:inline-block;width:.6em;height:.6em;margin-right:.55em;transform:rotate(45deg);background:' + DEEP[g[1][3] + 2][1]; n.insertBefore(dot, n.firstChild); n.style.flex = '1 1 0'; li.appendChild(n); li.appendChild(make('span', '', DEEP[g[1][3] + 2][2] + ', ' + m + (m > 1 ? ' miles away' : ' mile away'))); dl.appendChild(li); });
+      res.appendChild(dl); res.appendChild(make('p', 'small', 'Measured in boreholes, and compared with the same time in past years.'));
+    } else if (s && s.ground >= .005) res.appendChild(make('p', 'small', 'Underground water level near you: Unknown. ' + (d.ground.length ? 'We have no borehole within 20 miles with enough history.' : '')));
     var pipe = null;  // the closest big named pipe of theirs, if one runs nearby
     d.pipes.forEach(function (p) { if (p[0] && p[1] === x[3]) p[3].forEach(function (l) { l.forEach(function (q) { var m = miles(x[0], x[1], q[0], q[1]); if (m < 12 && (!pipe || m < pipe[0])) pipe = [m, p[0]]; }); }); });
     if (pipe) { var pm = Math.max(1, Math.round(pipe[0])); res.appendChild(make('p', '', 'A big pipe runs about ' + pm + (pm > 1 ? ' miles' : ' mile') + ' away: ' + pipe[1] + '.')); }
@@ -133,9 +149,9 @@ JS = """<script>""" + stations.WHEEL_JS + """
   }
 
   /* the district is all that's needed, and it's looked up in our own file; only a town's name goes to postcodes.io */
-  function district(raw) {
-    var t = raw.toUpperCase().trim(), m = t.match(/\\b([A-Z]{1,2}\\d[A-Z\\d]?)\\s*\\d[A-Z]{2}$/) || t.match(/^([A-Z]{1,2}\\d[A-Z\\d]?)(\\s*\\d[A-Z]?)?$/);
-    return m && m[1];
+  function district(raw) {  /* a full postcode anywhere, even inside an address, gives its first half; no need to shorten it */
+    var t = raw.toUpperCase().trim(), all = t.match(/\\b[A-Z]{1,2}\\d[A-Z\\d]?\\s*\\d[A-Z]{2}\\b/g), m = all && all[all.length - 1].match(/^([A-Z]{1,2}\\d[A-Z\\d]?)\\s*\\d[A-Z]{2}$/);
+    return (m || t.match(/^([A-Z]{1,2}\\d[A-Z\\d]?)(\\s*\\d[A-Z]?)?$/) || [])[1];
   }
   function find(d, code) { return d.districts[code] || d.districts[code.replace(/[A-Z]$/, '')]; }
   function town(raw) {
@@ -154,7 +170,7 @@ JS = """<script>""" + stations.WHEEL_JS + """
     Promise.all([get(), code ? { code: code, label: code } : town(raw)]).then(function (v) {
       if (me !== turn) return;
       var x = v[1] && find(v[0], v[1].code);
-      if (x) answer(v[0], x, v[1].label); else fail(/^BT/.test(code || '') ? 'This only covers England, Scotland and Wales for now.' : "We couldn't find that place. Try the first half of a postcode, like LS1.");
+      if (x) answer(v[0], x, v[1].label); else fail(/^BT/.test(code || '') ? 'This only covers England, Scotland and Wales for now.' : "We couldn't find that place. Try a nearby town, or your postcode.");
     }).catch(function () { if (me === turn) fail("The search isn't working right now. Please try again in a minute."); }).then(function () { if (me === turn) btn.disabled = false; });
   }
   form.addEventListener('submit', function (e) { e.preventDefault(); search(input.value); });
@@ -216,13 +232,26 @@ def estimates(today):
     f, g = HERE / 'data' / 'heights.json', HERE / 'data' / 'heights_list.json'
     if not f.exists() or not g.exists():
         return []
-    checked = {f"{p['name']}|{p['lat']}": p['checked'] for p in json.loads(g.read_text(encoding='utf8'))['places']}
+    listed = {f"{p['name']}|{p['lat']}": p for p in json.loads(g.read_text(encoding='utf8'))['places']}
     out = []
     for key, p in json.loads(f.read_text(encoding='utf8'))['places'].items():
         name, lat = key.rsplit('|', 1)
-        if key in checked and (today - dt.date.fromisoformat(p['on'])).days <= 45:
-            out.append({'key': key, 'est': True, 'checked': checked[key], 'seen': {}, 'raw': p, 'name': name, 'reservoirs': [[name, float(lat)]], 'full': p['full'], 'on': day(p['on']), 'was': p['was'],
-                        'say': ['Our estimate, from satellite readings of the water height.'] + ([f"This time last year it was about {p['year_ago']}%."] if p['year_ago'] is not None else [])})
+        if key in listed and (today - dt.date.fromisoformat(p['on'])).days <= 45:
+            out.append({'key': key, 'est': True, 'checked': listed[key]['checked'], 'gauge': 'gauge' in listed[key], 'seen': {}, 'raw': p, 'name': name, 'reservoirs': [[name, float(lat)]], 'full': p['full'], 'on': day(p['on']), 'was': p['was'],
+                        'say': ['Our estimate, from ' + ("the reservoir's own height gauge." if 'gauge' in listed[key] else 'satellite readings of the water height.')] + ([f"This time last year it was about {p['year_ago']}%."] if p['year_ago'] is not None else [])})
+    return out
+
+
+def ground(today):
+    """Boreholes with a reading in the last 45 days, for the page: [latitude, longitude, name, -2 (much lower than normal) to 2, day]."""
+    f, g = HERE / 'data' / 'ground.json', HERE / 'data' / 'ground_list.json'
+    if not f.exists() or not g.exists():
+        return []
+    now, out = json.loads(f.read_text(encoding='utf8'))['levels'], []
+    for p in json.loads(g.read_text(encoding='utf8'))['places']:
+        on, _, rank = now.get(p['measure'], (None, None, None))
+        if rank is not None and (today - dt.date.fromisoformat(on)).days <= 45:
+            out.append([p['lat'], p['lon'], p['name'], rank, day(on)])
     return out
 
 
@@ -311,6 +340,7 @@ LIST_FROM_CEH = {'TWS', 'YWS', 'WXW', 'BWX', 'SEW', 'AFW', 'SCO', 'SWS'}  # as i
 STREAM = ('The water companies, through Stream', 'https://www.streamwaterdata.co.uk/')
 CEH = ('UK Centre for Ecology & Hydrology, Inventory of reservoirs', 'https://doi.org/10.5285/f5a7d56c-cea0-4f00-b159-c3788a3b2b38')
 EA = ('Environment Agency weekly reports', 'https://www.gov.uk/government/publications/dry-weather-and-drought-in-england-2026-summary-reports')
+GAUGE = ('Environment Agency river and sea levels', 'https://environment.data.gov.uk/flood-monitoring/doc/reference')
 SWOT = ('SWOT satellite heights, NASA and CNES', 'https://podaac.github.io/hydrocron/')
 MONTHLY = ('Environment Agency monthly water situation reports', 'https://www.gov.uk/government/collections/water-situation-reports-for-england')
 OSM = ('OpenStreetMap contributors', 'https://www.openstreetmap.org/copyright')
@@ -360,7 +390,7 @@ def reservoir_page(r, p, d):
     how = ''
     if p:
         if est:
-            how = ('<p>No level is published for this reservoir, so we estimate it from satellite readings of the water height. '
+            how = ('<p>No level is published for this reservoir, so we estimate it from ' + ('the Environment Agency\'s water height gauge there. ' if p['gauge'] else 'satellite readings of the water height. ')
                         + ('We checked it here against the company\'s own past levels.' if p['checked'] else 'It hasn\'t been checked here against the company\'s own levels.') + '</p>')
         elif not e and p['say']:
             body.append(f'<p>{esc(next((t for t in p["say"] if "Normal" not in t), ""))}</p>')
@@ -377,7 +407,7 @@ def reservoir_page(r, p, d):
     body.append('<h2>The nearest reservoirs</h2>' + rows([(colour(o), o[2], f'/water/{o[5]}/', line(o) if o[6] else stations.distance(m).removesuffix(' away'), o[6]['full'] if o[6] else None) for m, o in near]))
     used = []
     if p:
-        used.append(('How full it is', SWOT if est else STREAM if p['key'] in ('darwell', 'powdermill', 'weirwood') else EA))
+        used.append(('How full it is', GAUGE if est and p['gauge'] else SWOT if est else STREAM if p['key'] in ('darwell', 'powdermill', 'weirwood') else EA))
     if p and p['raw'].get('normal') is not None:
         used.append(("Last year and normal levels", STREAM if p['key'] in ('darwell', 'powdermill', 'weirwood') else MONTHLY))
     if e or p and p['raw'].get('rain'):
@@ -484,8 +514,8 @@ def build(site, icons, modified):
             '<p class="werr" id="werr" role="alert" style="flex-basis:100%" hidden></p>'
             '<button type="button" id="wex" style="background:none;color:var(--brand);padding:4px 0">Or try Buckingham Palace</button></form>')
     key = (f'<p class="mapnote wkey">' + ' '.join(f'<span><i style="background:{c}"></i>{t}</span>' for _, c, t in LEVELS) + f' <span><i style="background:{NO_LEVEL}"></i>Level unknown</span> ' + f'<span><i class="l" style="color:{PIPE}"></i>Big pipe</span> '
-           '<span><i style="background:#06704b"></i>Your supply area</span> Bigger dot = holds more water. Map &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>')
-    js = JS.replace('__COL__', json.dumps(COLOURS)).replace('__NAME__', json.dumps(NAMES)).replace('__PIPE__', PIPE).replace('__LEV__', json.dumps([[a, c] for a, c, _ in LEVELS])).replace('__NO__', NO_LEVEL)
+           '<span><i style="background:#06704b"></i>Your supply area</span> Diamond = borehole near your search. Bigger dot = holds more water. Map &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>')
+    js = JS.replace('__COL__', json.dumps(COLOURS)).replace('__NAME__', json.dumps(NAMES)).replace('__PIPE__', PIPE).replace('__LEV__', json.dumps([[a, c] for a, c, _ in LEVELS])).replace('__NO__', NO_LEVEL).replace('__DEEP__', json.dumps(DEEP))
     body = (CSS + "<h1>Where does your water come from?</h1>" + form + '<div class="card wres" id="wres" aria-live="polite" hidden></div>'
             + f'<div class="stats"><div><b>{len(d["reservoirs"])}</b><span>reservoirs and lakes mapped</span></div><div><b>{round(pipe_miles, -1):,.0f} miles</b><span>of big pipes mapped</span></div>'
             + (f'<div><b>{up} of {len(risen)}</b><span>fuller than six weeks ago</span></div></div>' if risen and up * 2 > len(risen) else
@@ -501,8 +531,9 @@ def build(site, icons, modified):
               '<p>Most published levels come from the Environment Agency\'s weekly map, and some are for a group of reservoirs together. Normal is the average level on the same date in each year since 2018, from the agency\'s monthly reports. "Needs about 200 mm of rain" means that much would make the reservoir as likely as not to be full by then. '
               'We tested the chances on 24 past winters at 45 reservoirs: when we gave about a 7 in 10 chance, the reservoir filled 65% of the time. The likely range on each reservoir\'s graph was tested on every month since 2018: about 8 in 10 levels landed inside it. Neither can see repairs or pumping plans.</p>'
               + satellite() +
+              '<p>Underground levels are measured in Environment Agency boreholes across England. Each is compared with the same month in at least ten past years since 1990: "normal" is the middle 44%, and "much lower" or "much higher" is the outer 13% at each end. The boreholes show the area, and aren\'t the ones your tap water comes from.</p>'
               '<p class="small">Reservoir levels: contains Environment Agency information &copy; Environment Agency and database rights, source: water companies, <a href="https://www.gov.uk/government/publications/dry-weather-and-drought-in-england-2026-summary-reports">weekly reports</a>, Open Government Licence; '
-              'and Southern Water, through Stream, CC BY 4.0. Past rain: Environment Agency hydrology data, Open Government Licence. Forecast: <a href="https://open-meteo.com/">Open-Meteo</a>, CC BY 4.0.</p>'
+              'and Southern Water, through Stream, CC BY 4.0. Past rain and underground levels: Environment Agency hydrology data, Open Government Licence. Forecast: <a href="https://open-meteo.com/">Open-Meteo</a>, CC BY 4.0.</p>'
               '<p class="small">Supply areas: contains Environment Agency information &copy; Environment Agency and/or database rights; some information used is &copy; water companies; &copy; Crown copyright and database rights 2025 AC0000807064, '
               '<a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence</a>. '
               'Welsh supply area, company reports and reservoir lists: the water companies, through <a href="https://www.streamwaterdata.co.uk/">Stream</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, simplified by us. '
@@ -514,6 +545,7 @@ def build(site, icons, modified):
     out.mkdir(exist_ok=True)
     (out / 'water.json').write_text(json.dumps(d, ensure_ascii=False, separators=(',', ':')), encoding='utf8')
     (out / 'levels.json').write_text(json.dumps([{**{k: p[k] for k in ('name', 'reservoirs', 'full', 'on', 'say')}, **({'est': 1} if p.get('est') else {})} for p in ls], ensure_ascii=False, separators=(',', ':')), encoding='utf8')
+    (out / 'ground.json').write_text(json.dumps(ground(today), ensure_ascii=False, separators=(',', ':')), encoding='utf8')
     html = stations.page("Where does my water come from? Search by postcode",
                          'Type your town or postcode to see which company supplies your tap water, how much comes from reservoirs, rivers and underground, and where it is on a map.',
                          'water/', body, [('Home', ''), ('Water', 'water/')], modified, icons)

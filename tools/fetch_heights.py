@@ -1,6 +1,7 @@
 """How full reservoirs with no published level are, estimated from how high the water is seen from space. Writes data/heights.json for the /water/ pages.
 
 - heights: the SWOT satellite (NASA and CNES), which passes over each reservoir every week or two, through NASA's free Hydrocron service
+- one reservoir's own height gauge, from the Environment Agency (Open Government Licence)
 - data/heights_list.json, made by make_heights.py, says which reservoirs can be read well enough, how high each is when full and how deep it is
 The sum: every metre below full is that metre's share of the reservoir's average depth. Where companies publish levels to compare it with, it's usually 3 to 5 points out.
 Run daily by .github/workflows/levels.yml, but it only asks for new heights every third day. By hand: python tools/fetch_heights.py
@@ -52,6 +53,15 @@ def heights(text):
     return out
 
 
+def gauge(place, start):
+    """[(day, metres)] from a reservoir's own gauge: the highest of each day, then the newest reading, which is a couple of weeks fresher."""
+    load = lambda url: urllib.request.urlopen(urllib.request.Request('https://environment.data.gov.uk/' + url, headers={'User-Agent': 'wme-levels/1.0'}), timeout=60).read().decode()
+    days = {r['date']: float(r['value']) for r in csv.DictReader(io.StringIO(load(f"hydrology/id/measures/{place['gauge']}/readings.csv?mineq-date={start}&_limit=1000"))) if r.get('value')}
+    for r in json.loads(load(f"flood-monitoring/id/measures/{place['live']}/readings?latest"))['items']:
+        days[r['dateTime'][:10]] = r['value']
+    return [(dt.date.fromisoformat(d), h) for d, h in sorted(days.items())]
+
+
 def full(height, top, depth):
     return 100 * max(0, min(1, 1 - max(0, top - height) / depth))
 
@@ -80,7 +90,7 @@ def main():
     places = json.loads((DATA / 'heights_list.json').read_text(encoding='utf8'))['places']
     def one(p):
         try:
-            return work_out(p, heights(ask(p['lake'], today - 420 * DAY, today + DAY)))
+            return work_out(p, gauge(p, today - 420 * DAY) if 'gauge' in p else heights(ask(p['lake'], today - 420 * DAY, today + DAY)))
         except Exception as e:
             print('no heights for', p['name'], repr(e)[:100])
     with cf.ThreadPoolExecutor(4) as ex:
