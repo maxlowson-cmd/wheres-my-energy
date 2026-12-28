@@ -389,6 +389,18 @@
   .ct i { display: block; height: 100%; border-radius: 3px; }
   /* the journey: a pipe from the sources to your doorstep. The trip picture on the first card starts it, the route along the top
      shows where you are on it, and each card ends with the next section of pipe, saying what's at the next stop. */
+  .tripgo { display: block; width: 100%; padding: .8rem; font: inherit; color: var(--ink); text-align: left; cursor: pointer; background: color-mix(in srgb, var(--go) 9%, var(--panel)); border: 2px solid var(--go); border-radius: 14px; }
+  .tripgo svg { width: 100%; height: auto; display: block; overflow: visible; }
+  .tripgo text { fill: var(--ink); font: 600 11px Figtree, system-ui, sans-serif; }
+  .tripgo text.dim { fill: var(--muted); font-weight: 500; }
+  .tripgo .pipe { fill: none; stroke-linecap: round; }
+  .tripgo .flow { fill: none; stroke: var(--go); stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 3 9; }
+  .tripgo .node { fill: var(--panel); stroke: var(--go); stroke-width: 2.5; }
+  .tripgo .glyph { fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  @media (prefers-reduced-motion: no-preference) {
+    .tripgo .flow { animation: tripflow 1.1s linear infinite; }
+    @keyframes tripflow { to { stroke-dashoffset: -12; } }
+  }
   .route { position: sticky; top: 0; z-index: 5; margin: 0 0 .5rem; padding: .55rem .2rem .45rem; background: var(--bg); }
   .route ol { position: relative; display: flex; justify-content: space-between; margin: 0; padding: 0; list-style: none; }
   .route ol::before, .route .fill { content: ''; position: absolute; top: .55rem; left: .9rem; right: .9rem; height: 6px; margin-top: -3px; border-radius: 3px; background: var(--line); }
@@ -522,6 +534,7 @@
           <ul class="legend" id="legend"></ul>
           <p class="note" id="hint" hidden></p>
           <p class="note" id="rankLine" hidden></p>
+          <button class="tripgo" id="tripGo" type="button"><svg id="tripSvg" viewBox="0 0 360 150" aria-hidden="true"></svg></button>
         </section>
         <section class="block">
           <div class="mapOn" id="mapOn">
@@ -1257,6 +1270,24 @@
     $('importLine').textContent = SNAPSHOT.topImport ? `Most imported power is arriving from ${SNAPSHOT.topImport}.` : '';
   }
 
+  /* the trip picture: today's biggest sources on the left, piped into the grid, then your region, then your home */
+  function drawTrip(f, m) {
+    const src = Object.entries(m || {}).filter(([, p]) => p >= 3).sort((a, b) => b[1] - a[1]).slice(0, 4);
+    const ys = src.map((_, i) => src.length === 1 ? 70 : 18 + i * (104 / (src.length - 1)));
+    const GX = 178, GY = 70, RX = 262, HX = 334;
+    const label = (k) => ({ imports: 'Imports', other: 'Other', biomass: 'Biomass' }[k] || k[0].toUpperCase() + k.slice(1));
+    const pipes = src.map(([k, p], i) => `<path class="pipe" stroke="var(--${k})" stroke-width="${(3 + p / 6).toFixed(1)}" d="M100 ${ys[i]} C140 ${ys[i]} 140 ${GY} ${GX - 16} ${GY}"/><path class="flow" d="M100 ${ys[i]} C140 ${ys[i]} 140 ${GY} ${GX - 16} ${GY}"/>`).join('');
+    const nodes = src.map(([k, p], i) => `<circle cx="92" cy="${ys[i]}" r="9" fill="var(--${k})"/><text x="0" y="${ys[i] + 4}">${label(k)} <tspan class="dim">${Math.round(p)}%</tspan></text>`).join('');
+    const area = f.area.length > 14 ? 'Your region' : f.area;
+    $('tripSvg').innerHTML = pipes
+      + `<path class="pipe" stroke="var(--line)" stroke-width="9" d="M${GX + 16} ${GY} H${HX - 18}"/><path class="flow" d="M${GX + 16} ${GY} H${HX - 18}"/>`
+      + nodes
+      + `<circle class="node" cx="${GX}" cy="${GY}" r="16"/><g class="glyph" transform="translate(${GX - 12} ${GY - 12})"><path d="M12 2 6 22M12 2l6 20M8.5 9h7M7 15h10M4 9h16"/></g><text x="${GX}" y="${GY + 32}" text-anchor="middle">The grid</text>`
+      + `<circle class="node" cx="${RX}" cy="${GY}" r="11"/><text x="${RX}" y="${GY + 28}" text-anchor="middle">${esc(area)}</text>`
+      + `<circle class="node" cx="${HX}" cy="${GY}" r="18"/><g class="glyph" transform="translate(${HX - 12} ${GY - 13})"><path d="M3 11 12 4l9 7M5 10v10h14V10M10 20v-6h4v6"/></g><text x="${HX}" y="${GY + 34}" text-anchor="middle">Your home</text>`;
+    $('tripGo').setAttribute('aria-label', 'See how your power gets from the power station to your home');
+  }
+  $('tripGo').addEventListener('click', () => { countEvent('step', 'tap-journey'); go(Math.min(1, cards.length - 1)); });
   function drawDay(f, w, flat) {
     $('dayLine').textContent = flat ? 'Power in your area stays about as clean all day.' : `Your area is cleanest ${dayWord(w.dish.from).label} at ${clock.format(new Date(w.dish.from))}.`;
     const now = Date.now();
@@ -1484,6 +1515,7 @@
     const flat = w.dish && w.avoid && w.avoid.avg - w.dish.avg < Math.max(5, w.avoid.avg * 0.05);
     drawMix(f, w.skip);
     if (w.dish) drawDay(f, w, flat);
+    drawTrip(f, f.mix[Math.min(w.skip, f.mix.length - 1)]);
     region.mine = f.id; region.focus = f.id; drawRegions();
     lastF = f; renderMember();
     $('stamp').textContent = `Updated ${whenText(f.updated)}`;
