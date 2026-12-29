@@ -727,8 +727,9 @@ async function socialOp(request, env) {
       }
     }
     if (!fresh.length) return ok({ sent: 0 });
-    const text = fresh.length === 1 ? `🎬 Trial Reel at ${n(fresh[0].views)} views: “${fresh[0].title}” If it's still under Trial reels on your profile, tap Share to everyone.`
-      : `🎬 ${fresh.length} trial Reels passed ${n(Math.round(Number(b.min)) || 500)} views. If they're still under Trial reels on your profile, tap Share to everyone.`;
+    // then Add to story (Max, 29 Dec: sharing to everyone posts no Story). Only the app's own Story share links to the Reel: Instagram's API allows no stickers
+    const text = fresh.length === 1 ? `🎬 Trial Reel at ${n(fresh[0].views)} views: “${fresh[0].title}” If it's still under Trial reels on your profile, tap Share to everyone, then the paper plane on the Reel and Add to story.`
+      : `🎬 ${fresh.length} trial Reels passed ${n(Math.round(Number(b.min)) || 500)} views. If they're still under Trial reels on your profile, tap Share to everyone on each, then the paper plane and Add to story.`;
     const buttons = fresh.map((r) => [{ text: fresh.length === 1 ? 'Open the Reel' : `${r.title.slice(0, 40)} (${n(r.views)})`, url: r.link }]);
     const sent = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT, text, disable_web_page_preview: true, reply_markup: { inline_keyboard: buttons } }) });
