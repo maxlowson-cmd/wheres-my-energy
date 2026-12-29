@@ -155,12 +155,15 @@ class SharedReelStory(unittest.TestCase):
         self.assertIn('-shared-draft-8402', a.uploads[0])
         self.assertFalse([op for op, _ in a.sent if op in ('trial_story', 'telegram')])
 
-    def test_the_picture_is_a_story_sized_card_of_the_cover(self):
+    def test_the_story_is_the_reels_own_cover_full_screen(self):  # Max: "make it the cover photos you used previously"
         import cover
         from PIL import Image
-        raw = cover.make('A test headline for the cover', None, 'wind')
-        out = Image.open(io.BytesIO(cover.reel_story(raw)))
+        made = Image.open(io.BytesIO(cover.make('A test headline for the cover', None, 'wind')))
+        small = io.BytesIO()
+        made.resize((720, 1280)).save(small, 'JPEG')  # Instagram may hand back a smaller copy
+        out = Image.open(io.BytesIO(cover.reel_story(small.getvalue())))
         self.assertEqual(out.size, (1080, 1920))
+        self.assertLess(sum(abs(a - b) for a, b in zip(out.resize((9, 16)).convert('L').getdata(), made.resize((9, 16)).convert('L').getdata())) / 144, 12, 'the same picture, not a frame around it')
 
 
 if __name__ == '__main__':

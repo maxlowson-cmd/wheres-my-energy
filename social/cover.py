@@ -137,39 +137,12 @@ def make(headline, background=None, colour='green', kicker='', seed=0, told=None
     return out.getvalue()
 
 
-YELLOW = (255, 210, 74)  # the Stories' "Search your area" panel
-
 
 def reel_story(cover):
-    """A Story for a trial Reel that has just gone to everyone. Max, 29 Dec 2026: sharing one to everyone posts no Story, and
-    he chose (card) one that goes out by itself. Instagram's API can't post the app's own Reel share, the one that opens the
-    Reel when tapped (it allows no stickers), so this is a picture of it: the Reel's cover as a card on a soft copy of itself,
-    a NEW REEL label, and a panel saying where to watch it. Everything sits between y 250 and 1700, clear of Instagram's own
-    buttons. cover: the Reel's cover, JPEG bytes. Returns JPEG bytes."""
-    src = fill(Image.open(io.BytesIO(cover)))
-    img = ImageEnhance.Brightness(src.resize((W // 8, H // 8)).filter(ImageFilter.GaussianBlur(6)).resize((W, H), Image.BILINEAR)).enhance(.6)
-    cw, ch = 600, 1067  # 9:16, like the Reel
-    x, y = (W - cw) // 2, 356
-    shadow = Image.new('L', (W, H), 0)
-    ImageDraw.Draw(shadow).rounded_rectangle((x - 4, y + 14, x + cw + 4, y + ch + 26), 40, fill=170)
-    img = Image.composite(Image.new('RGB', (W, H), (0, 0, 0)), img, shadow.filter(ImageFilter.GaussianBlur(26)))
-    mask = Image.new('L', (cw, ch), 0)
-    ImageDraw.Draw(mask).rounded_rectangle((0, 0, cw - 1, ch - 1), 34, fill=255)
-    img.paste(src.resize((cw, ch), Image.LANCZOS), (x, y), mask)
-    d = ImageDraw.Draw(img)
-    k = font(44, 700, 'Figtree.ttf')
-    kw = d.textlength('NEW REEL', font=k)
-    d.rounded_rectangle(((W - kw) / 2 - 28, 262, (W + kw) / 2 + 28, 330), 34, fill=YELLOW)
-    d.text((W / 2, 312), 'NEW REEL', font=k, fill=DARK, anchor='ms')
-    m = 72
-    d.rounded_rectangle((m - 12, 1458, W - m + 12, 1680), 36, fill=YELLOW)
-    d.text((m + 28, 1546), 'Watch it on our page', font=font(66), fill=DARK, anchor='ls')
-    d.text((m + 28, 1610), 'Tap our name at the top', font=font(36, 600, 'Figtree.ttf'), fill=DARK, anchor='ls')
-    d.text((m + 28, 1656), 'wheresmyenergyfrom.co.uk', font=font(30, 700, 'Figtree.ttf'), fill=(52, 66, 62), anchor='ls')
-    ax, ay = W - m - 54, 1580  # an arrow up to our name, as on the other Stories
-    d.line((ax + 22, ay + 22, ax - 22, ay - 22), fill=DARK, width=9)
-    d.line((ax - 22, ay - 22, ax - 22, ay + 10), fill=DARK, width=9)
-    d.line((ax - 22, ay - 22, ax + 10, ay - 22), fill=DARK, width=9)
+    """A Story for a trial Reel that has just gone to everyone: the Reel's own cover, full screen. Max, 29 Dec 2026: sharing one
+    to everyone posts no Story; he chose (card) one that goes out by itself, then "make it the cover photos you used
+    previously", not the framed card with a NEW REEL label first drafted. Instagram's API can't post the app's own Reel share
+    (it allows no stickers), so tapping it doesn't open the Reel. cover: the Reel's cover, JPEG bytes. Returns JPEG bytes."""
     out = io.BytesIO()
-    img.save(out, 'JPEG', quality=90)
+    fill(Image.open(io.BytesIO(cover))).save(out, 'JPEG', quality=92)
     return out.getvalue()

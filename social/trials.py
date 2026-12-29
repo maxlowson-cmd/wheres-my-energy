@@ -6,7 +6,7 @@ button in the app can (checked 27 Dec 2026). So Max asked (27 Dec 2026, card) fo
 views, with a link to it, so he can tap that button himself.
 
 When a trial Reel goes to everyone, it also posts a Story for it (Max, 29 Dec 2026, card: sharing one to everyone posts no
-Story). The app's own Reel share can't be posted through the API, so it is a picture of the Reel's cover (cover.reel_story).
+Story). The app's own Reel share can't be posted through the API, so it is the Reel's own cover, full screen (cover.reel_story).
 
 Run by .github/workflows/comments.yml every 30 minutes. The relay sends each Reel once, and puts all the new ones in one
 message. The log shows no view counts: it is public.
@@ -80,7 +80,15 @@ def post_story(a, r, dry=False, get=None):
         return None
     try:
         import cover
-        jpg = cover.reel_story((get or fetch)(r['thumb']))
+        raw = (get or fetch)(r['thumb'])
+        jpg = cover.reel_story(raw)
+        if dry:  # how sharp Instagram's copy of the cover is
+            try:
+                from PIL import Image
+                import io
+                print('cover from Instagram:', 'x'.join(map(str, Image.open(io.BytesIO(raw)).size)), 'pixels')
+            except Exception:
+                pass
         name = time.strftime('%Y-%m-%d-%H%M%S', time.gmtime()) + ('-shared-draft-' if dry else '-shared-') + str(r['media_id'])[-6:]
         url = a.upload(name, 'data:image/jpeg;base64,' + base64.b64encode(jpg).decode())[0]
         if dry:
