@@ -366,27 +366,27 @@ class FairGo(unittest.TestCase):  # Max, 20 Dec: retire weak Reels, but barely t
         return [self.reel(f'other{n}', v) for n, v in enumerate((150, 180, 200, 200, 220, 250))]
 
     def test_three_flops_retire_a_format(self):
-        h = self.typical() + [self.reel('race', v) for v in (120, 130, 150)]
-        self.assertIn('race', agent.weak_formats(h))
-        self.assertEqual(agent.reel_plan(h, 'pm')[0][-1], 'race', 'retired: only if nothing else has a story')
+        h = self.typical() + [self.reel('world', v) for v in (120, 130, 150)]
+        self.assertIn('world', agent.weak_formats(h))
+        self.assertEqual(agent.reel_plan(h, 'pm')[0][-1], 'world', 'retired: only if nothing else has a story')
 
     def test_two_flops_are_not_a_fair_go(self):
-        self.assertNotIn('race', agent.weak_formats(self.typical() + [self.reel('race', v) for v in (120, 130)]))
+        self.assertNotIn('world', agent.weak_formats(self.typical() + [self.reel('world', v) for v in (120, 130)]))
 
     def test_one_hit_in_three_keeps_a_format(self):
-        self.assertNotIn('race', agent.weak_formats(self.typical() + [self.reel('race', v) for v in (120, 900, 130)]))
+        self.assertNotIn('world', agent.weak_formats(self.typical() + [self.reel('world', v) for v in (120, 900, 130)]))
 
     def test_a_reel_is_judged_after_its_trial_days(self):
-        h = self.typical() + [self.reel('race', v) for v in (120, 130)] + [self.reel('race', 100, days_ago=1)]
-        self.assertNotIn('race', agent.weak_formats(h))
+        h = self.typical() + [self.reel('world', v) for v in (120, 130)] + [self.reel('world', 100, days_ago=1)]
+        self.assertNotIn('world', agent.weak_formats(h))
 
     def test_no_judging_without_enough_reels(self):
-        self.assertFalse(agent.weak_formats([self.reel('race', v) for v in (10, 20, 30)]))
+        self.assertFalse(agent.weak_formats([self.reel('world', v) for v in (10, 20, 30)]))
 
     def test_untried_formats_go_first_but_never_twice_running(self):
-        tried = [self.reel(f, days_ago=20 + n) for f in agent.REEL_FORMATS if f != 'mystery' for n in range(agent.FAIR_GO)]
-        self.assertEqual(agent.reel_plan(tried + [self.reel('mystery', days_ago=30)], 'pm')[0][0], 'mystery')
-        self.assertNotEqual(agent.reel_plan(tried + [self.reel('mystery', days_ago=0)], 'pm')[0][0], 'mystery')
+        tried = [self.reel(f, days_ago=20 + n) for f in agent.REEL_FORMATS if f != 'world' for n in range(agent.FAIR_GO)]
+        self.assertEqual(agent.reel_plan(tried + [self.reel('world', days_ago=30)], 'pm')[0][0], 'world')
+        self.assertNotEqual(agent.reel_plan(tried + [self.reel('world', days_ago=0)], 'pm')[0][0], 'world')
 
     def test_a_weak_side_gives_its_turns_away(self):
         h = self.typical() + [self.reel('coming', v) for v in (100, 110, 120)] + [self.reel('footage', days_ago=0)]
