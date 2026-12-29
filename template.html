@@ -1722,9 +1722,9 @@
   const pageLink = () => (/^https?:$/.test(location.protocol) && !location.hostname.includes('claude') ? location.origin + location.pathname : SITE);
   const labelled = (link, ref) => `${link}${link.includes('?') ? '&' : '?'}ref=${ref}`; /* so the visit counter can tell a shared link from a typed-in address (pages/hit.js) */
   let lastMap = null, lastDay = null;
-  function wrapText(c, text, width) {
+  function wrapText(c, text, width) {  /* a figure and its unit stay on one line: '1,320 MW', never '1,320' then 'MW' */
     const lines = []; let cur = '';
-    text.split(' ').forEach((w) => { const trial = cur ? `${cur} ${w}` : w; if (c.measureText(trial).width <= width) cur = trial; else { lines.push(cur); cur = w; } });
+    String(text).replace(/(\d) (?=(?:[kMGT]Wh?|million|billion)\b)/g, '$1\u00a0').split(' ').forEach((w) => { const trial = cur ? `${cur} ${w}` : w; if (c.measureText(trial).width <= width) cur = trial; else { lines.push(cur); cur = w; } });
     return [...lines, cur];
   }
   /* one layout for every slide: a headline, then whichever of bar, chart and rows that slide has */
@@ -2003,9 +2003,12 @@
         });
       }
       if (s.you) { const [x, y] = P(s.you); youMarker(c, x, y); }
-      const size = fitSize(c, s.big, 540, 300, [270, 240, 210, 180], 800, DISPLAY);
-      setFont(c, size, 800, DISPLAY); c.fillStyle = accent(s); c.shadowColor = accent(s); c.shadowBlur = DK.blur; c.fillText(s.big, M - 6, 330 + size * .92); c.shadowBlur = 0;
-      let y = textLines(c, s.sub, M, 330 + size * .92 + 84, 430, 54, 700, DISPLAY, DK.ink, 1.12, 5) + 34;
+      /* the big figure stays left of the map: it shrinks, and wraps onto a second line if it must ("455,000 homes" ran off the card at one size) */
+      let size = 0, bigLines = [];
+      if (s.big) for (size of [270, 240, 210, 180, 150, 130, 110, 90]) { setFont(c, size, 800, DISPLAY); bigLines = wrapText(c, s.big, 540); if (bigLines.length * size * 1.02 <= 320 && bigLines.every((l) => c.measureText(l).width <= 560)) break; }
+      if (s.big) { c.fillStyle = accent(s); c.shadowColor = accent(s); c.shadowBlur = DK.blur; bigLines.forEach((l, i) => c.fillText(l, M - 6, 330 + size * .92 + i * size * 1.02)); c.shadowBlur = 0; }
+      const bigEnd = 330 + size * .92 + Math.max(bigLines.length - 1, 0) * size * 1.02;  /* a post with no figure to lead with (a battery site) starts with its words */
+      let y = textLines(c, s.sub, M, s.big ? bigEnd + 84 : 420, 430, 54, 700, DISPLAY, DK.ink, 1.12, s.big ? 5 : 8) + 34;  /* with no figure above, the sentence carries it and gets more lines */
       if (s.listTitle) { setFont(c, 30, 700, BODY); c.fillStyle = DK.muted; c.fillText(s.listTitle, M, y); y += 58; }
       y = colourList(c, s.list || [], M, y, 400, 36, 56);
       if (s.note && y < 1380) y = textLines(c, s.note, M, y + 20, 400, 32, 500, BODY, DK.muted, 1.25, 3);

@@ -114,6 +114,17 @@ class FormatsAndLooks(Browser, unittest.TestCase):
         self.assertGreater(sunrise, .6)
         self.assertAlmostEqual(again, dark, delta=.01, msg='a bright post leaves the house palette as it found it')
 
+    def test_site_posts_draw_with_or_without_a_big_figure(self):  # Max, 29 Dec: "Up to 443 MW" made no sense; a battery site leads with words
+        import extras, random
+        kinds = ['Wind Offshore', 'Wind Onshore', 'Solar Photovoltaics', 'Battery']
+        for tech in ('Wind Onshore', 'Battery'):
+            now = next(NOW + dt.timedelta(days=k) for k in range(366) if random.Random(f"{(NOW + dt.timedelta(days=k)).date()}big").choice(kinds) == tech)
+            key = f"site-{tech.split()[-1].lower()}"
+            self.page.evaluate('(x) => WMESocial.addExtras(x)', [{'id': key, 'cat': 'new', 'spec': extras.biggest(now)[0]['spec']}])
+            for fmt in ('feed', 'story'):
+                self.assertTrue(self.page.evaluate('([a, b]) => WMESocial.image(a, b, null)', [key, fmt]).startswith('data:image'))
+        self.assertEqual(self.errors, [])
+
     def test_fuel_map_says_why_and_never_paints_gas_green(self):  # Max, 15 Dec: 75% gas in green, 0% in red, and no reason given
         try:
             for fuel, top_red in (('gas', True), ('renewables', False)):
