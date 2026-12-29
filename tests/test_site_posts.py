@@ -50,25 +50,31 @@ class Biggest(unittest.TestCase):
         self.assertIn('539 MW', x['caption'])
         self.assertEqual(x['spec']['eyebrow'], "BRITAIN'S BIGGEST ONSHORE WIND FARM")
 
-    def test_the_big_figure_is_homes_for_a_year_never_bare_megawatts(self):
+    def test_it_says_what_the_site_makes_in_a_year_then_what_that_means(self):  # Max, 29 Dec: "it can make x over a year", then "which is equivalent to xyz"
         for tech in TECHS:
             spec = biggest_of(tech)['spec']
-            shown = f"{spec.get('big', '')} {spec['sub']}"
-            with self.subTest(tech=tech, shown=shown):
-                self.assertNotRegex(shown, r'\b[MG]W\b')
+            with self.subTest(tech=tech, sub=spec['sub']):
+                self.assertNotIn('big', spec, 'one sentence, no figure above it to lean on')
+                self.assertNotRegex(spec['sub'], r'\b[MG]Wh?\b')
                 if tech != 'Battery':
-                    self.assertRegex(spec['big'], r'^[\d.,]+( million)? homes$')
-                    self.assertTrue(spec['sub'].startswith('could be powered for a year by '))
+                    self.assertRegex(spec['sub'], r' can make about [\d.,]+ (billion |million )?units of electricity a year, as much as [\d.,]+( million)? homes use\.$')
+
+    def test_a_year_of_units_matches_the_homes(self):  # 2,500 units a home, as the site says
+        self.assertEqual(extras.yearly_units(539, 'Wind Onshore'), '1.1 billion units')
+        self.assertEqual(extras.homes(539, 'Wind Onshore'), '455,000')
+        self.assertEqual(extras.yearly_units(373, 'Solar Photovoltaics'), '330 million units')
+        self.assertIsNone(extras.yearly_units(500, 'Battery'), 'a battery stores power; it makes none')
 
     def test_the_caption_says_what_the_megawatts_are(self):
         for tech in TECHS:
             caption = biggest_of(tech)['caption']
             with self.subTest(tech=tech):
-                self.assertRegex(caption, r'(At full power, it can make up to [\d,]+ MW|up to [\d,]+ MW at a time)')
+                self.assertRegex(caption, r'(At full power, it makes up to [\d,]+ MW\.|up to [\d,]+ MW at a time\.)$')
 
-    def test_new_sites_lead_with_homes_too(self):
+    def test_new_sites_say_it_the_same_way(self):
         for x in extras.new_sites(extras.repd_rows(), []):
-            self.assertNotRegex(f"{x['spec'].get('big', '')} {x['spec']['sub']}", r'\b[MG]W\b')
+            self.assertNotIn('big', x['spec'])
+            self.assertNotRegex(x['spec']['sub'], r'\b[MG]Wh?\b')
 
 
 class SitePhotos(unittest.TestCase):

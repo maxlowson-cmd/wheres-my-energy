@@ -186,6 +186,19 @@ def homes(mw, tech):
     return f'{n / 1e6:.1f}'.removesuffix('.0') + ' million' if n >= 1e6 else f'{round(n, -3):,.0f}' if n >= 10000 else f'{round(n, -2):,.0f}'
 
 
+def yearly_units(mw, tech):
+    """What a site of this size makes over a year, in the units on an electricity bill (kWh), from the same load factors as homes()."""
+    lf = FACTS['homes']['load_factors'].get(tech)
+    if not lf:
+        return None
+    kwh = mw * 8760 * lf * 1000
+    for size, word in ((1e9, 'billion'), (1e6, 'million')):
+        if kwh >= size:
+            v = kwh / size
+            return (f'{v:.1f}'.removesuffix('.0') if v < 10 else f'{round(v, -1 if v >= 100 else 0):,.0f}') + f' {word} units'
+    return f'{round(kwh, -3):,.0f} units'
+
+
 def repd_rows():
     rows = []
     for r in csv.DictReader(open(HERE / 'data' / 'repd.csv', encoding='latin-1')):
@@ -241,13 +254,13 @@ def new_sites(rows, posted):
             continue
         kind, fuel = {'Solar Photovoltaics': ('solar farm', 'solar'), 'Wind Onshore': ('wind farm', 'wind'), 'Wind Offshore': ('offshore wind farm', 'wind'), 'Battery': ('battery site', 'hydro')}[r['Technology Type']]
         place = (r.get('County') or r.get('Region') or '').strip()
-        n = homes(mw, r['Technology Type'])
+        n, units = homes(mw, r['Technology Type']), yearly_units(mw, r['Technology Type'])
         words = f"{name}, a new {kind}{' in ' + place if place else ''}, started operating in {when:%B %Y}." + (
-            f" Over a year, it makes enough electricity for around {n} homes. At full power, it can make up to {round(mw)} MW." if n else
+            f" It can make about {units} of electricity a year, as much as {n} homes use. At full power, it makes up to {round(mw)} MW." if n else
             f" It stores spare power and sends it back when Britain needs it, up to {round(mw)} MW at a time.")
-        return [{'id': 'new-site', 'type': 'new-site', 'cat': 'new', 'subjects': [f'site:{core.lower()}', f'tech:{fuel}'], 'art': 'map', 'limit': 60, 'novelty': .8, 'shows': words, 'caption': words, 'alt': words,
+        return [{'id': 'new-site', 'type': 'new-site', 'cat': 'new', 'subjects': [f'site:{core.lower()}', f'tech:{fuel}'], 'art': 'map', 'limit': 130, 'novelty': .8, 'shows': words, 'caption': words, 'alt': words,
                  **({'source': f'government planning database (REPD); {HOMES_SOURCE}'} if n else {}),
-                 'spec': {'art': 'map', 'glow': None, 'fuelGlow': fuel, 'eyebrow': 'NEW ON THE GRID', **({'big': f'{n} homes', 'sub': f'could be powered for a year by {name}, a new {kind}.'} if n else {'sub': f'{name} is a new battery site, now running.'}), 'photoTags': PHOTO_TAGS[r['Technology Type']], 'list': [], 'spot': to_xy(lat, lon), 'spotFuel': fuel, 'spotLabel': name, 'foot': [f'Started operating {when:%B %Y}.']}}]
+                 'spec': {'art': 'map', 'glow': None, 'fuelGlow': fuel, 'eyebrow': 'NEW ON THE GRID', 'sub': f'{name}, a new {kind}, can make about {units} of electricity a year, as much as {n} homes use.' if n else f'{name} is a new battery site, now running.', 'photoTags': PHOTO_TAGS[r['Technology Type']], 'list': [], 'spot': to_xy(lat, lon), 'spotFuel': fuel, 'spotLabel': name, 'foot': [f'Started operating {when:%B %Y}.']}}]
     return []
 
 
@@ -363,8 +376,9 @@ def whole_sites(rows):
 
 def biggest(now):
     """Britain's biggest running site of one kind, a different kind on different days. Max, 29 Dec: "Up to 443 MW of power can
-    come from Viking Wind Farm" made no sense ("in how long?"), so the big figure is how many homes it could power for a year,
-    and the size in MW comes second, as what it makes at full power."""
+    come from Viking Wind Farm" made no sense ("in how long?"); it should say what the site can make over a year, then what
+    that's equivalent to. So one sentence, no figure above it: "Whitelee can make about 1.1 billion units of electricity a
+    year, as much as 455,000 homes use." Units are what a bill calls kWh; the size in MW goes in the caption."""
     tech = random.Random(f'{now.date()}big').choice(['Wind Offshore', 'Wind Onshore', 'Solar Photovoltaics', 'Battery'])
     rows = [(mw, r) for s, mw, r in repd_all() if s == 'Operational' and r.get('Technology Type') == tech]
     if not rows:
@@ -376,16 +390,17 @@ def biggest(now):
     place = (r.get('County') or '').strip()
     where = '' if not place or place.lower() == 'offshore' else f' in {place}'
     if n:
-        words = f"Britain's biggest {kind} running today is {name}{where}. Over a year, it makes enough electricity for around {n} homes. At full power, it can make up to {round(mw):,} MW."
-        big, sub = f'{n} homes', f'could be powered for a year by {name}{where}.'
+        units = yearly_units(mw, tech)
+        sub = f'{name}{where} can make about {units} of electricity a year, as much as {n} homes use.'
+        words = f"Britain's biggest {kind} running today is {name}{where}. It can make about {units} of electricity a year, as much as {n} homes use. At full power, it makes up to {round(mw):,} MW."
     else:
+        sub = f'{name}{where} stores spare power and sends it back when Britain needs it.'
         words = f"Britain's biggest {kind} running today is {name}{where}. It stores spare power and sends it back when Britain needs it, up to {round(mw):,} MW at a time."
-        big, sub = None, f'{name}{where} stores spare power and sends it back when Britain needs it.'
     if not xy:
         return []
-    return [{'id': 'biggest', 'type': 'biggest', 'cat': 'new', 'art': 'map', 'limit': 60, 'novelty': .6, 'subjects': [f'site:{name.lower()}', 'biggest'], 'shows': words, 'caption': words, 'alt': words,
+    return [{'id': 'biggest', 'type': 'biggest', 'cat': 'new', 'art': 'map', 'limit': 130, 'novelty': .6, 'subjects': [f'site:{name.lower()}', 'biggest'], 'shows': words, 'caption': words, 'alt': words,
              'source': f'{REPD_SOURCE}' + (f'; {HOMES_SOURCE}' if n else ''),
-             'spec': {'art': 'map', 'glow': None, 'fuelGlow': fuel, 'eyebrow': f"BRITAIN'S BIGGEST {kind.upper()}", **({'big': big} if big else {}), 'sub': sub, 'list': [], 'spot': xy, 'spotFuel': fuel, 'spotLabel': name, 'photoTags': PHOTO_TAGS[tech], 'foot': ['Biggest operating site of its kind.']}}]
+             'spec': {'art': 'map', 'glow': None, 'fuelGlow': fuel, 'eyebrow': f"BRITAIN'S BIGGEST {kind.upper()}", 'sub': sub, 'list': [], 'spot': xy, 'spotFuel': fuel, 'spotLabel': name, 'photoTags': PHOTO_TAGS[tech], 'foot': ['Biggest operating site of its kind.']}}]
 
 
 def county(now):

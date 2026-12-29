@@ -2008,7 +2008,7 @@
       if (s.big) for (size of [270, 240, 210, 180, 150, 130, 110, 90]) { setFont(c, size, 800, DISPLAY); bigLines = wrapText(c, s.big, 540); if (bigLines.length * size * 1.02 <= 320 && bigLines.every((l) => c.measureText(l).width <= 560)) break; }
       if (s.big) { c.fillStyle = accent(s); c.shadowColor = accent(s); c.shadowBlur = DK.blur; bigLines.forEach((l, i) => c.fillText(l, M - 6, 330 + size * .92 + i * size * 1.02)); c.shadowBlur = 0; }
       const bigEnd = 330 + size * .92 + Math.max(bigLines.length - 1, 0) * size * 1.02;  /* a post with no figure to lead with (a battery site) starts with its words */
-      let y = textLines(c, s.sub, M, s.big ? bigEnd + 84 : 420, 430, 54, 700, DISPLAY, DK.ink, 1.12, 5) + 34;
+      let y = textLines(c, s.sub, M, s.big ? bigEnd + 84 : 420, 430, 54, 700, DISPLAY, DK.ink, 1.12, s.big ? 5 : 8) + 34;  /* with no figure above, the sentence carries it and gets more lines */
       if (s.listTitle) { setFont(c, 30, 700, BODY); c.fillStyle = DK.muted; c.fillText(s.listTitle, M, y); y += 58; }
       y = colourList(c, s.list || [], M, y, 400, 36, 56);
       if (s.note && y < 1380) y = textLines(c, s.note, M, y + 20, 400, 32, 500, BODY, DK.muted, 1.25, 3);
