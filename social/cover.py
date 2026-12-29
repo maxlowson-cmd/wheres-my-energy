@@ -135,3 +135,14 @@ def make(headline, background=None, colour='green', kicker='', seed=0, told=None
     out = io.BytesIO()
     img.save(out, 'JPEG', quality=90)
     return out.getvalue()
+
+
+
+def reel_story(cover):
+    """A Story for a trial Reel that has just gone to everyone: the Reel's own cover, full screen. Max, 29 Dec 2026: sharing one
+    to everyone posts no Story; he chose (card) one that goes out by itself, then "make it the cover photos you used
+    previously", not the framed card with a NEW REEL label first drafted. Instagram's API can't post the app's own Reel share
+    (it allows no stickers), so tapping it doesn't open the Reel. cover: the Reel's cover, JPEG bytes. Returns JPEG bytes."""
+    out = io.BytesIO()
+    fill(Image.open(io.BytesIO(cover))).save(out, 'JPEG', quality=92)
+    return out.getvalue()
