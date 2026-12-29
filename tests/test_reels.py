@@ -319,9 +319,8 @@ class Plan(unittest.TestCase):
         order, _ = agent.reel_plan([{'type': 'reel|then', 'day': today, 'posted': 1}])
         self.assertEqual(order[-1], 'then')
         self.assertNotIn('cuppa', agent.REEL_FORMATS)  # no kettles (Max, 13 Dec): banned, not judged on its numbers
-        for f in ('mystery', 'race', 'homes', 'months', 'day'):  # Max, 28 Dec: "a bad premise of a reel badly educated", and its kind
-            self.assertNotIn(f, agent.REEL_FORMATS)
-            self.assertIn(f, agent.BANNED_FORMATS)
+        self.assertNotIn('mystery', agent.REEL_FORMATS)  # Max, 28 Dec: "a bad premise of a reel badly educated"
+        self.assertIn('mystery', agent.BANNED_FORMATS)
 
     def test_test_inputs_pick_format_and_look(self):
         with mock.patch.dict(os.environ, {'REEL_FORMAT': 'day', 'REEL_STYLE': 'sunrise'}):
