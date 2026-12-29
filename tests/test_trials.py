@@ -83,6 +83,13 @@ class TrialReels(unittest.TestCase):
         self.assertNotIn('765', log)
         self.assertEqual(log.strip(), '2 trial reels checked')
 
+    def test_a_dry_run_shows_what_might_change_on_a_share_without_counts(self):  # Max, 29 Dec: a Story when he shares one
+        a = FakeAgent([reel('7001', 4321)])
+        a.on_profile = lambda: {'7001'}
+        _, log = run(a, dry=True)
+        self.assertIn('| listed True |', log)
+        self.assertNotIn('4321', log)
+
 
 if __name__ == '__main__':
     unittest.main()

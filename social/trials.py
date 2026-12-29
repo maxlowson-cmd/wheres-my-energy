@@ -34,6 +34,19 @@ def views(a, media_id):
     return got[0]['values'][0].get('value') if got and got[0].get('values') else None
 
 
+def share_signs(a, reels):
+    """What Instagram's API shows about each trial Reel that might change when Max taps Share to everyone. Max, 29 Dec 2026:
+    sharing one to everyone posts no Story, and he chose (card) a Story that goes out by itself when he does. The API has no
+    trial status, so first find what changes: whether the profile's media list has the Reel, and its is_shared_to_feed."""
+    listed = a.on_profile() if hasattr(a, 'on_profile') else None
+    out = []
+    for r in reels:
+        s, d = a.graph(f"/{r['media_id']}", fields='is_shared_to_feed,media_product_type')
+        d = d if s < 300 else {}
+        out.append({'id': r['media_id'], 'listed': None if listed is None else r['media_id'] in listed, 'feed': d.get('is_shared_to_feed'), 'kind': d.get('media_product_type')})
+    return out
+
+
 def check(a, history, now=None, dry=False):
     """Hand the relay every trial Reel past VIEWS; it Telegrams the ones it hasn't told Max about yet."""
     reels, over = trial_reels(history, now or time.time()), []
@@ -45,6 +58,10 @@ def check(a, history, now=None, dry=False):
         if s < 300 and (d or {}).get('permalink'):
             over.append({'id': r['media_id'], 'link': d['permalink'], 'title': a.short((r.get('caption') or 'Reel').split('\n')[0], 60), 'views': seen})
     print(len(reels), 'trial reels checked')
+    if dry:  # the test of what changes on a share: dates, titles and yes/no only, as the log is public
+        for r, x in zip(reels, share_signs(a, reels)):
+            when = time.strftime('%a %d %b %H:%M', time.gmtime((r.get('posted') or 0) / 1000))
+            print('trial', when, '|', a.short((r.get('caption') or 'Reel').split('\n')[0], 45), '| listed', x['listed'], '| feed', x['feed'], x['kind'])
     if over and not dry:
         a.relay('trial_views', reels=over, min=VIEWS)
     return over
