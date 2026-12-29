@@ -736,6 +736,13 @@ async function socialOp(request, env) {
     for (const r of fresh) await env.DB.prepare('DELETE FROM limits WHERE key = ?1 AND slot = 0').bind(`trial-${r.id}`).run();  // not told: the next run tries again
     return new Response('not sent', { status: 502 });
   }
+  if (b.op === 'trial_story') {  // Max, 29 Dec 2026 (card): a Story by itself when a trial Reel goes to everyone (social/trials.py)
+    const id = String(b.id || '');
+    if (!/^\d{6,30}$/.test(id)) return new Response('bad id', { status: 400 });
+    if (b.undo) { await env.DB.prepare('DELETE FROM limits WHERE key = ?1 AND slot = 0').bind(`trial-story-${id}`).run(); return ok({ undone: true }); }  // the Story failed: the next run tries again
+    // slot 0 never comes round again, so the mark lasts: each Reel gets one Story
+    return ok({ first: !!(await env.DB.prepare('INSERT INTO limits (key, slot, n) VALUES (?1, 0, 1) ON CONFLICT (key, slot) DO NOTHING RETURNING n').bind(`trial-story-${id}`).first()) });
+  }
   if (b.op === 'spend') {  // what one Claude request cost, in millionths of a dollar, added to today's total for that kind of work
     const micros = Math.round(Number(b.micros));
     if (!SPEND_KINDS.includes(b.kind) || !(micros > 0 && micros < 1e8)) return new Response('bad spend', { status: 400 });

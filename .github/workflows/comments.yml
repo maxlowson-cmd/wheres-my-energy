@@ -39,7 +39,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install playwright==1.48.0  # the agent module imports playwright; no browser is needed here
+      - run: pip install playwright==1.48.0 pillow  # the agent module imports playwright; no browser is needed here. Pillow draws a shared trial Reel's Story
       - id: run
         continue-on-error: true  # a fault Telegrams one line instead of a GitHub failure email
         run: python social/comments.py
