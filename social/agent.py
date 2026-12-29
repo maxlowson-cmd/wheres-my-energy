@@ -721,7 +721,7 @@ def reel_noon(day):
 
 # at midday the day is half forecast, so the midday Reel leads with formats that don't lean on today's whole day
 NOON_FORMATS = ('news', 'clock', 'then', 'world', 'months', 'trend', 'journey')
-REEL_FORMATS = ('news', 'area', 'homes', 'journey', 'price', 'guess', 'race', 'fight', 'then', 'day', 'two', 'world', 'clock', 'months', 'trend', 'mystery')  # map and no-map formats alternate, so the feed doesn't look the same twice. Max, 20 Dec: a format retires on its numbers once it has had a fair go (weak_formats), not after one Reel
+REEL_FORMATS = ('news', 'area', 'homes', 'journey', 'price', 'guess', 'race', 'fight', 'then', 'day', 'two', 'world', 'clock', 'months', 'trend')  # map and no-map formats alternate, so the feed doesn't look the same twice. Max, 20 Dec: a format retires on its numbers once it has had a fair go (weak_formats), not after one Reel
 REEL_STYLES = ('dark', 'light', 'sunrise', 'midnight', 'paper')  # the share pictures' three looks plus two Reel-only ones (neon navy, newspaper); they take turns too
 MUSIC = pathlib.Path(__file__).resolve().parent / 'music'  # royalty-free tracks the owner chose (Pixabay licence: social use, no credit needed)
 
@@ -759,7 +759,10 @@ def pick_track(history):
     return tracks[used % len(tracks)]  # take turns, so the same track never plays twice in a row
 
 
-BANNED_FORMATS = ('cuppa',)  # Max's rule, not the numbers: no kettles (13 Dec). A test run can still draw it
+BANNED_FORMATS = ('cuppa', 'mystery')  # Max's rules, not the numbers. A test run can still draw them.
+# cuppa: no kettles (13 Dec). mystery, 28 Dec, on its first ever run: "I could tell from the off what it was going to be, a fossil
+# fuel, then all the time in between it was just pointless facts. It's a bad premise of a reel badly educated." Max kept race,
+# homes, months and day (29 Dec): they still get their fair go below.
 FAIR_GO = 3  # Max, 20 Dec: retire weak Reels, but a barely tested one gets a few goes first. A format is judged after this many
 SETTLED_DAYS = 3  # Trial Reels are tried on non-followers and pushed further (or not) within about 72 hours: judge views after that
 RECENT_REELS = 6  # a format posted in the last 6 Reels never goes first, so a format still on trial doesn't run twice in a row

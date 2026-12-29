@@ -384,9 +384,9 @@ class FairGo(unittest.TestCase):  # Max, 20 Dec: retire weak Reels, but barely t
         self.assertFalse(agent.weak_formats([self.reel('race', v) for v in (10, 20, 30)]))
 
     def test_untried_formats_go_first_but_never_twice_running(self):
-        tried = [self.reel(f, days_ago=20 + n) for f in agent.REEL_FORMATS if f != 'mystery' for n in range(agent.FAIR_GO)]
-        self.assertEqual(agent.reel_plan(tried + [self.reel('mystery', days_ago=30)], 'pm')[0][0], 'mystery')
-        self.assertNotEqual(agent.reel_plan(tried + [self.reel('mystery', days_ago=0)], 'pm')[0][0], 'mystery')
+        tried = [self.reel(f, days_ago=20 + n) for f in agent.REEL_FORMATS if f != 'world' for n in range(agent.FAIR_GO)]
+        self.assertEqual(agent.reel_plan(tried + [self.reel('world', days_ago=30)], 'pm')[0][0], 'world')
+        self.assertNotEqual(agent.reel_plan(tried + [self.reel('world', days_ago=0)], 'pm')[0][0], 'world')
 
     def test_a_weak_side_gives_its_turns_away(self):
         h = self.typical() + [self.reel('coming', v) for v in (100, 110, 120)] + [self.reel('footage', days_ago=0)]
