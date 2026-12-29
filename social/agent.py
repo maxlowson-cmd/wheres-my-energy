@@ -325,7 +325,7 @@ Truth rules, which matter more than being catchy:
 - The year-trend slide shows yearly averages. Always say they are yearly averages, never mix them with a "right now" figure for the same fuel, and explain the change only with the reason given in its "shows" text (it comes from published sources). Never compare a single day with another single day.
 - The figures are forecasts and estimates, so say "right now" or "around" rather than sounding exact to the kilowatt.
 
-Clarity, which matters as much as the truth rules: every sentence has to make sense the first time it is read, by someone who knows nothing about the energy grid. One idea per sentence. Say the plain thing rather than a figure of speech ("doing more of the work", "the timing is yours to play with"). The caption has to stand on its own, because many people read it without swiping, so don't answer a question it hasn't asked yet. If a guess is used, ask it in the caption first. Read each sentence back and rewrite any that needs reading twice.
+Clarity, which matters as much as the truth rules: every sentence has to make sense the first time it is read, by someone who knows nothing about the energy grid. One idea per sentence. Say the plain thing rather than a figure of speech ("doing more of the work", "the timing is yours to play with"). A figure in MW or GW means nothing to most people on its own ("Up to 443 MW of power", Max: "in how long?"), so in the same sentence say what it amounts to, such as how many homes it could power over a year, when the data gives that. The caption has to stand on its own, because many people read it without swiping, so don't answer a question it hasn't asked yet. If a guess is used, ask it in the caption first. Read each sentence back and rewrite any that needs reading twice.
 
 Shape, which matters as much as clarity: every post is one of two shapes, and never half of each. Choose one and put it in "shape".
 - "story": one thread from start to finish, and the reader should never feel the subject change. Write the thread in "story" as one sentence. Each slide answers the question the one before it raised, and says how it connects: if the post moves from how many batteries Britain has to the price of power, a line must say that batteries can charge when power is cheap and sell it back when it's dear. Leave out any slide or fact that doesn't serve the thread, however interesting it is. Two slides that connect beat five that don't. A household tip, such as when to run the washing, only belongs if the thread leads to it.
@@ -426,7 +426,7 @@ You only see the words. Each slide sits beside a chart or map that carries the r
 
 Some slides start with a big figure shown in large type, written in square brackets; the words underneath are read straight after it. Some slides have a small header label, shown in round brackets; it is only a label. Flag a slide whose words only make sense if read on from that header (for example a header "THIS DAY IN 2018" then "36% of our grid power came from gas", which leaves the year to the header). Flag a slide that repeats the big figure or that reads as notes or labels rather than sentences, such as "All of Britain: gas around 57% now. 12-month average: 25%."
 
-Quote the exact words and say in a few words what is unclear. Don't flag tone, style, length or the figures themselves. Units such as MW or grams of CO2 are fine when the post gives a sense of scale or comparison. Flag only what would really trip someone up, and list at most the two worst. A post doesn't have to explain every term: never ask for more explanation of a single fact, such as why a time is cleaner or what CO2 is. Different figures can come from different sources, so don't flag those. If everything is clear first time, return an empty list."""
+Quote the exact words and say in a few words what is unclear. Don't flag tone, style, length or the figures themselves. Units such as MW or grams of CO2 are fine when the same slide or sentence gives a sense of scale or comparison. The first slide is also shown on its own, as the cover and the day's Story, so flag a figure there that only makes sense with the caption, such as "Up to 443 MW" with nothing to say what that amounts to. Flag only what would really trip someone up, and list at most the two worst. A post doesn't have to explain every term: never ask for more explanation of a single fact, such as why a time is cleaner or what CO2 is. Different figures can come from different sources, so don't flag those. If everything is clear first time, return an empty list."""
 EDITOR_SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': ['unclear'], 'properties': {'unclear': {'type': 'array', 'items': {'type': 'string'}}}}
 
 
@@ -495,8 +495,26 @@ def cover_subject(pick, spec):
         return next((v for pattern, v in FACT_SUBJECTS if re.search(pattern, spec.get('text', ''), re.I)), (None, []))
     if pick['id'] in ('new-site', 'biggest', 'county'):
         fuel = str(spec.get('spotFuel') or spec.get('fuelGlow') or '')
+        if spec.get('photoTags'):  # the site's own kind: an onshore wind farm never gets a photo of one at sea
+            return ('wind' if fuel == 'wind' else 'solar' if fuel == 'solar' else None), list(spec['photoTags'])
         return ('wind', ['offshore', 'onshore']) if fuel == 'wind' else ('solar', ['solar']) if fuel == 'solar' else (None, ['battery'])
     return SUBJECTS.get(pick['id'], ('pylons', ['pylons']))
+
+
+def named_site(pick, spec):
+    """The one site a post is about (Britain's biggest, a new site), or ''."""
+    return str(spec.get('spotLabel') or '') if pick.get('id') in ('biggest', 'new-site') else ''
+
+
+def of_site(photo, site):
+    """True if the photo shows that very site. Max, 13 Dec: real place photos first, and a stand-in is labelled, so it never
+    passes for the real site (28 Dec: a Story about Viking in Shetland showed Crook Hill in the Pennines)."""
+    core = ' '.join(re.sub(r'\b(energy|storage|battery|bess|park|farm|offshore)\b', ' ', extras.farm_key(site)).split())
+    return bool(core) and bool(re.search(rf'\b{re.escape(core)}\b', f"{photo.get('place', '')} {photo.get('title', '')}".lower()))
+
+
+def photo_credit(photo, site=''):
+    return ('Typical scene. ' if site and not of_site(photo, site) else '') + f"Photo: {photo['place']}. {photo['artist']}, {photo['license']}"
 
 
 def data_cover(pick, spec, sheet):
@@ -540,8 +558,9 @@ def choose_cover(pick, spec, sheet, history, is_hook, explainer, seed, explain_t
     fresher = [p for p in photos if f"photo:{p['file']}" not in past[:PHOTO_GAP]] or photos
     if explainer:  # how-it-works posts aren't about one fuel, so any photo not used lately will do
         fresher = [p for p in fresher if f"photo:{p['file']}" not in past[:PHOTO_GAP]] or [p for p in PHOTOS if f"photo:{p['file']}" not in past[:PHOTO_GAP]]
+    site = named_site(pick, spec)
     if fresher:
-        named = [p for p in fresher if p['place'].split(',')[0] in str(spec.get('text', ''))]
+        named = [p for p in PHOTOS if of_site(p, site)] if site else [p for p in fresher if p['place'].split(',')[0] in str(spec.get('text', ''))]
         options['photo'] = {'look': 'photo', 'chosen': rng.choice(named or fresher)}
     extra = None if is_hook or explainer else data_cover(pick, spec, sheet)
     if extra:
@@ -553,7 +572,7 @@ def choose_cover(pick, spec, sheet, history, is_hook, explainer, seed, explain_t
         p = cover.pop('chosen')
         raw = (pathlib.Path(__file__).resolve().parent / 'photos' / p['file']).read_bytes()
         cover['photo'] = 'data:image/jpeg;base64,' + base64.b64encode(raw).decode()
-        cover['credit'] = f"Photo: {p['place']}. {p['artist']}, {p['license']}"
+        cover['credit'] = photo_credit(p, site)
         credit = f"{cover['credit']}, cropped. All photo credits: wheresmyenergyfrom.co.uk/credits"
         label = f"photo:{p['file']}"
     elif name == 'poster':
@@ -604,10 +623,11 @@ def choose_story(pick, spec, cover, cover_label, lead_part, words, eyebrow, hist
     shown = [part.split(':', 1)[1] for row in newest for part in row['type'].split('|') if part.startswith(('cover:', 'story:'))]
     scene, tags = cover_subject(pick, spec)
     if look == 'photo':
-        pool = [p for p in PHOTOS if p['tag'] in tags and f"photo:{p['file']}" not in shown[:PHOTO_GAP]] or [p for p in PHOTOS if f"photo:{p['file']}" not in shown[:PHOTO_GAP]] or PHOTOS
+        site = named_site(pick, spec)
+        pool = ([p for p in PHOTOS if of_site(p, site)] if site else []) or [p for p in PHOTOS if p['tag'] in tags and f"photo:{p['file']}" not in shown[:PHOTO_GAP]] or [p for p in PHOTOS if f"photo:{p['file']}" not in shown[:PHOTO_GAP]] or PHOTOS
         p = rng.choice(pool)
         raw = (pathlib.Path(__file__).resolve().parent / 'photos' / p['file']).read_bytes()
-        art = {'look': 'photo', 'photo': 'data:image/jpeg;base64,' + base64.b64encode(raw).decode(), 'credit': f"Photo: {p['place']}. {p['artist']}, {p['license']}"}
+        art = {'look': 'photo', 'photo': 'data:image/jpeg;base64,' + base64.b64encode(raw).decode(), 'credit': photo_credit(p, site)}
         return 'cover', {'cover': {**art, **text}, 'full': True}, f"photo:{p['file']}"
     if look == 'scene':
         spare = ['hills', 'roof', 'kettle']  # drawings that don't name a fuel, for posts whose own drawing is a night one

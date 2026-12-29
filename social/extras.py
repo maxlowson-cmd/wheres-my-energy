@@ -241,13 +241,13 @@ def new_sites(rows, posted):
             continue
         kind, fuel = {'Solar Photovoltaics': ('solar farm', 'solar'), 'Wind Onshore': ('wind farm', 'wind'), 'Wind Offshore': ('offshore wind farm', 'wind'), 'Battery': ('battery site', 'hydro')}[r['Technology Type']]
         place = (r.get('County') or r.get('Region') or '').strip()
-        words = f"{name}, a new {kind}{' in ' + place if place else ''}, started operating in {when:%B %Y}. It can make up to {round(mw)} MW of power."
         n = homes(mw, r['Technology Type'])
-        if n:
-            words += f" Over a year, that's enough electricity for around {n} homes."
+        words = f"{name}, a new {kind}{' in ' + place if place else ''}, started operating in {when:%B %Y}." + (
+            f" Over a year, it makes enough electricity for around {n} homes. At full power, it can make up to {round(mw)} MW." if n else
+            f" It stores spare power and sends it back when Britain needs it, up to {round(mw)} MW at a time.")
         return [{'id': 'new-site', 'type': 'new-site', 'cat': 'new', 'subjects': [f'site:{core.lower()}', f'tech:{fuel}'], 'art': 'map', 'limit': 60, 'novelty': .8, 'shows': words, 'caption': words, 'alt': words,
                  **({'source': f'government planning database (REPD); {HOMES_SOURCE}'} if n else {}),
-                 'spec': {'art': 'map', 'glow': None, 'fuelGlow': fuel, 'eyebrow': 'NEW ON THE GRID', 'big': f'Up to {round(mw)} MW', 'sub': f'New {kind} now running: {name}.', 'list': [], 'spot': to_xy(lat, lon), 'spotFuel': fuel, 'spotLabel': name, 'foot': [f'Started operating {when:%B %Y}.']}}]
+                 'spec': {'art': 'map', 'glow': None, 'fuelGlow': fuel, 'eyebrow': 'NEW ON THE GRID', **({'big': f'{n} homes', 'sub': f'could be powered for a year by {name}, a new {kind}.'} if n else {'sub': f'{name} is a new battery site, now running.'}), 'photoTags': PHOTO_TAGS[r['Technology Type']], 'list': [], 'spot': to_xy(lat, lon), 'spotFuel': fuel, 'spotLabel': name, 'foot': [f'Started operating {when:%B %Y}.']}}]
     return []
 
 
@@ -293,6 +293,7 @@ def savings(now):
 
 KIND = {'Solar Photovoltaics': ('solar farm', 'solar'), 'Wind Onshore': ('wind farm', 'wind'), 'Wind Offshore': ('offshore wind farm', 'wind'), 'Battery': ('battery site', 'hydro')}
 REPD_SOURCE = 'government Renewable Energy Planning Database (REPD)'
+PHOTO_TAGS = {'Solar Photovoltaics': ['solar'], 'Wind Onshore': ['onshore'], 'Wind Offshore': ['offshore'], 'Battery': ['battery']}  # photo library tags for each kind of site
 
 
 def repd_all():
@@ -342,23 +343,49 @@ def building_now(now):
              'source': f'{REPD_SOURCE}, sites under construction; {HOMES_SOURCE}', 'shows': caption, 'caption': caption, 'alt': caption, 'spec': {'art': 'pages'}}]
 
 
+def farm_key(name):
+    """A site's name without its phase or extension words, so 'Whitelee Windfarm Extension Phase 1' counts as part of Whitelee.
+    Numbers stay: Hornsea 1 and Hornsea 2 are two wind farms."""
+    n = re.sub(r'\s*\(.*?\)', '', name.lower())
+    n = re.sub(r'\b(extension(?:\s+[0-9ivx]+\b)?|ext\b|phase\s*[0-9ivx]+[a-z]?\b|wind\s*farm|windfarm|solar\s*(?:farm|park|project)|project)', ' ', n)
+    return ' '.join(n.split())
+
+
+def whole_sites(rows):
+    """Running sites with their extensions added in: the planning database lists each phase on its own row, which made
+    Viking (443 MW) look bigger than Whitelee (539 MW with its two extensions) on 28 Dec. Same name in the same county only.
+    Returns (total MW, the site's biggest row)."""
+    by = collections.defaultdict(list)
+    for mw, r in rows:
+        by[(farm_key(site_name(r)), (r.get('County') or '').strip().lower())].append((mw, r))
+    return [(sum(mw for mw, _ in group), max(group, key=lambda x: x[0])[1]) for group in by.values()]
+
+
 def biggest(now):
-    """Britain's biggest running site of one kind, a different kind on different days."""
+    """Britain's biggest running site of one kind, a different kind on different days. Max, 29 Dec: "Up to 443 MW of power can
+    come from Viking Wind Farm" made no sense ("in how long?"), so the big figure is how many homes it could power for a year,
+    and the size in MW comes second, as what it makes at full power."""
     tech = random.Random(f'{now.date()}big').choice(['Wind Offshore', 'Wind Onshore', 'Solar Photovoltaics', 'Battery'])
     rows = [(mw, r) for s, mw, r in repd_all() if s == 'Operational' and r.get('Technology Type') == tech]
     if not rows:
         return []
-    mw, r = max(rows, key=lambda x: x[0])
+    mw, r = max(whole_sites(rows), key=lambda x: x[0])
     kind, fuel = KIND[tech]
+    kind = 'onshore wind farm' if tech == 'Wind Onshore' else kind  # the biggest wind farms of all are at sea
     name, xy, n = site_name(r), spot(r), homes(mw, tech)
     place = (r.get('County') or '').strip()
     where = '' if not place or place.lower() == 'offshore' else f' in {place}'
-    words = f"Britain's biggest {kind} running today is {name}{where}. It can {'deliver' if tech == 'Battery' else 'make'} up to {round(mw):,} MW." + (f" Over a year, that's enough electricity for around {n} homes." if n else ' It stores power when there is plenty and gives it back when it is needed.')
+    if n:
+        words = f"Britain's biggest {kind} running today is {name}{where}. Over a year, it makes enough electricity for around {n} homes. At full power, it can make up to {round(mw):,} MW."
+        big, sub = f'{n} homes', f'could be powered for a year by {name}{where}.'
+    else:
+        words = f"Britain's biggest {kind} running today is {name}{where}. It stores spare power and sends it back when Britain needs it, up to {round(mw):,} MW at a time."
+        big, sub = None, f'{name}{where} stores spare power and sends it back when Britain needs it.'
     if not xy:
         return []
     return [{'id': 'biggest', 'type': 'biggest', 'cat': 'new', 'art': 'map', 'limit': 60, 'novelty': .6, 'subjects': [f'site:{name.lower()}', 'biggest'], 'shows': words, 'caption': words, 'alt': words,
              'source': f'{REPD_SOURCE}' + (f'; {HOMES_SOURCE}' if n else ''),
-             'spec': {'art': 'map', 'glow': None, 'fuelGlow': fuel, 'eyebrow': f"BRITAIN'S BIGGEST {kind.upper()}", 'big': f'Up to {round(mw):,} MW', 'sub': f'{name}{where}.', 'list': [], 'spot': xy, 'spotFuel': fuel, 'spotLabel': name, 'foot': ['Biggest operating site of its kind.']}}]
+             'spec': {'art': 'map', 'glow': None, 'fuelGlow': fuel, 'eyebrow': f"BRITAIN'S BIGGEST {kind.upper()}", **({'big': big} if big else {}), 'sub': sub, 'list': [], 'spot': xy, 'spotFuel': fuel, 'spotLabel': name, 'photoTags': PHOTO_TAGS[tech], 'foot': ['Biggest operating site of its kind.']}}]
 
 
 def county(now):
