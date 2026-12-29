@@ -8,7 +8,8 @@ window.WMECovers = (() => {
   const disc = (c, col, x, y, r) => { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
   const poly = (c, col, pts) => { c.fillStyle = col; c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fill(); };
   const font = (c, size, wt = 800, fam = DISP) => { c.font = `${wt} ${size}px ${fam}`; };
-  function wrap(c, t, mw) { const out = []; let l = ''; for (const w of String(t).split(' ')) { const n = l ? `${l} ${w}` : w; if (c.measureText(n.replace(/\*\*/g, '')).width > mw && l) { out.push(l); l = w; } else l = n; } if (l) out.push(l); return out; }
+  const glue = (t) => String(t).replace(/(\d) (?=(?:[kMGT]Wh?|million|billion)\b)/g, '$1\u00a0');  /* a figure and its unit stay on one line: '1,320 MW', never '1,320' then 'MW' */
+  function wrap(c, t, mw) { const out = []; let l = ''; for (const w of glue(t).split(' ')) { const n = l ? `${l} ${w}` : w; if (c.measureText(n.replace(/\*\*/g, '')).width > mw && l) { out.push(l); l = w; } else l = n; } if (l) out.push(l); return out; }
   function grain(c) { const r = rng(9); for (let i = 0; i < 26000; i++) { c.fillStyle = r() < .5 ? 'rgba(255,255,255,.035)' : 'rgba(0,0,0,.035)'; c.fillRect(r() * W, r() * H, 2, 2); } }
   function cloud(c, x, y, k, col) { c.fillStyle = col; [[0, 0, 70], [80, -22, 88], [175, 0, 70], [-70, 14, 44], [250, 14, 44]].forEach(([a, b, r]) => { c.beginPath(); c.arc(x + a * k, y + b * k, r * k, 0, 7); c.fill(); }); c.beginPath(); c.roundRect(x - 110 * k, y, 470 * k, 60 * k, 30 * k); c.fill(); }
   function turbine(c, x, y, h, a, col) { const bw = h * .02; c.fillStyle = col; c.beginPath(); c.moveTo(x - bw, y); c.lineTo(x - bw * .45, y - h); c.lineTo(x + bw * .45, y - h); c.lineTo(x + bw, y); c.fill(); for (let i = 0; i < 3; i++) { c.save(); c.translate(x, y - h); c.rotate(a + i * 2.094); c.beginPath(); c.moveTo(-h * .018, 0); c.quadraticCurveTo(-h * .03, -h * .2, 0, -h * .56); c.quadraticCurveTo(h * .012, -h * .2, h * .018, 0); c.fill(); c.restore(); } disc(c, col, x, y - h, h * .03); }
@@ -122,7 +123,7 @@ window.WMECovers = (() => {
   const storyLooks = {
     async photo(c, s) {
       const im = new Image(); im.src = s.photo; await im.decode();
-      const k = Math.max(W / im.width, SH / im.height), w = im.width * k, h = im.height * k; c.drawImage(im, (W - w) / 2, (SH - h) / 2, w, h);
+      const k = Math.max(W / im.width, SH / im.height), w = im.width * k, h = im.height * k; c.drawImage(im, (W - w) * (s.fx ?? .5), (SH - h) / 2, w, h);  /* fx: where the subject sits across the photo, set by eye in photos.json */
       c.fillStyle = lin(c, 0, 1100, [[0, 'rgba(6,20,30,.82)'], [.6, 'rgba(6,20,30,.5)'], [1, 'rgba(6,20,30,0)']]); c.fillRect(0, 0, W, 1100);
       c.fillStyle = lin(c, 1300, SH, [[0, 'rgba(6,20,30,0)'], [1, 'rgba(6,20,30,.6)']]); c.fillRect(0, 1300, W, SH - 1300);
       storyPill(c, s.eyebrow, '#14231f', '#ffffffe6'); storyWords(c, s, '#fff', 620);

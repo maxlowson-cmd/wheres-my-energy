@@ -1722,9 +1722,9 @@
   const pageLink = () => (/^https?:$/.test(location.protocol) && !location.hostname.includes('claude') ? location.origin + location.pathname : SITE);
   const labelled = (link, ref) => `${link}${link.includes('?') ? '&' : '?'}ref=${ref}`; /* so the visit counter can tell a shared link from a typed-in address (pages/hit.js) */
   let lastMap = null, lastDay = null;
-  function wrapText(c, text, width) {
+  function wrapText(c, text, width) {  /* a figure and its unit stay on one line: '1,320 MW', never '1,320' then 'MW' */
     const lines = []; let cur = '';
-    text.split(' ').forEach((w) => { const trial = cur ? `${cur} ${w}` : w; if (c.measureText(trial).width <= width) cur = trial; else { lines.push(cur); cur = w; } });
+    String(text).replace(/(\d) (?=(?:[kMGT]Wh?|million|billion)\b)/g, '$1\u00a0').split(' ').forEach((w) => { const trial = cur ? `${cur} ${w}` : w; if (c.measureText(trial).width <= width) cur = trial; else { lines.push(cur); cur = w; } });
     return [...lines, cur];
   }
   /* one layout for every slide: a headline, then whichever of bar, chart and rows that slide has */

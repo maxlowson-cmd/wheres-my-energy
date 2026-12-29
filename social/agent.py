@@ -325,7 +325,7 @@ Truth rules, which matter more than being catchy:
 - The year-trend slide shows yearly averages. Always say they are yearly averages, never mix them with a "right now" figure for the same fuel, and explain the change only with the reason given in its "shows" text (it comes from published sources). Never compare a single day with another single day.
 - The figures are forecasts and estimates, so say "right now" or "around" rather than sounding exact to the kilowatt.
 
-Clarity, which matters as much as the truth rules: every sentence has to make sense the first time it is read, by someone who knows nothing about the energy grid. One idea per sentence. Say the plain thing rather than a figure of speech ("doing more of the work", "the timing is yours to play with"). A figure in MW or GW means nothing to most people on its own ("Up to 443 MW of power", Max: "in how long?"). When the data gives them, say what the site can make over a year, then what that is equivalent to, in one sentence: "Whitelee can make about 1.1 billion units of electricity a year, as much as 455,000 homes use." The caption has to stand on its own, because many people read it without swiping, so don't answer a question it hasn't asked yet. If a guess is used, ask it in the caption first. Read each sentence back and rewrite any that needs reading twice.
+Clarity, which matters as much as the truth rules: every sentence has to make sense the first time it is read, by someone who knows nothing about the energy grid. One idea per sentence. Say the plain thing rather than a figure of speech ("doing more of the work", "the timing is yours to play with"). A figure in MW or GW on its own leaves people asking "in how long?" (Max, on "Up to 443 MW of power"). Keep the MW, because people know farms by it, and when the data gives them, say what the site can make over a year, then what that is equivalent to, in one sentence: "Whitelee in Strathclyde, a 539 MW wind farm, can make about 1,100 GWh of electricity a year, as much as 455,000 homes use." MW is how fast power is made, like mph, so never write MW "a year": a total over a year is in GWh. Never call GWh "units". The caption has to stand on its own, because many people read it without swiping, so don't answer a question it hasn't asked yet. If a guess is used, ask it in the caption first. Read each sentence back and rewrite any that needs reading twice.
 
 Shape, which matters as much as clarity: every post is one of two shapes, and never half of each. Choose one and put it in "shape".
 - "story": one thread from start to finish, and the reader should never feel the subject change. Write the thread in "story" as one sentence. Each slide answers the question the one before it raised, and says how it connects: if the post moves from how many batteries Britain has to the price of power, a line must say that batteries can charge when power is cheap and sell it back when it's dear. Leave out any slide or fact that doesn't serve the thread, however interesting it is. Two slides that connect beat five that don't. A household tip, such as when to run the washing, only belongs if the thread leads to it.
@@ -426,7 +426,7 @@ You only see the words. Each slide sits beside a chart or map that carries the r
 
 Some slides start with a big figure shown in large type, written in square brackets; the words underneath are read straight after it. Some slides have a small header label, shown in round brackets; it is only a label. Flag a slide whose words only make sense if read on from that header (for example a header "THIS DAY IN 2018" then "36% of our grid power came from gas", which leaves the year to the header). Flag a slide that repeats the big figure or that reads as notes or labels rather than sentences, such as "All of Britain: gas around 57% now. 12-month average: 25%."
 
-Quote the exact words and say in a few words what is unclear. Don't flag tone, style, length or the figures themselves. Units such as MW or grams of CO2 are fine when the same slide or sentence gives a sense of scale or comparison. The first slide is also shown on its own, as the cover and the day's Story, so flag a figure there that only makes sense with the caption, such as "Up to 443 MW" with nothing to say what that amounts to. Flag only what would really trip someone up, and list at most the two worst. A post doesn't have to explain every term: never ask for more explanation of a single fact, such as why a time is cleaner or what CO2 is. Different figures can come from different sources, so don't flag those. If everything is clear first time, return an empty list."""
+Quote the exact words and say in a few words what is unclear. Don't flag tone, style, length or the figures themselves. Units such as MW or grams of CO2 are fine when the same slide or sentence gives a sense of scale or comparison. The first slide is also shown on its own, as the cover and the day's Story, so flag a figure there that only makes sense with the caption, such as "Up to 443 MW" with nothing to say what that amounts to. Also flag MW or GW used as an amount over time, such as "539 MW a year": a total over time is in GWh. Flag only what would really trip someone up, and list at most the two worst. A post doesn't have to explain every term: never ask for more explanation of a single fact, such as why a time is cleaner or what CO2 is. Different figures can come from different sources, so don't flag those. If everything is clear first time, return an empty list."""
 EDITOR_SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': ['unclear'], 'properties': {'unclear': {'type': 'array', 'items': {'type': 'string'}}}}
 
 
@@ -573,6 +573,8 @@ def choose_cover(pick, spec, sheet, history, is_hook, explainer, seed, explain_t
         raw = (pathlib.Path(__file__).resolve().parent / 'photos' / p['file']).read_bytes()
         cover['photo'] = 'data:image/jpeg;base64,' + base64.b64encode(raw).decode()
         cover['credit'] = photo_credit(p, site)
+        if p.get('fx') is not None:  # a tall Story cut from it keeps the subject in frame
+            cover['fx'] = p['fx']
         credit = f"{cover['credit']}, cropped. All photo credits: wheresmyenergyfrom.co.uk/credits"
         label = f"photo:{p['file']}"
     elif name == 'poster':
@@ -610,7 +612,7 @@ def choose_story(pick, spec, cover, cover_label, lead_part, words, eyebrow, hist
     between = [p if p.startswith('chart') else p.split(':')[0] for p in past if not p.startswith('photo')]
     chartable = not (lead_part[1] or {}).get('cover')  # a ready-made page has no chart behind it, only its own picture
     looks = [x for x in STORY_LOOKS if chartable or not x.startswith('chart')]
-    if past and not past[0].startswith('photo'):
+    if (past and not past[0].startswith('photo')) or named_site(pick, spec):  # a post about one site shows it, never our map (Max, 29 Dec: "I prefer the image to the map")
         look = 'photo'
     else:
         look = rng.choice([x for x in looks if x not in between[:STORY_GAP]] or looks)
@@ -627,7 +629,7 @@ def choose_story(pick, spec, cover, cover_label, lead_part, words, eyebrow, hist
         pool = ([p for p in PHOTOS if of_site(p, site)] if site else []) or [p for p in PHOTOS if p['tag'] in tags and f"photo:{p['file']}" not in shown[:PHOTO_GAP]] or [p for p in PHOTOS if f"photo:{p['file']}" not in shown[:PHOTO_GAP]] or PHOTOS
         p = rng.choice(pool)
         raw = (pathlib.Path(__file__).resolve().parent / 'photos' / p['file']).read_bytes()
-        art = {'look': 'photo', 'photo': 'data:image/jpeg;base64,' + base64.b64encode(raw).decode(), 'credit': photo_credit(p, site)}
+        art = {'look': 'photo', 'photo': 'data:image/jpeg;base64,' + base64.b64encode(raw).decode(), 'credit': photo_credit(p, site), **({'fx': p['fx']} if p.get('fx') is not None else {})}
         return 'cover', {'cover': {**art, **text}, 'full': True}, f"photo:{p['file']}"
     if look == 'scene':
         spare = ['hills', 'roof', 'kettle']  # drawings that don't name a fuel, for posts whose own drawing is a night one
