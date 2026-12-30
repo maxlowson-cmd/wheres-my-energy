@@ -56,6 +56,30 @@ class VisitSources(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr[-2000:])
         self.assertEqual(json.loads(done.stdout), [want for _, want in cases])
 
+    @unittest.skipUnless(NODE, 'needs Node')
+    def test_how_far_down_a_page(self):
+        # opens part-way down, scrolls to the bottom, then back up: every quarter is counted once
+        script = r"""
+const code = require('fs').readFileSync(process.argv[1], 'utf8'), sent = [], on = {}, w = { scrollY: 0, innerHeight: 600 };
+new Function('location', 'navigator', 'performance', 'document', 'localStorage', 'matchMedia', 'fetch', 'window', 'addEventListener', 'setTimeout', code)(
+  { hostname: 'www.wheresmyenergyfrom.co.uk', search: '', pathname: process.argv[2] }, { userAgent: 'Safari' }, { getEntriesByType: () => [{ type: 'navigate', name: 'https://www.wheresmyenergyfrom.co.uk/' }] },
+  { referrer: '', currentScript: { dataset: { page: 'station' } }, addEventListener() {}, readyState: 'complete', documentElement: { scrollHeight: 2000 } },
+  { getItem: () => null }, () => ({ matches: false }), (u, o) => { sent.push(JSON.parse(o.body)); return Promise.resolve(); }, w, (n, f) => { on[n] = f; }, (f) => { f(); return 0; });
+for (const y of [500, 1400, 0]) { w.scrollY = y; if (on.scroll) on.scroll(); }
+console.log(JSON.stringify([sent[0].pg, sent.filter((s) => s.e === 'depth').map((s) => [s.d, s.a, s.b])]));
+"""
+        for path, want in (('/station/drax-power-station/', [['station', 0, 1], ['station', 1, 2], ['station', 2, 4]]), ('/', [])):
+            done = subprocess.run([NODE, '-e', script, str(ROOT / 'pages' / 'hit.js'), path], capture_output=True, text=True, timeout=60)
+            self.assertEqual(done.returncode, 0, done.stderr[-2000:])
+            self.assertEqual(json.loads(done.stdout), [path, want])
+
+    def test_the_relay_knows_every_slide(self):
+        slides = re.findall(r'data-name="([^"]*)"', (ROOT / 'template.html').read_text(encoding='utf8'))
+        known = re.search(r'HIT_STEPS = new Set\(\[(.*?)\]', (ROOT / 'worker' / 'worker.js').read_text(encoding='utf8')).group(1)
+        self.assertTrue(slides)
+        for name in slides:
+            self.assertIn("'" + re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-') + "'", known)
+
     def test_page_kinds_agree(self):
         kind = lambda *p: re.search(r'function pageKind.*', (ROOT.joinpath(*p)).read_text(encoding='utf8')).group(0).strip()
         self.assertEqual(kind('pages', 'hit.js'), kind('template.html'))

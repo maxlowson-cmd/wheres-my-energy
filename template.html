@@ -4206,6 +4206,7 @@
   }
 
   function openResults(render) {
+    if (!firstShown) { firstShown = true; countEvent('step', 'where-it-s-from'); }
     if (!reached.size) deck.classList.add('peek');
     $('error').hidden = true;
     $('home').hidden = true; $('answer').hidden = false;
@@ -4222,6 +4223,7 @@
   const deck = $('deck');
   let cards = [];
   const reached = new Set();  // for counting: once per visit
+  let firstShown = false;  // the first slide too, so the others can be compared with it
   const seenCards = new Set();  // for the scorecard: starts again for each area looked up
   let current = 0;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -42,7 +42,21 @@
   function pageKind(path) { var m = /^\/(area|station|future|data-centres|water)\/([^/]+\/)?/.exec(path); return m ? m[1] + (m[2] ? '' : '-list') : /^\/(index\.html)?$/.test(path) ? 'home' : /^\/(method|privacy|credits)/.test(path) ? 'about' : 'other'; }
   var at = pageKind(location.pathname), prev = '';
   try { if (host === home && (!nav || nav.type === 'navigate')) prev = pageKind(new URL(document.referrer).pathname); } catch (e) {}
-  fetch(API + '/hit', { method: 'POST', keepalive: true, body: JSON.stringify({ e: 'view', d: document.currentScript ? document.currentScript.dataset.page : 'home', s: from, at: at, p: prev }) }).catch(function () {});
+  fetch(API + '/hit', { method: 'POST', keepalive: true, body: JSON.stringify({ e: 'view', d: document.currentScript ? document.currentScript.dataset.page : 'home', s: from, at: at, p: prev, pg: location.pathname, dp: 1 }) }).catch(function () {});
+  // how far down the page people get, in quarters. Each quarter is counted once a visit; the home page counts its slides instead
+  if (at !== 'home' && typeof addEventListener === 'function' && document.documentElement) {
+    var deepest = 0, waiting = null;
+    var measure = function () {
+      waiting = null;
+      var seen = (window.scrollY + window.innerHeight) / document.documentElement.scrollHeight, now = seen >= 0.97 ? 4 : Math.floor(seen * 4);
+      if (!(now > deepest)) return;
+      fetch(API + '/hit', { method: 'POST', keepalive: true, body: JSON.stringify({ e: 'depth', d: at, a: deepest, b: now }) }).catch(function () {});
+      deepest = now;
+    };
+    var soon = function () { if (!waiting) waiting = setTimeout(measure, 700); };
+    addEventListener('scroll', soon, { passive: true });
+    if (document.readyState === 'complete') soon(); else addEventListener('load', soon);
+  }
   // links that leave the site: only the kind of page and the kind of place, never the address
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('a[href]');
