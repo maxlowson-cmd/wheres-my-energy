@@ -292,6 +292,37 @@ class NoStoryDays(unittest.TestCase):
         self.assertIn('midnight to midnight', info['caption'])
         self.assertNotIn('right now', info['caption'])
 
+    def test_day_reel_says_the_peak_before_the_replay_gets_there(self):
+        """Max, 29 Dec 2026: "Why didn't last reel say the best time wait for 2:30 where it's 70%". The line came when the replay
+        showed about 1 pm. Now the time is said as the replay starts, and the next line lands as it reaches it, on a held frame."""
+        def spike(s):  # Britain's wind jumps to 70 percent at 2:30 am, as it did that day
+            s['mix'][18][5] = [10, 70, 10, 5, 5, 0, 0, 0, 0]
+        Browser.open(reel_fixture.build_page(TMP / 'site-day-spike', spike, now=NOW))
+        try:
+            def frame(beat):  # the page draws at half a second a beat, 30 frames a second; just the clock, the bar and its key
+                data = Browser.page.evaluate('i => WMESocial.reelFrame(i)', round(beat * .5 * 30))
+                return Image.open(io.BytesIO(base64.b64decode(data.split(',', 1)[1]))).convert('RGB').crop((40, 380, 1040, 820))
+            told = set()
+            for hook in range(6):
+                info = Browser.page.evaluate('([h, k]) => WMESocial.reel("day", .5, "dark", h, k)', [hook, hook])
+                told.add(info['hook'])
+                (_, opening), (wait, said), (peak, there) = info['voice']
+                self.assertIn('70 percent', opening + said, 'the figure comes before the replay gets there')
+                self.assertIn('2:30 am', said)
+                self.assertTrue(there.startswith('There it is'), there)
+                self.assertLess(wait, peak)
+                self.assertFalse(differs(frame(peak + .2), frame(peak + 1.6)), 'the replay holds on 2:30 am while the line is said')
+                self.assertTrue(differs(frame(peak - 1), frame(peak + .2)), 'and is still moving just before')
+            self.assertEqual(told, {'lapse', 'never', 'peak'})
+            self.assertEqual(Browser.errors, [])
+        finally:
+            Browser.close()
+
+    def test_day_reel_peak_at_midnight_needs_no_wait(self):  # the fixture's wind is highest in its first half hour
+        info = self.reel(lambda s: None, 'day')
+        self.assertEqual(len(info['voice']), 2)
+        self.assertIn('at midnight, its high for the day', info['voice'][1][1])
+
 
 class SpokenDates(unittest.TestCase):
     def test_dates_are_said_as_ordinals(self):
