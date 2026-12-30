@@ -2670,6 +2670,13 @@
     /* the biggest size from the list that fits on one line */
     const fit1 = (c, text, width, sizes, weight = 800, fam = DISPLAY) => sizes.find((z) => { setFont(c, z, weight, fam); return c.measureText(text).width <= width; }) || sizes[sizes.length - 1];
     /* a clock time as a voice would say it: 22:30 is 10:30 pm */
+    /* The day Reel's replay runs midnight to midnight over beats 3 to 19 and stops DAY_HOLD beats on the day's peak, so the voice can
+       say the time before the replay gets there and point at it as it happens. Max, 29 Dec 2026: the line came at 1 pm on the replay,
+       long after a 2:30 am peak ("Why didn't last reel say the best time wait for 2:30 where it's 70%"). */
+    const DAY_HOLD = 2;  /* about a second and a bit: long enough for "There it is" */
+    const dayPeakBeat = (d) => 3 + (16 - DAY_HOLD) * d.peakSlot / (d.rows.length - 1);
+    const daySlotAt = (d, b) => (d.rows.length - 1) * clamp01((b - 3 - Math.max(0, Math.min(DAY_HOLD, b - dayPeakBeat(d)))) / (16 - DAY_HOLD));
+    const dayBeatOf = (d, x) => 3 + (16 - DAY_HOLD) * x / (d.rows.length - 1) + (x > d.peakSlot ? DAY_HOLD : 0);
     const spoken = (hm) => { const [h, m] = hm.split(':').map(Number); if (h === 0 && m === 0) return 'midnight'; if (h === 12 && m === 0) return 'midday'; return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h < 12 ? 'am' : 'pm'}`; };
     /* the beat at which the self-drawing chart reaches a point x of n (it draws from beat 3 to 16, eased) */
     const hooked = (lines, s) => (s.hook && lines.length ? [[lines[0][0], s.hook.say(s)], ...lines.slice(1)] : lines); /* the hook replaces the opening line */
@@ -3004,11 +3011,16 @@
           { id: 'never', say: () => 'Britain\'s electricity never stands still. Watch a whole day in seconds.' },
           { id: 'peak', say: (s) => `At one point today, ${s.day.peakName.toLowerCase()} made ${s.day.peak} percent of Britain's power. Watch for it.` },
         ],
-        voice: (s) => [[0, `${s.day.weekday}'s power, midnight to midnight.`], [3, `Watch every half hour of ${s.day.weekday}, in seconds.`], [12, `Look at ${s.day.peakName.toLowerCase()}! It hit ${s.day.peak} percent at ${spoken(s.day.peakAt)}.`]],
+        voice: (s) => {  /* the peak's time is said as the replay starts, and the next line lands as the replay reaches it */
+          const d = s.day, fuel = d.peakName.toLowerCase(), when = spoken(d.peakAt), first = [0, `${d.weekday}'s power, midnight to midnight.`];
+          if (d.peakSlot < 1) return [first, [3, `Look at ${fuel}! ${d.peak} percent at ${when}, its high for the day.`]];  /* the replay starts on it: nothing to wait for */
+          const told = s.hook && s.hook.id === 'peak';  /* that hook has already said the fuel and the figure */
+          return [first, [3, told ? `It comes at ${when}.` : `Wait for ${when}, when ${fuel} hits ${d.peak} percent.`], [dayPeakBeat(d), told ? 'There it is.' : `There it is: ${d.peak} percent of Britain's power from ${fuel}.`]];
+        },
         ok: (s) => s.day.rows.length >= 40,
         caption: (s) => `Britain's electricity on ${s.day.date}, midnight to midnight in a few seconds. ${s.day.peakName} peaked at ${s.day.peak}% at ${s.day.peakAt}. Where's yours from?`,
         frame(c, t, i, s, B) {
-          const d = s.day, n = d.rows.length - 1, p = clamp01((t - 3 * B) / (16 * B)), at = p * n, j = Math.min(n - 1, Math.floor(at)), f = at - j;
+          const d = s.day, n = d.rows.length - 1, at = daySlotAt(d, t / B), j = Math.min(n - 1, Math.floor(at)), f = at - j;
           const mix = Object.fromEntries(SNAPSHOT.fuels.map((k, x) => [k, lerp(d.rows[j][x], d.rows[j + 1][x], f)]));
           const rows = fuelRows(mix), lead = rows[0];
           storyFrame(c, {}, fuelDk(lead[0]));
@@ -3029,8 +3041,8 @@
               setFont(c, 40, 700, BODY); c.fillStyle = DK.ink; c.fillText(`${FUEL_NAME[k]} ${Math.round(v)}%`, cx + 38, cy);
             });
             /* every fuel's high for the day, each added as the clock passes it, in the order they happen so nothing moves */
-            if (at >= d.highs.reduce((m, h) => Math.min(m, h.x), n)) slam(c, "DAY'S HIGHS", M, 975, 30, DK.muted, 3 * B + d.highs.reduce((m, h) => Math.min(m, h.x), n) / n * 16 * B, t, { weight: 700, fam: BODY, spacing: '5px' });
-            d.highs.forEach((h, x) => { if (at >= h.x) slam(c, `${FUEL_NAME[h.k]} ${h.v}% at ${h.at}`, M + (x % 2) * 470, 1040 + Math.floor(x / 2) * 60, 38, fuelDk(h.k), 3 * B + h.x / n * 16 * B, t, { weight: 700, fam: BODY }); });
+            if (at >= d.highs.reduce((m, h) => Math.min(m, h.x), n)) slam(c, "DAY'S HIGHS", M, 975, 30, DK.muted, dayBeatOf(d, d.highs.reduce((m, h) => Math.min(m, h.x), n)) * B, t, { weight: 700, fam: BODY, spacing: '5px' });
+            d.highs.forEach((h, x) => { if (at >= h.x) slam(c, `${FUEL_NAME[h.k]} ${h.v}% at ${h.at}`, M + (x % 2) * 470, 1040 + Math.floor(x / 2) * 60, 38, fuelDk(h.k), dayBeatOf(d, h.x) * B, t, { weight: 700, fam: BODY }); });
             flash(c, t, 3 * B);
           }
           endCard(c, t, 22 * B);
