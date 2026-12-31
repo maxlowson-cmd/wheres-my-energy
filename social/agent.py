@@ -965,11 +965,15 @@ MONTHS = 'January|February|March|April|May|June|July|August|September|October|No
 
 
 def spoken(text):
-    """Dates as people say them: "22 December" and "December 22" become "22nd December" (Max, 13 Dec)."""
+    """Dates as people say them: "17 October", "17th October" and "October 17" all become "the 17th of October" (Max, 31 Dec)."""
     import re
     nth = lambda d: d + ('th' if 10 < int(d) % 100 < 14 else {'1': 'st', '2': 'nd', '3': 'rd'}.get(d[-1], 'th'))
-    text = re.sub(rf'\b(\d{{1,2}}) ({MONTHS})\b', lambda m: f'{nth(m[1])} {m[2]}', text)
-    return re.sub(rf'\b({MONTHS}) (\d{{1,2}})\b(?!,? ?\d)', lambda m: f'{nth(m[2])} {m[1]}', text)
+
+    def say(m, day, month):
+        opens = m[0][0] == 'T' or re.search(r'(^|[.!?]\s+)$', text[:m.start()])  # a date that starts its sentence
+        return f"{'The' if opens else 'the'} {nth(day)} of {month}"
+    text = re.sub(rf'\b(?:[Tt]he )?(\d{{1,2}})(?:st|nd|rd|th)? (?:of )?({MONTHS})\b', lambda m: say(m, m[1], m[2]), text)
+    return re.sub(rf'\b({MONTHS}) (\d{{1,2}})\b(?!,? ?\d)', lambda m: say(m, m[2], m[1]), text)
 
 
 def plan_voice(info, beat, work):
