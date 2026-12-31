@@ -44,6 +44,9 @@ req = urllib.request.Request(url, headers={'Accept': 'application/json', 'User-A
 try:
     with fetch(req) as r:
         rows = [x for x in json.load(r)['data'] if x['from'] >= midnight.strftime('%Y-%m-%dT%H:%MZ')]
+    if rows and len(rows) < 96:  # the feed cuts a window short at the new year (31 Dec 2026), so ask again from just past where it stopped (asking from its last slot returns nothing new)
+        with fetch(urllib.request.Request(f"https://api.carbonintensity.org.uk/regional/intensity/{dt.datetime.fromisoformat(rows[-1]['to'].replace('Z', '+00:00')) + dt.timedelta(minutes=30):%Y-%m-%dT%H:%MZ}/fw24h", headers=req.headers)) as r:
+            rows += [x for x in json.load(r)['data'] if x['from'] > rows[-1]['from']]
 except Exception as e:  # noqa: BLE001  the feed has gone down or sent back nothing ({} or an empty list)
     print('regional forecast unavailable:', repr(e)[:200])
     rows = []
