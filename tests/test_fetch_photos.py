@@ -220,7 +220,7 @@ class AheadTests(unittest.TestCase):
                                    {'place': 'Somewhere', 'typical': True, 'big': 'A typical scene'},  # a stand-in is fine
                                    {'q': 'map', 'big': 'Our own map'}]}
         has = lambda place: (pathlib.Path('x.jpg'), '') if place == 'Wylfa' else (None, '')
-        with mock.patch.object(story, 'DIGS', {'test': dive}), mock.patch.object(footage, 'place_photo', side_effect=has):
+        with mock.patch.object(story, 'DIGS', {}), mock.patch.object(story, 'ANSWERS', {'test': dive}), mock.patch.object(footage, 'place_photo', side_effect=has):
             jobs = fp.ahead_jobs()
         self.assertEqual([j[:3] for j in jobs], [('pl:Nowhere Power Station', 'Nowhere Power Station', ['Nowhere'])])
         self.assertIn('Nowhere made power for 40 years', jobs[0][3])

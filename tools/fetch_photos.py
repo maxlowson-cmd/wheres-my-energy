@@ -172,7 +172,7 @@ def ahead_jobs():
         print('dives not read:', str(e)[:80])
         return []
     jobs = {}
-    for name, make in story.DIGS.items():
+    for name, make in {**story.DIGS, **story.ANSWERS}.items():
         try:
             scenes = make()['scenes']
         except Exception as e:
