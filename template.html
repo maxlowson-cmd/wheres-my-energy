@@ -4355,9 +4355,9 @@
 
   /* v2: free and member views. The plan switch stands in for a real sign-in. */
   const MEMBER = /*MEMBER*/null/*END*/;
-  /* Ofgem's price cap (GB average, direct debit) for 1 Oct to 31 Dec 2026, and its typical home of 2,500 kWh a year from 1 July 2026.
+  /* Ofgem's price cap (GB average, direct debit) for 1 Jan to 31 Mar 2027, and its typical home of 2,500 kWh a year from 1 July 2026.
      When the cap runs out, the comparisons that need it drop away rather than show an old figure. */
-  const KWH = { wash: 1, car: 30 }, CAP = 26.32, CAP_UNTIL = Date.parse('2027-01-01T00:00:00Z'), HOME_MONTH = 2500 / 12;
+  const KWH = { wash: 1, car: 30 }, CAP = 32.69, CAP_UNTIL = Date.parse('2027-03-31T23:00:00Z'), HOME_MONTH = 2500 / 12;
   const S = (() => { const d = { tariff: null, car: null }; try { return { ...d, ...JSON.parse(localStorage.getItem('wme3') || '{}') }; } catch (e) { return d; } })();
   const save = () => { try { localStorage.setItem('wme3', JSON.stringify(S)); } catch (e) {} };
   let lastF = null;
