@@ -1,6 +1,6 @@
 {
- "checked": "2026-12-20",
- "since": "2023-12-21",
+ "checked": "2027-01-01",
+ "since": "2024-01-02",
  "note": "Find data centre projects in Great Britain that data/data_centres.json doesn't list yet.",
  "planning": [
   {
@@ -149,14 +149,14 @@
    "main": "26/0198/FUMOPDC",
    "council": "https://planning.agileapplications.co.uk/opdc/application-details/10981",
    "links": [
-    "https://www.planit.org.uk/planapplic/OldOakParkRoyal/26/0084/AODOPDC/",
+    "https://www.planit.org.uk/planapplic/OldOakParkRoyal/26/0082/AODOPDC/",
     "https://www.planit.org.uk/planapplic/OldOakParkRoyal/26/0083/AODOPDC/",
     "https://www.planit.org.uk/planapplic/OldOakParkRoyal/26/0099/SCROPDC/",
     "https://www.planit.org.uk/planapplic/OldOakParkRoyal/26/0191/AODOPDC/",
     "https://www.planit.org.uk/planapplic/OldOakParkRoyal/26/0198/FUMOPDC/"
    ],
    "refs": [
-    "26/0084/AODOPDC",
+    "26/0082/AODOPDC",
     "26/0083/AODOPDC",
     "26/0099/SCROPDC",
     "26/0191/AODOPDC",
@@ -226,20 +226,20 @@
    "postcode": "SL2 5DS",
    "mw": null,
    "early": false,
-   "description": "Reserved Matters Submission pursuant to outline permission P/00072/152 for appearance, landscaping, layout, and scale in respect of the erection of a data centre building from damp proof membrane level and above, including ancillary offices, plant facilities, ancillary infrastructure, and associated",
-   "main": "P/00072/174",
-   "council": "https://planning.agileapplications.co.uk/slough/application-details/56886",
+   "description": "Reserved Matters Submission pursuant to outline permission P/00072/152 for access, layout, scale, appearance and landscaping in respect of site-wide infrastructure works, including additional vehicular access point, internal roads, pedestrian and cycle routes, car and cycle parking, and hard and sof",
+   "main": "P/00072/173",
+   "council": "https://planning.agileapplications.co.uk/slough/application-details/56884",
    "links": [
     "https://www.planit.org.uk/planapplic/Slough/P/00072/139/",
     "https://www.planit.org.uk/planapplic/Slough/P/00072/152/",
-    "https://www.planit.org.uk/planapplic/Slough/P/00072/173/",
-    "https://www.planit.org.uk/planapplic/Slough/P/00072/174/"
+    "https://www.planit.org.uk/planapplic/Slough/P/00072/174/",
+    "https://www.planit.org.uk/planapplic/Slough/P/00072/173/"
    ],
    "refs": [
     "P/00072/139",
     "P/00072/152",
-    "P/00072/173",
-    "P/00072/174"
+    "P/00072/174",
+    "P/00072/173"
    ],
    "new": [],
    "lat": 51.5126,
@@ -386,16 +386,16 @@
    "postcode": "E16 2AB",
    "mw": null,
    "early": false,
-   "description": "Observation requested by London Borough of Newham for Submission of Hybrid planning application for a phased mixed-use redevelopment comprising up to 213,250sqm GEA: 1. Detailed component: a) Site wide enabling works relating to ground works, remediation, raising of site levels, utilities works, sec",
-   "main": "PA/24/00533/NC",
-   "council": "https://development.towerhamlets.gov.uk/online-applications/applicationDetails.do?keyVal=DCAPR_143833&activeTab=summary",
+   "description": "Observation requested by London Borough of Newham for Hybrid planning application for a phased mixed-use redevelopment comprising up to 213,250sqm GEA: 1. Detailed component: a) Site wide enabling works relating to ground works, remediation, raising of site levels, utilities works, security fencing,",
+   "main": "PA/24/00542/NC",
+   "council": "https://development.towerhamlets.gov.uk/online-applications/applicationDetails.do?keyVal=DCAPR_143844&activeTab=summary",
    "links": [
-    "https://www.planit.org.uk/planapplic/TowerHamlets/PA/24/00542/NC/",
-    "https://www.planit.org.uk/planapplic/TowerHamlets/PA/24/00533/NC/"
+    "https://www.planit.org.uk/planapplic/TowerHamlets/PA/24/00533/NC/",
+    "https://www.planit.org.uk/planapplic/TowerHamlets/PA/24/00542/NC/"
    ],
    "refs": [
-    "PA/24/00542/NC",
-    "PA/24/00533/NC"
+    "PA/24/00533/NC",
+    "PA/24/00542/NC"
    ],
    "new": [],
    "lat": 51.50212,
@@ -809,7 +809,7 @@
    "early": false,
    "description": "Development of electricity grid connection between Blyth Substation and consented Cambois Data Centre Campus Substation 1 (NCC Ref. 25/03390/REM), comprising installation of underground 132kV electrical connection and communication cables, and temporary construction activity including excavation and",
    "main": "26/03819/FUL",
-   "council": "https://publicaccess.northumberland.gov.uk/online-applications/applicationDetails.do?keyVal=TNPV7AQSIL200&activeTab=summary",
+   "council": "https://publicaccess.northumberland.gov.uk/online-applications/applicationDetails.do?activeTab=summary&keyVal=TNPV7AQSIL200",
    "links": [
     "https://www.planit.org.uk/planapplic/Northumberland/26/01894/REM/",
     "https://www.planit.org.uk/planapplic/Northumberland/26/02817/FUL/",
@@ -865,7 +865,7 @@
    "early": false,
    "description": "Application for the approval of reserved matters relating to site-wide advanced infrastructure and enabling works (Phase 1a), including a permanent vehicular access off Swanland Road which will facilitate a temporary access during construction, a permanent emergency vehicle access off Bridgefoot Lan",
    "main": "26/1187/REM",
-   "council": "https://www6.hertsmere.gov.uk/online-applications/applicationDetails.do?keyVal=TJWLBIIFGRI00&activeTab=summary",
+   "council": "https://www6.hertsmere.gov.uk/online-applications/applicationDetails.do?activeTab=summary&keyVal=TJWLBIIFGRI00",
    "links": [
     "https://www.planit.org.uk/planapplic/Hertsmere/24/1152/OUTEI/",
     "https://www.planit.org.uk/planapplic/Hertsmere/25/1668/VOC/",
@@ -1113,7 +1113,7 @@
    "early": false,
    "description": "Construction of a datacentre facility and associated plant and enclosure",
    "main": "24/01946/FUL",
-   "council": "https://planningaccess.york.gov.uk/online-applications/applicationDetails.do?keyVal=SLX5VMSJK6Z00&activeTab=summary",
+   "council": "https://planningaccess.york.gov.uk/online-applications/applicationDetails.do?activeTab=summary&keyVal=SLX5VMSJK6Z00",
    "links": [
     "https://www.planit.org.uk/planapplic/York/24/01946/FUL/"
    ],
@@ -1212,14 +1212,14 @@
    "council": "https://pam.ealing.gov.uk/online-applications/applicationDetails.do?activeTab=summary&keyVal=SUTC19JM0KW00",
    "links": [
     "https://www.planit.org.uk/planapplic/Ealing/260830CND/",
-    "https://www.planit.org.uk/planapplic/Ealing/260831CND/",
+    "https://www.planit.org.uk/planapplic/Ealing/260832CND/",
     "https://www.planit.org.uk/planapplic/Ealing/262984CND/",
     "https://www.planit.org.uk/planapplic/Ealing/264239CND/",
     "https://www.planit.org.uk/planapplic/Ealing/264479CND/"
    ],
    "refs": [
     "260830CND",
-    "260831CND",
+    "260832CND",
     "262984CND",
     "264239CND",
     "264479CND"
@@ -1276,29 +1276,27 @@
    "known_as": "Halo West, Eccles"
   },
   {
-   "area": "Neath",
+   "area": "Buckinghamshire",
    "first": "2024-12-09",
-   "latest": "2025-03-20",
-   "state": "Permitted",
-   "address": "Land At Tyn-Y-Caeau Margam Port Talbot SA13 2NR",
-   "postcode": "SA13 2NR",
+   "latest": "2024-12-09",
+   "state": "Undecided",
+   "address": "Land At South Corner Wycombe Air Park Clay Lane Booker Buckinghamshire",
+   "postcode": null,
    "mw": null,
    "early": false,
-   "description": "Erection of a data centre (use class B8) and supporting infrastructure, parking, alteration to access, drainage, landscaping and associated works. Including demolition of existing annex and retention of the existing building for ancillary use, substation and power connection to the existing Western ",
-   "main": "P2025/0187",
-   "council": "https://planningonline.npt.gov.uk/online-applications/applicationDetails.do?keyVal=STFORFKZLD300&activeTab=summary",
+   "description": "Outline application (including details of principal means of access off Marlow Road) for a data centre development (Use Class B8) including ancillary offices, associated infrastructure and landscaping",
+   "main": "24/07967/OUT",
+   "council": "https://publicaccess.buckinghamshire.gov.uk/online-applications/applicationDetails.do?activeTab=summary&keyVal=SO8ICLSCN0J00",
    "links": [
-    "https://www.planit.org.uk/planapplic/Neath/P2024/0791/",
-    "https://www.planit.org.uk/planapplic/Neath/P2025/0187/"
+    "https://www.planit.org.uk/planapplic/Bucks/24/07967/OUT/"
    ],
    "refs": [
-    "P2024/0791",
-    "P2025/0187"
+    "24/07967/OUT"
    ],
    "new": [],
-   "lat": 51.56293,
-   "lon": -3.74428,
-   "known_as": "Tyn-y-Caeau, Margam"
+   "lat": 51.60721,
+   "lon": -0.80461,
+   "known_as": "Wycombe Air Park, Booker"
   },
   {
    "area": "Swindon",
@@ -1324,27 +1322,29 @@
    "known_as": null
   },
   {
-   "area": "Buckinghamshire",
+   "area": "Neath",
    "first": "2024-12-09",
-   "latest": "2024-12-09",
-   "state": "Undecided",
-   "address": "Land At South Corner Wycombe Air Park Clay Lane Booker Buckinghamshire",
-   "postcode": null,
+   "latest": "2025-03-20",
+   "state": "Permitted",
+   "address": "Land At Tyn-Y-Caeau Margam Port Talbot SA13 2NR",
+   "postcode": "SA13 2NR",
    "mw": null,
    "early": false,
-   "description": "Outline application (including details of principal means of access off Marlow Road) for a data centre development (Use Class B8) including ancillary offices, associated infrastructure and landscaping",
-   "main": "24/07967/OUT",
-   "council": "https://publicaccess.buckinghamshire.gov.uk/online-applications/applicationDetails.do?activeTab=summary&keyVal=SO8ICLSCN0J00",
+   "description": "Erection of a data centre (use class B8) and supporting infrastructure, parking, alteration to access, drainage, landscaping and associated works. Including demolition of existing annex and retention of the existing building for ancillary use, substation and power connection to the existing Western ",
+   "main": "P2025/0187",
+   "council": "https://planningonline.npt.gov.uk/online-applications/applicationDetails.do?keyVal=STFORFKZLD300&activeTab=summary",
    "links": [
-    "https://www.planit.org.uk/planapplic/Bucks/24/07967/OUT/"
+    "https://www.planit.org.uk/planapplic/Neath/P2024/0791/",
+    "https://www.planit.org.uk/planapplic/Neath/P2025/0187/"
    ],
    "refs": [
-    "24/07967/OUT"
+    "P2024/0791",
+    "P2025/0187"
    ],
    "new": [],
-   "lat": 51.60721,
-   "lon": -0.80461,
-   "known_as": "Wycombe Air Park, Booker"
+   "lat": 51.56293,
+   "lon": -3.74428,
+   "known_as": "Tyn-y-Caeau, Margam"
   },
   {
    "area": "Basildon",
@@ -1441,31 +1441,6 @@
    "known_as": null
   },
   {
-   "area": "Rhondda",
-   "first": "2025-02-05",
-   "latest": "2026-05-14",
-   "state": "Undecided",
-   "address": "Land At Mwyndy Cross, East Of A4119 Pontyclun",
-   "postcode": null,
-   "mw": null,
-   "early": false,
-   "description": "Erection of a 21,490sqm Class B8 data centre with associated access, parking, drainage, landscaping, services and utilities. (Landscape and Visual Apprisal received 16th September 2026)",
-   "main": "26/0404/FUL",
-   "council": "https://planonline.rctcbc.gov.uk/online-applications/applicationDetails.do?activeTab=summary&keyVal=TF175TMYHEU00",
-   "links": [
-    "https://www.planit.org.uk/planapplic/Rhondda/25/0138/FUL/",
-    "https://www.planit.org.uk/planapplic/Rhondda/26/0404/FUL/"
-   ],
-   "refs": [
-    "25/0138/FUL",
-    "26/0404/FUL"
-   ],
-   "new": [],
-   "lat": 51.53059,
-   "lon": -3.36468,
-   "known_as": "Mwyndy Cross, Talbot Green"
-  },
-  {
    "area": "Harlow",
    "first": "2025-02-05",
    "latest": "2025-08-21",
@@ -1493,6 +1468,31 @@
    "lat": 51.77117,
    "lon": 0.13229,
    "known_as": "Kao Data Harlow expansion"
+  },
+  {
+   "area": "Rhondda",
+   "first": "2025-02-05",
+   "latest": "2026-05-14",
+   "state": "Undecided",
+   "address": "Land At Mwyndy Cross, East Of A4119 Pontyclun",
+   "postcode": null,
+   "mw": null,
+   "early": false,
+   "description": "Erection of a 21,490sqm Class B8 data centre with associated access, parking, drainage, landscaping, services and utilities. (Landscape and Visual Apprisal received 16th September 2026)",
+   "main": "26/0404/FUL",
+   "council": "https://planonline.rctcbc.gov.uk/online-applications/applicationDetails.do?activeTab=summary&keyVal=TF175TMYHEU00",
+   "links": [
+    "https://www.planit.org.uk/planapplic/Rhondda/25/0138/FUL/",
+    "https://www.planit.org.uk/planapplic/Rhondda/26/0404/FUL/"
+   ],
+   "refs": [
+    "25/0138/FUL",
+    "26/0404/FUL"
+   ],
+   "new": [],
+   "lat": 51.53059,
+   "lon": -3.36468,
+   "known_as": "Mwyndy Cross, Talbot Green"
   },
   {
    "area": "North Lanarkshire",
@@ -1891,6 +1891,29 @@
    "known_as": "CyrusOne Southall"
   },
   {
+   "area": "Hillingdon",
+   "first": "2025-05-02",
+   "latest": "2025-05-02",
+   "state": "Permitted",
+   "address": "FORMER HONEY MONSTER FACTORY, BRIDGE ROAD OUTBOROUGH MIDDLESEX UB2 4AB",
+   "postcode": "UB2 4AB",
+   "mw": null,
+   "early": true,
+   "description": "OUT OF BOROUGH CONSULTATION FROM EALING COUNCIL FOR: Request for a Screening Opinion under Regulation 6 of the Town and Country Planning (Environmental Impact Assessment) Regulations 2017 (as amended) in respect of proposals by Cyrus One for the development and use of the Site to provide a hyperscal",
+   "main": "79468/APP/2025/1250",
+   "council": "https://planning.hillingdon.gov.uk/OcellaWeb/planningDetails?reference=79468/APP/2025/1250&from=planningSearch",
+   "links": [
+    "https://www.planit.org.uk/planapplic/Hillingdon/79468/APP/2025/1250/"
+   ],
+   "refs": [
+    "79468/APP/2025/1250"
+   ],
+   "new": [],
+   "lat": 51.5045,
+   "lon": -0.37267,
+   "known_as": "CyrusOne Southall"
+  },
+  {
    "area": "West Lothian",
    "first": "2025-05-02",
    "latest": "2025-08-05",
@@ -1914,29 +1937,6 @@
    "lat": 55.8562,
    "lon": -3.59266,
    "known_as": "Freeport AI campus, West Calder"
-  },
-  {
-   "area": "Hillingdon",
-   "first": "2025-05-02",
-   "latest": "2025-05-02",
-   "state": "Permitted",
-   "address": "FORMER HONEY MONSTER FACTORY, BRIDGE ROAD OUTBOROUGH MIDDLESEX UB2 4AB",
-   "postcode": "UB2 4AB",
-   "mw": null,
-   "early": true,
-   "description": "OUT OF BOROUGH CONSULTATION FROM EALING COUNCIL FOR: Request for a Screening Opinion under Regulation 6 of the Town and Country Planning (Environmental Impact Assessment) Regulations 2017 (as amended) in respect of proposals by Cyrus One for the development and use of the Site to provide a hyperscal",
-   "main": "79468/APP/2025/1250",
-   "council": "https://planning.hillingdon.gov.uk/OcellaWeb/planningDetails?reference=79468/APP/2025/1250&from=planningSearch",
-   "links": [
-    "https://www.planit.org.uk/planapplic/Hillingdon/79468/APP/2025/1250/"
-   ],
-   "refs": [
-    "79468/APP/2025/1250"
-   ],
-   "new": [],
-   "lat": 51.5045,
-   "lon": -0.37267,
-   "known_as": "CyrusOne Southall"
   },
   {
    "area": "Birmingham",
@@ -2102,29 +2102,6 @@
    "known_as": "Ochiltree (Creoch)"
   },
   {
-   "area": "Buckinghamshire",
-   "first": "2025-06-04",
-   "latest": "2025-06-04",
-   "state": "Undecided",
-   "address": "Akzonobel Decorative Paints Wexham Road Slough Berkshire SL2 5DB",
-   "postcode": "SL2 5DB",
-   "mw": null,
-   "early": false,
-   "description": "Consultation from Slough Borough Council on P/00072/152 - Outline planning permission for the erection of up to 90,614sqm of GEA data centre development including ancillary offices and substation, together with associated additional plant facilities, enclosures and gantries, groundworks, utilities, ",
-   "main": "PL/25/1764/ADJ",
-   "council": "https://publicaccess.buckinghamshire.gov.uk/online-applications/applicationDetails.do?activeTab=summary&keyVal=SXDVZEES0R600",
-   "links": [
-    "https://www.planit.org.uk/planapplic/Bucks/PL/25/1764/ADJ/"
-   ],
-   "refs": [
-    "PL/25/1764/ADJ"
-   ],
-   "new": [],
-   "lat": 51.50827,
-   "lon": -0.58462,
-   "known_as": "Equinix Wexham Road, Slough"
-  },
-  {
    "area": "Windsor",
    "first": "2025-06-04",
    "latest": "2025-06-04",
@@ -2145,6 +2122,29 @@
    "new": [],
    "lat": 51.51169,
    "lon": -0.58117,
+   "known_as": "Equinix Wexham Road, Slough"
+  },
+  {
+   "area": "Buckinghamshire",
+   "first": "2025-06-04",
+   "latest": "2025-06-04",
+   "state": "Undecided",
+   "address": "Akzonobel Decorative Paints Wexham Road Slough Berkshire SL2 5DB",
+   "postcode": "SL2 5DB",
+   "mw": null,
+   "early": false,
+   "description": "Consultation from Slough Borough Council on P/00072/152 - Outline planning permission for the erection of up to 90,614sqm of GEA data centre development including ancillary offices and substation, together with associated additional plant facilities, enclosures and gantries, groundworks, utilities, ",
+   "main": "PL/25/1764/ADJ",
+   "council": "https://publicaccess.buckinghamshire.gov.uk/online-applications/applicationDetails.do?activeTab=summary&keyVal=SXDVZEES0R600",
+   "links": [
+    "https://www.planit.org.uk/planapplic/Bucks/PL/25/1764/ADJ/"
+   ],
+   "refs": [
+    "PL/25/1764/ADJ"
+   ],
+   "new": [],
+   "lat": 51.50827,
+   "lon": -0.58462,
    "known_as": "Equinix Wexham Road, Slough"
   },
   {
@@ -2567,29 +2567,6 @@
    "known_as": null
   },
   {
-   "area": "Waverley",
-   "first": "2025-10-27",
-   "latest": "2025-10-27",
-   "state": "Permitted",
-   "address": "Abbey Court 1, Abbey Street, Farnham, Surrey, GU9 7RT",
-   "postcode": "GU9 7RT",
-   "mw": null,
-   "early": false,
-   "description": "Consultation from a neighbouring authority for outline planning application for phased development involving demolition of existing buildings and the erection of new flexible use employment floorspace (use classes e(g)(i)-(iii)/b2/b8 (including data centres) and associated works. All matters reserve",
-   "main": "PC/2025/02108",
-   "council": "https://planning360.waverley.gov.uk:4443/planning/planning-application?RefType=GFPlanning&KeyNo=546652",
-   "links": [
-    "https://www.planit.org.uk/planapplic/Waverley/PC/2025/02108/"
-   ],
-   "refs": [
-    "PC/2025/02108"
-   ],
-   "new": [],
-   "lat": 51.21251,
-   "lon": -0.79556,
-   "known_as": null
-  },
-  {
    "area": "Newark and Sherwood",
    "first": "2025-10-27",
    "latest": "2025-10-27",
@@ -2613,27 +2590,27 @@
    "known_as": "Rufford Colliery, Rainworth"
   },
   {
-   "area": "Leeds",
-   "first": "2025-10-30",
-   "latest": "2025-10-30",
-   "state": "Undecided",
-   "address": "Land At Skelton Grange / Knostrop Leeds LS9 0DZ",
-   "postcode": "LS9 0DZ",
+   "area": "Waverley",
+   "first": "2025-10-27",
+   "latest": "2025-10-27",
+   "state": "Permitted",
+   "address": "Abbey Court 1, Abbey Street, Farnham, Surrey, GU9 7RT",
+   "postcode": "GU9 7RT",
    "mw": null,
    "early": false,
-   "description": "Hybrid planning application for a phased development seeking full planning permission for development of a data centre campus (Use Class B8), with associated energy, power and water infrastructure, site access and internal roads, site security arrangements, hard and soft landscaping, and other ancil",
-   "main": "25/06139/FU",
-   "council": "https://publicaccess.leeds.gov.uk/online-applications/applicationDetails.do?activeTab=summary&keyVal=T4A09CJBGY100",
+   "description": "Consultation from a neighbouring authority for outline planning application for phased development involving demolition of existing buildings and the erection of new flexible use employment floorspace (use classes e(g)(i)-(iii)/b2/b8 (including data centres) and associated works. All matters reserve",
+   "main": "PC/2025/02108",
+   "council": "https://planning360.waverley.gov.uk:4443/planning/planning-application?RefType=GFPlanning&KeyNo=546652",
    "links": [
-    "https://www.planit.org.uk/planapplic/Leeds/25/06139/FU/"
+    "https://www.planit.org.uk/planapplic/Waverley/PC/2025/02108/"
    ],
    "refs": [
-    "25/06139/FU"
+    "PC/2025/02108"
    ],
    "new": [],
-   "lat": 53.77356,
-   "lon": -1.49613,
-   "known_as": "Skelton Grange, Leeds"
+   "lat": 51.21251,
+   "lon": -0.79556,
+   "known_as": null
   },
   {
    "area": "Fylde",
@@ -2659,6 +2636,52 @@
    "known_as": "Silicon Sands, Blackpool Airport"
   },
   {
+   "area": "Leeds",
+   "first": "2025-10-30",
+   "latest": "2025-10-30",
+   "state": "Undecided",
+   "address": "Land At Skelton Grange / Knostrop Leeds LS9 0DZ",
+   "postcode": "LS9 0DZ",
+   "mw": null,
+   "early": false,
+   "description": "Hybrid planning application for a phased development seeking full planning permission for development of a data centre campus (Use Class B8), with associated energy, power and water infrastructure, site access and internal roads, site security arrangements, hard and soft landscaping, and other ancil",
+   "main": "25/06139/FU",
+   "council": "https://publicaccess.leeds.gov.uk/online-applications/applicationDetails.do?activeTab=summary&keyVal=T4A09CJBGY100",
+   "links": [
+    "https://www.planit.org.uk/planapplic/Leeds/25/06139/FU/"
+   ],
+   "refs": [
+    "25/06139/FU"
+   ],
+   "new": [],
+   "lat": 53.77356,
+   "lon": -1.49613,
+   "known_as": "Skelton Grange, Leeds"
+  },
+  {
+   "area": "Ealing",
+   "first": "2025-11-03",
+   "latest": "2025-11-03",
+   "state": "Permitted",
+   "address": "Unit F 6 Premier Park Road London NW10 7NZ",
+   "postcode": "NW10 7NZ",
+   "mw": null,
+   "early": false,
+   "description": "Demolition of existing warehouse (Class B8) and phased redevelopment of site to provide a 25, 281sqm (GEA) data centre (Class B8) comprising main data centre building (structure up to 30m above ground level) with roof mounted flues (up to 36m above ground level) and attached three storey ancillary o",
+   "main": "254196OPDCOB",
+   "council": "https://pam.ealing.gov.uk/online-applications/applicationDetails.do?keyVal=T5924XJM0KW00&activeTab=summary",
+   "links": [
+    "https://www.planit.org.uk/planapplic/Ealing/254196OPDCOB/"
+   ],
+   "refs": [
+    "254196OPDCOB"
+   ],
+   "new": [],
+   "lat": 51.53696,
+   "lon": -0.27166,
+   "known_as": "Premier Park, Park Royal"
+  },
+  {
    "area": "Brent",
    "first": "2025-11-03",
    "latest": "2026-08-19",
@@ -2681,29 +2704,6 @@
     "26/1841",
     "26/1840",
     "26/2126"
-   ],
-   "new": [],
-   "lat": 51.53696,
-   "lon": -0.27166,
-   "known_as": "Premier Park, Park Royal"
-  },
-  {
-   "area": "Ealing",
-   "first": "2025-11-03",
-   "latest": "2025-11-03",
-   "state": "Permitted",
-   "address": "Unit F 6 Premier Park Road London NW10 7NZ",
-   "postcode": "NW10 7NZ",
-   "mw": null,
-   "early": false,
-   "description": "Demolition of existing warehouse (Class B8) and phased redevelopment of site to provide a 25, 281sqm (GEA) data centre (Class B8) comprising main data centre building (structure up to 30m above ground level) with roof mounted flues (up to 36m above ground level) and attached three storey ancillary o",
-   "main": "254196OPDCOB",
-   "council": "https://pam.ealing.gov.uk/online-applications/applicationDetails.do?keyVal=T5924XJM0KW00&activeTab=summary",
-   "links": [
-    "https://www.planit.org.uk/planapplic/Ealing/254196OPDCOB/"
-   ],
-   "refs": [
-    "254196OPDCOB"
    ],
    "new": [],
    "lat": 51.53696,
@@ -2782,29 +2782,6 @@
    "known_as": "Longcross North, Chertsey"
   },
   {
-   "area": "Vale of White Horse",
-   "first": "2025-11-14",
-   "latest": "2025-11-14",
-   "state": "Undecided",
-   "address": "Land at Purchas Road, Didcot, OX11 7BF",
-   "postcode": "OX11 7BF",
-   "mw": null,
-   "early": false,
-   "description": "Demolition of the existing building and structures on site, and all other associated site clearance works. Construction of a data centre building (Class B8) with plant at roof level with an emergency generator (1no.) and associated flue (provided within an external compound adjoining the data centre",
-   "main": "P25/V2462/FUL",
-   "council": "https://valeofwhitehorse.planning-register.co.uk/Planning/Display?applicationNumber=P25%2FV2462%2FFUL",
-   "links": [
-    "https://www.planit.org.uk/planapplic/WhiteHorse/P25/V2462/FUL/"
-   ],
-   "refs": [
-    "P25/V2462/FUL"
-   ],
-   "new": [],
-   "lat": 51.62044,
-   "lon": -1.25699,
-   "known_as": "Amazon Purchas Road, Didcot"
-  },
-  {
    "area": "Newport",
    "first": "2025-11-14",
    "latest": "2026-03-30",
@@ -2830,6 +2807,29 @@
    "lat": 51.56112,
    "lon": -2.96355,
    "known_as": "Era4 The Mill, Newport"
+  },
+  {
+   "area": "Vale of White Horse",
+   "first": "2025-11-14",
+   "latest": "2025-11-14",
+   "state": "Undecided",
+   "address": "Land at Purchas Road, Didcot, OX11 7BF",
+   "postcode": "OX11 7BF",
+   "mw": null,
+   "early": false,
+   "description": "Demolition of the existing building and structures on site, and all other associated site clearance works. Construction of a data centre building (Class B8) with plant at roof level with an emergency generator (1no.) and associated flue (provided within an external compound adjoining the data centre",
+   "main": "P25/V2462/FUL",
+   "council": "https://valeofwhitehorse.planning-register.co.uk/Planning/Display?applicationNumber=P25%2FV2462%2FFUL",
+   "links": [
+    "https://www.planit.org.uk/planapplic/WhiteHorse/P25/V2462/FUL/"
+   ],
+   "refs": [
+    "P25/V2462/FUL"
+   ],
+   "new": [],
+   "lat": 51.62044,
+   "lon": -1.25699,
+   "known_as": "Amazon Purchas Road, Didcot"
   },
   {
    "area": "Canterbury",
@@ -2952,7 +2952,7 @@
    "area": "Scottish Borders",
    "first": "2025-12-10",
    "latest": "2026-11-03",
-   "state": "Undecided",
+   "state": "Permitted",
    "address": "Southside Data Centre Land At Clawbare Cottage Longformacus Scottish Borders",
    "postcode": null,
    "mw": null,
@@ -3241,29 +3241,6 @@
    "known_as": "Moss Bank, Widnes"
   },
   {
-   "area": "Ashfield",
-   "first": "2026-03-04",
-   "latest": "2026-03-04",
-   "state": "Conditions",
-   "address": "Eon Uk Ltd, Little Oak Drive, Annesley, Nottinghamshire, NG15 0DR",
-   "postcode": "NG15 0DR",
-   "mw": null,
-   "early": false,
-   "description": "Outline application with all matters reserved except means of access for the construction of a data centre and associated infrastructure",
-   "main": "V/2026/0033",
-   "council": "https://planning.ashfield.gov.uk/planning-applications/planning-application/?RefType=GFPlanning&KeyNo=243591",
-   "links": [
-    "https://www.planit.org.uk/planapplic/Ashfield/V/2026/0033/"
-   ],
-   "refs": [
-    "V/2026/0033"
-   ],
-   "new": [],
-   "lat": 53.07219,
-   "lon": -1.2513,
-   "known_as": "Sherwood Business Park, Annesley"
-  },
-  {
    "area": "Warrington",
    "first": "2026-03-04",
    "latest": "2026-05-06",
@@ -3287,6 +3264,29 @@
    "lat": 53.36184,
    "lon": -2.72381,
    "known_as": "Moss Bank, Widnes"
+  },
+  {
+   "area": "Ashfield",
+   "first": "2026-03-04",
+   "latest": "2026-03-04",
+   "state": "Conditions",
+   "address": "Eon Uk Ltd, Little Oak Drive, Annesley, Nottinghamshire, NG15 0DR",
+   "postcode": "NG15 0DR",
+   "mw": null,
+   "early": false,
+   "description": "Outline application with all matters reserved except means of access for the construction of a data centre and associated infrastructure",
+   "main": "V/2026/0033",
+   "council": "https://planning.ashfield.gov.uk/planning-applications/planning-application/?RefType=GFPlanning&KeyNo=243591",
+   "links": [
+    "https://www.planit.org.uk/planapplic/Ashfield/V/2026/0033/"
+   ],
+   "refs": [
+    "V/2026/0033"
+   ],
+   "new": [],
+   "lat": 53.07219,
+   "lon": -1.2513,
+   "known_as": "Sherwood Business Park, Annesley"
   },
   {
    "area": "Milton Keynes",
@@ -3498,29 +3498,6 @@
    "known_as": "Chapelcross Technology Campus"
   },
   {
-   "area": "Glasgow",
-   "first": "2026-05-12",
-   "latest": "2026-05-12",
-   "state": "Undecided",
-   "address": "Site At University Avenue Glasgow",
-   "postcode": null,
-   "mw": null,
-   "early": false,
-   "description": "Mixed-use University campus development including: (1) teaching and learning buildings (Class 10) (up to 65,000 sq m); (2) University research buildings (Class 4) (up to 17,000 sq m); (3) commercial research & development/offices (Class 4) (up to 18,000 sq m); (4) retail shops (Class 1) (up to 4,000",
-   "main": "26/01012/FUL",
-   "council": "https://publicaccess.glasgow.gov.uk/online-applications/applicationDetails.do?activeTab=summary&keyVal=TEXJ8TEXL5W00",
-   "links": [
-    "https://www.planit.org.uk/planapplic/Glasgow/26/01012/FUL/"
-   ],
-   "refs": [
-    "26/01012/FUL"
-   ],
-   "new": [],
-   "lat": 55.87032,
-   "lon": -4.29692,
-   "known_as": null
-  },
-  {
    "area": "Warrington",
    "first": "2026-05-12",
    "latest": "2026-05-12",
@@ -3542,6 +3519,29 @@
    "lat": 53.38965,
    "lon": -2.60724,
    "known_as": "Platform Bank Quay, Warrington"
+  },
+  {
+   "area": "Glasgow",
+   "first": "2026-05-12",
+   "latest": "2026-05-12",
+   "state": "Undecided",
+   "address": "Site At University Avenue Glasgow",
+   "postcode": null,
+   "mw": null,
+   "early": false,
+   "description": "Mixed-use University campus development including: (1) teaching and learning buildings (Class 10) (up to 65,000 sq m); (2) University research buildings (Class 4) (up to 17,000 sq m); (3) commercial research & development/offices (Class 4) (up to 18,000 sq m); (4) retail shops (Class 1) (up to 4,000",
+   "main": "26/01012/FUL",
+   "council": "https://publicaccess.glasgow.gov.uk/online-applications/applicationDetails.do?activeTab=summary&keyVal=TEXJ8TEXL5W00",
+   "links": [
+    "https://www.planit.org.uk/planapplic/Glasgow/26/01012/FUL/"
+   ],
+   "refs": [
+    "26/01012/FUL"
+   ],
+   "new": [],
+   "lat": 55.87032,
+   "lon": -4.29692,
+   "known_as": null
   },
   {
    "area": "Bristol",
@@ -3707,27 +3707,27 @@
    "known_as": null
   },
   {
-   "area": "Greenwich",
+   "area": "South Cambridgeshire",
    "first": "2026-08-07",
    "latest": "2026-08-07",
    "state": "Permitted",
-   "address": "Land adjacent to and including the former Stone Foundries, 669A Woolwich Road and the VIP Industrial Estate, Charlton, London, SE7 8SL",
-   "postcode": "SE7 8SL",
+   "address": "Land South Of London Way Melbourn Cambridgeshire",
+   "postcode": null,
    "mw": null,
    "early": true,
-   "description": "Request for an Environmental Impact Assessment Scoping Opinion under Regulation 15 of the Town and Country Planning (Environmental Impact Assessment) Regulations 2017 (as amended) comprising a 100,000 sqm Gross External Area (GEA) data centre with ancillary offices, internal plant, and substations, ",
-   "main": "26/2370/EIA",
-   "council": "https://planning.royalgreenwich.gov.uk/online-applications/applicationDetails.do?keyVal=_GRNW_DCAPR_129567&activeTab=summary",
+   "description": "EIA Screening Opinion under the Town and Country Planning (Environmental Impact Assessment) Regulations 2017 for a network of underground pipes connecting users within Melbourn to the Data Centre.",
+   "main": "26/02996/SCRE",
+   "council": "https://applications.greatercambridgeplanning.org/online-applications/applicationDetails.do?keyVal=TJE7CNDX0R300&activeTab=summary",
    "links": [
-    "https://www.planit.org.uk/planapplic/Greenwich/26/2370/EIA/"
+    "https://www.planit.org.uk/planapplic/SouthCambs/26/02996/SCRE/"
    ],
    "refs": [
-    "26/2370/EIA"
+    "26/02996/SCRE"
    ],
    "new": [],
-   "lat": 51.49211,
-   "lon": 0.03338,
-   "known_as": "Charlton Gateway"
+   "lat": 52.08362,
+   "lon": 0.01792,
+   "known_as": null
   },
   {
    "area": "Burnley",
@@ -3750,29 +3750,6 @@
    "new": [],
    "lat": 53.78974,
    "lon": -2.23968,
-   "known_as": null
-  },
-  {
-   "area": "South Cambridgeshire",
-   "first": "2026-08-07",
-   "latest": "2026-08-07",
-   "state": "Permitted",
-   "address": "Land South Of London Way Melbourn Cambridgeshire",
-   "postcode": null,
-   "mw": null,
-   "early": true,
-   "description": "EIA Screening Opinion under the Town and Country Planning (Environmental Impact Assessment) Regulations 2017 for a network of underground pipes connecting users within Melbourn to the Data Centre.",
-   "main": "26/02996/SCRE",
-   "council": "https://applications.greatercambridgeplanning.org/online-applications/applicationDetails.do?keyVal=TJE7CNDX0R300&activeTab=summary",
-   "links": [
-    "https://www.planit.org.uk/planapplic/SouthCambs/26/02996/SCRE/"
-   ],
-   "refs": [
-    "26/02996/SCRE"
-   ],
-   "new": [],
-   "lat": 52.08362,
-   "lon": 0.01792,
    "known_as": null
   },
   {
@@ -3801,6 +3778,64 @@
    "known_as": "West Sleekburn data centre"
   },
   {
+   "area": "Greenwich",
+   "first": "2026-08-07",
+   "latest": "2026-11-09",
+   "state": "Undecided",
+   "address": "Land adjacent to and including the former Stone Foundries, 669A Woolwich Road and the VIP Industrial Estate, Charlton, London, SE7 8SL",
+   "postcode": "SE7 8SL",
+   "mw": null,
+   "early": false,
+   "description": "Public Consultation for this application will commence in January 2027. Outline planning permission (with all matters reserved except for the retention of existing accesses) for a phased demolition (excluding demolition of the Stone Foundry Building) and redevelopment of the site (with each phase ca",
+   "main": "26/3214/O",
+   "council": "https://planning.royalgreenwich.gov.uk/online-applications/applicationDetails.do?activeTab=summary&keyVal=_GRNW_DCAPR_130414",
+   "links": [
+    "https://www.planit.org.uk/planapplic/Greenwich/26/2370/EIA/",
+    "https://www.planit.org.uk/planapplic/Greenwich/26/3214/O/"
+   ],
+   "refs": [
+    "26/2370/EIA",
+    "26/3214/O"
+   ],
+   "new": [
+    {
+     "ref": "26/3214/O",
+     "date": "2026-11-09",
+     "type": "Outline",
+     "state": "Undecided",
+     "address": "Land adjacent to and including the former Stone Foundries, 669A Woolwich Road and the VIP Industrial Estate, Charlton, London, SE7 8SL",
+     "description": "Public Consultation for this application will commence in January 2027. Outline planning permission (with all matters reserved except for the retention of existing accesses) for a phased demolition (excluding demolition of the Stone Foundry Building) and redevelopment of the site (with each phase ca",
+     "link": "https://planning.royalgreenwich.gov.uk/online-applications/applicationDetails.do?activeTab=summary&keyVal=_GRNW_DCAPR_130414"
+    }
+   ],
+   "lat": 51.49211,
+   "lon": 0.03338,
+   "known_as": "Charlton Gateway"
+  },
+  {
+   "area": "Buckinghamshire",
+   "first": "2026-08-14",
+   "latest": "2026-08-14",
+   "state": "Withdrawn",
+   "address": "Land at Pinewood Nurseries Wexham Street Stoke Poges Buckinghamshire SL3 6NB",
+   "postcode": "SL3 6NB",
+   "mw": null,
+   "early": false,
+   "description": "Outline planning application (all matters reserved except for principal points of access), to be implemented in phases, for the redevelopment of the site comprising: a) Demolition of existing buildings and structures. Preparatory works, and the formation of vehicular and pedestrian access from Wexha",
+   "main": "PL/26/06414/OA",
+   "council": "https://publicaccess.buckinghamshire.gov.uk/online-applications/applicationDetails.do?activeTab=summary&keyVal=TJJOD1ESKM100",
+   "links": [
+    "https://www.planit.org.uk/planapplic/Bucks/PL/26/06414/OA/"
+   ],
+   "refs": [
+    "PL/26/06414/OA"
+   ],
+   "new": [],
+   "lat": 51.53524,
+   "lon": -0.57678,
+   "known_as": "Pinewood Nurseries, Stoke Poges"
+  },
+  {
    "area": "Manchester",
    "first": "2026-08-14",
    "latest": "2026-08-17",
@@ -3824,29 +3859,6 @@
    "lat": 53.49733,
    "lon": -2.19925,
    "known_as": "Latos Bower Street, Newton Heath"
-  },
-  {
-   "area": "Buckinghamshire",
-   "first": "2026-08-14",
-   "latest": "2026-08-14",
-   "state": "Undecided",
-   "address": "Land at Pinewood Nurseries Wexham Street Stoke Poges Buckinghamshire SL3 6NB",
-   "postcode": "SL3 6NB",
-   "mw": null,
-   "early": false,
-   "description": "Outline planning application (all matters reserved except for principal points of access), to be implemented in phases, for the redevelopment of the site comprising: a) Demolition of existing buildings and structures. Preparatory works, and the formation of vehicular and pedestrian access from Wexha",
-   "main": "PL/26/06414/OA",
-   "council": "https://publicaccess.buckinghamshire.gov.uk/online-applications/applicationDetails.do?activeTab=summary&keyVal=TJJOD1ESKM100",
-   "links": [
-    "https://www.planit.org.uk/planapplic/Bucks/PL/26/06414/OA/"
-   ],
-   "refs": [
-    "PL/26/06414/OA"
-   ],
-   "new": [],
-   "lat": 51.53524,
-   "lon": -0.57678,
-   "known_as": "Pinewood Nurseries, Stoke Poges"
   },
   {
    "area": "Cornwall",
@@ -3928,7 +3940,7 @@
    "early": false,
    "description": "Outline planning application (all matters reserved except for Access) for demolition of existing buildings and the construction of a data centre (Use Class B8), fuel cells for energy generation, ancillary office space and associated plant, drainage, backup power generation, sub-station, car parking,",
    "main": "262274",
-   "council": "https://planning.wokingham.gov.uk/FastWebPL/fulldetail.asp?AltRef=262274",
+   "council": "https://planning.wokingham.gov.uk/FastWebPL/detail.asp?AltRef=262274&Scroll=7&Nothing=6&Nothing=5&Nothing=4&Nothing=3&Nothing=2&ApplicationNumber=&AddressPrefix=&Postcode=&ParishName=&WardMember=&DateReceivedStart=17%2F09%2F2026&DateReceivedEnd=08%2F10%2F2026&DateDecidedStart=&DateDecidedEnd=&AgentName=&ApplicantName=&ShowDecided=&DecisionDescription=&DateValidStart=&DateValidEnd=&Sort1=FullAddressPrefix&Sort2=DateReceived+DESC&Submit=Search",
    "links": [
     "https://www.planit.org.uk/planapplic/Wokingham/262274/"
    ],
@@ -3939,6 +3951,29 @@
    "lat": 51.46122,
    "lon": -0.92599,
    "known_as": "Thames Valley Park"
+  },
+  {
+   "area": "South Norfolk Broadland",
+   "first": "2026-10-02",
+   "latest": "2026-10-02",
+   "state": "Undecided",
+   "address": "Land West Of Ipswich Road Keswick Norfolk",
+   "postcode": null,
+   "mw": null,
+   "early": false,
+   "description": "Construction of a data centre (Use Class B8) including ancillary office accommodation, associated infrastructure, substations, backup generators, access, parking, landscaping, sustainable drainage systems and associated works.",
+   "main": "2026/2957",
+   "council": "https://info.southnorfolkandbroadland.gov.uk/online-applications/applicationDetails.do?keyVal=TMAJH4OQK5100&activeTab=summary",
+   "links": [
+    "https://www.planit.org.uk/planapplic/SouthNorfolkBroadland/2026/2957/"
+   ],
+   "refs": [
+    "2026/2957"
+   ],
+   "new": [],
+   "lat": 52.59472,
+   "lon": 1.27237,
+   "known_as": "Norwich Apex, Keswick"
   },
   {
    "area": "Reading",
@@ -3962,29 +3997,6 @@
    "lat": 51.46122,
    "lon": -0.92599,
    "known_as": "Thames Valley Park"
-  },
-  {
-   "area": "South Norfolk Broadland",
-   "first": "2026-10-02",
-   "latest": "2026-10-02",
-   "state": "Undecided",
-   "address": "Land West Of Ipswich Road Keswick Norfolk",
-   "postcode": null,
-   "mw": null,
-   "early": false,
-   "description": "Construction of a data centre (Use Class B8) including ancillary office accommodation, associated infrastructure, substations, backup generators, access, parking, landscaping, sustainable drainage systems and associated works.",
-   "main": "2026/2957",
-   "council": "https://info.southnorfolkandbroadland.gov.uk/online-applications/applicationDetails.do?activeTab=summary&keyVal=TMAJH4OQK5100",
-   "links": [
-    "https://www.planit.org.uk/planapplic/SouthNorfolkBroadland/2026/2957/"
-   ],
-   "refs": [
-    "2026/2957"
-   ],
-   "new": [],
-   "lat": 52.59472,
-   "lon": 1.27237,
-   "known_as": "Norwich Apex, Keswick"
   },
   {
    "area": "Buckinghamshire",
@@ -4089,7 +4101,7 @@
    "early": true,
    "description": "Request under Regulation 15 of the Town and Country Planning (Environmental Impact Assessment) Regulations 2017 (as amended) for an EIA Scoping Opinion for proposed Data Centre and Ancillary Infrastructure.",
    "main": "26/04732/SCOP",
-   "council": "https://planningandbuildingcontrol.enfield.gov.uk/online-applications/applicationDetails.do?activeTab=summary&keyVal=TOBV4ZJN05500",
+   "council": "https://planningandbuildingcontrol.enfield.gov.uk/online-applications/applicationDetails.do?keyVal=TOBV4ZJN05500&activeTab=summary",
    "links": [
     "https://www.planit.org.uk/planapplic/Enfield/26/04732/SCOP/"
    ],
@@ -4105,7 +4117,7 @@
    "area": "East Cambridgeshire",
    "first": "2026-11-10",
    "latest": "2026-11-10",
-   "state": "Undecided",
+   "state": "Withdrawn",
    "address": "Chittering Farm Stores Newmarket Road Stretham Ely Cambridgeshire CB6 3FT",
    "postcode": "CB6 3FT",
    "mw": null,
@@ -4123,6 +4135,39 @@
    "lat": 52.32523,
    "lon": 0.22346,
    "known_as": null
+  },
+  {
+   "area": "Bassetlaw",
+   "first": "2026-12-22",
+   "latest": "2026-12-22",
+   "state": "Undecided",
+   "address": "Cottam Energy And Innovation Park Outgang Lane Cottam Nottinghamshire",
+   "postcode": null,
+   "mw": null,
+   "early": true,
+   "description": "Request for an EIA Scoping Opinion from the Local Planning Authority under Regulation 15 of the Town and Country Planning (Environmental Impact Assessment) Regulations 2017 (as amended) - Data Centre Campus and Associated Works",
+   "main": "26/01634/SCO",
+   "council": "https://publicaccess.bassetlaw.gov.uk/online-applications/applicationDetails.do?keyVal=TQFY6BCS04200&activeTab=summary",
+   "links": [
+    "https://www.planit.org.uk/planapplic/Bassetlaw/26/01634/SCO/"
+   ],
+   "refs": [
+    "26/01634/SCO"
+   ],
+   "new": [
+    {
+     "ref": "26/01634/SCO",
+     "date": "2026-12-22",
+     "type": "Outline",
+     "state": "Undecided",
+     "address": "Cottam Energy And Innovation Park Outgang Lane Cottam Nottinghamshire",
+     "description": "Request for an EIA Scoping Opinion from the Local Planning Authority under Regulation 15 of the Town and Country Planning (Environmental Impact Assessment) Regulations 2017 (as amended) - Data Centre Campus and Associated Works",
+     "link": "https://publicaccess.bassetlaw.gov.uk/online-applications/applicationDetails.do?keyVal=TQFY6BCS04200&activeTab=summary"
+    }
+   ],
+   "lat": 53.30495,
+   "lon": -0.77429,
+   "known_as": "Cottam power station site"
   }
  ],
  "permits": [
@@ -4208,15 +4253,6 @@
    "known_as": "Union Park, Hayes"
   },
   {
-   "title": "GU21 3BA, Digital Realty (UK) Limited: environmental permit issued",
-   "postcode": "GU21 3BA",
-   "date": "2018-03-01",
-   "link": "https://www.gov.uk/government/publications/gu21-3ba-digital-realty-uk-limited-environmental-permit-issued",
-   "lat": 51.32451,
-   "lon": -0.585025,
-   "known_as": null
-  },
-  {
    "title": "SL1 4HA, Virtus London 11 Limited: environmental permit issued – EPR/DP3348QS/A001",
    "postcode": "SL1 4HA",
    "date": "2023-07-28",
@@ -4224,6 +4260,15 @@
    "lat": 51.518995,
    "lon": -0.626485,
    "known_as": "Virtus LONDON19, Slough"
+  },
+  {
+   "title": "GU21 3BA, Digital Realty (UK) Limited: environmental permit issued",
+   "postcode": "GU21 3BA",
+   "date": "2018-03-01",
+   "link": "https://www.gov.uk/government/publications/gu21-3ba-digital-realty-uk-limited-environmental-permit-issued",
+   "lat": 51.32451,
+   "lon": -0.585025,
+   "known_as": null
   },
   {
    "title": "RM10 7FZ, NTT Global Data Centers EMEA UK LTD: environmental permit issued – EPR/CP3902LV/V003",
@@ -4280,15 +4325,6 @@
    "known_as": "Amazon Purchas Road, Didcot"
   },
   {
-   "title": "HP2 7UP, HP2 7SU, HP2 7DF, HP2 7EQ, NTT Global Data Centers EMEA UK Limited: environmental permit issued - EPR/BP3800PZ/A001",
-   "postcode": "HP2 7UP",
-   "date": "2022-02-10",
-   "link": "https://www.gov.uk/government/publications/hp2-7up-hp2-7su-hp2-7df-hp2-7eq-ntt-global-data-centers-emea-uk-limited-environmental-permit-issued-eprbp3800pza001",
-   "lat": 51.762017,
-   "lon": -0.436089,
-   "known_as": "45 Maylands Avenue, Hemel Hempstead"
-  },
-  {
    "title": "E14 9YY, Global Switch Limited: environmental permit issued - EPR/BP3530YR/A001",
    "postcode": "E14 9YY",
    "date": "2019-06-28",
@@ -4296,6 +4332,15 @@
    "lat": 51.511149,
    "lon": -0.006054,
    "known_as": "Global Switch London South"
+  },
+  {
+   "title": "HP2 7UP, HP2 7SU, HP2 7DF, HP2 7EQ, NTT Global Data Centers EMEA UK Limited: environmental permit issued - EPR/BP3800PZ/A001",
+   "postcode": "HP2 7UP",
+   "date": "2022-02-10",
+   "link": "https://www.gov.uk/government/publications/hp2-7up-hp2-7su-hp2-7df-hp2-7eq-ntt-global-data-centers-emea-uk-limited-environmental-permit-issued-eprbp3800pza001",
+   "lat": 51.762017,
+   "lon": -0.436089,
+   "known_as": "45 Maylands Avenue, Hemel Hempstead"
   },
   {
    "title": "SL1 4AX, Equinix (UK) Limited: environmental permit issued – EPR/LP3303PR/V004",
@@ -4343,6 +4388,15 @@
    "known_as": null
   },
   {
+   "title": "SL1 4PF, Amazon Data Services UK Limited: environmental permit issued - EPR/PP3309MK/A001",
+   "postcode": "SL1 4PF",
+   "date": "2023-01-25",
+   "link": "https://www.gov.uk/government/publications/sl1-4pf-amazon-data-services-uk-limited-environmental-permit-issued-eprpp3309mka001",
+   "lat": 51.521689,
+   "lon": -0.623103,
+   "known_as": "Iron Mountain LON-3, Slough"
+  },
+  {
    "title": "UB11 1HB, Virtus HoldCo Limited: environmental permit issued – EPR/AP3903PD/V004",
    "postcode": "UB11 1HB",
    "date": "2025-03-03",
@@ -4361,15 +4415,6 @@
    "known_as": null
   },
   {
-   "title": "SL1 4PF, Amazon Data Services UK Limited: environmental permit issued - EPR/PP3309MK/A001",
-   "postcode": "SL1 4PF",
-   "date": "2023-01-25",
-   "link": "https://www.gov.uk/government/publications/sl1-4pf-amazon-data-services-uk-limited-environmental-permit-issued-eprpp3309mka001",
-   "lat": 51.521689,
-   "lon": -0.623103,
-   "known_as": "Iron Mountain LON-3, Slough"
-  },
-  {
    "title": "SN4 0QD, Amazon Data Services UK Limited: environmental permit issued - EPR/FP3000LY/A001",
    "postcode": "SN4 0QD",
    "date": "2022-04-05",
@@ -4379,13 +4424,13 @@
    "known_as": null
   },
   {
-   "title": "SL0 9EE, Amazon Data Services UK Limited: environmental permit issued - EPR/MP3824MG/A001",
-   "postcode": "SL0 9EE",
-   "date": "2026-12-07",
-   "link": "https://www.gov.uk/government/publications/sl0-9ee-amazon-data-services-uk-limited-environmental-permit-issued-eprmp3824mga001",
-   "lat": 51.507798,
-   "lon": -0.509251,
-   "known_as": "Thorney Lane Site 2, Iver"
+   "title": "SL0 9JQ, AMAZON DATA SERVICES UK LIMITED: environmental permit issued - EPR/TP3621MM/A001",
+   "postcode": "SL0 9JQ",
+   "date": "2026-12-22",
+   "link": "https://www.gov.uk/government/publications/sl0-9jq-amazon-data-services-uk-limited-environmental-permit-issued-eprtp3621mma001",
+   "lat": 51.513915,
+   "lon": -0.509426,
+   "known_as": "Amazon Ridgeway, Iver"
   },
   {
    "title": "UB3 4DG, Amazon Data Services UK Limited: environmental permit issued - EPR/DP3442QV/A001",
@@ -4404,6 +4449,15 @@
    "lat": 51.128987,
    "lon": -0.177299,
    "known_as": null
+  },
+  {
+   "title": "SL0 9EE, Amazon Data Services UK Limited: environmental permit issued - EPR/MP3824MG/A001",
+   "postcode": "SL0 9EE",
+   "date": "2026-12-07",
+   "link": "https://www.gov.uk/government/publications/sl0-9ee-amazon-data-services-uk-limited-environmental-permit-issued-eprmp3824mga001",
+   "lat": 51.507798,
+   "lon": -0.509251,
+   "known_as": "Thorney Lane Site 2, Iver"
   },
   {
    "title": "RH1 1AX, Digital Realty (UK) Limited: environmental permit issued - EPR/JP3929SJ/A001",
@@ -4440,14 +4494,14 @@
    "link": "https://www.gov.uk/government/publications/data-centre-campus-wapseys-wood-buckinghamshire-section-35-direction-planning-act-2008"
   },
   {
-   "title": "Data Centre Campus, Longmarsh Green Energy, Norfolk: Section 35 Direction, Planning Act 2008",
-   "date": "2026-12-04",
-   "link": "https://www.gov.uk/government/publications/data-centre-campus-longmarsh-green-energy-norfolk-section-35-direction-planning-act-2008"
-  },
-  {
    "title": "Data Centre Campus, New Barn Road, Dartford: Section 35 Direction, Planning Act 2008",
    "date": "2026-07-01",
    "link": "https://www.gov.uk/government/publications/data-centre-campus-new-barn-road-dartford-section-35-direction-planning-act-2008"
+  },
+  {
+   "title": "Data Centre Campus, Longmarsh Green Energy, Norfolk: Section 35 Direction, Planning Act 2008",
+   "date": "2026-12-04",
+   "link": "https://www.gov.uk/government/publications/data-centre-campus-longmarsh-green-energy-norfolk-section-35-direction-planning-act-2008"
   },
   {
    "title": "Data Centre Campus, Ampthill Road, Bedford in Central Bedfordshire: Section 35 Direction, Planning Act 2008",
@@ -4475,6 +4529,7 @@
   "Basildon/25/00550/OUT",
   "Bassetlaw/20/00178/RES",
   "Bassetlaw/26/00034/FUL",
+  "Bassetlaw/26/01634/SCO",
   "Bedford/24/02188/FUL",
   "Bedford/26/00355/MAO",
   "Bexley/15/02926/OUTM02",
@@ -4694,6 +4749,7 @@
   "Greenwich/23/3224/F",
   "Greenwich/24/1057/K",
   "Greenwich/26/2370/EIA",
+  "Greenwich/26/3214/O",
   "Guildford/22/P/01534",
   "Gwynedd/C25/0740/20/AM",
   "Gwynedd/C25/0754/20/SC",
