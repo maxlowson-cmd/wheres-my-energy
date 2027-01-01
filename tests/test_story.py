@@ -472,8 +472,10 @@ class Answers(unittest.TestCase):  # Max, 1 Jan 2027, on the comment review: "we
         for name, make in story.ANSWERS.items():
             t = make()
             self.assertEqual((t['story'], t['kicker_full'], t['trial']), (name, 'You asked', False), 'our followers asked, so they see it first')
-            self.assertTrue(t['scenes'][0]['line'].startswith('You asked: '))
-            self.assertEqual(t['cover'], t['scenes'][0]['big'])
+            self.assertTrue(t['cover'].endswith('?'))
+            self.assertLess(sum(len(s['line'].split()) for s in t['scenes']), 115, 'about 40 seconds: Max found the 110-word-plus first drafts boring')
+            moving = [s for s in t['scenes'] if s.get('windows') or s.get('shops') or s.get('comment')]
+            self.assertIn(t['scenes'][0], moving, 'opens on something that moves, not a still photo')
 
     def test_answers_blame_no_one(self):  # Max, 23 Dec: hope, not anger
         for make in story.ANSWERS.values():
@@ -487,8 +489,23 @@ class Answers(unittest.TestCase):  # Max, 1 Jan 2027, on the comment review: "we
         self.assertEqual(str(dt.date.fromisoformat(story.STILL['from']) + dt.timedelta(days=a)), '2026-11-06')
         self.assertTrue(all(len(v) == 5 for v in story.STILL['spell'].values()))
         t = story.still_days()
-        self.assertIn('wind made just 6%', t['scenes'][1]['line'])
-        self.assertIn('making 59%', t['scenes'][2]['line'])
+        self.assertIn('wind made just 6%', t['caption'])
+        self.assertIn('Gas made 59%', t['caption'])
+        self.assertIn('gas and nuclear are making 83%', t['scenes'][2]['line'])
+        w = t['scenes'][2]['windows']
+        self.assertEqual((w['at'][-1], round(w['wind'][-1])), ('2026-11-09T03:30Z', 2))
+        self.assertEqual({len(w[k]) for k in ('at', 'wind', 'gas', 'nuclear')}, {len(w['at'])})
+
+    def test_moving_scenes_draw(self):
+        with tempfile.TemporaryDirectory() as d:
+            for t in (story.bills(), story.still_days()):
+                for s in t['scenes']:
+                    for kind, draw in (('windows', footage.windows_frames), ('shops', footage.shops_frames)):
+                        if s.get(kind):
+                            self.assertEqual(draw(s[kind], .2, pathlib.Path(d), 0, (224, 115, 92)), 6)
+            n, credit = footage.comment_frames(story.still_days()['scenes'][0]['comment'], .2, pathlib.Path(d), 0, (224, 115, 92))
+            self.assertEqual(n, 6)
+            self.assertIn('Photo:', credit)
 
     def test_one_answer_a_week_clear_of_the_dives(self):
         self.assertEqual(story.answer([])['story'], 'bills')
