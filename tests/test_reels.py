@@ -326,8 +326,11 @@ class NoStoryDays(unittest.TestCase):
 
 class SpokenDates(unittest.TestCase):
     def test_dates_are_said_as_ordinals(self):
-        self.assertEqual(agent.spoken('Tuesday 22 December, 1 May, 2 June, 3 July, 11 March, 21 April'), 'Tuesday 22nd December, 1st May, 2nd June, 3rd July, 11th March, 21st April')
-        self.assertEqual(agent.spoken('December 13 was calm. In December 2024, 40 percent.'), '13th December was calm. In December 2024, 40 percent.')
+        self.assertEqual(agent.spoken('Tuesday 22 December, 1 May, 2 June, 3 July, 11 March, 21 April'), 'Tuesday the 22nd of December, the 1st of May, the 2nd of June, the 3rd of July, the 11th of March, the 21st of April')
+        self.assertEqual(agent.spoken('December 13 was calm. In December 2024, 40 percent.'), 'The 13th of December was calm. In December 2024, 40 percent.')
+        self.assertEqual(agent.spoken('The least since 17 October. On 9 August 2019, the lights went out.'), 'The least since the 17th of October. On the 9th of August 2019, the lights went out.')
+        for said in ('least since the 17th of October', 'least since 17th October', 'least since the 17 October'):  # never "the the"
+            self.assertEqual(agent.spoken(said), 'least since the 17th of October')
 
 
 class Plan(unittest.TestCase):

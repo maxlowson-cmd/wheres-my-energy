@@ -189,6 +189,8 @@ def say(text, out):
     for engine in (eleven, piper):
         try:
             if engine(text, out):
+                if not words_file(out).exists():  # no timings: the captions still show the words as said, dates and all
+                    words_file(out).write_text(json.dumps(guess_words(text, length(out))))
                 SPOKE.append(engine.__name__)
                 print('voice', engine.__name__, f'{length(out):.1f}s', text[:40])
                 return length(out)
