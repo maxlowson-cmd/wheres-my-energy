@@ -493,6 +493,8 @@ class Answers(unittest.TestCase):  # Max, 1 Jan 2027, on the comment review: "we
         self.assertIn('Gas made 59%', t['caption'])
         self.assertIn('gas and nuclear are making 83%', t['scenes'][2]['line'])
         w = t['scenes'][2]['windows']
+        line = t['scenes'][2]['line']
+        self.assertLessEqual(w['done'], line.index('2%') / len(line), 'the lowest wind is on screen before the voice says it (Max, 29 Dec)')
         self.assertEqual((w['at'][-1], round(w['wind'][-1])), ('2026-11-09T03:30Z', 2))
         self.assertEqual({len(w[k]) for k in ('at', 'wind', 'gas', 'nuclear')}, {len(w['at'])})
 

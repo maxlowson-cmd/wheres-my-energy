@@ -668,7 +668,7 @@ def still_days():
          'line': "Someone called us out. What about the days in November when gas and nuclear had to do nearly everything?"},
         {'q': 'windows', 'big': "Picture Britain's power as 100 lit windows", 'tone': 'wind', 'windows': dict(windows, **{'from': 0, 'to': .12}),
          'line': "So we checked. Picture Britain's power as a hundred lit windows. Blue is wind."},
-        {'q': 'windows', 'big': 'Then the wind dropped, and gas took over', 'tone': 'gas', 'windows': dict(windows, **{'from': .12, 'to': 1}),
+        {'q': 'windows', 'big': 'Then the wind dropped, and gas took over', 'tone': 'gas', 'windows': dict(windows, **{'from': .12, 'to': 1, 'done': .42}),
          'line': f"Now watch the wind drop. By the 9th of November, wind's down to 2%, and gas and nuclear are making {peak}%."},
         {'q': 'battery', 'photo': 'battery', 'near': 'Camilla', 'big': "Today's batteries last hours, not days", 'tone': 'wind',
          'line': "Could batteries fix it? Not yet. They last hours. This went on for five days."},

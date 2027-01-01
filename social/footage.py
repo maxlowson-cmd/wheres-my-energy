@@ -650,7 +650,7 @@ def windows_frames(spec, secs, into, first, accent):
     L, T, cw, ch = 150, 610, 78, 60
     n = round(secs * FPS)
     for i in range(n):
-        x = (a + (b - a) * min(1, i / max(1, n * .85))) * last  # the last moments hold still, so the end can be read
+        x = (a + (b - a) * min(1, i / max(1, n * spec.get('done', .85)))) * last  # done: when the replay gets there, so it's on screen as the voice says it
         j = min(int(x), last - 1)
         mix = {f: spec[f][j] + (spec[f][j + 1] - spec[f][j]) * (x - j) for f in fuels}
         count = {f: round(mix[f]) for f in fuels}
@@ -684,7 +684,8 @@ def shops_frames(spec, secs, into, first, accent):
     n = round(secs * FPS)
     for i in range(n):
         t = i / max(1, n - 1)
-        img = Image.new('RGB', (W, H), NIGHT)
+        img = Image.new('RGB', (W, H), (52, 128, 120))  # a bright street, not another night scene (Max, 25 Dec: the feed looks dark)
+        ImageDraw.Draw(img).rectangle((0, 1225, W, H), fill=(36, 92, 86))
         d = ImageDraw.Draw(img)
         for k, ((text, fuel), (x, y)) in enumerate(zip(shops, spots)):
             grown = ease((i + 6 - k * 3) / 9) if spec.get('open') else 1  # they pop up one by one in the first scene
