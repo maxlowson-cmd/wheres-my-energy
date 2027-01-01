@@ -530,12 +530,105 @@ async function commentDigest(env, morning = false) {
   if (tg) await env.DB.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?1, ?2)').bind(REVIEW_SETTING, String(tg)).run();
   return r.ok;
 }
+/* Max, 1 Jan 2027: "can you automatically like helpful comments as well?" social/comments.py sends every recent comment and reply
+   on our posts (like_seen), other people's replies in a thread included. The drafter decides each one once: a like_only ITEM for
+   the ones we won't reply to (like_queue), or "like" on a reply draft. The next comments.yml run likes the chosen ones (like_todo),
+   at most LIKE_RUN a run and LIKE_DAY a day. Liking needs the instagram_manage_engagement permission on the key: until it has it,
+   Instagram refuses, liking waits a day with no message (like_done), and the review page says so. A like not sent within
+   LIKE_LATE of the choice is dropped rather than sent late. Every decision is kept for good, so nothing is offered twice. */
+const LIKE_TABLE = 'CREATE TABLE IF NOT EXISTS comment_likes (id TEXT PRIMARY KEY, at INTEGER NOT NULL, state TEXT NOT NULL, data TEXT NOT NULL)';
+const SETTINGS_TABLE = 'CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)';
+const LIKE_DAY = 20, LIKE_RUN = 5, LIKE_LATE = 3 * 86400000, LIKE_PAUSE = 'likes_paused';
+const likeData = (x) => ({ user: String(x.user || '').slice(0, 40), text: String(x.text || '').slice(0, 600), post: String(x.post || '').slice(0, 160),
+  link: /^https:\/\/www\.instagram\.com\//.test(String(x.link || '')) ? String(x.link) : '', when: String(x.when || '').slice(0, 19),
+  thread: Array.isArray(x.thread) ? x.thread.slice(-3).map((t) => ({ by: String(t?.by || '').slice(0, 40), text: String(t?.text || '').slice(0, 300) })) : [] });
+async function likeSeen(env, items) {
+  await env.DB.prepare(LIKE_TABLE).run();
+  const got = (Array.isArray(items) ? items : []).filter((x) => x && COMMENT_ID.test(String(x.id || ''))).slice(0, 100);
+  if (!got.length) return { added: 0 };
+  const { results } = await env.DB.prepare('SELECT id FROM comment_likes WHERE id IN (SELECT value FROM json_each(?1))').bind(JSON.stringify(got.map((x) => String(x.id)))).all();
+  const known = new Set(results.map((r) => r.id)), now = Date.now();
+  let added = 0;
+  for (const x of got) {
+    if (known.has(String(x.id))) continue;
+    known.add(String(x.id));
+    await env.DB.prepare("INSERT OR IGNORE INTO comment_likes (id, at, state, data) VALUES (?1, ?2, 'new', ?3)").bind(String(x.id), now, JSON.stringify(likeData(x))).run();
+    added++;
+  }
+  return { added };
+}
+/* comments for the drafter to like or leave: undecided, seen in the last two days, and not waiting for a reply (those are decided
+   with their draft) */
+async function likeQueue(env) {
+  await env.DB.prepare(LIKE_TABLE).run();
+  const [{ results }, all] = await Promise.all([
+    env.DB.prepare("SELECT id, data FROM comment_likes WHERE state = 'new' AND at >= ?1 ORDER BY at DESC LIMIT 300").bind(Date.now() - 2 * 86400000).all(),
+    allComments(env)]);
+  const drafting = new Set(all.map((m) => m.id));
+  return results.filter((r) => !drafting.has(r.id)).slice(0, 30).map((r) => ({ id: r.id, ...JSON.parse(r.data) }));
+}
+async function likeDecide(env, b) {
+  const id = String(b.id || '');
+  if (!COMMENT_ID.test(id)) return { saved: false };
+  await env.DB.prepare(LIKE_TABLE).run();
+  const [row, meta] = await Promise.all([env.DB.prepare('SELECT state, data FROM comment_likes WHERE id = ?1').bind(id).first(), commentMeta(env, id)]);
+  if (row && row.state !== 'new') return { saved: false, state: row.state };  // each comment is decided once
+  const data = row ? JSON.parse(row.data) : meta ? likeData({ user: meta.user, text: meta.comment, post: meta.post, link: meta.link, when: meta.when }) : null;
+  if (!data) return { saved: false };
+  const state = b.like === true && !meta?.verdict ? 'like' : 'no';  // never a like on a comment that says we're wrong
+  await env.DB.prepare('INSERT OR REPLACE INTO comment_likes (id, at, state, data) VALUES (?1, ?2, ?3, ?4)').bind(id, Date.now(), state, JSON.stringify(data)).run();
+  return { saved: true, state };
+}
+async function likePause(env) {
+  await env.DB.prepare(SETTINGS_TABLE).run();
+  const row = await env.DB.prepare('SELECT value FROM settings WHERE key = ?1').bind(LIKE_PAUSE).first();
+  try { return row ? JSON.parse(row.value) : null; } catch (e) { return null; }
+}
+/* the likes for this run: oldest choice first, none while Instagram is refusing, and none past the day's limit */
+async function likeTodo(env) {
+  await env.DB.prepare(LIKE_TABLE).run();
+  const now = Date.now(), pause = await likePause(env);
+  if (pause && Number(pause.until) > now) return { ids: [], paused: true };
+  await env.DB.prepare("UPDATE comment_likes SET state = 'late' WHERE state = 'like' AND at < ?1").bind(now - LIKE_LATE).run();
+  const done = (await env.DB.prepare("SELECT COUNT(*) AS n FROM comment_likes WHERE state = 'liked' AND at >= ?1").bind(now - 86400000).first())?.n || 0;
+  const room = Math.min(LIKE_RUN, LIKE_DAY - done);
+  if (room <= 0) return { ids: [] };
+  const { results } = await env.DB.prepare("SELECT id FROM comment_likes WHERE state = 'like' ORDER BY at LIMIT ?1").bind(room).all();
+  return { ids: results.map((r) => r.id) };
+}
+async function likeDone(env, b) {
+  const id = String(b.id || '');
+  if (b.blocked === true) {  // the key can't like (yet): try again in a day, quietly
+    await env.DB.prepare(SETTINGS_TABLE).run();
+    await env.DB.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?1, ?2)').bind(LIKE_PAUSE, JSON.stringify({ until: Date.now() + 86400000, why: String(b.error || '').slice(0, 200) })).run();
+    return;
+  }
+  if (!COMMENT_ID.test(id)) return;
+  await env.DB.prepare(LIKE_TABLE).run();
+  const row = await env.DB.prepare('SELECT data FROM comment_likes WHERE id = ?1').bind(id).first();
+  if (!row) return;
+  const data = JSON.parse(row.data);
+  if (b.ok !== true) data.error = String(b.error || '').slice(0, 200);
+  await env.DB.prepare('UPDATE comment_likes SET state = ?2, at = ?3, data = ?4 WHERE id = ?1').bind(id, b.ok === true ? 'liked' : 'failed', Date.now(), JSON.stringify(data)).run();
+  if (b.ok === true) { await env.DB.prepare(SETTINGS_TABLE).run(); await env.DB.prepare('DELETE FROM settings WHERE key = ?1').bind(LIKE_PAUSE).run(); }  // liking works, so any refusal is over
+}
+/* for the review page: what we liked in the last 3 days, and whether Instagram is refusing likes */
+async function likesLately(env) {
+  try {
+    await env.DB.prepare(LIKE_TABLE).run();
+    const [{ results }, pause] = await Promise.all([
+      env.DB.prepare("SELECT id, data FROM comment_likes WHERE state = 'liked' AND at >= ?1 ORDER BY at DESC LIMIT 60").bind(Date.now() - 3 * 86400000).all(),
+      likePause(env)]);
+    return { liked: results.map((r) => ({ id: r.id, ...JSON.parse(r.data) })), refused: !!pause };
+  } catch (e) { return { liked: [], refused: false }; }
+}
 async function reviewPage(url, env) {
   const k = url.searchParams.get('k') || '';
   if (k !== await reviewKey(env)) return alertPage('That link is not right', 'Use the Review button in the newest Telegram.');
-  const all = await allComments(env), list = pick(all, 'waiting'), answered = pick(all, 'answered'), n = commentCounts(all);
+  const [all, likes] = await Promise.all([allComments(env), likesLately(env)]), list = pick(all, 'waiting'), answered = pick(all, 'answered'), n = commentCounts(all);
   const stat = (v, label) => `<div class="st"><b>${v}</b>${label}</div>`;
-  const counter = `<div class="stats">${stat(n.review, 'to review')}${n.queued ? stat(n.queued, 'no draft yet') : ''}${stat(n.replied, 'replied')}${n.posting ? stat(n.posting, 'posting') : ''}${stat(n.skipped, 'skipped')}${stat(n.answered, 'answered')}</div><div class="since">Last 3 days${n.ignored ? ` · Claude left ${n.ignored} alone` : ''}</div>`;
+  const liked = likes.liked.length ? ` · Claude liked ${likes.liked.length}` : '', held = likes.refused ? ' · likes wait for Instagram\'s OK' : '';
+  const counter = `<div class="stats">${stat(n.review, 'to review')}${n.queued ? stat(n.queued, 'no draft yet') : ''}${stat(n.replied, 'replied')}${n.posting ? stat(n.posting, 'posting') : ''}${stat(n.skipped, 'skipped')}${stat(n.answered, 'answered')}</div><div class="since">Last 3 days${n.ignored ? ` · Claude left ${n.ignored} alone` : ''}${liked}${held}</div>`;
   const bubble = (t, mine) => `<div class="b${mine ? ' me' : ''}"><b>${escapeHtml(t.by)}</b> ${escapeHtml(t.text)}</div>`;
   const card = (m) => `<section data-id="${m.id}">
 <div class="post">${escapeHtml(m.post || 'Instagram post')}${m.link ? ` · <a href="${escapeHtml(m.link)}">open</a>` : ''}${m.likes ? ` · ♥ ${m.likes}` : ''}</div>
@@ -548,6 +641,7 @@ ${m.verdict ? `<div class="chk ${m.verdict}"><b>${VERDICT[m.verdict]}</b>${m.che
 <div class="msg">${m.redo ? 'A new draft is coming at the next round.' : ''}</div></section>`;
   const disputes = list.filter((m) => m.verdict), rest = list.filter((m) => !m.verdict);  // the ones that say we're wrong come first
   const cards = (disputes.length ? `<h2 class="pri p1">Says we're wrong (${disputes.length})</h2>${disputes.map(card).join('')}` : '') + [1, 2, 3].map((p) => { const these = rest.filter((m) => priorityOf(m) === p); return these.length ? `<h2 class="pri p${p}">${PRIORITY[p]} (${these.length})</h2>${these.map(card).join('')}` : ''; }).join('');
+  const likedList = likes.liked.map((m) => `<div class="b"><b>${escapeHtml(m.user)}</b> ${escapeHtml(m.text)}${m.link ? ` · <a href="${escapeHtml(m.link)}">open</a>` : ''}</div>`).join('');
   const done = answered.map((m) => `<section class="done">
 <div class="post">${escapeHtml(m.post || 'Instagram post')}${m.link ? ` · <a href="${escapeHtml(m.link)}">open</a>` : ''} · you had the last word</div>
 ${(m.thread || []).map((t) => bubble(t, t.by === 'wheresmyenergyfrom')).join('')}</section>`).join('');
@@ -562,10 +656,12 @@ button{font:inherit;font-size:16px;font-weight:700;border:0;border-radius:999px;
 .stats{display:flex;gap:6px;margin:0 0 4px}.st{flex:1;min-width:0;background:#fff;border-radius:12px;padding:7px 4px;font-size:11px;line-height:1.2;color:#4c6a62;text-align:center}.st b{display:block;font-size:20px;color:#10302a}.pri{font-size:16px;margin:22px 4px 10px}.pri.p1{color:#b4441f}.pri.p2{color:#10302a}.pri.p3{color:#4c6a62}
 .since{font-size:12px;color:#4c6a62;margin:0 4px 14px}
 .chk{background:#eef4f1;border-radius:12px;padding:9px 11px;margin:10px 0 0;font-size:14px;line-height:1.45;overflow-wrap:anywhere}.chk.wrong{background:#fde7e1}.chk.unsure{background:#fff3d6}.chk a{color:#06704b}
-.msg{font-size:14px;color:#06704b;margin-top:8px}section.done{opacity:.45}</style>
+.msg{font-size:14px;color:#06704b;margin-top:8px}section.done{opacity:.45}
+details.liked{background:#fff;border-radius:16px;padding:12px 16px;margin:26px 0 14px}details.liked summary{font-size:15px;font-weight:700;color:#4c6a62;cursor:pointer}details.liked a{color:#06704b}</style>
 <body><main><h1><span>Comments</span><button class="top" onclick="location.reload()">↻ Refresh</button></h1>${counter}
 ${cards || '<section>Nothing waiting. Claude drafts replies at about 7am, noon, 5pm and 9pm.</section>'}
-${done ? `<h2 style="font-size:16px;color:#4c6a62;margin:26px 4px 10px">Answered, nobody has replied since (${answered.length})</h2>${done}` : ''}</main>
+${done ? `<h2 style="font-size:16px;color:#4c6a62;margin:26px 4px 10px">Answered, nobody has replied since (${answered.length})</h2>${done}` : ''}
+${likedList ? `<details class="liked"><summary>Comments Claude liked (${likes.liked.length})</summary>${likedList}</details>` : ''}</main>
 <script>document.querySelectorAll('section[data-id] button').forEach((b)=>b.onclick=async()=>{const s=b.closest('section'),m=s.querySelector('.msg'),act=b.dataset.act;
 s.querySelectorAll('button').forEach((x)=>x.disabled=true);m.textContent='…';
 try{const r=await fetch('/social/review/act?k=${k}',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:s.dataset.id,act,text:s.querySelector('textarea').value,note:s.querySelector('.note').value})});
@@ -799,6 +895,11 @@ async function socialOp(request, env) {
   if (b.op === 'comment_log') return ok({ rows: await commentLog(env, Number(b.since) || 0, 2000) });
   if (b.op === 'comment_draft') return ok(await commentDraft(env, b));
   if (b.op === 'comment_digest') return (await commentDigest(env, b.morning === true)) ? ok() : new Response('not sent', { status: 502 });
+  if (b.op === 'like_seen') return ok(await likeSeen(env, b.items));
+  if (b.op === 'like_queue') return ok({ likes: await likeQueue(env) });
+  if (b.op === 'like_decide') return ok(await likeDecide(env, b));
+  if (b.op === 'like_todo') return ok(await likeTodo(env));
+  if (b.op === 'like_done') { await likeDone(env, b); return ok(); }
   if (b.op === 'comment_retry') { if (COMMENT_ID.test(String(b.id || ''))) await env.DB.prepare('DELETE FROM social_images WHERE id = ?1').bind(`c${b.id}-done`).run(); return ok(); }  // Instagram turned it down: Reply works again
   if (b.op === 'update') return ok({ text: await numbersUpdate(env, b.send !== true) }); // a preview unless told to send
   if (b.op === 'mail_send') { const r = await mailSend(env, b); return new Response(JSON.stringify(r), { status: r.status, headers: { 'Content-Type': 'application/json' } }); }

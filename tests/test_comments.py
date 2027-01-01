@@ -16,12 +16,24 @@ class FakeAgent:
     IG = '1'
     def __init__(self, data):
         self.data, self.sent, self.posted, self.store = data, [], [], {}
+        self.like_ops, self.like_answers, self.liked = [], {}, []  # likes are checked on their own (class Likes)
+    def like_status(self, cid):
+        return 200, {'success': True}
     def graph(self, path, method='GET', **p):
+        if method == 'POST' and path.endswith('/likes'):
+            self.liked.append(p['comment_id'])
+            return self.like_status(p['comment_id'])
         if method == 'POST':
             self.posted.append((path, p['message']))
             return 200, {'id': '99'}
         return 200, self.data.get(path, {})
     def relay(self, op, **b):
+        if op.startswith('like_'):
+            self.like_ops.append((op, b))
+            got = self.like_answers.get(op, {})
+            if isinstance(got, Exception):
+                raise got
+            return got
         if op == 'comment_seen':
             m = self.store.get(b['id'])
             return {'seen': bool(m), 'failed': bool(m and m.get('failed')), 'made': (m or {}).get('made', 0)}
@@ -156,6 +168,86 @@ class Comments(unittest.TestCase):
         self.assertIsNone(comments.latest_turn({**c, 'media': {}}))
 
 
+def run_main(a, **env):
+    old = comments._agent
+    comments._agent = lambda: a
+    try:
+        with mock.patch.dict(os.environ, env):
+            return comments.main()
+    finally:
+        comments._agent = old
+
+
+class Likes(unittest.TestCase):
+    """Max, 1 Jan 2027: "can you automatically like helpful comments as well?" Other people's replies in a thread count too."""
+    def setUp(self):
+        patch = mock.patch.object(comments, 'LIKE_GAP', 0)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_every_recent_comment_and_reply_that_isnt_ours_is_offered(self):
+        ig = instagram()
+        ig['/m1/comments']['data'][0]['replies'] = {'data': [
+            {'id': '300001', 'username': 'cy', 'text': 'Because the wind drops some days.', 'timestamp': STAMP(30)},
+            {'id': '300002', 'username': 'wheresmyenergyfrom', 'text': 'Thanks Cy.', 'timestamp': STAMP(20)}]}
+        likes = []
+        comments.recent_comments(FakeAgent(ig), NOW, likes=likes)
+        self.assertEqual([x['id'] for x in likes], ['100001', '300001', '100003'])  # not the old one, and not ours
+        self.assertEqual(likes[1]['thread'], [{'by': 'daniel', 'text': 'Why still gas?'}])  # what the reply answers
+        self.assertEqual((likes[1]['user'], likes[1]['post'], likes[0]['thread']), ('cy', 'Gas made 17%', []))
+
+    def test_the_chosen_ones_are_liked_and_reported_without_a_message(self):
+        a = FakeAgent({})
+        a.like_answers = {'like_todo': {'ids': ['300001', '300002']}}
+        self.assertEqual(comments.like_round(a, [{'id': str(300000 + i)} for i in range(45)]), 2)
+        self.assertEqual([op for op, _ in a.like_ops], ['like_seen', 'like_seen', 'like_todo', 'like_done', 'like_done'])  # 40 at a time
+        self.assertEqual(a.liked, ['300001', '300002'])
+        self.assertEqual([b for op, b in a.like_ops if op == 'like_done'], [{'id': '300001', 'ok': True}, {'id': '300002', 'ok': True}])
+        self.assertEqual(a.sent, [])
+
+    def test_a_key_without_the_like_permission_waits_quietly(self):
+        a = FakeAgent({})
+        a.like_answers = {'like_todo': {'ids': ['300001', '300002']}}
+        a.like_status = lambda cid: (403, {'error': {'message': '(#10) Application does not have permission for this action', 'type': 'OAuthException', 'code': 10}})
+        self.assertEqual(comments.like_round(a, []), 0)
+        self.assertEqual(a.liked, ['300001'])  # stops at the first refusal
+        done = [b for op, b in a.like_ops if op == 'like_done']
+        self.assertEqual([(b['id'], b.get('blocked')) for b in done], [('300001', True)])
+        self.assertEqual(a.sent, [])
+
+    def test_a_comment_that_cant_be_liked_is_marked_and_the_rest_go_on(self):
+        a = FakeAgent({})
+        a.like_answers = {'like_todo': {'ids': ['300001', '300002']}}
+        a.like_status = lambda cid: (400, {'error': {'message': 'Unsupported post request', 'code': 100}}) if cid == '300001' else (200, {'success': True})
+        self.assertEqual(comments.like_round(a, []), 1)
+        self.assertEqual([(b['id'], b['ok']) for op, b in a.like_ops if op == 'like_done'], [('300001', False), ('300002', True)])
+
+    def test_two_failures_in_a_row_wait_a_day_instead_of_using_up_the_likes(self):
+        a = FakeAgent({})
+        a.like_answers = {'like_todo': {'ids': ['300001', '300002', '300003']}}
+        a.like_status = lambda cid: (400, {'error': {'message': 'Invalid parameter', 'code': 100}})
+        self.assertEqual(comments.like_round(a, []), 0)
+        done = [b for op, b in a.like_ops if op == 'like_done']
+        self.assertEqual([(b['id'], b.get('ok'), b.get('blocked')) for b in done], [('300001', False, None), ('300002', None, True)])
+        self.assertEqual(a.liked, ['300001', '300002'])
+
+    def test_each_run_offers_its_comments_but_not_a_dry_run_or_a_look_back(self):
+        a = FakeAgent(instagram())
+        run_main(a)
+        self.assertEqual([op for op, _ in a.like_ops], ['like_seen', 'like_todo'])
+        self.assertEqual([x['id'] for x in a.like_ops[0][1]['items']], ['100001', '100003'])
+        for env in ({'DRY_RUN': '1'}, {'BACKFILL': '1'}):
+            a = FakeAgent(instagram())
+            run_main(a, **env)
+            self.assertEqual(a.like_ops, [], env)
+
+    def test_likes_never_stop_the_replies(self):
+        a = FakeAgent(instagram())
+        a.like_answers = {'like_seen': RuntimeError('relay like_seen: 400 unknown op')}
+        self.assertTrue(run_main(a))
+        self.assertEqual(a.store['100001']['kind'], 'queued')
+
+
 class Drafts(unittest.TestCase):
     """tools/comment_drafts.py: the way out to the scheduled Claude task and back."""
     def relay(self, answers):
@@ -174,7 +266,7 @@ class Drafts(unittest.TestCase):
         self.assertEqual([x.split(' ')[0] for x in lines], ['COUNT', 'RULES', 'ITEM'])
         got = json.loads(lines[2][5:])
         self.assertEqual((got['owner_note'], got['your_last_draft']), ('shorter', 'Old.'))
-        self.assertEqual(self.calls, [('comment_queue', {'rules': comments.RULES}), ('comment_lessons', {})])
+        self.assertEqual(self.calls, [('comment_queue', {'rules': comments.RULES}), ('like_queue', {}), ('comment_lessons', {})])
         self.assertEqual(json.loads(lines[1][6:]), comments.VOICE)  # no choices by the owner yet: the rules alone
 
     def test_the_owners_choices_go_with_the_rules_as_examples(self):
@@ -214,6 +306,43 @@ class Drafts(unittest.TestCase):
         with mock.patch.object(comment_drafts, 'relay', fake), contextlib.redirect_stdout(out):
             comment_drafts.export()
         self.assertEqual(json.loads([x for x in out.getvalue().splitlines() if x.startswith('RULES')][0][6:]), comments.VOICE)
+
+    def test_comments_we_wont_answer_go_out_to_be_liked_or_left(self):
+        out = io.StringIO()
+        likes = [{'id': '300001', 'user': 'cy', 'text': 'Because the wind drops some days.', 'post': 'Gas made 17%', 'thread': [{'by': 'amy', 'text': 'Why still gas?'}]}]
+        with self.relay({'comment_queue': {'items': []}, 'like_queue': {'likes': likes}}), contextlib.redirect_stdout(out):
+            comment_drafts.export()
+        lines = out.getvalue().splitlines()
+        self.assertEqual([x.split(' ')[0] for x in lines], ['COUNT', 'RULES', 'ITEM'])
+        self.assertEqual(lines[0], 'COUNT 1')
+        self.assertEqual(json.loads(lines[2][5:]), {'id': 'like:300001', 'like_only': True, 'comment_by': 'cy', 'comment': 'Because the wind drops some days.',
+                                                    'post_caption': 'Gas made 17%', 'earlier_in_thread': [{'by': 'amy', 'text': 'Why still gas?'}]})
+        for bit in ('like_only', '"like": true', "never treated as a comment that says we're wrong"):
+            self.assertIn(bit, comments.VOICE)  # the rules say what to do with them
+
+    def test_likes_go_to_the_relay_but_never_on_a_comment_that_says_we_are_wrong(self):
+        drafts = [{'id': 'like:300001', 'reply': '', 'skip': True, 'priority': 3, 'like': True},
+                  {'id': 'like:300002', 'skip': True, 'reply': 'A reply by mistake'},  # no like, and no reply goes anywhere
+                  {'id': '1', 'reply': 'Fair point.', 'like': True},
+                  {'id': '2', 'reply': 'We were right.', 'verdict': 'right', 'check': 'x https://e.org', 'like': True},
+                  {'id': '3', 'reply': 'See https://x.y', 'like': True}]  # a problem: fixed and sent again, like and all
+        with self.relay({'comment_draft': {'saved': True, 'fresh': False}, 'like_decide': {'saved': True, 'state': 'like'}}), contextlib.redirect_stdout(io.StringIO()):
+            comment_drafts.take(drafts)
+        self.assertEqual([(op, b.get('id'), b.get('like')) for op, b in self.calls],
+                         [('like_decide', '300001', True), ('like_decide', '300002', False), ('comment_draft', '1', None), ('like_decide', '1', True), ('comment_draft', '2', None)])
+
+    def test_an_older_relay_without_likes_still_takes_the_drafts(self):
+        def fake(op, **b):
+            if op.startswith('like_'):
+                raise OSError('HTTP Error 400: unknown op')
+            return {'items': [{'id': '1', 'user': 'amy', 'comment': 'Why?'}], 'saved': True}
+        out = io.StringIO()
+        with mock.patch.object(comment_drafts, 'relay', fake), contextlib.redirect_stdout(out):
+            comment_drafts.export()
+            comment_drafts.take([{'id': '1', 'reply': 'Fair point.', 'like': True}, {'id': 'like:2', 'like': True}])
+        text = out.getvalue()
+        for bit in ('COUNT 1', 'SAVED 1', 'NOTE like not saved 1', 'NOTE like not saved 2'):
+            self.assertIn(bit, text)
 
     def test_import_saves_good_drafts_and_leaves_bad_ones_queued(self):
         drafts = [{'id': '1', 'reply': 'Fair point.'}, {'id': '2', 'reply': 'See https://x.y'}, {'id': '3', 'skip': True}, {'id': '4', 'reply': ''}]
