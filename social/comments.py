@@ -7,6 +7,10 @@ owner's Claude subscription, so drafts cost no paid credits (Max, 26 Dec 2026). 
 was overload). On the page the owner reads the whole thread and ticks, crosses, edits a draft, or asks for a new one with a
 note. Ticking starts this again with REPLY_TO set, which posts exactly the text in the box. Nothing posts without a tick.
 
+Likes are the one thing that happens without a tick (Max, 1 Jan 2027: "can you automatically like helpful comments as well?").
+Each run hands every recent comment and reply to the relay, other people's replies in a thread included, and the drafter decides
+once whether each one deserves a like. The next run likes the chosen ones, a few at a time, at most 20 a day (the relay counts).
+
 Voice (Max, 12 Dec 2026): an expert on the grid who pushes for renewables and wants to see progress, but not over the top.
 Friendly, plain English, one fact or two, never names where the site's figures come from. Off-topic or blaming comments
 get a calm reply that educates, never hiding (Max, 23 Dec 2026).
@@ -70,7 +74,9 @@ Rules:
   - Why Scotland can't have its spare wind free or cheaper: wind that's switched off is never made, so there is nothing to give away, and Britain has one wholesale price for the whole country. The cost of switching it off is shared across everyone's bills, Scotland's too. More cable south fixes it: two 2 GW sea links are due in 2029.
   - Whether France gets our power cheap: on some windy days Britain sends power to France at the market price, but across the year it runs the other way. In 2025 France sent Britain about 23 TWh and took back under 1 TWh. Switched-off wind is never made, so it can't be sold to anyone.
   - Why the spare power isn't stored: more is stored every year, but Britain's big batteries run at full power for only a little over an hour on average (June 2026), so they shift power within a day, not across a calm week. Give hours as well as MW when it matters.
-  - What keeps the lights on when the wind drops for days: gas, nuclear, sea cables to other countries and batteries. Say plainly that gas still does much of it on still, cold weeks, then what is being built to shrink that."""
+  - What keeps the lights on when the wind drops for days: gas, nuclear, sea cables to other countries and batteries. Say plainly that gas still does much of it on still, cold weeks, then what is being built to shrink that.
+- Likes (the owner, 1 Jan 2027: like helpful comments). Our like is public and reads as agreement, so it goes only on comments that help: an accurate point or explanation, a myth put right, a fair question asked in good faith, or kind words about the page or about cleaner power. Add "like": true to the draft for those. Every claim in a comment you like must be right, by the checked answers here or facts you are certain of. Never like a rude, sarcastic, blaming or party-political comment, a comment that says we're wrong, spam, bare tags, emoji on their own, or anything you would need to correct. When unsure, don't like. A kind comment that needs no reply can be skipped and still liked.
+- An ITEM with like_only is a comment we won't reply to, usually someone's reply in another person's thread; earlier_in_thread shows what it answers. Set skip true, an empty reply and priority 3, and decide only like. It is never treated as a comment that says we're wrong: no verdict or check. If it says we're wrong, or corrects someone wrongly, just don't like it."""
 
 RULES = hashlib.md5(VOICE.encode()).hexdigest()[:8]  # saved with each draft, so a rule change only redoes drafts written under older rules
 
@@ -79,8 +85,9 @@ def _agent():
     return agent
 
 
-def recent_comments(a, now=None):
-    """New comments on the last 15 posts that nobody from the account has answered yet."""
+def recent_comments(a, now=None, likes=None):
+    """New comments on the last 15 posts that nobody from the account has answered yet. A list passed as likes gets every recent
+    comment and reply that isn't ours, for the drafter to like or leave."""
     now = now or time.time()
     s, d = a.graph(f'/{a.IG}/media', fields='id,caption,timestamp,comments_count,permalink', limit=15)
     if s >= 300:
@@ -94,7 +101,67 @@ def recent_comments(a, now=None):
             item = latest_turn({**x, 'media': m})
             if item:
                 found.append(item)
+            if likes is not None:
+                likes.extend(like_candidates({**x, 'media': m}, now))
     return [x for x in found if wants_reply(x, now)]
+
+
+def like_candidates(c, now):
+    """A comment and its replies, each with the turns just before it, for the drafter to like or leave (Max, 1 Jan 2027). Only
+    recent ones that aren't ours. The relay keeps every decision, so each is offered once however often it is sent."""
+    m = c.get('media', {})
+    replies = sorted((c.get('replies') or {}).get('data', []), key=lambda r: r.get('timestamp', ''))
+    turns = [c] + replies
+    out = []
+    for i, x in enumerate(turns):
+        if not x.get('id') or not x.get('timestamp') or not wants_reply(x, now):
+            continue
+        out.append({'id': x['id'], 'user': x.get('username', ''), 'text': x.get('text', '')[:600], 'when': x['timestamp'][:19],
+                    'post': (m.get('caption') or '').split('\n')[0][:160], 'link': m.get('permalink', ''),
+                    'thread': [{'by': t.get('username', ''), 'text': t.get('text', '')[:300]} for t in turns[max(0, i - 3):i]]})
+    return out
+
+
+LIKE_BATCH = 40  # comments per message to the relay, which takes up to 60 KB at a time
+LIKE_GAP = 2  # seconds between likes: Instagram locks an account out for an hour after 50 requests in 5 seconds
+LIKE_REFUSED = {3, 4, 10, 17, 32, 190, 613}  # Instagram's codes for a missing permission, a bad key or too many calls (and 200 to 299)
+
+
+def like_round(a, found):
+    """Send this run's comments to the relay, then like the ones the drafter chose. Likes are extra, so nothing here fails the run.
+    Liking needs the instagram_manage_engagement permission on the key: until it has it, Instagram refuses and the relay waits a
+    day before trying again, quietly (Max, 23 Dec 2026: only a reply that failed to post is worth a message)."""
+    try:
+        for i in range(0, len(found), LIKE_BATCH):
+            a.relay('like_seen', items=found[i:i + LIKE_BATCH])
+        todo = a.relay('like_todo').get('ids') or []
+    except Exception as e:  # an older relay, or a hiccup: next run
+        print('likes skipped:', str(e)[:200])
+        return 0
+    liked = fails = 0
+    for n, cid in enumerate(todo):
+        if n:
+            time.sleep(LIKE_GAP)
+        try:
+            s, d = a.graph(f'/{a.IG}/likes', 'POST', comment_id=cid)
+        except Exception as e:  # no answer: leave it for the next run
+            print('like', cid, 'no answer:', str(e)[:120])
+            break
+        err = ((d.get('error') if isinstance(d, dict) else d) or {}) if s >= 300 else {}
+        code = err.get('code') if isinstance(err, dict) else None
+        why = f"{s} {str(err.get('message', '') if isinstance(err, dict) else err)[:160]}"
+        if s < 300:
+            a.relay_soft('like_done', id=cid, ok=True)
+            liked, fails = liked + 1, 0
+        elif code in LIKE_REFUSED or (isinstance(code, int) and 200 <= code <= 299) or fails:
+            print('likes refused:', why)  # two failures in a row look like Instagram, not the comments: wait too
+            a.relay_soft('like_done', id=cid, blocked=True, error=why)
+            break
+        else:  # that one can't be liked: deleted, or a private account
+            a.relay_soft('like_done', id=cid, ok=False, error=why)
+            fails += 1
+    print(liked, 'liked')
+    return liked
 
 
 COMMENT_FIELDS = 'id,text,username,timestamp,like_count,replies{id,text,username,timestamp,like_count}'
@@ -240,12 +307,15 @@ def main():
         return send_approved(a, os.environ['REPLY_TO'])
     morning = os.environ.get('MORNING') == '1'
     dry = os.environ.get('DRY_RUN') == '1'  # print what would be queued and send nothing
-    todo = look_back(a) if os.environ.get('BACKFILL') == '1' else [c for c in recent_comments(a) if new_to_us(a, c['id'])]
+    likes = []
+    todo = look_back(a) if os.environ.get('BACKFILL') == '1' else [c for c in recent_comments(a, likes=likes) if new_to_us(a, c['id'])]
     print(len(todo), 'comments to queue')
     for c in todo:
         print('queue', c['id'])
         if not dry:
             queue(a, c)
+    if not dry and os.environ.get('BACKFILL') != '1':
+        like_round(a, likes)
     if morning and not dry:  # the morning review link goes out even when nothing is waiting, with the counts
         a.relay_soft('comment_digest', morning=True)
     return True

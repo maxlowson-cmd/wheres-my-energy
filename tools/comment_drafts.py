@@ -7,6 +7,8 @@ Usage: python comment_drafts.py export            prints RULES, a GRID line per 
        python comment_drafts.py import            reads the drafts from the DRAFTS environment variable:
                                                   [{"id": "...", "reply": "...", "skip": false}, ...]
                                                   and, for a comment that says we're wrong, "verdict" and "check".
+                                                  "like": true marks a comment to like. An ITEM with like_only (its id
+                                                  starts "like:") is a comment we won't reply to: only its like counts.
 """
 import datetime as dt, functools, json, os, pathlib, sys, urllib.request
 
@@ -113,10 +115,24 @@ def lessons_text(got):
             'what was skipped or left.\n\n' + '\n\n'.join(parts))
 
 
+def like_brief(x):
+    """A comment we won't reply to, often someone's reply in another person's thread, for the drafter to like or leave (Max,
+    1 Jan 2027: "can you automatically like helpful comments as well?"). The id says so, so its answer goes to the likes."""
+    out = {'id': 'like:' + str(x['id']), 'like_only': True, 'comment_by': x.get('user', ''), 'comment': x.get('text', ''), 'post_caption': x.get('post', '')}
+    if x.get('thread'):
+        out['earlier_in_thread'] = x['thread']
+    return out
+
+
 def export():
     items = relay('comment_queue', rules=comments.RULES)['items']
-    print('COUNT', len(items))
-    if items:
+    try:
+        likes = relay('like_queue').get('likes') or []
+    except Exception as e:  # an older relay: replies only
+        print('NOTE no likes:', e)
+        likes = []
+    print('COUNT', len(items) + len(likes))
+    if items or likes:
         try:  # the examples go with the rules but outside their hash, so a new choice by the owner doesn't redo every draft
             extra = lessons_text(relay('comment_lessons'))
         except Exception as e:  # an older relay, or a hiccup: draft with the rules alone
@@ -133,6 +149,8 @@ def export():
             if not b['grid_days']:
                 del b['grid_days']
         print('ITEM', json.dumps(b, ensure_ascii=False))
+    for x in likes:
+        print('ITEM', json.dumps(like_brief(x), ensure_ascii=False))
 
 
 def problems_with(d):
@@ -152,10 +170,24 @@ def problems_with(d):
     return comments.check_reply(reply) if reply else ['empty']
 
 
+def save_like(cid, yes):
+    """Saves the drafter's choice to like a comment or not. Never stops the import: an older relay just doesn't take it."""
+    try:
+        got = relay('like_decide', id=cid, like=yes)
+    except Exception as e:
+        print('NOTE like not saved', cid, str(e)[:120])
+        return
+    if got.get('saved'):
+        print('LIKE' if got.get('state') == 'like' else 'NO LIKE', cid)
+
+
 def take(drafts):
     fresh = 0
     for d in drafts:
         cid, reply, skip, verdict = str(d['id']), str(d.get('reply') or '').strip(), d.get('skip') is True, d.get('verdict')
+        if cid.startswith('like:'):  # a comment we won't reply to: only the like counts
+            save_like(cid[5:], d.get('like') is True)
+            continue
         problems = problems_with(d)
         if problems:
             print('PROBLEM', cid, '; '.join(problems))
@@ -165,6 +197,8 @@ def take(drafts):
         got = relay('comment_draft', id=cid, reply='' if skip else reply, skip=skip, priority=pri, rules=comments.RULES, **checked)
         print('SAVED' if got.get('saved') else 'DROPPED', cid)  # dropped: the owner has dealt with it, or it isn't in the queue
         fresh += bool(got.get('fresh'))
+        if d.get('like') is True and not verdict:  # never a like on a comment that says we're wrong
+            save_like(cid, True)
     if fresh:  # one Telegram for the batch, with the Review button; redone drafts need none
         relay('comment_digest')
     print('DONE', fresh, 'new')

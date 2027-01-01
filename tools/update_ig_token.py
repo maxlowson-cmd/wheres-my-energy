@@ -24,7 +24,8 @@ def g(path, **p):
 perms = g('/me/permissions')
 granted = sorted(x['permission'] for x in perms.get('data', []) if x.get('status') == 'granted')
 print('granted:', granted or perms.get('error', {}).get('message'))
-need = {'instagram_basic', 'instagram_content_publish', 'instagram_manage_insights'}
+need = {'instagram_basic', 'instagram_content_publish', 'instagram_manage_insights', 'instagram_manage_comments',
+        'instagram_manage_engagement'}  # replies to comments, and likes on helpful ones (Max, 1 Jan 2027)
 print('missing:', sorted(need - set(granted)) or 'nothing')
 media = g(f'/{IG}/media', fields='id,timestamp,media_type', limit=3)
 ok = False
