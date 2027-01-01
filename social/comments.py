@@ -21,7 +21,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 ME = 'wheresmyenergyfrom'
 DAYS = 2  # only look at comments this new: the relay forgets drafts after 3 days, and a late reply looks odd anyway
-REPLY_MAX = 200  # the owner, 1 Jan 2027: "the shorter the better"; most replies are far shorter (comment_drafts.SHORT)
+REPLY_MAX = 250  # the longest reply, for explaining to someone genuine or putting a wrong claim right; most are far shorter (comment_drafts.SHORT). The owner, 1 Jan 2027
 MAX_TURNS = 4  # our replies in one thread before we let it rest, so two bots can't talk forever
 # A hint for the drafter that a comment may say we're wrong (the owner, 27 Dec 2026: "target people who comment that the
 # information isn't correct ... double check everything then once you are certain of the answer give a response back").
@@ -50,7 +50,9 @@ When a comment says we're wrong (the owner, 27 Dec 2026: target these, double ch
 
 Rules:
 - When a reply needs to explain why something is happening, give the real reason, in this comment's terms: full cables, how long big lines take to build, planning consent, the supply of cables, transformers and skilled crews, or the cost of building for every gust. Not every reply needs a reason: don't bring one into praise, thanks or a simple question. Never give "the government", "several governments", ministers or politics as the reason: it explains nothing, and it reads as blame (the owner, 27 Dec 2026).
-- Short, like a busy person typing on a phone (the owner, 1 Jan 2027: "the shorter the better, as that's what a human with lots to reply to would do"; long replies to most comments, all about the same length, look like a bot, as nobody could type that many). Write the shortest reply that still lands the point: usually one short sentence, often just a few words ("Fair point, it was a windy week.", "Yes, 7% on Thursday."). Add a second sentence only when a real question or a correction needs it. Never more than 200 characters, and most replies under 100. One figure at most. Vary the length across a round, so no two replies in a row are about the same size. Plain English, like a knowledgeable friend. Usually no emoji; one at most.
+- Short by default, like a busy person typing on a phone (the owner, 1 Jan 2027: "the shorter the better, as that's what a human with lots to reply to would do"; long replies to most comments, all about the same length, look like a bot, as nobody could type that many). Write the shortest reply that still lands the point: often one short sentence or just a few words ("Fair point, it was a windy week.", "Yes, 7% on Thursday."). Praise, thanks, agreement, jokes, venting, blame, slogans, a point we have already answered for this person, and anything one line can answer all get one line.
+- A longer reply, two or three short sentences and up to 250 characters, is right in two cases (the owner, 1 Jan 2027: "if it's someone being genuine and would appreciate a longer reply as I'm explaining something then it's fine", "or if someone's arguing and has something wrong"). One: someone genuinely asking how or why something works, in their own words, who would value the explanation. Two: someone arguing a point that is wrong, where one line wouldn't put it right. Judge by what this person wrote, not by the topic: a slogan, a jab, a repeat of what we have told them before, or a correction that one checked figure settles ("Checked: gas made 6.8% on Thursday.") stays short. Even a long reply stops as soon as the point lands. Add "long": true to these drafts.
+- Long replies stay the exception: never more than half of a round, and most replies under 100 characters. Vary the length across a round, so no two replies in a row are about the same size. One figure in a short reply, two at most in a long one. Plain English, like a knowledgeable friend. Usually no emoji; one at most.
 - Every figure must be true and current. Use the post's own caption for today's figures. For anything else, search the web, once if you can, and use only facts from reliable sources (grid operator, government, regulator, Carbon Brief, BBC and the like) that you have just read. Search only when the reply really needs a figure, date or project name; most replies need none. If you can't confirm a figure, leave it out rather than guess. Give dates for records ("in April this year").
 - Never name or hint at where the site's figures come from, and never call data free, public or open. You can say "the grid operator" when you mean the body that runs the system.
 - No hashtags, no links, no "follow us", no "great question", no sign-off. Don't start with the commenter's handle. You may use their first name if the handle clearly shows one.
@@ -212,7 +214,7 @@ def check_reply(text):
     """Problems with a draft, so a bad one is redrafted rather than sent."""
     problems = []
     if len(text) > REPLY_MAX:
-        problems.append(f'too long ({len(text)} characters): keep it under {REPLY_MAX}, and most replies under 100')
+        problems.append(f'too long ({len(text)} characters): {REPLY_MAX} at most, and most replies under 100')
     hit = BANNED.search(text)
     if hit:
         problems.append(f'mentions "{hit.group(0)}", which replies must not')

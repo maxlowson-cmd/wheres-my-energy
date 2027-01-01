@@ -65,10 +65,11 @@ class Comments(unittest.TestCase):
 
     def test_draft_rules(self):
         self.assertEqual(comments.check_reply('Wind made 40% on Tuesday.'), [])
-        for bad in ('Per NESO figures, 40%.', 'Thanks! #energy', 'Thanks @bob', 'See https://x.y', 'x' * 700, 'x' * 201):
+        for bad in ('Per NESO figures, 40%.', 'Thanks! #energy', 'Thanks @bob', 'See https://x.y', 'x' * 700, 'x' * 251):
             self.assertTrue(comments.check_reply(bad), bad)
-        self.assertEqual(comments.check_reply('x' * 200), [])
+        self.assertEqual(comments.check_reply('x' * 250), [])
         self.assertIn('the shorter the better', comments.VOICE)  # Max, 1 Jan 2027
+        self.assertIn("someone's arguing and has something wrong", comments.VOICE)
 
     def run_main(self, a, **env):
         old = comments._agent
@@ -360,6 +361,22 @@ class Drafts(unittest.TestCase):
         with self.relay({'comment_draft': {'saved': True, 'fresh': False}}), contextlib.redirect_stdout(io.StringIO()):
             comment_drafts.take([{'id': '3', 'reply': long}])  # a fix sent back on its own goes through
         self.assertEqual([b['id'] for op, b in self.calls], ['3'])
+
+    def test_long_replies_for_genuine_questions_and_wrong_claims_are_kept_first(self):
+        # Max, 1 Jan 2027: a longer reply is fine "if it's someone being genuine", "or if someone's arguing and has something wrong"
+        long = 'x' * 150
+        drafts = [{'id': '1', 'reply': 'x' * 120}, {'id': '2', 'reply': long, 'long': True}, {'id': '3', 'reply': long + 'a', 'long': True},
+                  {'id': '4', 'reply': 'Yes.'}, {'id': '5', 'reply': 'Fair point.'}, {'id': '6', 'reply': long + 'aa', 'long': True}]
+        out = io.StringIO()
+        with self.relay({'comment_draft': {'saved': True, 'fresh': False}}), contextlib.redirect_stdout(out):
+            comment_drafts.take(drafts)
+        self.assertEqual(sorted(b['id'] for op, b in self.calls if op == 'comment_draft'), ['2', '3', '4', '5', '6'])  # half of six may be long
+        self.assertIn('PROBLEM 1 most replies in a round', out.getvalue())  # the unmarked one goes back, though it is the shortest of the long ones
+        self.calls.clear()
+        drafts = drafts[1:3] + drafts[5:] + [{'id': '7', 'reply': 'Yes, 7% on Thursday.'}]
+        with self.relay({'comment_draft': {'saved': True, 'fresh': False}}), contextlib.redirect_stdout(io.StringIO()):
+            comment_drafts.take(drafts)  # even marked long, three of four is too many: the longest goes back
+        self.assertEqual(sorted(b['id'] for op, b in self.calls if op == 'comment_draft'), ['2', '3', '7'])
 
     def test_the_owners_long_replies_teach_tone_not_length(self):
         text = comment_drafts.lessons_text({'untouched': [{'user': 'bo', 'comment': 'Storage?', 'drafted': 'Some, yes.', 'posted': 'Some, yes.'}]})

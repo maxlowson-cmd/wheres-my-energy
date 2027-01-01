@@ -113,7 +113,7 @@ def lessons_text(got):
         return ''
     return ('\n\nWHAT THE OWNER DID WITH YOUR RECENT DRAFTS. These are the best guide to what the owner wants, so learn from them '
             'before writing anything. Copy the style of what was posted untouched (its tone and facts, not its length: keep to the '
-            'length rule above), make the owner\'s usual edits yourself, and avoid '
+            'length rules above), make the owner\'s usual edits yourself, and avoid '
             'what was skipped or left.\n\n' + '\n\n'.join(parts))
 
 
@@ -184,13 +184,15 @@ def save_like(cid, yes):
 
 
 def too_long_for_the_round(drafts):
-    """Ids of the longest replies when more than half of a round's replies run past SHORT, so those come back to be cut down
-    (Max, 1 Jan 2027: long replies to most comments look like a bot, as nobody could type that many). Rounds of 4 or more only,
+    """Ids to send back to be cut down when more than half of a round's replies run past SHORT (Max, 1 Jan 2027: long replies
+    to most comments look like a bot, as nobody could type that many). Long replies not marked "long" go back first, as only an
+    explanation for someone genuine or a wrong claim put right earns the length; then the longest. Rounds of 4 or more only,
     so a single fix sent back on its own always gets through."""
     replies = [d for d in drafts if not str(d.get('id', '')).startswith('like:') and d.get('skip') is not True and str(d.get('reply') or '').strip()]
     if len(replies) < 4:
         return set()
-    long = sorted((d for d in replies if len(str(d['reply']).strip()) > SHORT), key=lambda d: -len(str(d['reply']).strip()))
+    long = sorted((d for d in replies if len(str(d['reply']).strip()) > SHORT),
+                  key=lambda d: (d.get('long') is True, -len(str(d['reply']).strip())))
     return {str(d['id']) for d in long[:max(0, len(long) - len(replies) // 2)]}
 
 
@@ -202,7 +204,8 @@ def take(drafts):
         if cid.startswith('like:'):  # a comment we won't reply to: only the like counts
             save_like(cid[5:], d.get('like') is True)
             continue
-        problems = problems_with(d) or ([f'most replies in a round must be under {SHORT} characters, like a person typing on a phone: '
+        problems = problems_with(d) or ([f'most replies in a round must be under {SHORT} characters, like a person typing on a phone, '
+                                          'and a longer reply is only for a genuine question or a wrong claim that needs explaining: '
                                           'cut this one down'] if cid in cut else [])
         if problems:
             print('PROBLEM', cid, '; '.join(problems))
