@@ -783,9 +783,17 @@ async function socialOp(request, env) {
     return ok({ hidden: !!(meta.tg && await draftGone(env, meta)) });
   }
   if (b.op === 'comment_queue') {
-    const items = (await commentQueue(env, String(b.rules || ''))).slice(0, 40), said = {};  // our replies on the same post this week, so the drafter doesn't repeat them
-    if (items.length) for (const r of await commentLog(env, Date.now() - 7 * 86400000, 400)) if (r.act === 'posted' && r.link) (said[r.link] = said[r.link] || []).push(r.posted);
-    return ok({ items: items.map(({ id, user, comment, likes, caption, posted, thread, note, reply, link }) => ({ id, user, comment, likes, caption, posted, thread, note, reply, said: (said[link] || []).slice(0, 6) })) });
+    const items = (await commentQueue(env, String(b.rules || ''))).slice(0, 40), said = {}, told = {}, week = Date.now() - 7 * 86400000;
+    /* said: our replies on the same post this week, so the drafter doesn't repeat them. told: what we told this person this month,
+       on any post (Max, 1 Jan 2027: a few regulars come back post after post with the same point, and 9 people wrote all 18
+       "wind doesn't work" comments), so each point gets one answer. Newest first. */
+    if (items.length) for (const r of await commentLog(env, Date.now() - 30 * 86400000, 1500)) {
+      if (r.act !== 'posted') continue;
+      if (r.link && r.at >= week) (said[r.link] = said[r.link] || []).push(r.posted);
+      if (r.user) (told[r.user] = told[r.user] || []).push({ id: r.id, comment: String(r.comment || '').slice(0, 200), reply: r.posted });
+    }
+    return ok({ items: items.map(({ id, user, comment, likes, caption, posted, thread, note, reply, link }) => ({ id, user, comment, likes, caption, posted, thread, note, reply,
+      said: (said[link] || []).slice(0, 6), told: (told[user] || []).filter((t) => t.id !== id).slice(0, 4).map((t) => ({ comment: t.comment, reply: t.reply })) })) });
   }
   if (b.op === 'comment_lessons') return ok(await commentLessons(env));
   if (b.op === 'comment_log') return ok({ rows: await commentLog(env, Number(b.since) || 0, 2000) });

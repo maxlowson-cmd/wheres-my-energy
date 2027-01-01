@@ -44,6 +44,8 @@ def brief(m):
         out['your_last_draft'] = m['reply']
     if m.get('said'):
         out['already_said_on_this_post'] = m['said']
+    if m.get('told'):  # what this person said to us this month, on any post, and what we replied (Max, 1 Jan 2027)
+        out['said_to_them_before'] = m['told']
     return out
 
 

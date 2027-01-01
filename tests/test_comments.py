@@ -193,6 +193,18 @@ class Drafts(unittest.TestCase):
             self.assertIn(bit, rules)
         self.assertEqual(json.loads(lines[2][5:])['already_said_on_this_post'], ['Cables first meant empty lines.'])
 
+    def test_what_we_told_the_same_person_on_other_posts_goes_with_their_comment(self):
+        out = io.StringIO()
+        told = [{'comment': "Wind isn't efficient", 'reply': 'Over its life a turbine makes back the energy used to build it in months.'}]
+        items = [{'id': '100001', 'user': 'amy', 'comment': 'Wind never pays back', 'thread': [], 'told': told},
+                 {'id': '100002', 'user': 'bo', 'comment': 'Why?', 'thread': []}]
+        with self.relay({'comment_queue': {'items': items}}), contextlib.redirect_stdout(out):
+            comment_drafts.export()
+        got = [json.loads(x[5:]) for x in out.getvalue().splitlines() if x.startswith('ITEM ')]
+        self.assertEqual(got[0]['said_to_them_before'], told)
+        self.assertNotIn('said_to_them_before', got[1])
+        self.assertIn('said_to_them_before', comments.VOICE)  # the rules say what to do with it
+
     def test_drafting_carries_on_without_lessons_from_an_older_relay(self):
         def fake(op, **b):
             if op == 'comment_lessons':
