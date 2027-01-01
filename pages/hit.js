@@ -57,6 +57,16 @@
     addEventListener('scroll', soon, { passive: true });
     if (document.readyState === 'complete') soon(); else addEventListener('load', soon);
   }
+  // whether a person is there: the first touch, key or mouse move of a visit. Programs that open page after page rarely make one
+  if (from && typeof addEventListener === 'function') {
+    var signs = ['pointerdown', 'pointermove', 'touchstart', 'wheel', 'keydown'];
+    var touched = function (e) {
+      if (!e.isTrusted) return;
+      signs.forEach(function (s) { removeEventListener(s, touched, true); });
+      fetch(API + '/hit', { method: 'POST', keepalive: true, body: JSON.stringify({ e: 'touch', d: from }) }).catch(function () {});
+    };
+    signs.forEach(function (s) { addEventListener(s, touched, { capture: true, passive: true }); });
+  }
   // links that leave the site: only the kind of page and the kind of place, never the address
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('a[href]');

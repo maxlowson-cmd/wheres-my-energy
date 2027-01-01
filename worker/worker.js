@@ -56,6 +56,19 @@ async function underLimit(env, key, windowMs, max) {
   return row.n <= max;
 }
 
+/* Automated visits (Max, 1 Jan 2027: one program opened hundreds of station pages and looked like a record day). Two signs, and neither
+   stores anything about a visitor: the visit came from a company that rents out servers, which people don't browse from, or one address
+   has started more than DIRECT_MAX visits with no source today. Cloudflare, Akamai's and Fastly's own networks are left out because
+   Apple's Private Relay uses them, and so are VPN companies: those are people. */
+const SERVERS = [['amazon', /\bamazon\b|\baws\b/i], ['google', /^google(?! fiber)/i], ['microsoft', /^microsoft/i], ['meta', /^facebook|^meta platforms/i],
+  ['hosting', /\bovh\b|hetzner|digital ?ocean|linode|akamai connected cloud|vultr|choopa|constant company|contabo|leaseweb|scaleway|alibaba|tencent|huawei cloud|oracle|ionos|hostinger|godaddy|\bhosting\b|\bvps\b|\bcolo(cation|crossing)?\b/i]];
+const serverOf = (request) => { const org = String((request.cf && request.cf.asOrganization) || ''); return (SERVERS.find(([, sign]) => sign.test(org)) || [null])[0]; };
+const DIRECT_MAX = 8, DAY = 86400000;
+const whoIs = (request, env) => sha(`${request.headers.get('CF-Connecting-IP') || ''}|${env.STATS_KEY}`);
+const repeats = async (env, who) => { const row = await env.DB.prepare('SELECT n FROM limits WHERE key = ?1 AND slot = ?2').bind(`direct:${who}`, Math.floor(Date.now() / DAY)).first(); return !!row && row.n > DIRECT_MAX; };
+/* the scrambled addresses are only needed for the limits above, so they go after two days */
+const forgetAddresses = (env) => env.DB.batch([['hit:', 3600000], ['direct:', DAY]].map(([key, size]) => env.DB.prepare('DELETE FROM limits WHERE key LIKE ?1 AND slot < ?2').bind(`${key}%`, Math.floor((Date.now() - 2 * DAY) / size))));
+
 async function readJson(request, most = 6000) {
   const text = await request.text();
   if (text.length > most) return null;
@@ -90,6 +103,7 @@ async function count(request, env, headers) {
   const d = body && typeof body.d === 'string' ? body.d.toUpperCase() : '';
   if (!DISTRICT.test(d)) return reply(400, headers, { error: 'bad district' });
   if ((await testList(env)).always.includes(d)) return reply(204, headers);
+  if (serverOf(request) || await repeats(env, await whoIs(request, env))) return reply(204, headers); // an automated visit, not someone looking up their area
   await env.DB.prepare('INSERT INTO counts (day, district, n) VALUES (?1, ?2, 1) ON CONFLICT (day, district) DO UPDATE SET n = n + 1').bind(today(), d).run();
   return reply(204, headers);
 }
@@ -131,17 +145,26 @@ async function hit(request, env, headers) {
   if (/bot|crawl|spider|slurp|headless|lighthouse|preview/i.test(request.headers.get('User-Agent') || '')) return reply(204, headers);
   const b = await readJson(request);
   if (!b) return reply(400, headers, { error: 'bad request' });
-  const valid = b.e === 'view' ? ['home', 'method', 'privacy', 'area', 'station', 'future', 'water'].includes(b.d) : b.e === 'step' ? HIT_STEPS.has(b.d) : b.e === 'search' ? b.d === 'link' || HIT_KINDS.has(b.d) : b.e === 'out' ? outOk(b.d) : b.e === 'depth' ? depthOk(b) : b.e === 'share' && b.d === 'open';
+  const valid = b.e === 'view' ? ['home', 'method', 'privacy', 'area', 'station', 'future', 'water'].includes(b.d) : b.e === 'step' ? HIT_STEPS.has(b.d) : b.e === 'search' ? b.d === 'link' || HIT_KINDS.has(b.d) : b.e === 'out' ? outOk(b.d) : b.e === 'depth' ? depthOk(b) : b.e === 'touch' ? HIT_SOURCES.has(b.d) : b.e === 'share' && b.d === 'open';
   if (!valid) return reply(400, headers, { error: 'bad event' });
-  const who = await sha(`${request.headers.get('CF-Connecting-IP') || ''}|${env.STATS_KEY}`);
+  const who = await whoIs(request, env);
   if (!await underLimit(env, `hit:${who}`, 3600000, 200)) return reply(204, headers); // stops one person inflating the numbers
-  const day = today();
+  const day = today(), visit = b.e === 'view' && HIT_SOURCES.has(b.s);
+  // automated visits get a total of their own and are left out of everything else
+  let auto = serverOf(request);
+  if (!auto && visit && b.s === 'direct') auto = await underLimit(env, `direct:${who}`, DAY, DIRECT_MAX) ? null : 'repeat';
+  else if (!auto && !visit) auto = await repeats(env, who) ? 'repeat' : null;
+  if (auto) {
+    if (visit) await env.DB.prepare(HIT_SQL).bind(day, 'auto', auto).run();
+    else if (b.e === 'touch') await env.DB.prepare(HIT_SQL).bind(day, 'touch', 'auto').run(); // near none if the two signs are right
+    return reply(204, headers);
+  }
   if (b.e === 'depth') {
     await env.DB.batch(Array.from({ length: b.b - b.a }, (_, i) => env.DB.prepare(HIT_SQL).bind(day, 'depth', `${b.d}>${(b.a + i + 1) * 25}`)));
     return reply(204, headers);
   }
   const writes = [env.DB.prepare(HIT_SQL).bind(day, b.e, b.d)];
-  if (b.e === 'view' && HIT_SOURCES.has(b.s)) writes.push(env.DB.prepare(HIT_SQL).bind(day, 'visit', b.s));
+  if (visit) writes.push(env.DB.prepare(HIT_SQL).bind(day, 'visit', b.s), env.DB.prepare(HIT_SQL).bind(day, 'hour', new Date().toISOString().slice(11, 13)));
   if (b.e === 'view' && HIT_KINDS.has(b.at)) {
     if (HIT_SOURCES.has(b.s)) writes.push(env.DB.prepare(HIT_SQL).bind(day, 'land', b.at)); // the page a visit began on
     else if (HIT_KINDS.has(b.p)) writes.push(env.DB.prepare(HIT_SQL).bind(day, 'move', `${b.p}>${b.at}`)); // from one page of ours to the next
@@ -163,6 +186,24 @@ async function igNumbers(env) {
     const [account, media] = await Promise.all([get(IG_ACCOUNT, 'followers_count,follows_count,media_count'), get(`${IG_ACCOUNT}/media`, 'id,timestamp,permalink,like_count,comments_count')]);
     return account ? { followers: account.followers_count, following: account.follows_count ?? null, posts: account.media_count, media: media ? media.data : [] } : null;
   } catch { return null; }
+}
+/* The step between Instagram and the site (Max, 1 Jan 2027): accounts reached, profile views and taps on the link in the bio, for each full
+   day. Each is kept once read, so only missing days and the last two (Instagram still adds to those) are asked for again. */
+const IG_DAY = { reach: 'ig-reach', profile_views: 'ig-profile', website_clicks: 'ig-link' };
+async function igDays(env, had) {
+  if (!env.INSTAGRAM_TOKEN) return [];
+  const midnight = Math.floor(Date.now() / DAY) * DAY, back = Array.from({ length: 30 }, (_, i) => i + 1);
+  const wanted = back.map((n) => [n, new Date(midnight - n * DAY).toISOString().slice(0, 10)]).filter(([n, day]) => n <= 2 || !had.has(day));
+  const read = await Promise.all(wanted.map(async ([n, day]) => {
+    try {
+      const r = await fetch(`${IG_GRAPH}/${IG_ACCOUNT}/insights?metric=${Object.keys(IG_DAY)}&period=day&metric_type=total_value&since=${(midnight - n * DAY) / 1000}&until=${(midnight - (n - 1) * DAY) / 1000}&access_token=${encodeURIComponent(env.INSTAGRAM_TOKEN)}`);
+      if (!r.ok) return [];
+      return ((await r.json()).data || []).filter((m) => IG_DAY[m.name] && m.total_value && Number.isInteger(m.total_value.value)).map((m) => ({ day, name: IG_DAY[m.name], detail: 'instagram', n: m.total_value.value }));
+    } catch { return []; }
+  }));
+  const rows = read.flat();
+  if (rows.length) await env.DB.batch(rows.map((h) => env.DB.prepare('INSERT INTO hits (day, name, detail, n) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (day, name, detail) DO UPDATE SET n = ?4').bind(h.day, h.name, h.detail, h.n)));
+  return rows;
 }
 /* Max, 26 Dec 2026: a deep dive on everything said in the comments. Read only: every post with its comments and their replies,
    one Graph call per page of 25 posts thanks to field expansion. */
@@ -210,6 +251,8 @@ async function dashboard(url, env) {
     all('SELECT media_id, day, type, caption, posted, stats FROM social_posts ORDER BY posted DESC LIMIT 60'),
     all("SELECT COALESCE(SUM(n), 0) AS n FROM hits WHERE name = 'visit'"),
   ]);
+  const fresh = await igDays(env, new Set(hits.filter((h) => h.name === 'ig-profile').map((h) => h.day))).catch(() => []);
+  const igHits = [...hits.filter((h) => h.name.startsWith('ig-') && !fresh.some((f) => f.day === h.day && f.name === h.name)), ...fresh];
   const counted = hits.filter((h) => h.name === 'view').map((h) => h.day).sort()[0] || null;
   const total = (rows) => rows.reduce((a, h) => a + h.n, 0);
   const grouped = (name) => [...hits.filter((h) => h.name === name && h.day >= month).reduce((m, h) => m.set(h.detail, (m.get(h.detail) || 0) + h.n), new Map())].sort((a, b) => b[1] - a[1]);
@@ -219,6 +262,12 @@ async function dashboard(url, env) {
     const searched = searches.find((s) => s.day === day);
     rows.push({ table: 'daily', day, views: live ? total(that.filter((h) => h.name === 'view')) : null, visits: live ? total(that.filter((h) => h.name === 'visit')) : null, searches: searched ? searched.n : 0, followers: follow ? follow.n : null, following: following ? following.n : null });
   }
+  // visits by the hour for the last 8 days (UTC), so a jump can be matched to a Reel; and automated visits, kept out of every other row
+  hits.filter((h) => h.name === 'hour' && h.day >= iso(7)).sort((a, b) => (a.day + a.detail < b.day + b.detail ? -1 : 1)).forEach((h) => rows.push({ table: 'hour', at: `${h.day}T${h.detail}:00:00Z`, visits: h.n }));
+  hits.filter((h) => h.name === 'auto').sort((a, b) => (a.day < b.day ? -1 : 1)).forEach((h) => rows.push({ table: 'auto', day: h.day, sign: h.detail, visits: h.n }));
+  grouped('touch').forEach(([source, n]) => rows.push({ table: 'touch', source, visits: n }));
+  const igDay = (day, name) => { const h = igHits.find((x) => x.day === day && x.name === name); return h ? h.n : null; };
+  [...new Set(igHits.map((h) => h.day))].sort().forEach((day) => { const site = hits.find((h) => h.day === day && h.name === 'visit' && h.detail === 'instagram'); rows.push({ table: 'instagram', day, reach: igDay(day, 'ig-reach'), profile: igDay(day, 'ig-profile'), link: igDay(day, 'ig-link'), visits: counted && day >= counted ? (site ? site.n : 0) : null }); });
   grouped('visit').forEach(([source, n]) => rows.push({ table: 'source', source, visits: n }));
   grouped('view').forEach(([page, n]) => rows.push({ table: 'page', page, views: n }));
   grouped('step').forEach(([step, n]) => rows.push({ table: 'step', step, people: n }));
@@ -1087,6 +1136,7 @@ export default {
         ctx.waitUntil(numbersFetch(env));
         ctx.waitUntil(rebuild(env, 'comments.yml', { morning: '1' }));  // the review link with the counts, next to the morning numbers
       }
+      ctx.waitUntil(forgetAddresses(env).catch(() => {}));
       return ctx.waitUntil(morningEmails(env));
     }
     ctx.waitUntil(rebuild(env));
