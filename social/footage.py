@@ -525,8 +525,10 @@ def chart_frames(spec, secs, into, first, accent):
     base = Image.new('RGB', (W, H), (9, 26, 23))
     d = ImageDraw.Draw(base)
     d.line((L, B, R, B), fill=(74, 118, 104), width=3)
+    for i, text in spec.get('ticks', ()):  # a few days, not a year: name the days that matter
+        d.text((X(i), B + 18), text, font=small, fill=(170, 196, 186), anchor='mt')
     for i, w in enumerate(weeks):
-        if (i == 0 or weeks[i - 1].month != w.month) and w.month % 3 == 1 and 0 < i < len(weeks) - 2:
+        if 'ticks' not in spec and (i == 0 or weeks[i - 1].month != w.month) and w.month % 3 == 1 and 0 < i < len(weeks) - 2:
             d.text((X(i), B + 18), f'{w:%b}', font=small, fill=(170, 196, 186), anchor='mt')
     for v in (0, max(vals)):
         d.text((L - 20, Y(v)), fmt.format(v), font=small, fill=(170, 196, 186), anchor='rm')
@@ -552,7 +554,8 @@ def chart_frames(spec, secs, into, first, accent):
             ya = Y(avg)
             for x in range(L, R, 34):
                 d.line((x, ya, min(x + 18, R), ya), fill=(240, 248, 245), width=4)
-            d.text((R, ya - 14), f"Average {fmt.format(avg)}", font=small, fill=(240, 248, 245), anchor='rb')
+            at, side = (X(spec['avg_at']), 'mb') if 'avg_at' in spec else (R, 'rb')  # avg_at: a point where the line runs clear of the words
+            d.text((at, ya - 14), f"{spec.get('avg_label', 'Average')} {fmt.format(avg)}", font=small, fill=(240, 248, 245), anchor=side)
         for j, text in spec.get('mark', ()):
             if upto >= j:
                 x, y = X(j), Y(vals[j])
@@ -571,27 +574,27 @@ def chart_frames(spec, secs, into, first, accent):
 def bars_frames(spec, secs, into, first, accent):
     """A few amounts as bars that grow while the voice explains them: our own figures, for when no photo can show the
     thing (27 Dec: no free photo shows a working small reactor, so the Anglesey dive shows one beside Hinkley Point C).
-    spec = {'items': [[label, value], ...], 'unit': 'MW', 'note': 'what the bars measure', 'drawn': False}."""
+    spec = {'items': [[label, value, fuel (for its colour, optional)], ...], 'unit': 'MW', 'note': 'what the bars measure', 'drawn': False}."""
     items, unit = spec['items'], spec.get('unit', '')
-    L, R, T, row = 110, 970, 660, 250
-    top = max(v for _, v in items) or 1
+    L, R, T, row = 110, 970, 660, 250 if len(items) < 3 else 190  # three bars stay clear of the spoken words below
+    top = max(v for _, v, *_ in items) or 1
     name, big, small = cover.font(50, 700, 'Figtree.ttf'), cover.font(62, 800), cover.font(40, 700, 'Figtree.ttf')
     base = Image.new('RGB', (W, H), (9, 26, 23))
     d = ImageDraw.Draw(base)
-    for k, (text, _) in enumerate(items):
+    for k, (text, *_) in enumerate(items):
         d.text((L, T + k * row), text, font=name, fill=(240, 248, 245))
     if spec.get('note'):
-        d.text((L, T + len(items) * row - 30), spec['note'], font=small, fill=(170, 196, 186))
+        d.text((L, T + (len(items) - 1) * row + 190), spec['note'], font=small, fill=(170, 196, 186))
     n = round(secs * FPS)
     for i in range(n):
         t = 1 if spec.get('drawn') else min(1, i / max(1, n * .45))
         grown = 1 - (1 - t) ** 3
         img = base.copy()
         d = ImageDraw.Draw(img)
-        for k, (_, v) in enumerate(items):
+        for k, (_, v, *fuel) in enumerate(items):
             y, w = T + k * row + 70, max(14, (R - L) * v / top * grown)
-            d.rounded_rectangle((L, y, L + w, y + 100), min(18, w / 2), fill=accent)
-            text = f'{round(v * grown):,} {unit}'.strip()
+            d.rounded_rectangle((L, y, L + w, y + 100), min(18, w / 2), fill=cover.FUEL[fuel[0]] if fuel else accent)
+            text = f'{round(v * grown):,}' + (unit if unit in ('%', 'p') else f' {unit}' if unit else '')
             if w > d.textlength(text, font=big) + 60:
                 d.text((L + w - 30, y + 50), text, font=big, fill=(255, 255, 255), anchor='rm')
             else:

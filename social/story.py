@@ -599,13 +599,113 @@ def dig(history):
     return next((make() for k, make in DIGS.items() if not told(history, k, 3650)), None)
 
 
+# Answers: the questions people keep asking in the comments (the review of all 279 comments on 1 Jan 2027; Max the same day:
+# "we may need to include some of those in future reels"). One question each, answered first and in one thread, ending on
+# what's already being built.
+GAS_SETS_PRICE = 'around half the time or more'  # "around 60%" (the government, 21 Apr 2026); "about half the time" (UCL, 9 Dec 2026)
+GAS_HOURS_PENCE = (6, 13)  # wholesale price of a unit (kWh) in 2025: £60/MWh on average in hours when gas made under 20% of the power, £130/MWh when it made over 50% (Ember, 13 May 2026)
+FIXED_PRICE = (15, 36)  # percent of British power priced independently of gas through fixed-price contracts: now, and by 2030 (Ember, 13 May 2026)
+GAS_TRIPLED = 'roughly tripled'  # wholesale gas since the Middle East conflict began (Ofgem, on the January 2027 price cap)
+BILL_ENERGY = 56  # percent of a typical gas and electricity bill that is the wholesale cost of the energy, January to March 2027 (Ofgem)
+
+
+def bills():
+    """"Why are bills so high when gas makes so little?" (18 comments). Gas's share is our own 12-month average (year.json)."""
+    y = json.loads((HERE.parent / 'year.json').read_text(encoding='utf8'))
+    gas = y['regions']['18'][y['fuels'].index('gas')] / 100
+    low, high = GAS_HOURS_PENCE
+    now, then = FIXED_PRICE
+    scenes = [
+        {'q': 'home', 'photo': 'home', 'near': 'East Street', 'big': 'Why are bills so high if gas makes so little?',
+         'line': f"You asked: gas made only about {share_words(gas)} of Britain's electricity over the past year. So why are bills still so high?"},
+        {'q': 'gas power station', 'photo': 'gas', 'near': 'Staythorpe', 'big': 'Gas often sets the price for all our power', 'tone': 'gas',
+         'line': f"Because the last power station needed usually sets the price for all of them. And {GAS_SETS_PRICE}, that's a gas plant."},
+        {'q': 'gas tanker', 'photo': 'gas_import', 'near': 'LNG terminal', 'big': f'The price of gas has {GAS_TRIPLED}', 'tone': 'gas',
+         'line': f"So when gas gets dearer, so does electricity. And the wholesale price of gas has {GAS_TRIPLED} since the Middle East conflict began."},
+        {'q': 'chart', 'big': 'Power cost half as much when we used less gas',
+         'bars': {'items': [['When gas made over half our power', high, 'gas'], ['When gas made under a fifth', low, 'wind']], 'unit': 'p', 'note': 'Wholesale price of a unit, 2025'},
+         'line': f"But look at 2025. When gas made over half our power, a unit of electricity cost about {high}p wholesale. When it made under a fifth, about {low}p."},
+        {'q': 'offshore wind', 'photo': 'offshore', 'near': 'Lincs', 'big': 'Newer wind farms are paid a fixed price', 'tone': 'wind',
+         'line': "And the link to gas is loosening. Newer wind and solar farms are paid a fixed price, whatever gas costs."},
+        {'q': 'chart', 'big': 'More of our power is breaking free of the gas price',
+         'bars': {'items': [['Today', now, 'wind'], ['Expected by 2030', then, 'wind']], 'unit': '%', 'note': "Share of Britain's power on fixed prices"},
+         'line': f"That's about {now}% of our power today. By 2030, it's expected to be {then}%. Every new one makes gas matter a little less."},
+    ]
+    return {'id': 'story-bills', 'format': 'story', 'story': 'bills', 'trial': False, 'cover': 'Why are bills so high if gas makes so little?',
+            'kicker_full': 'You asked', 'colour': 'gas', 'mapfuel': 'none', 'ask': 'What should Britain build more of to bring bills down?', 'scenes': scenes,
+            'caption': f"Gas made only about {share_words(gas)} of Britain's electricity over the past year, so why are bills still so high? "
+                       f"The last power station needed usually sets the price for all of them, and {GAS_SETS_PRICE}, that's a gas plant. "
+                       f"The wholesale price of gas has {GAS_TRIPLED} since the Middle East conflict began, and buying the energy is now {BILL_ENERGY}% of a typical gas and electricity bill. "
+                       f"The rest pays for things like the grid and running costs.\n\n"
+                       f"Less gas means cheaper power: in 2025, a unit cost about {high}p wholesale when gas made over half our power, and about {low}p when it made under a fifth. "
+                       f"The link is loosening too. About {now}% of our power is now on fixed prices that don't follow gas, and that's expected to reach {then}% by 2030."}
+
+
+STILL = {  # each day's average share of Britain's electricity, percent, 26 Oct to 18 Nov 2026 (the half-hourly mix our pages and daily Reels use)
+    'from': '2026-10-26', 'days': (11, 15),  # 6 to 10 November, the still spell a commenter asked about, as positions in the list
+    'wind': [51.2, 51.6, 34.6, 13.7, 20.5, 10.9, 16.6, 30.5, 26.8, 28.1, 26.8, 8.8, 3.5, 2.2, 3.5, 10.5, 15.1, 37.9, 26.2, 34.7, 30.2, 28.1, 41.7, 25.3],
+    'spell': {'gas': [55.2, 60.5, 61.4, 60.5, 57.3], 'nuclear': [14.1, 15.1, 15.3, 13.6, 13.3], 'biomass': [9.0, 9.1, 8.9, 8.6, 8.4]}}
+STORES, STORE_HOURS = 16, 8  # long-duration storage projects given long-term support on 4 Dec 2026, 7.65 GW in all, the first of their kind "for four decades" (Ofgem); each runs for at least 8 hours, 137 GWh together, three of them pumped hydro in the Highlands; their owners still have to make their final decisions to build, so no project is named and none is "being built"
+
+
+def still_days():
+    """"What keeps the lights on when the wind drops for days?" (18 comments) and "why not store it, and for how long?" (13).
+    The gas-backup dive (30 Dec 2026) covered the gas fleet over a year; this one goes through the five days themselves."""
+    a, b = STILL['days']
+    mean = lambda v: sum(v) / len(v)
+    wind = mean(STILL['wind'][a:b + 1])
+    low = min(range(a, b + 1), key=STILL['wind'].__getitem__)
+    got = {f: round(mean(v)) for f, v in STILL['spell'].items()}
+    start = dt.date.fromisoformat(STILL['from'])
+    days = [str(start + dt.timedelta(days=i)) for i in range(len(STILL['wind']))]
+    y = json.loads((HERE.parent / 'year.json').read_text(encoding='utf8'))
+    usual = y['regions']['18'][y['fuels'].index('wind')] / 100
+    mix = json.loads((HERE / 'annual_mix.json').read_text(encoding='utf8'))['years']
+    first, last = min(mix), max(mix)
+    was, now = round(mix[first]['mix']['gas']), round(mix[last]['mix']['gas'])
+    scenes = [
+        {'q': 'onshore wind', 'photo': 'onshore', 'near': 'Lammermuir', 'big': 'What keeps the lights on when the wind drops?', 'tone': 'wind',
+         'line': "You asked: what keeps the lights on when the wind drops for days?"},
+        {'q': 'chart', 'big': f'Wind made just {wind:.0f}% of our power for five days', 'tone': 'wind',
+         'chart': {'values': [round(v / 100, 4) for v in STILL['wind']], 'weeks': days, 'avg': round(usual, 4), 'avg_label': "Year's average", 'avg_at': 7, 'mark': [[low, f"{STILL['wind'][low]:.0f}%"]],
+                   'ticks': [[i, f'{start + dt.timedelta(days=i):%-d %b}'] for i in (a, b)]},
+         'line': f"It happened in November. From the 6th to the 10th, wind made just {wind:.0f}% of Britain's electricity. Its average over the past year is {usual:.0%}."},
+        {'q': 'chart', 'big': f"Gas made {got['gas']}% of our power in those five days", 'tone': 'gas',
+         'bars': {'items': [['Gas', got['gas'], 'gas'], ['Nuclear', got['nuclear'], 'nuclear'], ['Biomass', got['biomass'], 'biomass']], 'unit': '%', 'note': '6 to 10 November 2026'},
+         'line': f"Gas did most of the work, making {got['gas']}%. Nuclear made {got['nuclear']}%, and biomass {got['biomass']}%."},
+        {'q': 'battery', 'photo': 'battery', 'near': 'Camilla', 'big': "Today's batteries last hours, not days",
+         'line': "Why not batteries? Today's are built to run for hours, not days. They're great for the evening rush, but not for a still week."},
+        {'q': 'Cruachan', 'place': 'Cruachan', 'photo': 'hydro', 'big': f'{STORES} bigger energy stores have been backed', 'tone': 'hydro',
+         'line': f"So bigger stores are coming. In December, {STORES} projects won long-term backing, each able to run for at least {STORE_HOURS} hours. Some will pump water uphill, like Cruachan in Scotland."},
+        {'q': 'offshore wind', 'photo': 'offshore', 'near': 'Aberdeen', 'big': f'Gas fell from {was}% of our power to {now}% in {int(last) - int(first)} years', 'tone': 'gas',
+         'line': f"They won't cover a whole still week, so gas stays as the backup for now. But it does far less than it used to: {was}% of our power in {first}, {now}% in {last}."},
+    ]
+    return {'id': 'story-still-days', 'format': 'story', 'story': 'still-days', 'trial': False, 'cover': 'What keeps the lights on when the wind drops?',
+            'kicker_full': 'You asked', 'colour': 'wind', 'mapfuel': 'none', 'ask': 'What should back up the wind: storage, nuclear or more cables?', 'scenes': scenes,
+            'caption': f"What keeps the lights on when the wind drops for days? It happened from 6 to 10 November 2026, when wind made just {wind:.0f}% of Britain's electricity. "
+                       f"Gas made {got['gas']}%, nuclear {got['nuclear']}% and biomass {got['biomass']}%.\n\n"
+                       f"Today's batteries are built to run for hours, not days. Bigger stores are coming: in December, {STORES} projects won long-term backing, each able to run for at least {STORE_HOURS} hours. "
+                       f"They won't cover a whole still week, so gas stays as the backup for now, but it does far less than it used to: {was}% of our power in {first} and {now}% in {last}."}
+
+
+ANSWERS = {'bills': bills, 'still-days': still_days}  # each told once, at most one a week, and never within two days of a deep dive
+ANSWER_EVERY_DAYS, ANSWER_GAP_DAYS = 6, 2
+
+
+def answer(history):
+    """The next answer to our commenters not yet told, or None."""
+    if any(told(history, k, ANSWER_EVERY_DAYS) for k in ANSWERS) or any(told(history, k, ANSWER_GAP_DAYS) for k in DIGS):
+        return None
+    return next((make() for k, make in ANSWERS.items() if not told(history, k, 3650)), None)
+
+
 def pick(history, day=None):
-    """Yesterday's story; else a deep dive; else None (then the slot takes its usual Reel). REEL_TOPIC names one in a test
+    """Yesterday's story; else a deep dive; else an answer to our commenters; else None (then the slot takes its usual Reel). REEL_TOPIC names one in a test
     (switchoff, coal-to-ai), told or not; freepower is only ever made when asked for."""
     day = day or dt.date.today() - dt.timedelta(days=1)
     want = os.environ.get('REEL_TOPIC', '')
-    if want in DIGS:
-        return DIGS[want]()
+    if want in DIGS or want in ANSWERS:
+        return (DIGS.get(want) or ANSWERS[want])()
     if want == 'freepower':  # an answer to the comments, made on request (Max, 23 Dec)
         return free_power(day, 'Yesterday' if day == dt.date.today() - dt.timedelta(days=1) else f'On {day:%A}')
     if want == 'switchoff':
@@ -615,7 +715,7 @@ def pick(history, day=None):
         t = topic(switch_off(day), when)
         if t:
             return t
-    return dig(history)
+    return dig(history) or answer(history)
 
 
 if __name__ == '__main__':

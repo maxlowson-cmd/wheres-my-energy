@@ -168,7 +168,7 @@ class Script(unittest.TestCase):
         from PIL import Image, ImageDraw
         d = ImageDraw.Draw(Image.new('RGB', (footage.W, footage.H)))
         stories = [story.topic(dict(WINDY, pay=PAID), 'Yesterday'), story.topic(dict(WINDY, pay={'bid': {SG: 50000}, 'offer': {}}), 'Yesterday'), self.free()]
-        stories += [make() for make in story.DIGS.values()]
+        stories += [make() for make in {**story.DIGS, **story.ANSWERS}.values()]
         for t in stories:
             for s in t['scenes']:
                 big = s['big']
@@ -465,6 +465,46 @@ class Turns(unittest.TestCase):
             self.assertIsNone(agent.story_reel(work, 'ffmpeg', []))
         with mock.patch.object(story, 'pick', side_effect=TimeoutError('grid data slow')):
             self.assertIsNone(agent.story_reel(work, 'ffmpeg', []))
+
+
+class Answers(unittest.TestCase):  # Max, 1 Jan 2027, on the comment review: "we may need to include some of those in future reels"
+    def test_answers_open_with_the_question(self):
+        for name, make in story.ANSWERS.items():
+            t = make()
+            self.assertEqual((t['story'], t['kicker_full'], t['trial']), (name, 'You asked', False), 'our followers asked, so they see it first')
+            self.assertTrue(t['scenes'][0]['line'].startswith('You asked: '))
+            self.assertEqual(t['cover'], t['scenes'][0]['big'])
+
+    def test_answers_blame_no_one(self):  # Max, 23 Dec: hope, not anger
+        for make in story.ANSWERS.values():
+            t = make()
+            said = ' '.join(s['line'] for s in t['scenes']) + t['caption'] + t['ask']
+            self.assertNotRegex(said.lower(), r'\b(government|ministers?|ofgem|ember|scam|rip.?off)\b')
+
+    def test_still_days_figures(self):
+        a, b = story.STILL['days']
+        self.assertEqual(b - a + 1, 5)
+        self.assertEqual(str(dt.date.fromisoformat(story.STILL['from']) + dt.timedelta(days=a)), '2026-11-06')
+        self.assertTrue(all(len(v) == 5 for v in story.STILL['spell'].values()))
+        t = story.still_days()
+        self.assertIn('wind made just 6%', t['scenes'][1]['line'])
+        self.assertIn('making 59%', t['scenes'][2]['line'])
+
+    def test_one_answer_a_week_clear_of_the_dives(self):
+        self.assertEqual(story.answer([])['story'], 'bills')
+        self.assertIsNone(story.answer([posted(1, 'reel|story|story:suffolk')]), 'not the day after a deep dive')
+        self.assertIsNone(story.answer([posted(4, 'reel|story|story:bills')]), 'one a week')
+        self.assertEqual(story.answer([posted(8, 'reel|story|story:bills')])['story'], 'still-days')
+        self.assertIsNone(story.answer([posted(20, 'reel|story|story:bills'), posted(8, 'reel|story|story:still-days')]), 'all told')
+
+    def test_bars_take_each_fuels_colour(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as d:
+            bars = {'items': [['Gas', 59, 'gas'], ['Nuclear', 14, 'nuclear']], 'unit': '%', 'drawn': True}
+            footage.bars_frames(bars, .1, pathlib.Path(d), 0, (1, 2, 3))
+            img = Image.open(pathlib.Path(d) / 'f0000.jpg')
+            for y, fuel in ((740, 'gas'), (990, 'nuclear')):
+                self.assertTrue(all(abs(p - q) < 12 for p, q in zip(img.getpixel((125, y + 40)), footage.cover.FUEL[fuel])))
 
 
 class Draw(unittest.TestCase):
