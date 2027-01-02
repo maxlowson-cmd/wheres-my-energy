@@ -70,6 +70,7 @@ class Comments(unittest.TestCase):
         self.assertEqual(comments.check_reply('x' * 250), [])
         self.assertIn('the shorter the better', comments.VOICE)  # Max, 1 Jan 2027
         self.assertIn("someone's arguing and has something wrong", comments.VOICE)
+        self.assertIn('judge it by the post', comments.VOICE)  # Max, 2 Jan 2027: a bare "BS" on a figure post doubts the figure
 
     def run_main(self, a, **env):
         old = comments._agent
@@ -446,9 +447,10 @@ class Drafts(unittest.TestCase):
 
     def test_the_dispute_hint(self):
         for text in ('😂 every bit a lie', 'Lmao, tell the whole story', '66% shows east mids on the map', 'Pronounced Murray btw',
-                     'If wind supplies 10% but you turn everything else off', "Correction: Britain didn't switch anything off"):
+                     'If wind supplies 10% but you turn everything else off', "Correction: Britain didn't switch anything off",
+                     'Utter bullcrap', 'Total and utter BS.', 'What a load of B.S.', 'Codswallop'):
             self.assertTrue(comments.DISPUTE.search(text), text)
-        for text in ('Great news!', 'Insanity', 'Why do we need more cables?', 'Need battery storage!!'):
+        for text in ('Great news!', 'Insanity', 'Why do we need more cables?', 'Need battery storage!!', 'Mcintosh here, love it'):
             self.assertFalse(comments.DISPUTE.search(text), text)
 
 
