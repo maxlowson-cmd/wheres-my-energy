@@ -574,17 +574,18 @@ def chart_frames(spec, secs, into, first, accent):
 def bars_frames(spec, secs, into, first, accent):
     """A few amounts as bars that grow while the voice explains them: our own figures, for when no photo can show the
     thing (27 Dec: no free photo shows a working small reactor, so the Anglesey dive shows one beside Hinkley Point C).
-    spec = {'items': [[label, value, fuel (for its colour, optional)], ...], 'unit': 'MW', 'note': 'what the bars measure', 'drawn': False}."""
+    spec = {'items': [[label, value, fuel (for its colour, optional)], ...], 'unit': 'MW', 'note': 'what the bars measure', 'drawn': False,
+    'bright': the explainers' street colour behind, so they don't cut to black}."""
     items, unit = spec['items'], spec.get('unit', '')
     L, R, T, row = 110, 970, 660, 250 if len(items) < 3 else 190  # three bars stay clear of the spoken words below
     top = max(v for _, v, *_ in items) or 1
     name, big, small = cover.font(50, 700, 'Figtree.ttf'), cover.font(62, 800), cover.font(40, 700, 'Figtree.ttf')
-    base = Image.new('RGB', (W, H), (9, 26, 23))
+    base = Image.new('RGB', (W, H), GROUND if spec.get('bright') else (9, 26, 23))
     d = ImageDraw.Draw(base)
     for k, (text, *_) in enumerate(items):
         d.text((L, T + k * row), text, font=name, fill=(240, 248, 245))
     if spec.get('note'):
-        d.text((L, T + (len(items) - 1) * row + 190), spec['note'], font=small, fill=(170, 196, 186))
+        d.text((L, T + (len(items) - 1) * row + 190), spec['note'], font=small, fill=(214, 232, 225) if spec.get('bright') else (170, 196, 186))
     n = round(secs * FPS)
     for i in range(n):
         t = 1 if spec.get('drawn') else min(1, i / max(1, n * .45))
@@ -596,7 +597,7 @@ def bars_frames(spec, secs, into, first, accent):
             d.rounded_rectangle((L, y, L + w, y + 100), min(18, w / 2), fill=cover.FUEL[fuel[0]] if fuel else accent)
             text = f'{round(v * grown):,}' + (unit if unit in ('%', 'p') else f' {unit}' if unit else '')
             if w > d.textlength(text, font=big) + 60:
-                d.text((L + w - 30, y + 50), text, font=big, fill=(255, 255, 255), anchor='rm')
+                d.text((L + w - 30, y + 50), text, font=big, fill=INK if spec.get('bright') else (255, 255, 255), anchor='rm')
             else:
                 d.text((L + w + 26, y + 50), text, font=big, fill=(240, 248, 245), anchor='lm')
         img.save(into / f'f{first + i:04d}.jpg', quality=88)
@@ -685,6 +686,170 @@ def shops_frames(spec, secs, into, first, accent):
                 d.text((x + w / 2, mid), price, font=tag, fill=(15, 33, 29), anchor='mm')
         img.save(into / f'f{first + i:04d}.jpg', quality=88)
     return n
+
+
+STREET, GROUND, INK, PALE = (52, 128, 120), (36, 92, 86), (15, 33, 29), (240, 248, 245)  # the shops' bright street, shared by every drawn explainer
+
+
+def street(horizon):
+    """A bright empty scene to draw on, sky above and ground below."""
+    img = Image.new('RGB', (W, H), STREET)
+    d = ImageDraw.Draw(img)
+    d.rectangle((0, horizon, W, H), fill=GROUND)
+    return img, d
+
+
+def house(d, x, y, w, wall=(232, 238, 232), roof=(224, 115, 92), lit=True):
+    """A little house standing on y, w wide."""
+    h = w * .62
+    d.rectangle((x, y - h, x + w, y), fill=wall)
+    d.polygon([(x - w * .1, y - h), (x + w / 2, y - h - w * .5), (x + w * 1.1, y - h)], fill=roof)
+    for k in (.16, .6):
+        d.rectangle((x + w * k, y - h * .72, x + w * (k + .24), y - h * .32), fill=(255, 214, 110) if lit else (44, 74, 67))
+
+
+def turbine(d, x, y, tall, angle, colour=PALE):
+    """A wind turbine standing on y, its blades turned by angle (radians)."""
+    import math
+    top, r = y - tall, tall * .62
+    d.polygon([(x - tall * .035, y), (x + tall * .035, y), (x + tall * .016, top), (x - tall * .016, top)], fill=colour)
+    for k in range(3):
+        a = angle + k * 2 * math.pi / 3
+        tip, side = (x + r * math.sin(a), top - r * math.cos(a)), tall * .04
+        mid = (x + r * .25 * math.sin(a) + side * math.cos(a), top - r * .25 * math.cos(a) + side * math.sin(a))
+        d.polygon([(x, top), mid, tip], fill=colour)
+    d.ellipse((x - tall * .05, top - tall * .05, x + tall * .05, top + tall * .05), fill=colour)
+
+
+def road_frames(spec, secs, into, first, accent):
+    """Cars leaving one place for another by a road that can fill up: a picture of power and the cables that carry it.
+    spec = {'from': 'homes' or 'wind', 'busy': (at the start, at the end), 0 quiet to 1 full, 'lanes': (at the start, at the
+    end), 'names': (left, right)}. When the road is full the cars crawl, and a wind farm's turbines stop one by one."""
+    (b0, b1), (l0, l1) = spec['busy'], spec.get('lanes', (1, 1))
+    name = cover.font(46, 800)
+    n, run, spin = round(secs * FPS), 0, [0, .7, 1.5]
+    left, right, mid, lane = 300, 800, 1010, 78
+    for i in range(n):
+        p = ease((i / max(1, n) - .25) / .35)  # the change comes early, so it's there as the voice says it
+        busy, lanes = b0 + (b1 - b0) * p, l0 + (l1 - l0) * p
+        img, d = street(900)
+        half = lane * lanes / 2
+        d.rectangle((left - 60, mid - half - 8, right + 80, mid + half + 8), fill=PALE)
+        d.rectangle((left - 60, mid - half, right + 80, mid + half), fill=(44, 54, 58))
+        for k in range(1, round(lanes)):
+            for x in range(left - 50, right + 70, 60):
+                y = mid - half + k * 2 * half / round(lanes)
+                d.line((x, y, x + 30, y), fill=PALE, width=4)
+        full = max(0, busy - .6) / .4
+        gap = 250 - 150 * busy  # nose to tail when it's busy
+        run += (9 - 7.6 * full) * 30 / FPS
+        rows = max(1, round(lanes))
+        for row in range(rows):
+            y = mid - half + (row + .5) * 2 * half / rows
+            x = left - 60 + (run + row * 70) % gap
+            while x < right + 10:
+                d.rounded_rectangle((x, y - 20, x + 76, y + 20), 12, fill=accent)
+                d.rounded_rectangle((x + 16, y - 14, x + 54, y + 14), 6, fill=(210, 232, 236))
+                if full > .5:
+                    d.rectangle((x, y - 16, x + 7, y + 16), fill=(255, 84, 70))  # brake lights
+                x += gap
+        d.rectangle((0, 820, left - 50, 1225), fill=GROUND)
+        d.rectangle((right + 70, 820, W, 1225), fill=GROUND)
+        d.rectangle((0, 820, left - 50, 899), fill=STREET)
+        d.rectangle((right + 70, 820, W, 899), fill=STREET)
+        if spec['from'] == 'wind':
+            for k, (x, y, tall) in enumerate(((70, 1080, 330), (160, 950, 260), (215, 1130, 300))):
+                stopped = full > .5 and k == 1
+                spin[k] += 0 if stopped else .11 * 30 / FPS
+                turbine(d, x, y, tall, spin[k], (150, 172, 166) if stopped else PALE)
+        else:
+            for x, y, w in ((30, 930, 100), (150, 950, 90), (20, 1080, 110), (150, 1120, 100)):
+                house(d, x, y, w)
+        for x, y, w in ((900, 930, 110), (985, 1080, 100), (880, 1120, 110)):
+            house(d, x, y, w, roof=(91, 168, 222))
+        for text, x in zip(spec['names'], (140, 940)):
+            d.text((x, 1170), text, font=name, fill=PALE, anchor='mm')
+        img.save(into / f'f{first + i:04d}.jpg', quality=88)
+    return n
+
+
+def turbines_frames(spec, secs, into, first, accent):
+    """A share shown as turbines: spec = {'of': 8, 'stop': 1}. All of them turn, then the last few slow down and stop."""
+    of, stop = spec['of'], spec['stop']
+    n, cols = round(secs * FPS), (of + 1) // 2
+    spin = [k * 1.3 for k in range(of)]
+    for i in range(n):
+        slow = ease((i / max(1, n) - .3) / .3)
+        img, d = street(1120)
+        for k in range(of):
+            row, col = divmod(k, cols)
+            x, y = W * (col + .5) / cols, 870 + row * 300
+            off = k >= of - stop
+            spin[k] += .12 * 30 / FPS * (1 - slow if off else 1)
+            shade = tuple(round(a + (b - a) * slow) for a, b in zip(PALE, (224, 115, 92))) if off else PALE
+            turbine(d, x, y, 190, spin[k], shade)
+        img.save(into / f'f{first + i:04d}.jpg', quality=88)
+    return n
+
+
+def loaf(d, x, y, w=74):
+    """A loaf of bread, centred on x, standing on y."""
+    d.rounded_rectangle((x - w / 2, y - w * .58, x + w / 2, y), w * .22, fill=(214, 150, 78))
+    for k in (-.22, 0, .22):
+        d.line((x + w * k - 5, y - w * .44, x + w * k + 5, y - w * .2), fill=(250, 220, 160), width=5)
+
+
+def swap_frames(spec, secs, into, first, accent):
+    """Two neighbours with bread, some of it crossing between them: a picture of power traded through the undersea links.
+    spec = {'names': (left, right), 'have': (loaves, loaves) at the start, 'come': how many cross to the left, 'go': how many
+    then cross to the right, 'sea': water between them, not a fence, 'wind': a turbine by the left house, 'bake': loaves each
+    bakes while we watch, (left, right)}."""
+    import math
+    come, go, bake = spec.get('come', 0), spec.get('go', 0), spec.get('bake', (0, 0))
+    (have_l, have_r), moves = spec['have'], come + go
+    name, n = cover.font(50, 800), round(secs * FPS)
+
+    def spot(side, k):  # the piles sit in front of each house, five to a row
+        return (70 if side == 0 else 690) + 42 + k % 4 * 82, 1150 - k // 4 * 50
+
+    for i in range(n):
+        t = i / max(1, n)
+        img, d = street(960)
+        if spec.get('sea'):
+            d.polygon([(455, 960), (625, 960), (655, 1225), (425, 1225)], fill=(70, 150, 205))
+            for k in range(4):
+                x = 470 + (k * 53 + i * 1.5) % 130
+                d.arc((x, 990 + k * 55, x + 44, 1012 + k * 55), 200, 340, fill=PALE, width=4)
+        else:
+            for x in range(478, 600, 32):
+                d.polygon([(x, 1100), (x, 900), (x + 11, 882), (x + 22, 900), (x + 22, 1100)], fill=(232, 238, 232))
+            d.rectangle((468, 940, 612, 954), fill=(232, 238, 232))
+        house(d, 120, 960, 230, roof=(91, 168, 222))
+        house(d, 730, 960, 230, roof=(156, 124, 214))
+        if spec.get('wind'):
+            turbine(d, 410, 960, 290, i * .12 * 30 / FPS)
+        done = [min(1, max(0, (t - .22 - .5 * k / max(1, moves)) / .1)) for k in range(moves)]  # one after another, all across by 0.8
+        gone = [sum(q > 0 for q in done[come:]), sum(q > 0 for q in done[:come])]
+        landed = [sum(q >= 1 for q in done[:come]), sum(q >= 1 for q in done[come:])]
+        baked = [sum(t > .15 + .5 * k / b for k in range(b)) for b in bake]
+        for side, count in ((0, have_l - gone[0] + landed[0] + baked[0]), (1, have_r - gone[1] + landed[1] + baked[1])):
+            for k in range(count):
+                loaf(d, *spot(side, k))
+        for k, q in enumerate(done):
+            if 0 < q < 1:
+                a, b = (spot(1, 2), spot(0, 1)) if k < come else (spot(0, 1), spot(1, 2))
+                loaf(d, a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q - 330 * math.sin(math.pi * q))
+        for text, x in zip(spec['names'], (235, 845)):
+            d.text((x, 1192), text, font=name, fill=PALE, anchor='mm')
+        if moves:  # a running count, so the sum is on screen as the voice gives it
+            for count, x in ((landed[0], 235), (landed[1], 845)):
+                d.rounded_rectangle((x - 62, 592, x + 62, 690), 24, fill=PALE)
+                d.text((x, 641), str(count), font=cover.font(66, 800), fill=INK, anchor='mm')
+        img.save(into / f'f{first + i:04d}.jpg', quality=88)
+    return n
+
+
+DRAWN = {'windows': windows_frames, 'shops': shops_frames, 'road': road_frames, 'turbines': turbines_frames, 'swap': swap_frames}  # the explainers' moving pictures, by scene key
 
 
 def label_box(side, x, y, tw):
@@ -878,11 +1043,9 @@ def make(work, ff, history=(), say=None, topic=None, insert=None, insert_after=N
         elif s.get('bars'):  # amounts side by side, our own figures too
             frame += bars_frames(s['bars'], length, work, frame, tone)
             src, label = 'chart', ''
-        elif s.get('windows'):  # the mix as a hundred lit windows
-            frame += windows_frames(s['windows'], length, work, frame, tone)
-            src, label = 'chart', ''
-        elif s.get('shops'):  # how the price is set, as five shops
-            frame += shops_frames(s['shops'], length, work, frame, tone)
+        elif any(s.get(k) for k in DRAWN):  # an everyday picture that moves, such as five shops or a busy road
+            kind = next(k for k in DRAWN if s.get(k))
+            frame += DRAWN[kind](s[kind], length, work, frame, tone)
             src, label = 'chart', ''
         elif real:
             frame += photo_frames(real, length, work, frame, seed + n)
