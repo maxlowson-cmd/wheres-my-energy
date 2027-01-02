@@ -677,7 +677,10 @@ def photo_pages(pages, history, seed):
             out.append(pg)
             continue
         pool = [x for x in PHOTOS if x['tag'] == tag and x['file'] not in taken]
-        pool = [x for x in pool if f"photo:{x['file']}" not in past[:PHOTO_GAP]] or pool or [x for x in PHOTOS if x['file'] not in taken and f"photo:{x['file']}" not in past[:PHOTO_GAP]] or [x for x in PHOTOS if x['file'] not in taken]
+        pool = [x for x in pool if f"photo:{x['file']}" not in past[:PHOTO_GAP]] or pool
+        if not pool:  # Max, 2 Jan 2027: "What's happened here with the photo?" No photo of the subject left means a poster, never any photo at all
+            out.append({**{k: v for k, v in pg.items() if k != 'photo_tag'}, 'look': 'poster', 'colour': rng.choice(POSTER_ALL)})
+            continue
         x = rng.choice(pool)
         taken.add(x['file'])
         raw = (pathlib.Path(__file__).resolve().parent / 'photos' / x['file']).read_bytes()

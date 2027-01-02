@@ -156,6 +156,14 @@ class FactStories(unittest.TestCase):
         self.assertTrue(label.startswith('photo:'), label)
         self.assertTrue(over['cover']['credit'].startswith('Typical scene. Photo: '), over['cover']['credit'])
 
+    def test_album_pages_never_take_a_photo_of_something_else(self):
+        tag = 'interconnector'  # one photo in the library, asked for by three pages
+        pages, _, _ = agent.photo_pages([{'photo_tag': tag, 'text': f'Page {n}'} for n in range(3)], [], 'seed')
+        shown = [p for p in pages if p['look'] == 'photo']
+        self.assertEqual(len(shown), sum(1 for p in agent.PHOTOS if p['tag'] == tag))
+        self.assertTrue(all(p['credit'].startswith('Photo: Sellindge') for p in shown), [p['credit'] for p in shown])
+        self.assertTrue(all(p['look'] == 'poster' and p['colour'] in agent.POSTER_ALL for p in pages if p['look'] != 'photo'))
+
     def test_an_offshore_fact_never_gets_a_photo_on_land(self):
         text = next(t for t in self.FACTS.values() if t.startswith('Hornsea 2'))
         self.assertEqual(agent.cover_subject({'id': 'fact'}, {'text': text})[1], ['offshore'])
