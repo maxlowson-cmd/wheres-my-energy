@@ -513,10 +513,9 @@ class Answers(unittest.TestCase):  # Max, 1 Jan 2027, on the comment review: "we
         self.assertEqual(story.answer([])['story'], 'bills')
         self.assertIsNone(story.answer([posted(1, 'reel|story|story:suffolk')]), 'not the day after a deep dive')
         self.assertIsNone(story.answer([posted(4, 'reel|story|story:bills')]), 'one a week')
-        self.assertIsNone(story.answer([posted(8, 'reel|story|story:bills')]), 'all told, and a draft never posts itself')
-        two = {'bills': story.bills, 'still-days': story.still_days}
-        with mock.patch.object(story, 'ANSWERS', two):
-            self.assertEqual(story.answer([posted(8, 'reel|story|story:bills')])['story'], 'still-days')
+        self.assertEqual(story.answer([posted(8, 'reel|story|story:bills')])['story'], 'still-days')
+        told = [posted(8 * n + 8, f'reel|story|story:{k}') for n, k in enumerate(story.ANSWERS)]
+        self.assertIsNone(story.answer(told), 'all told, and a draft never posts itself')
 
     def test_bars_take_each_fuels_colour(self):
         from PIL import Image

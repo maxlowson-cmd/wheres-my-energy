@@ -682,8 +682,8 @@ def still_days():
                        f"Gas is still the backup, but we need it less: it made {was}% of our power in {first} and {now}% in {last}."}
 
 
-ANSWER_DRAFTS = {'still-days': still_days}  # not posted until Max has passed a draft; REEL_TOPIC can still draw them
-ANSWERS = {'bills': bills}  # each told once, at most one a week, and never within two days of a deep dive
+ANSWER_DRAFTS = {}  # not posted until Max has passed a draft; REEL_TOPIC can still draw them
+ANSWERS = {'bills': bills, 'still-days': still_days}  # each told once, at most one a week, and never within two days of a deep dive
 ANSWER_EVERY_DAYS, ANSWER_GAP_DAYS = 6, 2
 
 
