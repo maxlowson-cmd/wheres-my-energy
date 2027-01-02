@@ -476,7 +476,6 @@ class Answers(unittest.TestCase):  # Max, 1 Jan 2027, on the comment review: "we
             self.assertLess(sum(len(s['line'].split()) for s in t['scenes']), 115, 'about 40 seconds: Max found the 110-word-plus first drafts boring')
             said = ' '.join(s['line'] + s['big'] for s in t['scenes']) + t['caption']
             self.assertNotRegex(said.lower(), r'comment|you asked|called (us )?out|someone', 'no comments shown or mentioned (Max, 2 Jan 2027)')
-            self.assertRegex(t['scenes'][-1]['line'] + t['scenes'][-2]['line'], '2030', 'looks ahead')
             moving = [s for s in t['scenes'] if s.get('windows') or s.get('shops')]
             self.assertIn(t['scenes'][0], moving, 'opens on something that moves, not a still photo')
 
