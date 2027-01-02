@@ -168,7 +168,7 @@ class Script(unittest.TestCase):
         from PIL import Image, ImageDraw
         d = ImageDraw.Draw(Image.new('RGB', (footage.W, footage.H)))
         stories = [story.topic(dict(WINDY, pay=PAID), 'Yesterday'), story.topic(dict(WINDY, pay={'bid': {SG: 50000}, 'offer': {}}), 'Yesterday'), self.free()]
-        stories += [make() for make in {**story.DIGS, **story.ANSWERS}.values()]
+        stories += [make() for make in {**story.DIGS, **story.ANSWERS, **story.ANSWER_DRAFTS}.values()]
         for t in stories:
             for s in t['scenes']:
                 big = s['big']
@@ -469,7 +469,7 @@ class Turns(unittest.TestCase):
 
 class Answers(unittest.TestCase):  # Max, 1 Jan 2027, on the comment review: "we may need to include some of those in future reels"
     def test_answers_are_plain_moving_explainers(self):
-        for name, make in story.ANSWERS.items():
+        for name, make in {**story.ANSWERS, **story.ANSWER_DRAFTS}.items():
             t = make()
             self.assertEqual((t['story'], t['kicker_full'], t['trial']), (name, 'Explained', False), 'our followers asked, so they see it first')
             self.assertTrue(t['cover'].endswith('?'))
@@ -480,7 +480,7 @@ class Answers(unittest.TestCase):  # Max, 1 Jan 2027, on the comment review: "we
             self.assertIn(t['scenes'][0], moving, 'opens on something that moves, not a still photo')
 
     def test_answers_blame_no_one(self):  # Max, 23 Dec: hope, not anger
-        for make in story.ANSWERS.values():
+        for make in {**story.ANSWERS, **story.ANSWER_DRAFTS}.values():
             t = make()
             said = ' '.join(s['line'] for s in t['scenes']) + t['caption'] + t['ask']
             self.assertNotRegex(said.lower(), r'\b(government|ministers?|ofgem|ember|scam|rip.?off)\b')
@@ -493,6 +493,7 @@ class Answers(unittest.TestCase):  # Max, 1 Jan 2027, on the comment review: "we
         t = story.still_days()
         self.assertIn('wind made just 6%', t['caption'])
         self.assertIn('Gas made 59%', t['caption'])
+        self.assertNotRegex(' '.join(s['line'] + s['big'] for s in t['scenes'][3:]) + t['ask'], r'\bhours?\b|storage|stores', 'the answer lasts days, like the problem')
         self.assertIn('gas and nuclear are making 83%', t['scenes'][1]['line'])
         w = t['scenes'][1]['windows']
         line = t['scenes'][1]['line']
@@ -512,8 +513,10 @@ class Answers(unittest.TestCase):  # Max, 1 Jan 2027, on the comment review: "we
         self.assertEqual(story.answer([])['story'], 'bills')
         self.assertIsNone(story.answer([posted(1, 'reel|story|story:suffolk')]), 'not the day after a deep dive')
         self.assertIsNone(story.answer([posted(4, 'reel|story|story:bills')]), 'one a week')
-        self.assertEqual(story.answer([posted(8, 'reel|story|story:bills')])['story'], 'still-days')
-        self.assertIsNone(story.answer([posted(20, 'reel|story|story:bills'), posted(8, 'reel|story|story:still-days')]), 'all told')
+        self.assertIsNone(story.answer([posted(8, 'reel|story|story:bills')]), 'all told, and a draft never posts itself')
+        two = {'bills': story.bills, 'still-days': story.still_days}
+        with mock.patch.object(story, 'ANSWERS', two):
+            self.assertEqual(story.answer([posted(8, 'reel|story|story:bills')])['story'], 'still-days')
 
     def test_bars_take_each_fuels_colour(self):
         from PIL import Image

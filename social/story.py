@@ -646,7 +646,6 @@ STILL = {  # each day's average share of Britain's electricity, percent, 26 Oct 
     'from': '2026-10-26', 'days': (11, 15),  # 6 to 10 November, the still spell a commenter asked about, as positions in the list
     'wind': [51.2, 51.6, 34.6, 13.7, 20.5, 10.9, 16.6, 30.5, 26.8, 28.1, 26.8, 8.8, 3.5, 2.2, 3.5, 10.5, 15.1, 37.9, 26.2, 34.7, 30.2, 28.1, 41.7, 25.3],
     'spell': {'gas': [55.2, 60.5, 61.4, 60.5, 57.3], 'nuclear': [14.1, 15.1, 15.3, 13.6, 13.3], 'biomass': [9.0, 9.1, 8.9, 8.6, 8.4]}}
-STORES, STORE_HOURS = 16, 8  # long-duration storage projects given long-term support on 4 Dec 2026, 7.65 GW in all, the first of their kind "for four decades" (Ofgem); each runs for at least 8 hours, 137 GWh together, three of them pumped hydro in the Highlands; their owners still have to make their final decisions to build, so no project is named and none is "being built"
 
 
 def still_days():
@@ -668,21 +667,23 @@ def still_days():
         {'q': 'windows', 'big': 'When the wind drops, gas takes over', 'tone': 'gas', 'windows': dict(windows, **{'from': .12, 'to': 1, 'done': .42}),
          'line': f"Now watch the wind drop, like it did in November. Wind's down to 2%, and gas and nuclear are making {peak}%."},
         {'q': 'battery', 'photo': 'battery', 'near': 'Camilla', 'big': "Today's batteries last hours, not days", 'tone': 'wind',
-         'line': "Could batteries fix it? Not yet. They last hours. This went on for five days."},
-        {'q': 'Cruachan', 'place': 'Cruachan', 'photo': 'hydro', 'big': f'{STORES} bigger energy stores have been backed', 'tone': 'hydro',
-         'line': f"But {STORES} bigger stores were backed in December, and each can run for at least {STORE_HOURS} hours."},
+         'line': "Could batteries cover that? Not yet. They last hours. This went on for five days."},
+        # the answer has to last as long as the problem: Max, 2 Jan 2027, on a draft that went from "not days" to stores that run for 8 hours
+        {'q': 'map', 'big': 'Nuclear runs for days, whatever the weather', 'tone': 'nuclear', 'map': {'pins': [{k: v for k, v in HINKLEY_C.items() if k != 'due'}], 'name': ''},
+         'line': f"So what does last for days? Nuclear. It ran right through the calm, and Hinkley Point C is due to add more in {HINKLEY_C['due']}."},
         {'q': 'offshore wind', 'photo': 'offshore', 'near': 'Aberdeen', 'big': f'Gas fell from {was}% of our power to {now}% in {int(last) - int(first)} years', 'tone': 'gas',
-         'line': f"And gas is already down from {was}% of our power in {first} to {now}% in {last}. So what should take over the rest?"},
+         'line': f"Gas lasts for days too, so it's still the backup. But we need it less: it's down from {was}% of our power in {first} to {now}% in {last}."},
     ]
     return {'id': 'story-still-days', 'format': 'story', 'story': 'still-days', 'trial': False, 'cover_photo': ('onshore', 'Lammermuir'), 'cover': 'What keeps the lights on when the wind drops?',
-            'kicker_full': 'Explained', 'colour': 'wind', 'mapfuel': 'none', 'ask': 'What should back up the wind: storage, nuclear or gas?', 'scenes': scenes,
+            'kicker_full': 'Explained', 'colour': 'wind', 'mapfuel': 'none', 'ask': 'What should cover the calm days: more nuclear, or gas?', 'scenes': scenes,
             'caption': f"What keeps the lights on when the wind drops for days? For now, mostly gas. From 6 to 10 November 2026, wind made just {wind:.0f}% of Britain's electricity. "
                        f"Gas made {got['gas']}%, nuclear {got['nuclear']}% and biomass {got['biomass']}%.\n\n"
-                       f"Today's batteries are built to run for hours, not days, so {STORES} bigger stores were backed in December, each able to run for at least {STORE_HOURS} hours. "
-                       f"They won't cover a whole still week, so gas stays as the backup for now, but it does far less than it used to: {was}% of our power in {first} and {now}% in {last}."}
+                       f"Today's batteries run for hours, not days. Nuclear and gas can both keep going for days. Nuclear ran right through the calm, and Hinkley Point C in Somerset is due to add more in {HINKLEY_C['due']}. "
+                       f"Gas is still the backup, but we need it less: it made {was}% of our power in {first} and {now}% in {last}."}
 
 
-ANSWERS = {'bills': bills, 'still-days': still_days}  # each told once, at most one a week, and never within two days of a deep dive
+ANSWER_DRAFTS = {'still-days': still_days}  # not posted until Max has passed a draft; REEL_TOPIC can still draw them
+ANSWERS = {'bills': bills}  # each told once, at most one a week, and never within two days of a deep dive
 ANSWER_EVERY_DAYS, ANSWER_GAP_DAYS = 6, 2
 
 
@@ -698,8 +699,9 @@ def pick(history, day=None):
     (switchoff, coal-to-ai), told or not; freepower is only ever made when asked for."""
     day = day or dt.date.today() - dt.timedelta(days=1)
     want = os.environ.get('REEL_TOPIC', '')
-    if want in DIGS or want in ANSWERS:
-        return (DIGS.get(want) or ANSWERS[want])()
+    made = {**DIGS, **ANSWERS, **ANSWER_DRAFTS}
+    if want in made:
+        return made[want]()
     if want == 'freepower':  # an answer to the comments, made on request (Max, 23 Dec)
         return free_power(day, 'Yesterday' if day == dt.date.today() - dt.timedelta(days=1) else f'On {day:%A}')
     if want == 'switchoff':
