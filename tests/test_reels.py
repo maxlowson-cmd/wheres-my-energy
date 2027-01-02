@@ -196,6 +196,35 @@ class FormatsAndLooks(Browser, unittest.TestCase):
         self.assertFalse(differs(cover, later, 3), 'the reveal should be settled by the cover frame')
 
 
+class StoryPhotos(Browser, unittest.TestCase):
+    """Max, 2 Jan 2027: "What's happened here with the photo?" Library photos are 1080 x 1350, and a full-screen Story stretched
+    them 1.4 times and cut their sides, so frosty grass went to mush."""
+    @classmethod
+    def setUpClass(cls):
+        cls.open(PAGE)
+        cls.page.add_script_tag(path=str(ROOT / 'social' / 'covers.js'))  # as the agent adds it when it posts
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.close()
+
+    def test_a_photo_story_never_stretches_the_photo(self):
+        photo = Image.new('RGB', (1080, 1350), (90, 150, 210))
+        photo.paste((255, 0, 0), (100, 1250, 120, 1270))  # a 20 pixel red square near the bottom left corner
+        buf = io.BytesIO()
+        photo.save(buf, 'PNG')
+        s = {'look': 'photo', 'photo': 'data:image/png;base64,' + base64.b64encode(buf.getvalue()).decode(), 'credit': 'Photo: test', 'eyebrow': 'DID YOU KNOW?', 'text': 'A test fact.'}
+        out = Image.open(io.BytesIO(base64.b64decode(self.page.evaluate('(s) => WMECovers.storyFull(s)', s).split(',', 1)[1]))).convert('RGB')
+        self.assertEqual(out.size, (1080, 1920))
+        red = [(x, y) for x in range(300) for y in range(1500, 1920) if (lambda p: p[0] > p[1] + 60 and p[0] > p[2] + 60)(out.getpixel((x, y)))]
+        self.assertTrue(red, 'the whole width is shown, so the square near the left edge is still on screen')
+        xs, ys = [x for x, _ in red], [y for _, y in red]
+        self.assertAlmostEqual(max(xs) - min(xs) + 1, 20, delta=3, msg='kept at its own size, not 1.4 times bigger')
+        self.assertAlmostEqual(min(xs), 100, delta=3)
+        self.assertAlmostEqual(min(ys), 1920 - 1350 + 1250, delta=3, msg='the photo sits at the foot of the screen')
+        self.assertEqual(self.errors, [])
+
+
 class NoStoryDays(unittest.TestCase):
     def reel(self, tweak, fmt):
         url = reel_fixture.build_page(TMP / f'site-{fmt}-{tweak.__name__}', tweak, now=NOW)

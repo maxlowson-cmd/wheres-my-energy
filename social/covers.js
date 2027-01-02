@@ -123,7 +123,17 @@ window.WMECovers = (() => {
   const storyLooks = {
     async photo(c, s) {
       const im = new Image(); im.src = s.photo; await im.decode();
-      const k = Math.max(W / im.width, SH / im.height), w = im.width * k, h = im.height * k; c.drawImage(im, (W - w) * (s.fx ?? .5), (SH - h) / 2, w, h);  /* fx: where the subject sits across the photo, set by eye in photos.json */
+      const k = W / im.width, h = im.height * k;
+      if (h >= SH) c.drawImage(im, 0, (SH - h) / 2, W, h);
+      else {  /* Max, 2 Jan 2027: "What's happened here with the photo?" Library photos are 1080 x 1350, and filling the 9:16 screen stretched them
+                 1.4 times and cut their sides, so frosty grass went to mush. Now the photo keeps its own size and whole width at the foot of the
+                 screen, rising out of a soft copy of itself that carries its sky up behind the words */
+        const b = Math.max(W / im.width, SH / im.height), top = SH - h, fade = 260, art = document.createElement('canvas'), a = art.getContext('2d');
+        c.save(); c.filter = 'blur(36px)'; c.drawImage(im, (W - im.width * b) / 2 - 80, -80, im.width * b + 160, im.height * b + 160); c.restore();
+        art.width = W; art.height = h; a.drawImage(im, 0, 0, W, h);
+        a.globalCompositeOperation = 'destination-in'; a.fillStyle = lin(a, 0, fade, [[0, 'rgba(0,0,0,0)'], [1, '#000']]); a.fillRect(0, 0, W, h);
+        c.drawImage(art, 0, top);
+      }
       c.fillStyle = lin(c, 0, 1100, [[0, 'rgba(6,20,30,.82)'], [.6, 'rgba(6,20,30,.5)'], [1, 'rgba(6,20,30,0)']]); c.fillRect(0, 0, W, 1100);
       c.fillStyle = lin(c, 1300, SH, [[0, 'rgba(6,20,30,0)'], [1, 'rgba(6,20,30,.6)']]); c.fillRect(0, 1300, W, SH - 1300);
       storyPill(c, s.eyebrow, '#14231f', '#ffffffe6'); storyWords(c, s, '#fff', 620);

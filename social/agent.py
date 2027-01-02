@@ -486,7 +486,7 @@ POSTER_COLOURS = {'now': ['sun', 'mint', 'blue'], 'history': ['sun', 'paper', 'm
 LOOK_WEIGHT = {'photo': -1,  # real photos have had more views than graphics so far, so they win unless two of the last three covers were photos
                 'flag': .1, 'price': .1, 'battery': .1, 'scene': .2, 'poster': .6}
 SUBJECTS = {'fuel-wind': ('wind', ['offshore', 'onshore']), 'fuel-solar': ('solar', ['solar']), 'fuel-gas': ('gas', ['gas']), 'fuel-nuclear': ('nuclear', ['nuclear']), 'fuel-imports': ('pylons', ['pylons']), 'gas-origin': ('hob', ['gas_import']), 'day': ('wash', ['home']), 'prices': ('pylons', ['home', 'pylons']), 'league': ('wind', ['onshore', 'hydro', 'pylons']), 'divide': ('pylons', ['pylons', 'onshore', 'hydro']), 'year-trend': ('pylons', ['pylons', 'onshore', 'solar', 'offshore']), 'growth-battery': (None, ['battery']), 'growth-solar-photovoltaics': ('solar', ['solar']), 'growth-wind-offshore': ('wind', ['offshore']), 'growth-wind-onshore': ('wind', ['onshore'])}
-FACT_SUBJECTS = [(r'hydro|\bdam\b|reservoir|Cruachan|Dinorwig|pumped', ('hydro', ['hydro'])), (r'nuclear|Sizewell|Calder Hall|Torness', ('nuclear', ['nuclear'])), (r'wind|turbine', ('wind', ['offshore', 'onshore'])), (r'solar', ('solar', ['solar'])), (r'\bgas\b|North Sea|LNG', ('hob', ['gas_import'])), (r'biomass|Drax|wood pellet', (None, ['biomass'])), (r'battery|batteries', (None, ['battery'])), (r'home|house|kettle|heat pump', ('wash', ['home']))]
+FACT_SUBJECTS = [(r'hydro|\bdam\b|reservoir|Cruachan|Dinorwig|pumped', ('hydro', ['hydro'])), (r'nuclear|Sizewell|Calder Hall|Torness', ('nuclear', ['nuclear'])), (r'offshore|off the \w+ coast|\bkm off\b|Hornsea|Dogger Bank', ('wind', ['offshore'])), (r'wind|turbine', ('wind', ['offshore', 'onshore'])), (r'solar', ('solar', ['solar'])), (r'\bgas\b|North Sea|LNG', ('hob', ['gas_import'])), (r'biomass|Drax|wood pellet', (None, ['biomass'])), (r'battery|batteries', (None, ['battery'])), (r'home|house|kettle|heat pump', ('wash', ['home']))]
 
 
 def cover_subject(pick, spec):
@@ -513,8 +513,19 @@ def of_site(photo, site):
     return bool(core) and bool(re.search(rf'\b{re.escape(core)}\b', f"{photo.get('place', '')} {photo.get('title', '')}".lower()))
 
 
-def photo_credit(photo, site=''):
-    return ('Typical scene. ' if site and not of_site(photo, site) else '') + f"Photo: {photo['place']}. {photo['artist']}, {photo['license']}"
+PLACE_WORDS = re.compile(r"\b(?:wind|farm|offshore|onshore|power|stations?|solar|panels?|park|hydro|electric|lng|terminal|jetty|gas|turbines?|installation|terraced|houses?|homes?|street|heat|pumps?|air|source|scheme|penstocks|head|north|south|east|west|the|and|in|on|at|of)\b")
+
+
+def names_photo(photo, text):
+    """True if a fact names the very place the photo shows: a Dinorwig fact and the photo of Dinorwig, not of Cruachan."""
+    core = [w for w in PLACE_WORDS.sub(' ', photo.get('place', '').split(',')[0].lower()).split() if len(w) >= 5]
+    return any(re.search(rf'\b{re.escape(w)}\b', text.lower()) for w in core)
+
+
+def photo_credit(photo, site='', fact=''):
+    """The photo's credit, labelled 'Typical scene.' when it stands in for the site or the place a fact is about."""
+    typical = (site and not of_site(photo, site)) or (fact and not names_photo(photo, fact))
+    return ('Typical scene. ' if typical else '') + f"Photo: {photo['place']}. {photo['artist']}, {photo['license']}"
 
 
 def data_cover(pick, spec, sheet):
@@ -625,12 +636,16 @@ def choose_story(pick, spec, cover, cover_label, lead_part, words, eyebrow, hist
     shown = [part.split(':', 1)[1] for row in newest for part in row['type'].split('|') if part.startswith(('cover:', 'story:'))]
     scene, tags = cover_subject(pick, spec)
     if look == 'photo':
-        site = named_site(pick, spec)
-        pool = ([p for p in PHOTOS if of_site(p, site)] if site else []) or [p for p in PHOTOS if p['tag'] in tags and f"photo:{p['file']}" not in shown[:PHOTO_GAP]] or [p for p in PHOTOS if f"photo:{p['file']}" not in shown[:PHOTO_GAP]] or PHOTOS
-        p = rng.choice(pool)
-        raw = (pathlib.Path(__file__).resolve().parent / 'photos' / p['file']).read_bytes()
-        art = {'look': 'photo', 'photo': 'data:image/jpeg;base64,' + base64.b64encode(raw).decode(), 'credit': photo_credit(p, site), **({'fx': p['fx']} if p.get('fx') is not None else {})}
-        return 'cover', {'cover': {**art, **text}, 'full': True}, f"photo:{p['file']}"
+        site, fact = named_site(pick, spec), (spec.get('text', '') if pick['id'] == 'fact' else '')
+        tagged = [p for p in PHOTOS if p['tag'] in tags]
+        own = [p for p in PHOTOS if of_site(p, site)] if site else [p for p in tagged if names_photo(p, fact)] if fact else []
+        pool = own or [p for p in tagged if f"photo:{p['file']}" not in shown[:PHOTO_GAP]] or tagged
+        if pool:  # Max, 2 Jan 2027, on a coal fact's Story that showed a solar park: "What's happened here with the photo?". No photo of the subject, no photo
+            p = rng.choice(pool)
+            raw = (pathlib.Path(__file__).resolve().parent / 'photos' / p['file']).read_bytes()
+            art = {'look': 'photo', 'photo': 'data:image/jpeg;base64,' + base64.b64encode(raw).decode(), 'credit': photo_credit(p, site, fact), **({'fx': p['fx']} if p.get('fx') is not None else {})}
+            return 'cover', {'cover': {**art, **text}, 'full': True}, f"photo:{p['file']}"
+        look = 'scene' if scene else 'poster'
     if look == 'scene':
         spare = ['hills', 'roof', 'kettle']  # drawings that don't name a fuel, for posts whose own drawing is a night one
         options = [s for s in [scene] + SPARE_SCENES.get(scene or '', []) + spare if s and s not in STORY_DARK_SCENES and f'scene:{s}' not in shown[:SCENE_GAP]]
@@ -662,7 +677,10 @@ def photo_pages(pages, history, seed):
             out.append(pg)
             continue
         pool = [x for x in PHOTOS if x['tag'] == tag and x['file'] not in taken]
-        pool = [x for x in pool if f"photo:{x['file']}" not in past[:PHOTO_GAP]] or pool or [x for x in PHOTOS if x['file'] not in taken and f"photo:{x['file']}" not in past[:PHOTO_GAP]] or [x for x in PHOTOS if x['file'] not in taken]
+        pool = [x for x in pool if f"photo:{x['file']}" not in past[:PHOTO_GAP]] or pool
+        if not pool:  # Max, 2 Jan 2027: "What's happened here with the photo?" No photo of the subject left means a poster, never any photo at all
+            out.append({**{k: v for k, v in pg.items() if k != 'photo_tag'}, 'look': 'poster', 'colour': rng.choice(POSTER_ALL)})
+            continue
         x = rng.choice(pool)
         taken.add(x['file'])
         raw = (pathlib.Path(__file__).resolve().parent / 'photos' / x['file']).read_bytes()

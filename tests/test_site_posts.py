@@ -126,5 +126,48 @@ class SitePhotos(unittest.TestCase):
         self.assertEqual(agent.cover_subject({'id': 'biggest'}, biggest_of('Wind Onshore')['spec'])[1], ['onshore'])
 
 
+class FactStories(unittest.TestCase):
+    """Max, 2 Jan 2027, on a Story about Britain's last coal power station that showed a solar park: "What's happened here with the
+    photo?". A fact with no photo of its subject took any photo at all."""
+    FACTS = {x['t'].split(',')[0]: x['t'] for x in __import__('json').loads((ROOT / 'facts.json').read_text(encoding='utf8'))}
+    PHOTO_DAY = [{'type': 'picture|single|x|story:poster:mint', 'posted': 1}]  # the last Story had no photo, so this one wants one
+
+    def story(self, text, seed='seed'):
+        return agent.choose_story({'id': 'fact', 'cat': 'history'}, {'text': text}, {'look': 'fact'}, 'fact', ('fact', None), text, 'DID YOU KNOW?', self.PHOTO_DAY, 'history', seed)
+
+    def test_a_fact_with_no_photo_of_its_subject_gets_no_photo(self):
+        coal = next(t for t in self.FACTS.values() if 'Ratcliffe' in t)
+        for seed in 'abcdef':
+            _, over, label = self.story(coal, seed)
+            self.assertFalse(label.startswith('photo:'), label)
+            self.assertNotIn('photo', over['cover'])
+
+    def test_a_fact_gets_the_photo_of_the_place_it_names(self):
+        for name in ('Dinorwig', 'Scotland has a power station inside a mountain. Cruachan'):
+            text = next(t for k, t in self.FACTS.items() if t.startswith(name))
+            for seed in 'abc':
+                _, over, label = self.story(text, seed)
+                self.assertIn(name.split()[-1].lower(), label, 'the place itself, never another hydro station')
+                self.assertTrue(over['cover']['credit'].startswith('Photo: '), over['cover']['credit'])
+
+    def test_a_stand_in_on_a_fact_is_labelled(self):
+        text = next(t for t in self.FACTS.values() if 'Isle of Grain' in t)
+        _, over, label = self.story(text)
+        self.assertTrue(label.startswith('photo:'), label)
+        self.assertTrue(over['cover']['credit'].startswith('Typical scene. Photo: '), over['cover']['credit'])
+
+    def test_album_pages_never_take_a_photo_of_something_else(self):
+        tag = 'interconnector'  # one photo in the library, asked for by three pages
+        pages, _, _ = agent.photo_pages([{'photo_tag': tag, 'text': f'Page {n}'} for n in range(3)], [], 'seed')
+        shown = [p for p in pages if p['look'] == 'photo']
+        self.assertEqual(len(shown), sum(1 for p in agent.PHOTOS if p['tag'] == tag))
+        self.assertTrue(all(p['credit'].startswith('Photo: Sellindge') for p in shown), [p['credit'] for p in shown])
+        self.assertTrue(all(p['look'] == 'poster' and p['colour'] in agent.POSTER_ALL for p in pages if p['look'] != 'photo'))
+
+    def test_an_offshore_fact_never_gets_a_photo_on_land(self):
+        text = next(t for t in self.FACTS.values() if t.startswith('Hornsea 2'))
+        self.assertEqual(agent.cover_subject({'id': 'fact'}, {'text': text})[1], ['offshore'])
+
+
 if __name__ == '__main__':
     unittest.main()
