@@ -324,6 +324,15 @@
   "page": "https://commons.wikimedia.org/wiki/File:Ormonde_Windfarm_in_the_Irish_Sea_-_geograph.org.uk_-_3644041.jpg",
   "title": "File:Ormonde Windfarm in the Irish Sea - geograph.org.uk - 3644041.jpg"
  },
+ "st:Pembroke": {
+  "file": "st-pembroke.jpg",
+  "credit": "Photo: David Medcalf, CC BY-SA 2.0",
+  "licence": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Pembroke_Power_Station-Geograph-3601523-by-David-Medcalf.jpg",
+  "title": "File:Pembroke Power Station-Geograph-3601523-by-David-Medcalf.jpg",
+  "fx": 0.5,
+  "checked": "by eye 2027-01-02"
+ },
  "st:Peterhead": {
   "file": "st-peterhead.jpg",
   "credit": "Photo: PortHenry Jennifer Witts, CC BY-SA 3.0",
