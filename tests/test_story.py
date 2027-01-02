@@ -468,13 +468,16 @@ class Turns(unittest.TestCase):
 
 
 class Answers(unittest.TestCase):  # Max, 1 Jan 2027, on the comment review: "we may need to include some of those in future reels"
-    def test_answers_open_with_the_question(self):
+    def test_answers_are_plain_moving_explainers(self):
         for name, make in story.ANSWERS.items():
             t = make()
-            self.assertEqual((t['story'], t['kicker_full'], t['trial']), (name, 'You asked', False), 'our followers asked, so they see it first')
+            self.assertEqual((t['story'], t['kicker_full'], t['trial']), (name, 'Explained', False), 'our followers asked, so they see it first')
             self.assertTrue(t['cover'].endswith('?'))
             self.assertLess(sum(len(s['line'].split()) for s in t['scenes']), 115, 'about 40 seconds: Max found the 110-word-plus first drafts boring')
-            moving = [s for s in t['scenes'] if s.get('windows') or s.get('shops') or s.get('comment')]
+            said = ' '.join(s['line'] + s['big'] for s in t['scenes']) + t['caption']
+            self.assertNotRegex(said.lower(), r'comment|you asked|called (us )?out|someone', 'no comments shown or mentioned (Max, 2 Jan 2027)')
+            self.assertRegex(t['scenes'][-1]['line'] + t['scenes'][-2]['line'], '2030', 'looks ahead')
+            moving = [s for s in t['scenes'] if s.get('windows') or s.get('shops')]
             self.assertIn(t['scenes'][0], moving, 'opens on something that moves, not a still photo')
 
     def test_answers_blame_no_one(self):  # Max, 23 Dec: hope, not anger
@@ -491,9 +494,9 @@ class Answers(unittest.TestCase):  # Max, 1 Jan 2027, on the comment review: "we
         t = story.still_days()
         self.assertIn('wind made just 6%', t['caption'])
         self.assertIn('Gas made 59%', t['caption'])
-        self.assertIn('gas and nuclear are making 83%', t['scenes'][2]['line'])
-        w = t['scenes'][2]['windows']
-        line = t['scenes'][2]['line']
+        self.assertIn('gas and nuclear are making 83%', t['scenes'][1]['line'])
+        w = t['scenes'][1]['windows']
+        line = t['scenes'][1]['line']
         self.assertLessEqual(w['done'], line.index('2%') / len(line), 'the lowest wind is on screen before the voice says it (Max, 29 Dec)')
         self.assertEqual((w['at'][-1], round(w['wind'][-1])), ('2026-11-09T03:30Z', 2))
         self.assertEqual({len(w[k]) for k in ('at', 'wind', 'gas', 'nuclear')}, {len(w['at'])})
@@ -505,9 +508,6 @@ class Answers(unittest.TestCase):  # Max, 1 Jan 2027, on the comment review: "we
                     for kind, draw in (('windows', footage.windows_frames), ('shops', footage.shops_frames)):
                         if s.get(kind):
                             self.assertEqual(draw(s[kind], .2, pathlib.Path(d), 0, (224, 115, 92)), 6)
-            n, credit = footage.comment_frames(story.still_days()['scenes'][0]['comment'], .2, pathlib.Path(d), 0, (224, 115, 92))
-            self.assertEqual(n, 6)
-            self.assertIn('Photo:', credit)
 
     def test_one_answer_a_week_clear_of_the_dives(self):
         self.assertEqual(story.answer([])['story'], 'bills')

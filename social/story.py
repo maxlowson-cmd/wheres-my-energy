@@ -601,7 +601,7 @@ def dig(history):
 
 # Answers: the questions people keep asking in the comments (the review of all 279 comments on 1 Jan 2027; Max the same day:
 # "we may need to include some of those in future reels"). One question each, answered first and in one thread, ending on
-# what's already being built.
+# what's coming. Max, 2 Jan 2027: plain explainers that look ahead, so no comment is shown, quoted or mentioned.
 GAS_SETS_PRICE = 'around half the time or more'  # "around 60%" (the government, 21 Apr 2026); "about half the time" (UCL, 9 Dec 2026)
 GAS_HOURS_PENCE = (6, 13)  # wholesale price of a unit (kWh) in 2025: £60/MWh on average in hours when gas made under 20% of the power, £130/MWh when it made over 50% (Ember, 13 May 2026)
 FIXED_PRICE = (15, 36)  # percent of British power priced independently of gas through fixed-price contracts: now, and by 2030 (Ember, 13 May 2026)
@@ -633,7 +633,7 @@ def bills():
          'line': f"And newer wind and solar farms are on fixed prices, so they don't follow gas. That's {now}% of our power today, and {then}% expected by 2030."},
     ]
     return {'id': 'story-bills', 'format': 'story', 'story': 'bills', 'trial': False, 'cover_photo': ('home', 'East Street'), 'cover': 'Why are bills so high if gas makes so little?',
-            'kicker_full': 'You asked', 'colour': 'gas', 'mapfuel': 'none', 'ask': 'What should Britain build more of to bring bills down?', 'scenes': scenes,
+            'kicker_full': 'Explained', 'colour': 'gas', 'mapfuel': 'none', 'ask': 'What should Britain build more of to bring bills down?', 'scenes': scenes,
             'caption': f"Gas made only about {share_words(gas)} of Britain's electricity over the past year, so why are bills still so high? "
                        f"The last power station needed usually sets the price for all of them, and {GAS_SETS_PRICE}, that's a gas plant. "
                        f"The wholesale price of gas has {GAS_TRIPLED} since the Middle East conflict began, and buying the energy is now {BILL_ENERGY}% of a typical gas and electricity bill. "
@@ -646,7 +646,6 @@ STILL = {  # each day's average share of Britain's electricity, percent, 26 Oct 
     'from': '2026-10-26', 'days': (11, 15),  # 6 to 10 November, the still spell a commenter asked about, as positions in the list
     'wind': [51.2, 51.6, 34.6, 13.7, 20.5, 10.9, 16.6, 30.5, 26.8, 28.1, 26.8, 8.8, 3.5, 2.2, 3.5, 10.5, 15.1, 37.9, 26.2, 34.7, 30.2, 28.1, 41.7, 25.3],
     'spell': {'gas': [55.2, 60.5, 61.4, 60.5, 57.3], 'nuclear': [14.1, 15.1, 15.3, 13.6, 13.3], 'biomass': [9.0, 9.1, 8.9, 8.6, 8.4]}}
-STILL_COMMENT = '\u201cWhat about days in a row in November when gas and nuclear had to deliver over 80%\u2026?\u201d'  # a real comment on one of our posts, in its writer's own words, nobody named
 STORES, STORE_HOURS = 16, 8  # long-duration storage projects given long-term support on 4 Dec 2026, 7.65 GW in all, the first of their kind "for four decades" (Ofgem); each runs for at least 8 hours, 137 GWh together, three of them pumped hydro in the Highlands; their owners still have to make their final decisions to build, so no project is named and none is "being built"
 
 
@@ -657,32 +656,29 @@ def still_days():
     mean = lambda v: sum(v) / len(v)
     wind = mean(STILL['wind'][a:b + 1])
     got = {f: round(mean(v)) for f, v in STILL['spell'].items()}
-    mix = json.loads((HERE / 'annual_mix.json').read_text(encoding='utf8'))['years']
-    first, last = min(mix), max(mix)
-    was, now = round(mix[first]['mix']['gas']), round(mix[last]['mix']['gas'])
     spell = json.loads((DATA / 'still_spell.json').read_text(encoding='utf8'))
     peak = round(spell['gas'][-1] + spell['nuclear'][-1])
     windows = {k: spell[k] for k in ('at', 'wind', 'gas', 'nuclear')}
     scenes = [
-        {'q': 'comment', 'big': 'This comment has a point', 'tone': 'gas', 'comment': {'text': STILL_COMMENT, 'photo': 'onshore', 'near': 'Lammermuir'},
-         'line': "Someone called us out. What about the days in November when gas and nuclear had to do nearly everything?"},
         {'q': 'windows', 'big': "Picture Britain's power as 100 lit windows", 'tone': 'wind', 'windows': dict(windows, **{'from': 0, 'to': .12}),
-         'line': "So we checked. Picture Britain's power as a hundred lit windows. Blue is wind."},
-        {'q': 'windows', 'big': 'Then the wind dropped, and gas took over', 'tone': 'gas', 'windows': dict(windows, **{'from': .12, 'to': 1, 'done': .42}),
-         'line': f"Now watch the wind drop. By the 9th of November, wind's down to 2%, and gas and nuclear are making {peak}%."},
+         'line': "Picture Britain's power as a hundred lit windows. Blue is wind, and on a good day it lights more than half."},
+        {'q': 'windows', 'big': 'When the wind drops, gas takes over', 'tone': 'gas', 'windows': dict(windows, **{'from': .12, 'to': 1, 'done': .42}),
+         'line': f"Now watch the wind drop, like it did in November. Wind's down to 2%, and gas and nuclear are making {peak}%."},
         {'q': 'battery', 'photo': 'battery', 'near': 'Camilla', 'big': "Today's batteries last hours, not days", 'tone': 'wind',
-         'line': "Could batteries fix it? Not yet. They last hours. This went on for five days."},
-        {'q': 'Cruachan', 'place': 'Cruachan', 'photo': 'hydro', 'big': f'{STORES} bigger energy stores have been backed', 'tone': 'hydro',
-         'line': f"But {STORES} bigger stores were backed in December, and each can run for at least {STORE_HOURS} hours."},
-        {'q': 'offshore wind', 'photo': 'offshore', 'near': 'Aberdeen', 'big': f'Gas fell from {was}% of our power to {now}% in {int(last) - int(first)} years', 'tone': 'gas',
-         'line': f"And gas is already down from {was}% of our power in {first} to {now}% in {last}. So what should take over the rest?"},
+         'line': "So what's coming to fill the gap? Batteries already help, but they last hours, not days."},
+        {'q': 'Cruachan', 'place': 'Cruachan', 'photo': 'hydro', 'big': f'{STORES} bigger energy stores are planned', 'tone': 'hydro',
+         'line': f"Next come bigger stores. {STORES} were backed in December, each able to run for at least {STORE_HOURS} hours."},
+        {'q': 'map', 'big': f"Hinkley Point C is due in {HINKLEY_C['due']}", 'map': {'pins': [{k: v for k, v in HINKLEY_C.items() if k != 'due'}], 'name': ''},
+         'line': f"Then Hinkley Point C in Somerset, due in {HINKLEY_C['due']}. It makes power whatever the weather."},
+        {'q': 'offshore wind', 'photo': 'offshore', 'near': 'Aberdeen', 'big': 'Each one leaves less for gas to do', 'tone': 'wind',
+         'line': "No single one covers a still week. But together, they leave less and less for gas to do."},
     ]
     return {'id': 'story-still-days', 'format': 'story', 'story': 'still-days', 'trial': False, 'cover_photo': ('onshore', 'Lammermuir'), 'cover': 'What keeps the lights on when the wind drops?',
-            'kicker_full': 'You asked', 'colour': 'wind', 'mapfuel': 'none', 'ask': 'What should back up the wind: storage, nuclear or gas?', 'scenes': scenes,
-            'caption': f"What keeps the lights on when the wind drops for days? It happened from 6 to 10 November 2026, when wind made just {wind:.0f}% of Britain's electricity. "
+            'kicker_full': 'Explained', 'colour': 'wind', 'mapfuel': 'none', 'ask': 'What would you build first: bigger stores or new nuclear?', 'scenes': scenes,
+            'caption': f"What keeps the lights on when the wind drops for days? For now, mostly gas. From 6 to 10 November 2026, wind made just {wind:.0f}% of Britain's electricity. "
                        f"Gas made {got['gas']}%, nuclear {got['nuclear']}% and biomass {got['biomass']}%.\n\n"
-                       f"Today's batteries are built to run for hours, not days. Bigger stores are coming: in December, {STORES} projects won long-term backing, each able to run for at least {STORE_HOURS} hours. "
-                       f"They won't cover a whole still week, so gas stays as the backup for now, but it does far less than it used to: {was}% of our power in {first} and {now}% in {last}."}
+                       f"Here's what's coming. Today's batteries are built to run for hours, not days, so {STORES} bigger stores were backed in December, each able to run for at least {STORE_HOURS} hours. "
+                       f"Hinkley Point C in Somerset is due in {HINKLEY_C['due']}, making power whatever the weather. No single one covers a still week, but together they leave less for gas to do."}
 
 
 ANSWERS = {'bills': bills, 'still-days': still_days}  # each told once, at most one a week, and never within two days of a deep dive

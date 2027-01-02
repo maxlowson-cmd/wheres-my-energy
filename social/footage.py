@@ -611,33 +611,6 @@ def ease(x):
     return 1 - (1 - x) ** 3
 
 
-def comment_frames(spec, secs, into, first, accent, seed=0):
-    """A real comment from one of our posts, popping up over a dimmed photo. Nobody is named: spec = {'text': their words,
-    'photo': tag, 'near': place}. Returns (frames, the photo's credit)."""
-    photo, label = photo_for(spec['photo'], seed, spec.get('near', ''))
-    n = photo_frames(photo, secs, into, first, seed)
-    f, lines = cover.fit(ImageDraw.Draw(Image.new('RGB', (W, H))), spec['text'], 760, most=6, big=70, small=48)
-    small = cover.font(38, 700, 'Figtree.ttf')
-    tall = 150 + int(len(lines) * f.size * 1.14) + 60
-    card = Image.new('RGBA', (900, tall), (0, 0, 0, 0))
-    d = ImageDraw.Draw(card)
-    d.rounded_rectangle((0, 0, 899, tall - 1), 48, fill=(250, 252, 251, 255))
-    d.ellipse((50, 44, 122, 116), fill=accent)
-    d.ellipse((74, 56, 98, 80), fill=(250, 252, 251))
-    d.pieslice((62, 82, 110, 130), 180, 360, fill=(250, 252, 251))
-    d.text((146, 58), 'A comment on our post', font=small, fill=(96, 112, 106))
-    for k, line in enumerate(lines):
-        d.text((56, 148 + k * f.size * 1.14), line, font=f, fill=(15, 33, 29))
-    for i in range(n):
-        p = into / f'f{first + i:04d}.jpg'
-        img = Image.blend(Image.open(p).convert('RGB'), Image.new('RGB', (W, H), (6, 20, 17)), .45)
-        k = .7 + .3 * ease(i / 8)
-        c = card.resize((int(900 * k), int(tall * k)), Image.BILINEAR)
-        img.paste(c, ((W - c.width) // 2, 920 - c.height // 2), c)
-        img.save(p, quality=88)
-    return n, label
-
-
 def windows_frames(spec, secs, into, first, accent):
     """Britain's power as 100 lit windows, one for each percent, changing colour as the mix changes. spec = {'at': times,
     'wind': [...], 'gas': [...], 'nuclear': [...], 'from': 0, 'to': 1 (how much of the spell this scene plays)}."""
@@ -911,10 +884,6 @@ def make(work, ff, history=(), say=None, topic=None, insert=None, insert_after=N
         elif s.get('shops'):  # how the price is set, as five shops
             frame += shops_frames(s['shops'], length, work, frame, tone)
             src, label = 'chart', ''
-        elif s.get('comment'):  # someone's own words
-            got, label = comment_frames(s['comment'], length, work, frame, tone, seed + n)
-            frame += got
-            src = 'comment'
         elif real:
             frame += photo_frames(real, length, work, frame, seed + n)
             src = 'place'
