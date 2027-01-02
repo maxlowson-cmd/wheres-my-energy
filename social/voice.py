@@ -71,6 +71,16 @@ def say_number(tok):
 NUM = re.compile(r'(?<![\w:.])\d{1,3}(?:,\d{3})+(?:\.\d+)?(?![\w:])|(?<![\w:.,])\d+(?:\.\d+)?(?![\w:]|,\d)')
 
 
+WIND = re.compile(r"\b([Ww])ind(?=(?:s|'s|’s|y|ier|iest)?\b)")
+
+
+def say_wind(word):
+    """'wind' -> 'winnd', for the voice only. Max, 2 Jan 2027: it said "whined", as in winding a clock. ElevenLabs guesses
+    between the two from the words around it and got "So wind farms" and "windiest" wrong; this spelling came out right 16
+    times out of 16 with two voices, where plain "wind" still went wrong."""
+    return WIND.sub(r'\1innd', word)
+
+
 def spell(text):
     """Numbers in words for the voice, and for each spoken word which caption word it belongs to, so captions keep the digits."""
     parts, said = [], []
@@ -85,7 +95,7 @@ def spell(text):
             m = NUM.search(tok_)
             words = (tok_[:m.start()] + say_number(m.group(0)) + tok_[m.end():]).split()
         else:
-            words = [tok]
+            words = [say_wind(tok)]
         said += words
         parts.append((tok, len(words)))
     return ' '.join(said), parts
