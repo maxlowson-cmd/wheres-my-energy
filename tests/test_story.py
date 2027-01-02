@@ -476,7 +476,7 @@ class Answers(unittest.TestCase):  # Max, 1 Jan 2027, on the comment review: "we
             self.assertLess(sum(len(s['line'].split()) for s in t['scenes']), 115, 'about 40 seconds: Max found the 110-word-plus first drafts boring')
             said = ' '.join(s['line'] + s['big'] for s in t['scenes']) + t['caption']
             self.assertNotRegex(said.lower(), r'comment|you asked|called (us )?out|someone', 'no comments shown or mentioned (Max, 2 Jan 2027)')
-            moving = [s for s in t['scenes'] if s.get('windows') or s.get('shops')]
+            moving = [s for s in t['scenes'] if any(s.get(k) for k in footage.DRAWN)]
             self.assertIn(t['scenes'][0], moving, 'opens on something that moves, not a still photo')
 
     def test_answers_blame_no_one(self):  # Max, 23 Dec: hope, not anger
@@ -503,16 +503,35 @@ class Answers(unittest.TestCase):  # Max, 1 Jan 2027, on the comment review: "we
 
     def test_moving_scenes_draw(self):
         with tempfile.TemporaryDirectory() as d:
-            for t in (story.bills(), story.still_days()):
-                for s in t['scenes']:
-                    for kind, draw in (('windows', footage.windows_frames), ('shops', footage.shops_frames)):
+            drawn = set()
+            for make in {**story.ANSWERS, **story.ANSWER_DRAFTS}.values():
+                for s in make()['scenes']:
+                    for kind in footage.DRAWN:
                         if s.get(kind):
-                            self.assertEqual(draw(s[kind], .2, pathlib.Path(d), 0, (224, 115, 92)), 6)
+                            drawn.add(kind)
+                            self.assertEqual(footage.DRAWN[kind](s[kind], .2, pathlib.Path(d), 0, (224, 115, 92)), 6)
+            self.assertEqual(drawn, set(footage.DRAWN))
 
-    def test_one_answer_a_week_clear_of_the_dives(self):
+    def test_cables_figures(self):
+        t = story.cables()
+        self.assertEqual(t['scenes'][3]['turbines'], {'of': 8, 'stop': 1})
+        self.assertIn('eight', story.YEAR_SHARE)
+        self.assertIn('fill up, so some turbines', t['scenes'][1]['line'], 'full cables come before any turbine stops (Max, 23 Dec)')
+
+    def test_france_figures(self):
+        f, t = story.FRANCE, story.france()
+        self.assertEqual(round(13 * f[2026][0] / sum(f[2026])), 12)
+        swap = t['scenes'][2]['swap']
+        self.assertEqual((swap['come'], swap['go']), (12, 1))
+        self.assertIn('from 3% in 2025 to 8% in 2026', t['scenes'][3]['line'])
+        self.assertAlmostEqual(1 - f['windy'] / f['calm'], 1 / 3, delta=.02)
+        self.assertAlmostEqual(f['nuclear'][0] / f['nuclear'][1], 2 / 3, delta=.03)
+
+    def test_two_answers_a_week_clear_of_the_dives(self):
         self.assertEqual(story.answer([])['story'], 'bills')
         self.assertIsNone(story.answer([posted(1, 'reel|story|story:suffolk')]), 'not the day after a deep dive')
-        self.assertIsNone(story.answer([posted(4, 'reel|story|story:bills')]), 'one a week')
+        self.assertIsNone(story.answer([posted(2, 'reel|story|story:bills')]), 'two a week at most')
+        self.assertEqual(story.answer([posted(4, 'reel|story|story:bills')])['story'], 'still-days')
         self.assertEqual(story.answer([posted(8, 'reel|story|story:bills')])['story'], 'still-days')
         told = [posted(8 * n + 8, f'reel|story|story:{k}') for n, k in enumerate(story.ANSWERS)]
         self.assertIsNone(story.answer(told), 'all told, and a draft never posts itself')

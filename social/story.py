@@ -682,9 +682,63 @@ def still_days():
                        f"Gas is still the backup, but we need it less: it made {was}% of our power in {first} and {now}% in {last}."}
 
 
-ANSWER_DRAFTS = {}  # not posted until Max has passed a draft; REEL_TOPIC can still draw them
-ANSWERS = {'bills': bills, 'still-days': still_days}  # each told once, at most one a week, and never within two days of a deep dive
-ANSWER_EVERY_DAYS, ANSWER_GAP_DAYS = 6, 2
+LINE_YEARS, FARM_YEARS = 14, 7  # building a new power line takes "12 to 14 years", and "large wind farms are built in half this time" (Electricity Networks Commissioner's report, 2023)
+
+
+def cables():
+    """"Why build wind farms before the cables?" (52 comments on the cables, the most of any theme). YEAR_SHARE is the same
+    one in eight as the switch-off story. Power can't queue like cars do, so the turbines stop instead."""
+    scenes = [
+        {'q': 'road', 'big': 'Why build wind farms before the cables?', 'tone': 'wind', 'road': {'from': 'homes', 'busy': (.1, .1), 'names': ('New town', 'City')},
+         'line': "Picture a new town with just one road out. Most days, the traffic flows fine."},
+        {'q': 'road', 'big': 'On the windiest days, the cables fill up', 'tone': 'wind', 'road': {'from': 'wind', 'busy': (.3, 1), 'names': ('Scotland', 'England')},
+         'line': "Scotland's wind is like that. On the windiest days, the cables south fill up, so some turbines have to stop."},
+        {'q': 'chart', 'big': 'Power lines take twice as long to build as wind farms', 'tone': 'wind',
+         'bars': {'items': [['A new power line', LINE_YEARS, 'other'], ['A large wind farm', FARM_YEARS, 'wind']], 'unit': 'years', 'note': 'Up to this long to plan and build', 'bright': True},
+         'line': f"So why not build the road first? A new power line can take {LINE_YEARS} years. A large wind farm takes about half that."},
+        {'q': 'turbines', 'big': "Most of Britain's wind still gets used", 'tone': 'wind', 'turbines': {'of': 8, 'stop': 1},
+         'line': "So wind farms start early. About one in every eight units gets turned off, but the other seven get used."},
+        {'q': 'road', 'big': 'The road south is getting wider', 'tone': 'wind', 'road': {'from': 'wind', 'busy': (1, .35), 'lanes': (1, 3), 'names': ('Scotland', 'England')},
+         'line': "And the road is getting wider. Two new cables under the sea are being built now, and both are due in 2029."},
+    ]
+    return {'id': 'story-cables', 'format': 'story', 'story': 'cables', 'trial': False, 'cover_photo': ('onshore', 'Lammermuir'), 'cover': 'Why build wind farms before the cables?',
+            'kicker_full': 'Explained', 'colour': 'wind', 'mapfuel': 'none', 'ask': 'Would you build the wind farms first, or wait for the cables?', 'scenes': scenes,
+            'caption': f"Why build wind farms before the cables? Mostly because of time. A new power line can take 12 to {LINE_YEARS} years to plan and build, and a large wind farm takes about half that.\n\n"
+                       f"So wind farms connect early. On the windiest days the cables south from Scotland fill up, and some turbines have to stop. About {YEAR_SHARE} units of Britain's wind was turned off in the year to March 2026, and the other seven were used.\n\n"
+                       "Two new cables under the sea, from Torness and Peterhead, are being built now. Both are due in 2029."}
+
+
+FRANCE = {'nuclear': (373.0, 547.5), 'used': 451,  # TWh France made from nuclear, made in all and used in 2025 (RTE annual review 2025)
+          2025: (22.62, .69), 2026: (20.17, 1.71),  # TWh to Britain and to France over the three links (IFA, IFA2 and ElecLink), each link's half-hourly flow added up (Elexon FUELHH)
+          'calm': 2.55, 'windy': 1.68}  # GW, what Britain took on average over 2026's 73 calmest and 73 windiest days, net
+
+
+def france():
+    """"Why are we buying power from France?" (17 comments). The 13 loaves are 2026's real split: 92% came to Britain."""
+    back = {y: round(100 * FRANCE[y][1] / sum(FRANCE[y])) for y in (2025, 2026)}
+    scenes = [
+        {'q': 'swap', 'big': 'Why does Britain buy power from France?', 'tone': 'nuclear', 'swap': {'names': ('You', 'Next door'), 'have': (2, 3), 'bake': (0, 7)},
+         'line': "Picture two neighbours who share bread. One of them always bakes more than they need."},
+        {'q': 'swap', 'big': 'France makes more power than it uses', 'tone': 'nuclear', 'swap': {'names': ('Britain', 'France'), 'have': (2, 10), 'bake': (0, 4), 'sea': True},
+         'line': "That's France. About two thirds of its power is nuclear, and it makes far more than it uses."},
+        {'q': 'swap', 'big': 'Most of the shared power came to Britain', 'tone': 'nuclear', 'swap': {'names': ('Britain', 'France'), 'have': (1, 14), 'come': 12, 'go': 1, 'sea': True},
+         'line': "So in 2026, out of every 13 loaves that crossed the Channel, 12 came to Britain. One went to France."},
+        {'q': 'chart', 'big': 'Britain is sending more power to France', 'tone': 'wind',
+         'bars': {'items': [['In 2025', back[2025], 'wind'], ['In 2026', back[2026], 'wind']], 'unit': '%', 'note': 'Share of the power crossing that went to France', 'bright': True},
+         'line': f"But that's changing. The share going to France rose from {back[2025]}% in 2025 to {back[2026]}% in 2026."},
+        {'q': 'swap', 'big': 'Britain buys less when the wind blows', 'tone': 'wind', 'swap': {'names': ('Britain', 'France'), 'have': (2, 10), 'sea': True, 'wind': True, 'bake': (10, 0)},
+         'line': "And on our windiest days, we took about a third less than on the calmest. More wind means more bread of our own."},
+    ]
+    return {'id': 'story-france', 'format': 'story', 'story': 'france', 'trial': False, 'cover_photo': ('pylons', ''), 'cover': 'Why does Britain buy power from France?',
+            'kicker_full': 'Explained', 'colour': 'nuclear', 'mapfuel': 'none', 'ask': 'Should Britain sell more of its own power?', 'scenes': scenes,
+            'caption': "Why does Britain buy power from France? Because France has plenty to spare. About two thirds of its electricity is nuclear, and it makes far more than it uses.\n\n"
+                       f"In 2026, {100 - back[2026]}% of the power that crossed the Channel between us came to Britain and {back[2026]}% went to France, up from {back[2025]}% in 2025. "
+                       "On our windiest days, we took about a third less from France than on the calmest. The more wind Britain builds, the less it needs to buy."}
+
+
+ANSWER_DRAFTS = {'cables': cables, 'france': france}  # not posted until Max has passed a draft; REEL_TOPIC can still draw them
+ANSWERS = {'bills': bills, 'still-days': still_days}  # each told once, up to two a week, and never within two days of a deep dive
+ANSWER_EVERY_DAYS, ANSWER_GAP_DAYS = 3, 2  # Max, 2 Jan 2027: "I want more explainer videos like that", "Add it into my content strategy"
 
 
 def answer(history):
