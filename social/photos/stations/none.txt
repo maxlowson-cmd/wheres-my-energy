@@ -59,6 +59,7 @@ moy-wind-farm
 neart-na-gaoithe-offshore-wind-farm
 north-kyle-energy-project
 oaklands-solar-farm-project-solar-farm-battery-storage
+pembroke-power-station
 pen-y-cymoedd-wind-farm
 race-bank-offshore-wind-farm
 rocksavage-power-station

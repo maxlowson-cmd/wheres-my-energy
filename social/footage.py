@@ -525,8 +525,10 @@ def chart_frames(spec, secs, into, first, accent):
     base = Image.new('RGB', (W, H), (9, 26, 23))
     d = ImageDraw.Draw(base)
     d.line((L, B, R, B), fill=(74, 118, 104), width=3)
+    for i, text in spec.get('ticks', ()):  # a few days, not a year: name the days that matter
+        d.text((X(i), B + 18), text, font=small, fill=(170, 196, 186), anchor='mt')
     for i, w in enumerate(weeks):
-        if (i == 0 or weeks[i - 1].month != w.month) and w.month % 3 == 1 and 0 < i < len(weeks) - 2:
+        if 'ticks' not in spec and (i == 0 or weeks[i - 1].month != w.month) and w.month % 3 == 1 and 0 < i < len(weeks) - 2:
             d.text((X(i), B + 18), f'{w:%b}', font=small, fill=(170, 196, 186), anchor='mt')
     for v in (0, max(vals)):
         d.text((L - 20, Y(v)), fmt.format(v), font=small, fill=(170, 196, 186), anchor='rm')
@@ -552,7 +554,8 @@ def chart_frames(spec, secs, into, first, accent):
             ya = Y(avg)
             for x in range(L, R, 34):
                 d.line((x, ya, min(x + 18, R), ya), fill=(240, 248, 245), width=4)
-            d.text((R, ya - 14), f"Average {fmt.format(avg)}", font=small, fill=(240, 248, 245), anchor='rb')
+            at, side = (X(spec['avg_at']), 'mb') if 'avg_at' in spec else (R, 'rb')  # avg_at: a point where the line runs clear of the words
+            d.text((at, ya - 14), f"{spec.get('avg_label', 'Average')} {fmt.format(avg)}", font=small, fill=(240, 248, 245), anchor=side)
         for j, text in spec.get('mark', ()):
             if upto >= j:
                 x, y = X(j), Y(vals[j])
@@ -571,31 +574,115 @@ def chart_frames(spec, secs, into, first, accent):
 def bars_frames(spec, secs, into, first, accent):
     """A few amounts as bars that grow while the voice explains them: our own figures, for when no photo can show the
     thing (27 Dec: no free photo shows a working small reactor, so the Anglesey dive shows one beside Hinkley Point C).
-    spec = {'items': [[label, value], ...], 'unit': 'MW', 'note': 'what the bars measure', 'drawn': False}."""
+    spec = {'items': [[label, value, fuel (for its colour, optional)], ...], 'unit': 'MW', 'note': 'what the bars measure', 'drawn': False}."""
     items, unit = spec['items'], spec.get('unit', '')
-    L, R, T, row = 110, 970, 660, 250
-    top = max(v for _, v in items) or 1
+    L, R, T, row = 110, 970, 660, 250 if len(items) < 3 else 190  # three bars stay clear of the spoken words below
+    top = max(v for _, v, *_ in items) or 1
     name, big, small = cover.font(50, 700, 'Figtree.ttf'), cover.font(62, 800), cover.font(40, 700, 'Figtree.ttf')
     base = Image.new('RGB', (W, H), (9, 26, 23))
     d = ImageDraw.Draw(base)
-    for k, (text, _) in enumerate(items):
+    for k, (text, *_) in enumerate(items):
         d.text((L, T + k * row), text, font=name, fill=(240, 248, 245))
     if spec.get('note'):
-        d.text((L, T + len(items) * row - 30), spec['note'], font=small, fill=(170, 196, 186))
+        d.text((L, T + (len(items) - 1) * row + 190), spec['note'], font=small, fill=(170, 196, 186))
     n = round(secs * FPS)
     for i in range(n):
         t = 1 if spec.get('drawn') else min(1, i / max(1, n * .45))
         grown = 1 - (1 - t) ** 3
         img = base.copy()
         d = ImageDraw.Draw(img)
-        for k, (_, v) in enumerate(items):
+        for k, (_, v, *fuel) in enumerate(items):
             y, w = T + k * row + 70, max(14, (R - L) * v / top * grown)
-            d.rounded_rectangle((L, y, L + w, y + 100), min(18, w / 2), fill=accent)
-            text = f'{round(v * grown):,} {unit}'.strip()
+            d.rounded_rectangle((L, y, L + w, y + 100), min(18, w / 2), fill=cover.FUEL[fuel[0]] if fuel else accent)
+            text = f'{round(v * grown):,}' + (unit if unit in ('%', 'p') else f' {unit}' if unit else '')
             if w > d.textlength(text, font=big) + 60:
                 d.text((L + w - 30, y + 50), text, font=big, fill=(255, 255, 255), anchor='rm')
             else:
                 d.text((L + w + 26, y + 50), text, font=big, fill=(240, 248, 245), anchor='lm')
+        img.save(into / f'f{first + i:04d}.jpg', quality=88)
+    return n
+
+
+NIGHT = (9, 26, 23)
+
+
+def ease(x):
+    x = min(1, max(0, x))
+    return 1 - (1 - x) ** 3
+
+
+def windows_frames(spec, secs, into, first, accent):
+    """Britain's power as 100 lit windows, one for each percent, changing colour as the mix changes. spec = {'at': times,
+    'wind': [...], 'gas': [...], 'nuclear': [...], 'from': 0, 'to': 1 (how much of the spell this scene plays)}."""
+    import datetime as dt
+    fuels, at = ('wind', 'nuclear', 'gas'), [dt.datetime.strptime(t, '%Y-%m-%dT%H:%MZ') for t in spec['at']]
+    order = list(range(100))
+    random.Random(7).shuffle(order)
+    a, b, last = spec.get('from', 0), spec.get('to', 1), len(at) - 1
+    day, key = cover.font(64, 800), cover.font(46, 700, 'Figtree.ttf')
+    L, T, cw, ch = 150, 610, 78, 60
+    n = round(secs * FPS)
+    for i in range(n):
+        x = (a + (b - a) * min(1, i / max(1, n * spec.get('done', .85)))) * last  # done: when the replay gets there, so it's on screen as the voice says it
+        j = min(int(x), last - 1)
+        mix = {f: spec[f][j] + (spec[f][j + 1] - spec[f][j]) * (x - j) for f in fuels}
+        count = {f: round(mix[f]) for f in fuels}
+        img = Image.new('RGB', (W, H), NIGHT)
+        d = ImageDraw.Draw(img)
+        d.rounded_rectangle((L - 26, T - 26, L + 10 * cw + 12, T + 10 * ch + 16), 18, fill=(23, 48, 43))
+        for rank, cell in enumerate(order):  # wind lights from one end and gas from the other, so a window that loses wind turns to gas
+            fuel = ('wind' if rank < count['wind'] else 'gas' if rank >= 100 - count['gas'] else
+                    'nuclear' if rank >= 100 - count['gas'] - count['nuclear'] else 'other')
+            left, top = L + cell % 10 * cw, T + cell // 10 * ch
+            d.rounded_rectangle((left, top, left + cw - 14, top + ch - 12), 6, fill=cover.FUEL[fuel])
+            d.line((left + (cw - 14) / 2, top, left + (cw - 14) / 2, top + ch - 12), fill=(23, 48, 43), width=3)
+        now = at[j] + (at[j + 1] - at[j]) * (x - j)
+        d.text((W / 2, 1420), f'{now:%-d %B}', font=day, fill=(240, 248, 245), anchor='mt')
+        left = 130
+        for fuel in ('wind', 'gas', 'nuclear'):
+            d.ellipse((left, 1534, left + 36, 1570), fill=cover.FUEL[fuel])
+            d.text((left + 50, 1552), f'{fuel.capitalize()} {count[fuel]}%', font=key, fill=(240, 248, 245), anchor='lm')
+            left += 290
+        img.save(into / f'f{first + i:04d}.jpg', quality=88)
+    return n
+
+
+def shops_frames(spec, secs, into, first, accent):
+    """Five little shops, each with its price, that change before your eyes: a picture of how the dearest seller sets the
+    price for all. spec = {'shops': [[name, fuel or None], ...], 'was': [price, ...], 'now': [price, ...], 'at': .5 (when
+    the prices change), 'dear': index of the dear one}."""
+    shops, was, now = spec['shops'], spec['was'], spec.get('now', spec['was'])
+    name, tag = cover.font(42, 800), cover.font(66, 800)
+    w, h, spots = 290, 285, [(85, 610), (395, 610), (705, 610), (240, 930), (550, 930)]
+    n = round(secs * FPS)
+    for i in range(n):
+        t = i / max(1, n - 1)
+        img = Image.new('RGB', (W, H), (52, 128, 120))  # a bright street, not another night scene (Max, 25 Dec: the feed looks dark)
+        ImageDraw.Draw(img).rectangle((0, 1225, W, H), fill=(36, 92, 86))
+        d = ImageDraw.Draw(img)
+        for k, ((text, fuel), (x, y)) in enumerate(zip(shops, spots)):
+            grown = ease((i + 6 - k * 3) / 9) if spec.get('open') else 1  # they pop up one by one in the first scene
+            if grown <= 0:
+                continue
+            y += int(60 * (1 - grown))
+            colour = cover.FUEL[fuel] if fuel else (accent if k == spec['dear'] else (120, 170, 156))
+            d.rounded_rectangle((x, y + 40, x + w, y + h), 14, fill=(232, 238, 232))
+            d.rectangle((x + 18, y + 150, x + w - 18, y + h - 16), fill=(44, 74, 67))
+            for q in range(5):  # the striped awning
+                left = x - 8 + q * (w + 16) / 5
+                d.rounded_rectangle((left, y + 82, left + (w + 16) / 5, y + 138), 12, fill=colour if q % 2 == 0 else (250, 252, 251))
+            d.rounded_rectangle((x - 8, y + 30, x + w + 8, y + 92), 10, fill=colour)
+            d.text((x + w / 2, y + 61), text, font=name, fill=(15, 33, 29), anchor='mm')
+            turn = (t - spec.get('at', .5)) * secs * 3 - k * .25  # each tag turns over just after the one before
+            changed = was[k] != now[k]
+            price = now[k] if turn >= .5 else was[k]
+            squash = abs(1 - 2 * min(1, max(0, turn))) if changed else 1
+            high = price == was[spec['dear']]  # whoever charges the dear price shows it in the dear shop's colour
+            tall = max(3, int(48 * squash))
+            mid = y + 210
+            d.rounded_rectangle((x + 38, mid - tall, x + w - 38, mid + tall), min(20, tall), fill=cover.FUEL['gas'] if high else (250, 252, 251))
+            if squash > .5:
+                d.text((x + w / 2, mid), price, font=tag, fill=(15, 33, 29), anchor='mm')
         img.save(into / f'f{first + i:04d}.jpg', quality=88)
     return n
 
@@ -791,6 +878,12 @@ def make(work, ff, history=(), say=None, topic=None, insert=None, insert_after=N
         elif s.get('bars'):  # amounts side by side, our own figures too
             frame += bars_frames(s['bars'], length, work, frame, tone)
             src, label = 'chart', ''
+        elif s.get('windows'):  # the mix as a hundred lit windows
+            frame += windows_frames(s['windows'], length, work, frame, tone)
+            src, label = 'chart', ''
+        elif s.get('shops'):  # how the price is set, as five shops
+            frame += shops_frames(s['shops'], length, work, frame, tone)
+            src, label = 'chart', ''
         elif real:
             frame += photo_frames(real, length, work, frame, seed + n)
             src = 'place'
@@ -819,6 +912,10 @@ def make(work, ff, history=(), say=None, topic=None, insert=None, insert_after=N
             (insert['dir'] / f'f{i:04d}.jpg').replace(work / f'f{frame + i:04d}.jpg')
         voices += [(frame / FPS + at, path) for at, path in insert['voices']]
         frame += insert['frames']
+    if t.get('cover_photo'):  # an opening of drawings or words would show through the cover's headline, so it names a plain photo
+        photo, _ = photo_for(t['cover_photo'][0], seed, t['cover_photo'][1])
+        if photo:
+            first_frame = cover.fill(Image.open(photo).convert('RGB'), focus_x(photo)).resize((W, H), Image.LANCZOS)
     end_secs = END_SECONDS
     if say:
         cta = work / 'voice_cta.wav'
