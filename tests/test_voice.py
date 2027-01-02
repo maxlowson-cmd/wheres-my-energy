@@ -13,6 +13,12 @@ class Numbers(unittest.TestCase):
                            ('at 10:30 pm', 'at 10:30 pm'), ('22nd December', '22nd December')):
             self.assertEqual(voice.spell(text)[0], text if said is None else said)
 
+    def test_wind_is_never_whined(self):  # Max, 2 Jan 2027: "you called it whined not wind"
+        said, parts = voice.spell("So wind farms do best on the windiest days. Wind's down to 2%, and wind, like windows, is see-through.")
+        self.assertEqual(said, "So winnd farms do best on the winndiest days. Winnd's down to two percent, and winnd, like windows, is see-through.")
+        timed = [[n, n + 1, w] for n, w in enumerate(said.split())]
+        self.assertIn('windiest', [w for _, _, w in voice.unspell(timed, parts)], 'the captions still spell it properly')
+
     def test_captions_keep_digits(self):
         timed = [[0, .1, 'one'], [.1, .2, 'hundred'], [.2, .3, 'and'], [.3, .5, 'sixty-four'], [.5, .7, 'projects']]
         self.assertEqual(voice.unspell(timed, voice.spell('164 projects')[1]), [[0, .5, '164'], [.5, .7, 'projects']])

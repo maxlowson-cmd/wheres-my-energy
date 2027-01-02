@@ -729,15 +729,15 @@ def france():
         {'q': 'swap', 'big': 'Britain buys less when the wind blows', 'tone': 'wind', 'swap': {'names': ('Britain', 'France'), 'have': (2, 10), 'sea': True, 'wind': True, 'bake': (10, 0)},
          'line': "And on our windiest days, we took about a third less than on the calmest. More wind means more bread of our own."},
     ]
-    return {'id': 'story-france', 'format': 'story', 'story': 'france', 'trial': False, 'cover_photo': ('pylons', ''), 'cover': 'Why does Britain buy power from France?',
+    return {'id': 'story-france', 'format': 'story', 'story': 'france', 'trial': False, 'cover_photo': ('pylons', 'Pylons in England'), 'cover': 'Why does Britain buy power from France?',
             'kicker_full': 'Explained', 'colour': 'nuclear', 'mapfuel': 'none', 'ask': 'Should Britain sell more of its own power?', 'scenes': scenes,
             'caption': "Why does Britain buy power from France? Because France has plenty to spare. About two thirds of its electricity is nuclear, and it makes far more than it uses.\n\n"
                        f"In 2026, {100 - back[2026]}% of the power that crossed the Channel between us came to Britain and {back[2026]}% went to France, up from {back[2025]}% in 2025. "
                        "On our windiest days, we took about a third less from France than on the calmest. The more wind Britain builds, the less it needs to buy."}
 
 
-ANSWER_DRAFTS = {'cables': cables, 'france': france}  # not posted until Max has passed a draft; REEL_TOPIC can still draw them
-ANSWERS = {'bills': bills, 'still-days': still_days}  # each told once, up to two a week, and never within two days of a deep dive
+ANSWER_DRAFTS = {}  # not posted until Max has passed a draft; REEL_TOPIC can still draw them
+ANSWERS = {'bills': bills, 'still-days': still_days, 'cables': cables, 'france': france}  # each told once, up to two a week, and never within two days of a deep dive
 ANSWER_EVERY_DAYS, ANSWER_GAP_DAYS = 3, 2  # Max, 2 Jan 2027: "I want more explainer videos like that", "Add it into my content strategy"
 
 
