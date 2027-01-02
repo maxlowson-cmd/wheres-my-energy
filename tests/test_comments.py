@@ -65,8 +65,11 @@ class Comments(unittest.TestCase):
 
     def test_draft_rules(self):
         self.assertEqual(comments.check_reply('Wind made 40% on Tuesday.'), [])
-        for bad in ('Per NESO figures, 40%.', 'Thanks! #energy', 'Thanks @bob', 'See https://x.y', 'x' * 700):
+        for bad in ('Per NESO figures, 40%.', 'Thanks! #energy', 'Thanks @bob', 'See https://x.y', 'x' * 700, 'x' * 251):
             self.assertTrue(comments.check_reply(bad), bad)
+        self.assertEqual(comments.check_reply('x' * 250), [])
+        self.assertIn('the shorter the better', comments.VOICE)  # Max, 1 Jan 2027
+        self.assertIn("someone's arguing and has something wrong", comments.VOICE)
 
     def run_main(self, a, **env):
         old = comments._agent
@@ -343,6 +346,41 @@ class Drafts(unittest.TestCase):
         text = out.getvalue()
         for bit in ('COUNT 1', 'SAVED 1', 'NOTE like not saved 1', 'NOTE like not saved 2'):
             self.assertIn(bit, text)
+
+    def test_most_replies_in_a_round_must_be_short(self):
+        # Max, 1 Jan 2027: "the shorter the better, as that's what a human with lots to reply to would do"
+        long, short = 'x' * 150, 'Yes, 7% on Thursday.'
+        drafts = [{'id': '1', 'reply': long + 'a'}, {'id': '2', 'reply': long}, {'id': '3', 'reply': long + 'bb'}, {'id': '4', 'reply': short},
+                  {'id': '5', 'skip': True}, {'id': 'like:6', 'like': True}]
+        out = io.StringIO()
+        with self.relay({'comment_draft': {'saved': True, 'fresh': False}, 'like_decide': {'saved': True, 'state': 'like'}}), contextlib.redirect_stdout(out):
+            comment_drafts.take(drafts)
+        self.assertEqual(sorted(b['id'] for op, b in self.calls if op == 'comment_draft'), ['1', '2', '4', '5'])  # two of four may be long
+        self.assertIn('PROBLEM 3 most replies in a round must be under 100 characters', out.getvalue())
+        self.calls.clear()
+        with self.relay({'comment_draft': {'saved': True, 'fresh': False}}), contextlib.redirect_stdout(io.StringIO()):
+            comment_drafts.take([{'id': '3', 'reply': long}])  # a fix sent back on its own goes through
+        self.assertEqual([b['id'] for op, b in self.calls], ['3'])
+
+    def test_long_replies_for_genuine_questions_and_wrong_claims_are_kept_first(self):
+        # Max, 1 Jan 2027: a longer reply is fine "if it's someone being genuine", "or if someone's arguing and has something wrong"
+        long = 'x' * 150
+        drafts = [{'id': '1', 'reply': 'x' * 120}, {'id': '2', 'reply': long, 'long': True}, {'id': '3', 'reply': long + 'a', 'long': True},
+                  {'id': '4', 'reply': 'Yes.'}, {'id': '5', 'reply': 'Fair point.'}, {'id': '6', 'reply': long + 'aa', 'long': True}]
+        out = io.StringIO()
+        with self.relay({'comment_draft': {'saved': True, 'fresh': False}}), contextlib.redirect_stdout(out):
+            comment_drafts.take(drafts)
+        self.assertEqual(sorted(b['id'] for op, b in self.calls if op == 'comment_draft'), ['2', '3', '4', '5', '6'])  # half of six may be long
+        self.assertIn('PROBLEM 1 most replies in a round', out.getvalue())  # the unmarked one goes back, though it is the shortest of the long ones
+        self.calls.clear()
+        drafts = drafts[1:3] + drafts[5:] + [{'id': '7', 'reply': 'Yes, 7% on Thursday.'}]
+        with self.relay({'comment_draft': {'saved': True, 'fresh': False}}), contextlib.redirect_stdout(io.StringIO()):
+            comment_drafts.take(drafts)  # even marked long, three of four is too many: the longest goes back
+        self.assertEqual(sorted(b['id'] for op, b in self.calls if op == 'comment_draft'), ['2', '3', '7'])
+
+    def test_the_owners_long_replies_teach_tone_not_length(self):
+        text = comment_drafts.lessons_text({'untouched': [{'user': 'bo', 'comment': 'Storage?', 'drafted': 'Some, yes.', 'posted': 'Some, yes.'}]})
+        self.assertIn('not its length', text)
 
     def test_import_saves_good_drafts_and_leaves_bad_ones_queued(self):
         drafts = [{'id': '1', 'reply': 'Fair point.'}, {'id': '2', 'reply': 'See https://x.y'}, {'id': '3', 'skip': True}, {'id': '4', 'reply': ''}]

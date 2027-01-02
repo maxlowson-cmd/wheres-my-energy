@@ -17,6 +17,7 @@ sys.path[:0] = [str(ROOT), str(ROOT.parent / 'social')]
 import comments, dash_ping, keys, news
 
 VERDICTS = ('right', 'wrong', 'partly', 'unsure')  # what a fresh check of a comment that says we're wrong found
+SHORT = 100  # characters. Most replies in a round must be this short or shorter (Max, 1 Jan 2027: "the shorter the better")
 RENEWABLE = ('wind', 'solar', 'hydro', 'biomass')  # as the posts count it
 
 
@@ -111,7 +112,8 @@ def lessons_text(got):
     if not parts:
         return ''
     return ('\n\nWHAT THE OWNER DID WITH YOUR RECENT DRAFTS. These are the best guide to what the owner wants, so learn from them '
-            'before writing anything. Copy the style of what was posted untouched, make the owner\'s usual edits yourself, and avoid '
+            'before writing anything. Copy the style of what was posted untouched (its tone and facts, not its length: keep to the '
+            'length rules above), make the owner\'s usual edits yourself, and avoid '
             'what was skipped or left.\n\n' + '\n\n'.join(parts))
 
 
@@ -181,14 +183,30 @@ def save_like(cid, yes):
         print('LIKE' if got.get('state') == 'like' else 'NO LIKE', cid)
 
 
+def too_long_for_the_round(drafts):
+    """Ids to send back to be cut down when more than half of a round's replies run past SHORT (Max, 1 Jan 2027: long replies
+    to most comments look like a bot, as nobody could type that many). Long replies not marked "long" go back first, as only an
+    explanation for someone genuine or a wrong claim put right earns the length; then the longest. Rounds of 4 or more only,
+    so a single fix sent back on its own always gets through."""
+    replies = [d for d in drafts if not str(d.get('id', '')).startswith('like:') and d.get('skip') is not True and str(d.get('reply') or '').strip()]
+    if len(replies) < 4:
+        return set()
+    long = sorted((d for d in replies if len(str(d['reply']).strip()) > SHORT),
+                  key=lambda d: (d.get('long') is True, -len(str(d['reply']).strip())))
+    return {str(d['id']) for d in long[:max(0, len(long) - len(replies) // 2)]}
+
+
 def take(drafts):
     fresh = 0
+    cut = too_long_for_the_round(drafts)
     for d in drafts:
         cid, reply, skip, verdict = str(d['id']), str(d.get('reply') or '').strip(), d.get('skip') is True, d.get('verdict')
         if cid.startswith('like:'):  # a comment we won't reply to: only the like counts
             save_like(cid[5:], d.get('like') is True)
             continue
-        problems = problems_with(d)
+        problems = problems_with(d) or ([f'most replies in a round must be under {SHORT} characters, like a person typing on a phone, '
+                                          'and a longer reply is only for a genuine question or a wrong claim that needs explaining: '
+                                          'cut this one down'] if cid in cut else [])
         if problems:
             print('PROBLEM', cid, '; '.join(problems))
             continue
